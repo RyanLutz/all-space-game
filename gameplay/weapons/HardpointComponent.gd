@@ -37,7 +37,7 @@ func _ready() -> void:
 	_event_bus = service_locator.GetService("GameEventBus")
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	# Handle overheat lockout
 	if is_overheated:
 		_overheat_timer -= delta
@@ -148,6 +148,10 @@ func apply_damage(amount: float) -> void:
 
 	if damage_state == "destroyed" and prev_state != "destroyed":
 		_event_bus.emit_signal("hardpoint_state_changed", owner_ship, hardpoint_id, "destroyed")
+
+
+func get_hp_current() -> float:
+	return hp_current
 
 
 func _update_damage_state() -> void:

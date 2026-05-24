@@ -8,6 +8,7 @@ class_name ShieldEffectPlayer
 var effect_id: String = ""
 var _material: ShaderMaterial = null
 var _flash_duration: float = 0.12
+var _event_bus: Node = null
 
 
 func _ready() -> void:
@@ -27,6 +28,10 @@ func _ready() -> void:
 	_flash_duration = float(def.get("flash_duration", 0.12))
 	_apply_static_params(def)
 
+	_event_bus = sl.GetService("GameEventBus")
+	if _event_bus:
+		_event_bus.shield_hit.connect(_on_shield_hit)
+
 
 func play_hit(hit_position_local: Vector3) -> void:
 	if _material == null:
@@ -40,6 +45,13 @@ func _apply_static_params(def: Dictionary) -> void:
 	_material.set_shader_parameter("u_color", color)
 	_material.set_shader_parameter("u_ripple_speed", float(def.get("ripple_speed", 2.5)))
 	_material.set_shader_parameter("u_ripple_falloff", float(def.get("ripple_falloff", 1.8)))
+
+
+func _on_shield_hit(ship: Node3D, hit_position_local: Vector3) -> void:
+	# ShieldEffectPlayer is child of ShieldMesh which is child of Ship.
+	# Only react if the hit is on our parent ship.
+	if ship == get_parent().get_parent():
+		play_hit(hit_position_local)
 
 
 func _array_to_color(arr) -> Color:

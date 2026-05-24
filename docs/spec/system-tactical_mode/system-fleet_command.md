@@ -1,0 +1,466 @@
+# Fleet Command & Tactical Mode
+*Tier 2 — System Spec. No code. No internal variable names.*
+
+---
+
+## 1. Overview
+
+Fleet Command is the system that lets the player command their fleet. It owns the **Tactical mode** interface (selection, orders), the **escort queue** — a player-curated ordered list of ships that fly in formation with the player in Pilot mode — and the **stance system** that governs each ship's combat disposition.
+
+It is the translation layer between player intent and `GameEventBus`. The player clicks, drags, right-clicks, and uses context menus; Fleet Command translates those actions into signals. It does not fly ships or run AI logic — it emits orders onto the bus and `AIPilot` acts on them.
+
+**Design goals:**
+
+- The player commands their fleet with RTS conventions: drag-select, right-click on world, context menu on fleet ships.
+- The player's own ship is just another fleet ship — selectable, orderable, and subject to the same signals as AI ships.
+- Mode switching (`Tab`) is a signal, not a polled variable — every system that cares listens to `game_mode_changed`.
+- Escort is **opt-in and explicit**: ships only fly formation with the player after the player adds them to the escort queue via context menu.
+- Stance is **scope-aware**: per-ship when the ship is an independent fleet member; queue-shared when the ship joins the escort.
+- All cross-system communication goes through `GameEventBus`. Fleet Command holds no direct references to AIController, Ship, or any other system.
+
+**Outside this system's scope:**
+
+- How AIPilot interprets orders and drives ship input. Stance is Fleet Command's concept; acting on it is AIPilot's responsibility.
+- How a ship becomes part of the player's fleet. Fleet membership is determined by `player_fleet` group membership, established elsewhere.
+- Visual design of the context menu, escort panel, or selection indicators. Those are the UI system's concern.
+- Camera pan controls (edge-scroll, WASD). Owned by the Camera spec.
+
+---
+
+## 2. Architecture
+
+```
+Scene Root
+├── GameCamera (Camera3D)
+├── World
+└── FleetCommand (Node)
+    ├── InputManager              ← Tab key; mode state; player ship input routing
+    ├── TacticalInputHandler      ← selection, right-click dispatch, context menu trigger, Stop key
+    ├── SelectionState            ← current selected ship ids; pruned on ship_destroyed
+    ├── EscortQueue               ← ordered list of escort members; queue-shared stance
+    ├── FormationController       ← formation tick in Pilot mode; pushes slot destinations
+    └── StanceController          ← per-ship stance for non-escort ships; Defensive fan-out
+
+TacticalUI (CanvasLayer — sibling of FleetCommand, not a child)
+    ├── SelectionBox (Control)    ← drag-select visual
+    ├── ContextMenu (Control)     ← multilevel menu on right-click of fleet ship
+    └── EscortPanel (Control)     ← visible only when escort queue is non-empty
+```
+
+### Node Responsibilities
+
+| Node | Responsibility |
+|---|---|
+| `InputManager` | Tab key handling; `game_mode_changed` emission; routes or suppresses player input to the player ship |
+| `TacticalInputHandler` | Mouse input: drag-box selection, click-select, right-click target classification, order signal emission, Stop key |
+| `SelectionState` | Tracks which ship ids are currently selected; cleared on mode transition; pruned on `ship_destroyed` |
+| `EscortQueue` | Ordered list of escort member ids; queue-shared stance; away-on-orders tracking; emits `escort_queue_changed` |
+| `FormationController` | Runs the formation tick in Pilot mode; emits `request_formation_destination` for each present queue member |
+| `StanceController` | Stores per-ship stance for non-escort fleet ships; triggers Defensive fan-out on `ship_damaged` |
+
+### Responsibility Split
+
+| Concern | Owner |
+|---|---|
+| Tab key → mode switch | `InputManager` |
+| Drag-select, click-select, shift-click | `TacticalInputHandler` |
+| Right-click target classification (fleet / enemy / asteroid / empty) | `TacticalInputHandler` |
+| Right-click on fleet ship → context menu | `TacticalInputHandler` → `TacticalUI` |
+| Right-click on enemy / asteroid / empty → order signal | `TacticalInputHandler` |
+| Stop key (`S`) → cancel order | `TacticalInputHandler` |
+| Current selection | `SelectionState` |
+| Player ship input routing | `InputManager` |
+| Tactical camera entry / exit | `GameCamera` (triggered by `game_mode_changed`) |
+| Escort queue membership and order | `EscortQueue` |
+| Escort queue stance | `EscortQueue` |
+| Formation slot assignment and destination push | `FormationController` |
+| Per-ship stance storage (non-escort ships) | `StanceController` |
+| Stance → combat behavior | `AIBehavior` |
+| Order → ship input interface | `AIPilot` |
+| Capability check (can this ship attack? mine?) | `TacticalInputHandler` (filters selection before emitting) |
+
+---
+
+## 3. Resource Definitions
+
+These Resource subclasses define formation data. All live in `/core/resources/fleet/`.
+
+### FormationSlotResource
+
+One entry per slot in a formation definition.
+
+| Field | Type | Description |
+|---|---|---|
+| `role` | String | Descriptive label for this slot — e.g. `"wingman_port"`, `"trail_starboard"`. Documentation only; code does not read it. |
+| `offset` | Vector3 | Position offset in the player ship's local frame, with `Y = 0`. `+Z` is behind the player (`-Z` is Godot forward). |
+
+### FormationResource
+
+One `.tres` per named formation configuration. Lives in `/content/formations/<id>/`.
+
+| Field | Type | Description |
+|---|---|---|
+| `formation_id` | String | Canonical ID — matches the content folder name. |
+| `display_name` | String | Human-readable label for UI display. |
+| `is_default` | bool | Exactly one loaded formation must have `is_default = true`. The system asserts on startup if this is not satisfied. |
+| `slots` | Array[FormationSlotResource] | Ordered slot definitions. Index determines assignment order — slot 0 goes to the first queue member, slot 1 to the second, and so on. |
+
+The slot count determines the effective formation size. Queue members past the slot count remain in the queue but receive no formation destination and fly idle at their last position.
+
+### Default Stance
+
+A ship's default per-ship stance is declared as a `default_stance` field on `ShipClassResource`. This field is an integer matching the `Stance` enum values (`HOLD_FIRE = 0`, `DEFENSIVE = 1`, `AGGRESSIVE = 2`). If absent, `StanceController` falls back to `DEFENSIVE`.
+
+This requires a minor addition to the Ship spec — `default_stance` is a fleet-behavioral property and belongs on `ShipClassResource` rather than in `ShipStatsResource`.
+
+---
+
+## 4. Data Model
+
+### Mode State
+
+`InputManager` tracks the current game mode as one of two states: `"pilot"` or `"tactical"`. This value is owned entirely by `InputManager` and never read by polling — systems that care receive `game_mode_changed` and maintain their own local state.
+
+### Selection State
+
+`SelectionState` tracks an ordered set of ship instance ids representing the current selection. It is cleared on every `game_mode_changed` transition and prunes dead ships automatically when `ship_destroyed` fires. The selection is always a subset of ships in the `player_fleet` group.
+
+### Escort Queue
+
+`EscortQueue` holds an ordered list of ship instance ids. Insertion order determines slot index: the first ship added is slot 0. Slot indices are derived from list position — there is no separate stored mapping.
+
+One `Stance` value applies to every ship in the queue. When a ship joins the queue, its per-ship stance is cleared and the queue stance takes effect. When a ship leaves the queue, its per-ship stance resets to `DEFENSIVE` — the prior per-ship value is not restored.
+
+A queue member that receives a tactical order is marked **away on orders**. Its slot remains reserved but empty — no other queue member shifts into it. When the away member's order completes or is stopped, it returns to its original slot on the next formation tick.
+
+### Stance
+
+The `Stance` enum has three values:
+
+| Value | Behavior |
+|---|---|
+| `HOLD_FIRE` | Ship does not initiate combat. AIBehavior declines to engage. |
+| `DEFENSIVE` | Ship does not seek combat. When a queue member is damaged, all queue members fan out to attack the attacker. |
+| `AGGRESSIVE` | Ship engages enemies within detection range while en route. AIBehavior acts on this autonomously. |
+
+`StanceController` stores per-ship stance for non-escort ships. For ships in the escort queue, the effective stance is always the queue's shared stance. `StanceController.get_effective_stance(ship_id)` is the single lookup point — AIPilot never inspects the queue directly.
+
+### Formation State
+
+`FormationController` holds no persistent slot assignments. On each formation tick (Pilot mode only, approximately every 0.25 seconds), it reads the current escort queue, looks up each member's slot from its queue position, computes the slot destination in world space, and emits `request_formation_destination` for each member not currently away on orders.
+
+Slot destinations are derived each tick: the player ship's world position plus the slot's offset rotated by the player ship's current yaw.
+
+---
+
+## 5. Behavioral Descriptions
+
+### 5.1 Mode Transition (Tab Key)
+
+Pressing Tab toggles between `"pilot"` and `"tactical"` and emits
+`game_mode_changed(old_mode, new_mode)` on `GameEventBus`. All downstream state changes
+are signal-driven; no system polls the mode.
+
+**On entering Tactical:** player input is detached from the ship, selection clears,
+formation halts, camera releases to free-pan, and the tactical UI activates.
+
+**On entering Pilot:** player input resumes, selection clears, formation resumes, and
+the camera re-follows the player ship.
+
+Detailed signal emission order and state machine transitions live in
+`phase-selection_system.md` (tier 3 — not yet written).
+
+### 5.2 Drag-Box Selection
+
+Drag-box selection projects the screen rectangle into world space and selects all
+`player_fleet` ships within it. Click selects a single ship. Shift-click toggles
+membership without affecting other selections. Selection changes emit
+`tactical_selection_changed`. Full projection math and hit-test logic live in
+`phase-selection_system.md` (tier 3 — not yet written).
+
+### 5.3 Right-Click Dispatch
+
+Right-click is **target-type-dispatched**, not selection-gated. `TacticalInputHandler`
+classifies the target under the cursor and emits the appropriate order signal:
+
+- Fleet ship → opens context menu
+- Enemy → `request_tactical_attack`
+- Asteroid → `request_tactical_mine`
+- Empty space → `request_tactical_move` (after ray-plane intersection at `Y = 0`)
+
+Orders are filtered to capable ships only; empty selections are silently ignored. All
+world-space destinations are `Vector3` with `Y = 0`. Shift+right-click appends to the
+order queue; plain right-click replaces. The `S` key stops all selected ships.
+
+Full raycast logic, capability filtering, and queue-mode routing live in
+`phase-order_routing.md` (tier 3 — not yet written).
+
+### 5.4 Context Menu
+
+Right-clicking any fleet ship opens a multilevel context menu at cursor position with
+Stance and Escort submenus. Stance is hidden for escort-queue members (queue stance is
+set via the escort panel). Escort shows "Add" or "Remove" depending on membership. The
+menu works in both Pilot and Tactical modes regardless of current selection.
+
+### 5.5 Escort Queue Operations
+
+**Adding a ship** cancels its active orders, appends it to the queue, clears its per-ship
+stance, and emits `escort_queue_changed`. On the next formation tick it flies to its
+assigned slot.
+
+**Removing a ship** compacts remaining slot indices, resets per-ship stance to
+`DEFENSIVE`, and emits `escort_queue_changed`. The ship idles at its last position.
+
+**Queue stance change** emits `escort_stance_changed`; `StanceController` is the single
+lookup point for effective stance. Full slot assignment and compaction logic live in
+`phase-escort_queue.md` (tier 3 — not yet written).
+
+### 5.6 Away-on-Orders Tracking
+
+When a queue member receives a tactical order, it is marked away on orders and its slot
+is reserved but empty. When the order completes or is stopped, the away flag clears and
+the ship returns to formation on the next tick. Order completion is signalled by
+`navigation_order_completed(ship_id)` from `AIController`. Full away-flag logic and
+fallback heuristics live in `phase-escort_queue.md` (tier 3 — not yet written).
+
+### 5.7 Formation Tick
+
+`FormationController` ticks at approximately 0.25 seconds in Pilot mode only. Each tick
+reads the escort queue, computes world-space slot destinations from the player ship's
+position and yaw, and emits `request_formation_destination` for present members. Ships
+past the slot count idle at their last position. `request_formation_destination` is a
+distinct signal that does not mark ships as away on orders. Full tick logic and slot
+math live in `phase-formation_controller.md` (tier 3 — not yet written).
+
+### 5.8 Defensive Stance Fan-Out
+
+When `ship_damaged` fires, `StanceController` checks whether the victim is a queue member
+in `player_fleet` and whether the queue stance is `DEFENSIVE`. If so, every queue member
+receives `request_tactical_attack` targeting the attacker. Each member becomes away on
+orders; their slots are reserved but empty. When the attacker is destroyed or the order
+is stopped, members return to formation.
+
+Aggressive stance behavior (engaging enemies within detection range) is owned by
+`AIBehavior`. Hold Fire is the null case: `AIBehavior` declines to initiate combat.
+
+Full fan-out logic and stance storage schema live in `phase-stance_system.md`
+(tier 3 — not yet written).
+
+### 5.9 Player Ship Routing
+
+The player ship is a fleet ship like any other — selectable, orderable, and driven through
+the same unified input interface. In Pilot mode, player input routes directly to the ship.
+In Tactical mode, `InputManager` writes nothing; active orders are driven by `AIPilot`.
+On returning to Pilot, player input resumes immediately.
+
+---
+
+## 6. Signals
+
+All signals route through `GameEventBus`. Local Godot signals between parent/child nodes within the FleetCommand scene tree do not go through the bus.
+
+| Signal | Payload | Emitted By | Listened By |
+|---|---|---|---|
+| `game_mode_changed` | `old_mode: String, new_mode: String` | `InputManager` | `GameCamera`, `FormationController`, `SelectionState`, `TacticalUI`, any system that is mode-aware |
+| `tactical_selection_changed` | `ship_ids: Array[int]` | `SelectionState` | `TacticalUI` (selection indicators) |
+| `context_menu_requested` | `ship_id: int, screen_pos: Vector2` | `TacticalInputHandler` | `TacticalUI` |
+| `request_tactical_move` | `ship_ids: Array[int], destination: Vector3, queue_mode: String` | `TacticalInputHandler` | `AIPilot`, `EscortQueue` |
+| `request_tactical_attack` | `ship_ids: Array[int], target_id: int, queue_mode: String` | `TacticalInputHandler`, `StanceController` | `AIPilot`, `EscortQueue` |
+| `request_tactical_mine` | `ship_ids: Array[int], asteroid_id: int, queue_mode: String` | `TacticalInputHandler` | (Future) `MiningController`, `EscortQueue` |
+| `request_tactical_stop` | `ship_ids: Array[int]` | `TacticalInputHandler`, `EscortQueue` | `AIPilot`, `EscortQueue` |
+| `request_tactical_set_stance` | `ship_id: int, stance: int` | `TacticalUI` (context menu) | `StanceController` |
+| `request_tactical_set_escort_stance` | `stance: int` | `TacticalUI` (escort panel) | `EscortQueue` |
+| `request_tactical_add_to_escort` | `ship_id: int` | `TacticalUI` (context menu) | `EscortQueue` |
+| `request_tactical_remove_from_escort` | `ship_id: int` | `TacticalUI` (context menu) | `EscortQueue` |
+| `escort_queue_changed` | `ship_ids: Array[int]` | `EscortQueue` | `TacticalUI` (escort panel) |
+| `escort_stance_changed` | `stance: int` | `EscortQueue` | `TacticalUI` (escort panel) |
+| `request_formation_destination` | `ship_id: int, destination: Vector3` | `FormationController` | `AIPilot` |
+| `navigation_order_completed` | `ship_id: int` | `AIController` | `EscortQueue` |
+| `ship_damaged` | `victim: Node, attacker: Node` | Ship damage pipeline | `StanceController` |
+| `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship damage pipeline | `SelectionState`, `EscortQueue` |
+| `player_ship_changed` | `ship: Node` | `PlayerState` | `InputManager`, `FormationController` |
+
+**`queue_mode` values:** `"replace"` cancels existing orders before applying the new one. `"append"` adds behind existing orders. Default is `"replace"`; `Shift` at right-click makes it `"append"`.
+
+---
+
+## 7. Performance Instrumentation
+
+Fleet Command is input-triggered and low-frequency. Instrument the following spans:
+
+| Metric | Name |
+|---|---|
+| Mode switch (Tab key to signal emission) | `FleetCommand.mode_switch` |
+| Right-click classification and dispatch | `FleetCommand.right_click_dispatch` |
+| Escort queue add/remove operation | `FleetCommand.escort_queue_op` |
+| Formation tick (full per-member pass) | `FleetCommand.formation_tick` |
+| Defensive fan-out response | `FleetCommand.stance_response` |
+
+Counters sampled on relevant signals:
+
+| Counter | Name |
+|---|---|
+| Current selection size | `FleetCommand.selection_size` |
+| Escort queue size | `FleetCommand.escort_queue_size` |
+
+---
+
+## 8. Files
+
+```
+/core/
+    /resources/
+        /fleet/
+            FormationResource.gd
+            FormationSlotResource.gd
+
+/gameplay/
+    /fleet_command/
+        InputManager.gd
+        TacticalInputHandler.gd
+        SelectionState.gd
+        EscortQueue.gd
+        FormationController.gd
+        StanceController.gd
+        FleetCommand.tscn        ← scene root; composes the above nodes
+
+/ui/
+    /tactical/
+        SelectionBox.gd          ← drag-select visual (CanvasLayer)
+        ContextMenu.gd           ← multilevel menu; Stance / Escort submenus
+        EscortPanel.gd           ← visible only when queue is non-empty; queue stance selector
+        TacticalUI.tscn
+
+/content/
+    /formations/
+        /v_wing/
+            v_wing.tres          ← FormationResource (is_default = true)
+```
+
+Files modified by this system:
+
+- `/core/GameEventBus.gd` — add all signals listed in Section 6
+- `../system-game_event_bus/system-game_event_bus.md` — document the new signals
+- `../system-ship/system-ship.md` — add `default_stance` field to `ShipClassResource` definition
+
+---
+
+## 9. Dependencies
+
+| Dependency | Why |
+|---|---|
+| `GameEventBus.gd` | Every order, queue change, mode change, and stance change is a signal |
+| `PerformanceMonitor.gd` | Required instrumentation contract |
+| `GameCamera` (`Camera3D`) | Must respond to `game_mode_changed` by releasing follow / re-following and adjusting zoom |
+| `AIController.gd` | Receives all order signals; emits `navigation_order_completed`; reads effective stance via `StanceController`; drives ships through the unified input interface |
+| `PlayerState` (autoload) | `FormationController` reads the player ship's position and yaw each formation tick |
+| Ship damage pipeline | Must emit `ship_damaged(victim, attacker)` and `ship_destroyed` |
+| `player_fleet`, `enemies`, `asteroids` groups | Target classification depends on correct group membership |
+| `ShipClassResource.default_stance` | Requires minor addition to the Ship spec |
+
+---
+
+## 10. Assumptions
+
+1. **Fleet composition.** How ships join `player_fleet` is outside this spec.
+2. **Selection visual feedback.** Required behaviorally; visual mechanism is the UI system's concern.
+3. **Order destination markers.** Required behaviorally; visual mechanism deferred.
+4. **Context menu layout.** Multilevel with Stance + Escort submenus is required; visual styling is the UI system's concern.
+5. **Escort panel layout.** Panel is visible only when queue is non-empty. Stance selector lives in the panel. Ship representation and ordering are UI concerns.
+6. **Formation tick rate.** Approximately 0.25 seconds is a starting value; tune after playtesting.
+7. **Excess queue ships.** When the queue exceeds the slot count, surplus ships idle at their last position. A loose-follow fallback for these ships is a future refinement.
+8. **Capability check shape.** The mechanism by which `TacticalInputHandler` determines whether a ship can attack or mine is the Ship spec's decision.
+9. **Order completion signal.** `navigation_order_completed(ship_id)` from `AIController` is required for correct away-on-orders tracking. The formation tick arrival heuristic is a fallback only; it should not be the shipping path.
+10. **Queue visualization.** Chain visualization for queued (appended) orders is deferred.
+11. **Context menu dismissal.** Click-elsewhere and Esc both dismiss. UI concern.
+12. **Formation slot count.** Determined by the default formation's slot array length. Extending the formation to support more ships requires adding `FormationSlotResource` entries — no code changes.
+
+---
+
+## 11. Success Criteria
+
+### Mode & Camera
+
+- [ ] Pressing Tab toggles between `"pilot"` and `"tactical"` mode.
+- [ ] `game_mode_changed(old_mode, new_mode)` fires on every transition.
+- [ ] On entering Tactical, the camera releases follow and begins a smooth zoom-out from its current position.
+- [ ] On entering Pilot, the camera smoothly zooms in and re-follows the player ship.
+- [ ] Player input remains live during camera transitions.
+
+### Selection
+
+- [ ] Only ships in `player_fleet` are selectable.
+- [ ] Click selects a single ship, clearing prior selection.
+- [ ] Shift-click toggles a single ship's membership without affecting other selections.
+- [ ] Drag-box selects all fleet ships whose world position falls within the screen-projected quad.
+- [ ] Left-click on empty space with no drag deselects all.
+- [ ] Selection clears on every mode transition.
+- [ ] `tactical_selection_changed(ship_ids)` fires on every change, including when cleared.
+- [ ] Selected ships are visually distinct from unselected ships.
+- [ ] A destroyed ship is removed from the selection automatically.
+
+### Right-Click Dispatch
+
+- [ ] Right-click on empty space emits `request_tactical_move` with a `Vector3` destination at `Y = 0`.
+- [ ] Right-click on an enemy emits `request_tactical_attack`.
+- [ ] Right-click on an asteroid emits `request_tactical_mine`.
+- [ ] Right-click on a fleet ship opens the multilevel context menu, regardless of mode or selection state.
+- [ ] Orders are dispatched only to ships capable of them.
+- [ ] Every order signal carries a `queue_mode` of `"replace"` or `"append"`.
+- [ ] Default `queue_mode` is `"replace"`; Shift at right-click makes it `"append"`.
+- [ ] Pressing `S` with a non-empty selection emits `request_tactical_stop`.
+- [ ] Orders with an empty selection are silently ignored.
+
+### Context Menu
+
+- [ ] The menu has two top-level entries: Stance and Escort.
+- [ ] The Stance submenu is hidden when the target ship is in the escort queue.
+- [ ] The Escort submenu shows "Add to escort" if the ship is not in the queue.
+- [ ] The Escort submenu shows "Remove from escort" if the ship is in the queue.
+- [ ] The menu works in both Pilot and Tactical modes.
+
+### Escort Queue
+
+- [ ] Adding a ship appends it to the next available slot.
+- [ ] Adding a ship cancels any active orders for that ship immediately via `request_tactical_stop`.
+- [ ] Removing a ship compacts remaining slot indices.
+- [ ] Removing a ship resets its per-ship stance to `DEFENSIVE`.
+- [ ] `escort_queue_changed(ship_ids)` fires on every add and remove.
+- [ ] The escort panel is visible if and only if the queue is non-empty.
+- [ ] Queue order is insertion order. No manual reordering.
+- [ ] Ships past the formation slot count remain in the queue but receive no slot destination.
+
+### Formation
+
+- [ ] In Pilot mode, queue members not away on orders receive a `request_formation_destination` signal each formation tick.
+- [ ] Slot destination is the player ship's position plus the slot's offset rotated by the player ship's yaw.
+- [ ] In Tactical mode, the formation tick is halted.
+- [ ] A queue member that receives a tactical order is marked away on orders; its slot is reserved but empty.
+- [ ] When a queue member's order completes or is stopped, it returns to the same slot on the next formation tick.
+
+### Stance
+
+- [ ] Every fleet ship has an effective stance: `HOLD_FIRE`, `DEFENSIVE`, or `AGGRESSIVE`.
+- [ ] Default stance is `DEFENSIVE` unless `ShipClassResource.default_stance` specifies otherwise.
+- [ ] Setting stance on a non-escort ship via the context menu emits `request_tactical_set_stance(ship_id, stance)`.
+- [ ] Setting stance on the escort queue via the escort panel emits `request_tactical_set_escort_stance(stance)`.
+- [ ] A ship in the queue reports its effective stance as the queue's stance, overriding any per-ship value.
+- [ ] When a queue member is damaged and queue stance is `DEFENSIVE`, every queue member receives `request_tactical_attack` targeting the attacker.
+- [ ] A damaged non-queue fleet ship does not trigger Defensive fan-out.
+
+### Player Ship Routing
+
+- [ ] In Pilot mode, player keyboard/mouse drives the player ship via the unified input interface.
+- [ ] In Tactical mode, `InputManager` writes nothing to the player ship's input interface.
+- [ ] The player ship is selectable, drag-selectable, and orderable like any AI ship.
+- [ ] On switching back to Pilot, player input resumes immediately.
+
+### Architectural
+
+- [ ] Fleet Command holds no direct references to `AIController`, Ship, or any other system.
+- [ ] All world-space positions in order payloads are `Vector3` with `Y = 0`.
+- [ ] `request_formation_destination` does not mark a ship as away on orders.
+- [ ] `StanceController.get_effective_stance(ship_id)` is the single lookup point for stance — callers never inspect the queue directly.
+- [ ] `GameCamera` is never parented to any ship during any mode.
+- [ ] All PerformanceMonitor metrics listed in Section 7 are registered and sampled.
+- [ ] All formation data is editable in the Godot Inspector without opening a script.

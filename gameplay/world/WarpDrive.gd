@@ -133,6 +133,14 @@ func _on_warp_key_released() -> void:
 func _on_destination_plotted(destination: Vector3) -> void:
 	if _state != State.IDLE:
 		return
+	if not _ship or not _ship.is_player:
+		return
+	# WarpDrive owns distance validation for plotted destinations.
+	var dist := Vector3(destination.x - _ship.global_position.x,
+						0.0,
+						destination.z - _ship.global_position.z).length()
+	if dist < min_distance:
+		return
 	_plotted_destination = destination
 	_mode = Mode.PLOTTED
 	_enter_charging()
@@ -302,8 +310,9 @@ func _check_exclusion_proximity() -> bool:
 		var star_body: StarBody = star as StarBody
 		if star_body == null:
 			continue
-		var flat_dist := Vector2(
+		var flat_dist := Vector3(
 			_ship.global_position.x - star.global_position.x,
+			0.0,
 			_ship.global_position.z - star.global_position.z).length()
 		if flat_dist < star_body.exclusion_radius + exclusion_margin:
 			return true

@@ -7,6 +7,9 @@ signal ship_destroyed(ship: Node, position: Vector3, faction: String)
 signal missile_detonated(position: Vector3, explosion_id: String)
 signal weapon_fired(ship: Node, weapon_id: String, position: Vector3)
 signal hardpoint_state_changed(ship: Node, hardpoint_id: String, new_state: String)
+signal hardpoint_destroyed(ship: Node, hardpoint_id: String)
+signal beam_fired(origin: Vector3, end: Vector3, weapon_id: String)
+signal projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node)
 signal projectile_spawned(position: Vector3, velocity: Vector3,
 						  weapon_data: Dictionary)
 

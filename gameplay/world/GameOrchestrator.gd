@@ -434,12 +434,19 @@ func _execute_transition(new_system_id: String) -> void:
 	# 15. Set rotation to face approach_dir
 	_player_ship.rotation.y = atan2(-approach_dir.x, -approach_dir.z)
 
-	# 16. Zero velocity (freeze briefly during black screen)
+	# 16. Cancel momentum via impulses instead of direct velocity writes (physics-contract compliant)
 	_player_ship.freeze = true
-	_player_ship.linear_velocity = Vector3.ZERO
-	_player_ship.angular_velocity = Vector3.ZERO
 	_player_ship.freeze = false
 	_player_ship.reset_physics_interpolation()
+
+	# Apply counter-impulses to zero existing momentum
+	var mass: float = _player_ship.mass
+	var linear_momentum: Vector3 = _player_ship.linear_velocity * mass
+	_player_ship.apply_central_impulse(-linear_momentum)
+
+	var inertia: Vector3 = _player_ship.inertia
+	var angular_momentum: Vector3 = _player_ship.angular_velocity * inertia
+	_player_ship.apply_torque_impulse(-angular_momentum)
 
 	# 17. Update StarField already done in _load_system
 	# 18. Spawn enemies already done in _load_system

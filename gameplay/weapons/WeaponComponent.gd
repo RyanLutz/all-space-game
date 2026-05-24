@@ -57,17 +57,13 @@ func _discover_vfx_players() -> void:
 	_beam_renderer = parent.get_node_or_null("BeamRenderer") as BeamRenderer
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
 
-	# Update cooldown
-	if _fire_cooldown > 0.0:
-		_fire_cooldown -= delta
-
 	# Update active pulse beam visual
 	if _pulse_beam_timer > 0.0:
-		_pulse_beam_timer -= delta
+		_pulse_beam_timer -= _delta
 		if _beam_renderer != null:
 			var from := get_muzzle_pos()
 			var to: Vector3
@@ -82,6 +78,28 @@ func _process(delta: float) -> void:
 		if _pulse_beam_timer <= 0.0 and _beam_renderer != null:
 			_beam_renderer.stop()
 			_has_beam_endpoint = false
+
+	# Update continuous beam visual
+	if _is_firing_beam and _beam_renderer != null:
+		var from := get_muzzle_pos()
+		var to: Vector3
+		if _has_beam_endpoint:
+			to = _last_beam_endpoint
+		else:
+			var aim_dir: Vector3 = hardpoint.get_aim_direction()
+			aim_dir.y = 0.0
+			aim_dir = aim_dir.normalized()
+			to = from + aim_dir * range_val
+		_beam_renderer.update(from, to)
+
+
+func _physics_process(delta: float) -> void:
+	if hardpoint == null or hardpoint.owner_ship == null:
+		return
+
+	# Update cooldown
+	if _fire_cooldown > 0.0:
+		_fire_cooldown -= delta
 
 	# Check if we should be firing
 	var should_fire: bool = hardpoint.should_fire(hardpoint.owner_ship.input_fire)
@@ -201,21 +219,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 	# Apply heat (continuous)
 	hardpoint.apply_heat(heat_per_second * delta)
 
-	# Fire hitscan every frame
+	# Fire hitscan every physics tick
 	_fire_hitscan_beam(delta)
-
-	# Update beam visual using actual hitscan endpoint (via hitscan_resolved signal)
-	if _beam_renderer != null:
-		var from := get_muzzle_pos()
-		var to: Vector3
-		if _has_beam_endpoint:
-			to = _last_beam_endpoint
-		else:
-			var aim_dir: Vector3 = hardpoint.get_aim_direction()
-			aim_dir.y = 0.0
-			aim_dir = aim_dir.normalized()
-			to = from + aim_dir * range_val
-		_beam_renderer.update(from, to)
 
 	if not _is_firing_beam:
 		# Just started firing

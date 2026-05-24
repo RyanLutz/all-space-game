@@ -369,7 +369,7 @@ func _update_coords() -> void:
 	if _coord_label == null:
 		return
 	var pos   := _player_ship.global_position
-	var speed := Vector2(_player_ship.linear_velocity.x, _player_ship.linear_velocity.z).length()
+	var speed := Vector3(_player_ship.linear_velocity.x, 0.0, _player_ship.linear_velocity.z).length()
 	_coord_label.text = "X:%.0f  Z:%.0f  |  %.1f m/s" % [pos.x, pos.z, speed]
 
 
@@ -593,12 +593,7 @@ func _update_warp_panel() -> void:
 		_warp_panel.visible = false
 		return
 
-	var warp := _player_ship.get_node_or_null("WarpDrive") as WarpDrive
-	if warp == null:
-		_warp_panel.visible = false
-		return
-
-	var state := warp.get_state_name()
+	var state := _player_ship.warp_state
 	if state == "IDLE":
 		_warp_panel.visible = false
 		return
@@ -606,7 +601,7 @@ func _update_warp_panel() -> void:
 	_warp_panel.visible = true
 	_warp_state_label.text = "WARP: %s" % state
 
-	var charge_ratio := warp.get_charge_ratio()
+	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
 		_warp_charge_bar.size.x = _warp_charge_track.size.x * charge_ratio
 

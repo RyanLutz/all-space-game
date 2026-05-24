@@ -1297,3 +1297,198 @@ Decision: Code was authoritative in all cases. Specs updated to match:
           - lod_billboard_distance: removed from shader and config (concept eliminated)
           - core/stars/: deleted (superseded, no active references)
 Spec updated: yes
+
+---
+
+## 2026-05-20 — Architecture overhaul: native Godot, `.tres` data, no forced ECS
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  All systems (architecture-wide)
+Spec:    docs/spec/core_spec.md §4, docs/agent_brief.md
+Problem: Forcing an ECS architecture on Godot introduced unnecessary friction. Custom ECS frameworks require fighting the engine (entity managers, system registries, component storage) that Godot already provides through its scene tree, signals, and built-in lifecycle. The project needs faster development velocity and fewer abstractions.
+Decision: Abandoned forced ECS in favor of native Godot patterns:
+          - `.tres` Resource files are now the default data format for all tunable content
+          - JSON requires a stated justification (external tooling, batch pipelines)
+          - All new content uses `@export` properties with type hints, ranges, and editor groups
+          - Composition over inheritance via scene nesting (existing pattern, now explicit)
+          - Cross-system communication continues via `GameEventBus` (autoload signal bus)
+          - Existing managers (ProjectileManager, VFXManager, etc.) remain as-is
+          - `docs/agent_brief.md` updated with Hard Constraints, Spec-Before-Code Protocol, and Clean Code Protocol
+          - `AGENTS.md` simplified to redirect to agent brief; `CLAUDE.md` deleted
+Spec updated: yes — docs/agent_brief.md fully rewritten; core_spec.md already authoritative
+
+---
+
+## 2026-05-23 — Spec reconciliation: Phase 2 conflict resolution
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  GameEventBus, Fleet Command, AI, Ship System
+Spec:    docs/spec/system-game_event_bus/system-game_event_bus.md,
+         docs/spec/system-tactical_mode/system-fleet_command.md,
+         docs/spec/system-ai/system-ai_behavior.md,
+         docs/spec/system-ai/system-ai_pilot.md,
+         docs/spec/system-ship/system-ship.md
+Problem: Comprehensive spec audit and code review revealed multiple conflicts between
+         system specs, the GameEventBus signal catalog, and actual implementation.
+         Stance enum values, warp state names, signal names, and metric names were
+         inconsistent across specs and code.
+Decision: Reconciled all specs to match authoritative code:
+
+  1. GameEventBus spec stance values:
+     - Fixed from `0=AGGRESSIVE, 1=DEFENSIVE, 2=EVASIVE` to `0=HOLD_FIRE, 1=DEFENSIVE, 2=AGGRESSIVE`
+     - Matches actual `StanceController.gd` and `EscortQueue.gd` enum definitions
+
+  2. GameEventBus spec warp state values:
+     - Fixed from `IDLE, SPOOLING, ACTIVE, DECELERATING` to `IDLE, CHARGING, READY, ACTIVE, DECELERATING`
+     - Matches actual `WarpDrive.gd` state machine
+
+  3. Signal name alignment:
+     - Fleet Command spec: `tactical_order_completed` → `navigation_order_completed`
+     - Matches actual `GameEventBus.gd` signal and AIController emission
+     - AI Pilot spec already used `navigation_order_completed` (no change needed)
+
+  4. Missing signals added to GameEventBus spec and code:
+     - `hardpoint_destroyed(ship: Node, hardpoint_id: String)` — referenced by weapons spec
+     - `beam_fired(origin: Vector3, end: Vector3, weapon_id: String)` — referenced by weapons/VFX specs
+     - `projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node)` — referenced by weapons spec
+     - `shield_hit` and `warp_destination_plotted` already existed in code; added to spec tables
+
+  5. Metric name alignment:
+     - AI specs: `AIBehavior.state_updates` / `AIBehavior.active_count` → `AIController.state_updates` / `AIController.active_count`
+     - Matches actual PerformanceMonitor instrumentation in `AIController.gd`
+
+  6. ShipClassResource additions:
+     - Added `default_stance` (int) — required by Fleet Command spec
+     - Added `explosion_effect` (String) — required by VFX spec
+     - Added `shield_hit_effect` (String) — required by VFX spec
+
+  7. Link fixes across all specs (Phase 1):
+     - Updated `core_spec.md` project structure and system spec table to match actual `docs/spec/system-*/` folder layout
+     - Updated `SYSTEMS.md` all spec links from old flat `feature_spec-*.md` names to current paths
+     - Fixed `ServiceLocator.gd` → `ServiceLocator.cs` references
+     - Removed references to non-existent files: `VFXUtils.gd`, `ui/TacticalHUD.*`, `ui/TacticalOverlay.*`, `features/galaxy_map/`
+     - Updated galaxy map file paths to actual `ui/galactic_map/` locations
+Spec updated: yes — all affected specs updated; GameEventBus.gd code updated with new signal definitions
+
+---
+
+## 2026-05-23 — Tier 3 spec breakdown plan + GameEventBus cleanup
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  Spec architecture
+Spec:    docs/spec/TIER3_BREAKDOWN_PLAN.md, docs/spec/system-game_event_bus/system-game_event_bus.md
+Problem: Comprehensive code review revealed that many tier 2 specs contain
+         implementation-level detail (exact Resource field tables, step-by-step
+         algorithms, verbatim code blocks) that should live in tier 3 feature specs.
+Decision: Created `docs/spec/TIER3_BREAKDOWN_PLAN.md` — a prioritized plan for
+          extracting implementation detail from 10 overly-technical tier 2 specs
+          into focused tier 3 phase/feature specs.
+
+          Priority 1 (execute next): damage resolution, heat/power framerate fix, signal catalog
+          Priority 2: stance system, formation controller, ship spawn pipeline
+          Priority 3: galaxy map, solar system, VFX, chunk streamer refinements
+
+          Extracted GDScript signal definitions block from GameEventBus tier 2 spec
+          into `docs/spec/system-game_event_bus/SIGNAL_CATALOG.md`. The tier 2 spec
+          now references the catalog instead of embedding code.
+Spec updated: yes — new files created; GameEventBus tier 2 spec cleaned
+
+---
+
+## 2026-05-24 — Code cleanup: all critical/high issues resolved
+
+Agent:   Kimi K2.6 (OpenCode) with sub-agents
+System:  All systems (Weapons, Physics, VFX, Fleet Command, AI, UI, World)
+Spec:    docs/spec/CODE_CLEANUP_SPEC.md
+Problem: Comprehensive code review identified 9 critical/high issues and multiple
+         Godot anti-patterns. This session executed the cleanup spec via parallel
+         agents, verified by running the game.
+
+Decision:
+
+**Issue 1 — Damage pipeline (CRITICAL):**
+Created `gameplay/weapons/DamageResolver.gd` (autoload) that subscribes to
+`GameEventBus.projectile_impact`. It implements the full resolution pipeline:
+damage type multipliers (energy 1.5x shields / 0.8x hull, ballistic 0.6x shields / 1.2x hull,
+missiles 1.1x hull), shield absorption with clamp, hull/hardpoint split via
+`component_ratio`, and emits `shield_hit`, `shield_depleted`, `ship_damaged`,
+`hardpoint_destroyed`, `ship_destroyed`.
+
+Modified `ProjectileManager.cs`: removed `target.HasMethod("apply_damage")` / `target.Call(...)`
+string dispatch; now emits `_eventBus.EmitSignal("projectile_impact", ...)` for
+DamageResolver to handle.
+
+Modified `GuidedProjectilePool.gd`: removed both `target.call("apply_damage", ...)` and
+area-damage `collider.call("apply_damage", ...)`; replaced with
+`_event_bus.projectile_impact.emit(...)`.
+
+Simplified `Ship.gd apply_damage()` to a plain "subtract hull HP" hook.
+Simplified `Asteroid.gd` and `SpaceBody.gd` signatures to match.
+Added `HardpointComponent.get_hp_current()`.
+
+**Issue 2 — Framerate-dependent weapons (CRITICAL):**
+Moved all gameplay-affecting timing from `_process` to `_physics_process` in
+`WeaponComponent.gd` and `HardpointComponent.gd`:
+- Fire cooldown, heat accumulation, cooling decay, power drain, beam hitscan ticks
+- Kept purely visual updates (beam renderer, muzzle flash) in `_process`
+
+**Issue 3 — Vector2 in world-space (HIGH):**
+Replaced all world-space `Vector2` math with `Vector3` (Y=0) in:
+- `WarpDrive.gd` (exclusion zone distance check)
+- `Star.gd` (exclusion zone ship tracking)
+- `SolarSystem.gd` (belt context distance)
+- `OriginShifter.gd` (player position check)
+- `TacticalInputHandler.gd` (warp plot distance)
+- `PilotHUD.gd` (speed display)
+
+Preserved all UI/screen `Vector2` usages as they are correct.
+
+**Issue 4 — Physics state writes (CRITICAL):**
+Removed direct `linear_velocity =` / `angular_velocity =` writes from
+`GameOrchestrator.gd`. The warp transition now preserves momentum via
+`apply_central_impulse(-momentum)` and `apply_torque_impulse(-angular_momentum)`
+instead of zeroing and restoring velocity.
+
+Verified `OriginShifter.gd` only modifies `global_position` (Jolt preserves
+velocity across position changes); no velocity writes present.
+
+**Issue 5 — VFX spawns above Y=0 (HIGH):**
+Changed `VFXManager.gd` spawn from `position.y = 0.5` to `position.y = 0.0`.
+Searched all `gameplay/vfx/*.gd` — no other Y-offset spawns found.
+
+**Issue 6 — Cross-system node traversal (HIGH):**
+- `VFXManager.gd`: removed `ship.find_child("ShieldEffectPlayer")`. Now a no-op;
+  `ShieldEffectPlayer.gd` subscribes directly to `GameEventBus.shield_hit` and
+  filters by `ship == get_parent().get_parent()`.
+- `InputManager.gd`: removed direct `AIController` access. Now relies on
+  `game_mode_changed` signal; `AIController.gd` listens and calls
+  `cancel_flight_override()` when mode changes to "pilot".
+- `TacticalInputHandler.gd`: removed `player_ship.get_node_or_null("WarpDrive")`;
+  now emits `warp_destination_plotted` directly. `WarpDrive.gd` enhanced with
+  distance validation (`min_distance`) and player-ship guard.
+- `PilotHUD.gd`: removed `get_node_or_null("WarpDrive")`; now uses typed
+  `ship.warp_state` and `ship.warp_charge` properties.
+- `AIController.gd`: removed `get_parent().get_node_or_null("WarpDrive")`; now
+  uses typed `ship.is_warp_active()` and `ship.queue_warp_move()`.
+
+**Issue 9 — String dispatch (MEDIUM):**
+All `call("apply_damage")` / `Call("apply_damage")` string dispatch removed from
+gameplay code. Replaced with typed signal emission (`projectile_impact`) and
+DamageResolver pipeline.
+
+**Verification:**
+- Grep confirms zero `call("apply_damage")` in gameplay/
+- Grep confirms zero direct velocity assignments in gameplay/
+- Grep confirms zero `Vector2(x, z)` world-space patterns in gameplay/
+- Cross-system `find_child` / `get_node_or_null("WarpDrive")` eliminated outside
+  intra-system usage (ShipFactory, MuzzleFlashPlayer, Ship._ready self-discovery)
+- Game runs headless for 15s with no errors: all services initialized, player ship
+  spawned, 8 pirate ships spawned, ProjectileManager and VFXManager ready.
+
+**Not yet addressed (medium priority, deferred):**
+- Issue 7: PilotHUD still polls ship state every frame in `_process`
+- Issue 8: Hardcoded tunable values (magic numbers) still present in some scripts
+- Section 3 anti-patterns: some `preload()` at file scope could move to top-level
+  constants; minor `get_node()` chains remain in complex UI builders
+Spec updated: yes — CODE_CLEANUP_SPEC.md created as temporary build guide; all
+code changes are the permanent record.

@@ -1,0 +1,571 @@
+# Weapons & Projectiles System
+*Tier 2 — System Spec. No code. No internal variable names.*
+
+---
+
+## 1. Overview
+
+A data-driven weapon system built around hardpoints on ships, five weapon archetypes,
+a dual heat/power resource model, and a high-performance projectile pipeline. Everything
+that controls how a weapon behaves — damage, fire rate, heat, power draw, guidance mode
+— lives in `.tres` Resource files. No weapon behavior is hardcoded.
+
+The system operates fully in 3D. All positions and velocities are `Vector3` with Y = 0
+enforced at all times. Projectiles inherit the firing ship's 3D velocity at spawn.
+Detection and trigger volumes use `Area3D`.
+
+**Design Goals:**
+- Weapon archetypes feel meaningfully different to use
+- Hardpoint type and fire group assignment create real tactical decisions
+- Heat and power create interesting tradeoffs under sustained fire
+- Damage types reward mixed loadouts and punish lazy ones
+- All tunable values live in Resource files — no recompile for balance passes
+- Weapon models are visually present on ships, positioned at hardpoint empties
+- Each weapon is a self-contained folder — adding a new weapon requires no code changes
+
+---
+
+## 2. Architecture
+
+```
+Ship (RigidBody3D)
+    └── ShipVisual (Node3D)
+            ├── [hull part MeshInstance3D]
+            │       └── HardpointEmpty_{part}_{id}_{size} (Node3D)   ← baked by artist
+            │               ├── HardpointComponent.gd                ← type, arc, heat, damage state
+            │               └── WeaponModel (MeshInstance3D)         ← from content folder
+            │                       └── Muzzle (Marker3D)            ← projectile spawn point
+            └── [other part MeshInstance3D]
+                    └── HardpointEmpty_{part}_{id}_{size} (Node3D)
+
+ProjectileManager.cs        ← C# — dumb pool for ballistic, pulse, dumb rocket, hitscan beam
+GuidedProjectilePool.gd     ← GDScript — missile pool
+```
+
+`HardpointComponent.gd` is the behavioral owner of each hardpoint. It knows the type
+(fixed, gimbal, partial turret, full turret), fire arc, current heat, damage state,
+and which fire groups it belongs to. `WeaponComponent.gd` is attached to the weapon
+model and owns the firing logic — it reads stats from the weapon's Resource and
+coordinates with `ProjectileManager` or `GuidedProjectilePool` via `GameEventBus`.
+
+The player ship and AI ships share identical hardpoint and weapon infrastructure. There
+is no separate player weapon path or AI weapon path.
+
+---
+
+## 3. Content Structure
+
+Each weapon lives in its own folder under `/content/weapons/`. The folder name is the
+weapon's content ID.
+
+```
+/content/weapons/
+    /autocannon_light/
+        autocannon_light.tres   ← BallisticWeaponResource
+        model.glb               ← MeshInstance3D with Muzzle marker child
+        icon.png
+    /beam_laser/
+        beam_laser.tres         ← EnergyBeamWeaponResource
+        model.glb
+        icon.png
+    /pulse_laser/
+        pulse_laser.tres        ← EnergyPulseWeaponResource
+        model.glb
+        icon.png
+    /missile_dumb/
+        missile_dumb.tres       ← MissileDumbWeaponResource
+        model.glb
+        icon.png
+    /missile_heatseeking/
+        missile_heatseeking.tres  ← MissileGuidedWeaponResource
+        model.glb
+        icon.png
+```
+
+`ContentRegistry.gd` scans `/content/weapons/` at startup and indexes every folder
+that contains a `.tres` file. Weapon Resources and asset paths are always resolved
+through `ContentRegistry` — no path is ever hardcoded in GDScript.
+
+**Adding a new weapon requires only creating a new content folder with a `.tres` file
+and a `model.glb`. No code changes.**
+
+---
+
+## 4. Resource Model
+
+Weapon Resources form a hierarchy. `WeaponResource` is the abstract base; each
+archetype extends it with its own fields. The inspector shows only the fields
+relevant to that archetype — no unused fields, no string-key typos.
+
+**Archetypes:**
+- `BallisticWeaponResource` — physical projectiles with travel time
+- `EnergyBeamWeaponResource` — continuous hitscan raycast
+- `EnergyPulseWeaponResource` — discrete hitscan shots
+- `MissileDumbWeaponResource` — unguided rocket
+- `MissileGuidedWeaponResource` — steerable missile
+
+**Damage tuning:**
+- `DamageTypeResource` — per-archetype shield vs hull multipliers
+- `DamageTypeMatrixResource` — the full table loaded at startup
+
+Full Resource schemas, field lists, and default values live in
+`phase-weapon_archetypes.md` (tier 3 — not yet written).
+
+All weapon Resource scripts live in `/core/resources/weapons/`.
+
+---
+
+## 5. Hardpoints
+
+### What a Hardpoint Is
+
+A hardpoint is a named empty node (`Node3D`) baked into a ship part mesh at authoring
+time in Blender and exported with the GLB. Its name follows the convention defined in
+the Ship spec:
+
+```
+HardpointEmpty_{part}_{id}_{size}
+```
+
+The empty's world transform defines both position and base muzzle facing direction.
+Forward (`-transform.basis.z`) is the muzzle direction. No position or orientation data
+belongs in any Resource — the artist bakes it into the node's transform.
+
+### Hardpoint Types and Fire Arcs
+
+| Type | Arc | Behavior |
+|---|---|---|
+| Fixed | ~5° | Ship must aim. No rotation. |
+| Gimbal | ~25° | Auto-tracks aim point within arc. Compensates heading lag. |
+| Partial Turret | ~120° | Cannot fire directly behind. |
+| Full Turret | 360° | Any direction. Heaviest, slowest traverse. |
+
+Turret and gimbal tracking use the same algorithm — both rotate the weapon model in
+local space toward `input_aim_target`, clamped to their respective arc limits. On heavy
+ships, gimballed weapons can stay on target even when the ship's heading has not fully
+caught up. AI ships benefit from gimbal tracking identically to the player.
+
+### Fire Groups
+
+Weapons are organized into fire groups. The player fires an entire group simultaneously:
+
+| Group | Index | Default Input |
+|---|---|---|
+| Primary | 0 | Left click |
+| Secondary | 1 | Right click |
+| Tertiary | 2 | TBD |
+
+Hardpoints use a many-to-many mapping — a single hardpoint can belong to multiple
+groups and fires when any of its assigned groups is active. Fire group assignment
+belongs in `WeaponAssignmentResource` inside the ship's `DefaultLoadoutResource`. It
+is not a field on any weapon Resource. See the Ship spec, Section 6.
+
+### Heat Ownership
+
+Thermal infrastructure is split between the weapon and the hardpoint:
+
+| Property | Owner | Source |
+|---|---|---|
+| `heat_per_shot` / `heat_per_second` | WeaponComponent (reads from weapon Resource) | Weapon Resource |
+| `heat_capacity` | HardpointComponent | `HardpointTypeResource` in the Ship spec |
+| `passive_cooling` | HardpointComponent | `HardpointTypeResource` in the Ship spec |
+| `overheat_cooldown` | HardpointComponent | `HardpointTypeResource` in the Ship spec |
+
+`WeaponComponent` reports how much heat each firing event generates. `HardpointComponent`
+owns the thermal state, applies the heat, and manages lockout. The weapon is unaware of
+the hardpoint's thermal capacity.
+
+### Hardpoint Damage States
+
+Hardpoints are damageable components with their own HP. When a hit position falls within
+a hardpoint's collision region, `component_damage_ratio` (from the weapon Resource) splits
+damage between hull HP and hardpoint HP.
+
+| State | HP% | Effect |
+|---|---|---|
+| Nominal | 100–60% | Full performance |
+| Damaged | 59–25% | Reduced fire rate; increased heat generation |
+| Critical | 24–1% | Chance to misfire per shot |
+| Destroyed | 0% | Weapon non-functional until repaired |
+
+`hardpoint_destroyed` is emitted on `GameEventBus` when HP reaches 0.
+
+### Weapon Model Assembly
+
+`ShipFactory.gd` assembles the weapon layer at spawn time: it discovers hardpoint
+empties in the part tree, attaches `HardpointComponent` and `WeaponComponent` nodes,
+and instances the weapon model from the loadout's `weapon_id`. Full assembly steps,
+node naming convention, and `Muzzle` marker requirements live in the Ship spec.
+
+### Weapon Colorization
+
+Weapon models use the same shared material instance as the ship hull. The weapon
+artist paints vertex colors using the same four-channel convention (R = primary hull,
+G = accent, B = faction marking, A = glow / energy conduits). When the ship's faction
+color scheme is applied, weapons inherit it automatically.
+
+---
+
+## 6. Weapon Archetypes
+
+### Ballistic
+
+Physical projectiles with travel time. Momentum inherited from the firing ship.
+
+- **Damage profile:** Low vs shields; high vs hull. Kinetic energy dissipates on shield
+  surfaces but punches through unshielded armor.
+- High ammo count; low power draw; moderate heat per shot
+- Subtype — Autocannon: high fire rate, moderate damage per shot
+- Subtype — Mass Driver: low fire rate, very high damage, armor penetration (deferred)
+- Projectiles managed by `ProjectileManager.cs` dumb pool
+- Y component of velocity is always 0
+
+### Energy — Continuous Beam
+
+Instant hitscan raycast, active while fire input is held.
+
+- **Damage profile:** Very high vs shields; low vs hull. Heat absorbed by armor plating.
+- High power draw per second and heat per second — the primary limiting factors
+- Ray cast from `Muzzle` marker in the weapon's forward direction
+- Beam VFX endpoints delivered to the VFX system via `GameEventBus`
+- Stops firing automatically when `power_current` reaches zero (brownout)
+
+### Energy — Rapid Pulse
+
+High-rate discrete hitscan shots. Not a continuous beam — each shot is independent.
+
+- **Damage profile:** High vs shields; moderate vs hull. Less extreme than beam.
+- Moderate power draw and heat per shot
+- Managed by `ProjectileManager.cs` hitscan path (not pooled structs)
+
+### Missile — Dumb Rocket
+
+Travels in a straight line after launch. No guidance.
+
+- **Damage profile:** Moderate vs shields; high vs hull. Full explosion damage only
+  reaches hull after shields are stripped.
+- Area damage on detonation; limited ammo; no power draw; no heat after launch
+- Managed by `ProjectileManager.cs` dumb pool (same struct as ballistic; no steering)
+
+### Missile — Guided
+
+Steered after launch by its defined guidance mode. See Section 9.
+
+- **Damage profile:** Same as dumb rocket
+- Slower than dumb rockets; higher damage; longer range
+- Heat generated at launch only, not during flight
+- Managed by `GuidedProjectilePool.gd`
+
+---
+
+## 7. Resource Systems
+
+### Heat System
+
+Heat is tracked per hardpoint — not per ship. `HardpointComponent` is the owner of all
+thermal state. The behavioral model:
+
+- Each firing event (or each second for beams) applies heat to the hardpoint's current
+  level, scaled by the hardpoint's damage state modifier — damaged hardpoints run hotter
+- When heat reaches capacity, the hardpoint enters overheat lockout for `overheat_cooldown`
+  seconds
+- Passive cooling drains heat during lockout; the weapon cannot fire again until heat
+  drops below capacity
+- A critical-state hardpoint can trigger spontaneous overheat mid-burst
+
+Heat capacity, passive cooling rate, and overheat cooldown are properties of
+`HardpointComponent.gd` and are sourced from the ship's `HardpointTypeResource` at
+spawn time. They are not weapon properties.
+
+**Timing implementation:** See `phase-heat_power_timing.md` for the framerate-independent
+`_physics_process` integration of heat, power, cooldowns, and beam damage ticks.
+
+### Power System
+
+Power is tracked per ship via a shared pool in `Ship.gd`. All energy draws compete
+against the same pool:
+
+| Consumer | Draw Type |
+|---|---|
+| Energy beam weapons | Continuous per second while active |
+| Energy pulse weapons | Per-shot draw |
+| Shield regen | Continuous per second while regenerating |
+| Engine boost (deferred) | Spike draw |
+
+**Brownout behavior:** When the ship's power pool reaches zero, energy weapons cannot
+fire and shield regen pauses. Ballistic weapons and missiles are unaffected. This is the
+natural consequence of an all-energy loadout under sustained fire — no explicit brownout
+flag is needed. `WeaponComponent` checks available power before firing and suppresses
+the shot if the draw cannot be satisfied.
+
+### Shield System
+
+Shields are owned by `Ship.gd` as part of the ship's stat block. Their behavior:
+
+- Shield HP absorbs incoming damage before hull takes any
+- After taking a hit, a delay timer resets before regen can begin
+- Regen draws from the ship's power pool per second; if power is insufficient,
+  regen pauses
+- Continuous incoming damage keeps the delay timer reset, preventing recovery
+- Energy weapons are the ideal suppression tool — high shield damage keeps regen
+  permanently interrupted
+
+Shield stats (`shield_max`, `shield_regen_rate`, `shield_regen_delay`,
+`shield_regen_power_draw`) are defined in `ShipStatsResource` and `PartStatsResource`
+in the Ship spec. They are not weapon properties.
+
+---
+
+## 8. Projectile Management
+
+### ProjectileManager (C#)
+
+Handles all non-guided projectiles: ballistic rounds, pulse shots, dumb rockets, and
+hitscan beams. C# is used here for the tight update loops over large projectile counts.
+
+**Dumb Pool — Ballistic and Dumb Rocket**
+
+Pre-allocated pool of projectile structs updated in a tight loop per frame. Each struct
+tracks position, velocity, lifetime, weapon Resource reference, and owner ship ID.
+Collision detection per projectile uses a sweep raycast from last position to current
+position — catches fast projectiles that would tunnel through targets between frames.
+All Y components of position and velocity are always 0.
+
+`WeaponComponent.gd` requests a spawn via `GameEventBus` signal `request_spawn_dumb`,
+providing muzzle position, aim direction, inherited ship velocity, lifetime, weapon ID,
+and owner ID. `ProjectileManager.cs` subscribes to this signal and populates a slot in
+the pool.
+
+**Hitscan — Beam and Pulse**
+
+Not pooled — resolved immediately on fire. A raycast is fired from the `Muzzle` marker
+position in the weapon's forward direction, up to the weapon's range. If a valid target
+is hit, damage is applied immediately. Beam VFX endpoints (origin and hit or max-range
+point) are emitted to the VFX system via `GameEventBus` as `beam_fired`.
+
+Hitscan is requested via `GameEventBus` signal `request_fire_hitscan`.
+
+### GuidedProjectilePool (GDScript)
+
+Smaller pool of guided missile objects managed in GDScript — missiles are far less
+numerous than bullets, so per-object overhead is acceptable. Each active missile
+updates its steering per frame toward its resolved target position, clamped to
+`turn_rate`. Velocity Y is zeroed after every update. Fuel decreases each frame;
+the missile self-destructs at zero.
+
+Guided missiles are spawned via `GameEventBus` signal `request_spawn_guided`.
+
+---
+
+## 9. Missile Guidance Modes
+
+Guidance mode is a field on `MissileGuidedWeaponResource`. Three modes:
+
+### `track_cursor`
+
+The missile steers toward the player's current aim point — the world-space XZ position
+derived from mouse-to-plane intersection — each frame. No lock-on required. Simple and
+intuitive; effective at short range where the aim point is close to the target.
+
+### `auto_lock`
+
+At launch, the missile scans for the nearest enemy within a forward cone defined by
+`lock_cone_degrees`. It locks that target and tracks it until impact, self-destruct, or
+target destruction. Falls back to `track_cursor` behavior if no target is acquired at
+launch.
+
+### `click_lock`
+
+The player must designate a lock target before firing. The missile fires only when
+`PlayerState` reports an active lock target. It tracks that specific target for the
+duration of its fuel. Lock is cleared when the target is destroyed or exits sensor
+range. The lock UI indicator is handled by the HUD (deferred to the UI spec).
+
+---
+
+## 10. Damage Resolution Pipeline
+
+When a projectile or hitscan hit registers on a ship, damage flows through a
+resolution pipeline: shield absorption → hull multiplier → hardpoint component split
+→ HP application. The pipeline is signal-driven — `ProjectileManager` emits
+`projectile_impact`, and a `DamageResolver` listens and performs all math.
+
+**Implementation detail:** See `phase-damage_resolution.md` for the full algorithm,
+file structure, signal wiring, and success criteria.
+
+---
+
+## 11. Damage Type Matrix
+
+All values are placeholder starting points. Tune after first combat playtest. The
+matrix lives in `DamageTypeMatrixResource` at `/data/damage_types.tres`.
+
+| Archetype | vs Shields | vs Hull | Design Intent |
+|---|---|---|---|
+| Ballistic | 0.4× | 1.5× | Kinetic energy dissipates on shield surfaces |
+| Energy beam | 1.8× | 0.5× | Heat absorbed by armor plating |
+| Energy pulse | 1.5× | 0.6× | Slightly less extreme than continuous beam |
+| Missile (explosion) | 0.6× | 1.4× | Full hull damage only after shields are stripped |
+
+---
+
+## 12. Signals
+
+All cross-system signals route through `GameEventBus`.
+
+| Signal | Payload | Description |
+|---|---|---|
+| `request_spawn_dumb` | position, velocity, lifetime, weapon_id, owner_id | `WeaponComponent` → `ProjectileManager.cs`. Spawns a ballistic or dumb rocket. |
+| `request_fire_hitscan` | origin, direction, range, weapon_id, owner_id | `WeaponComponent` → `ProjectileManager.cs`. Resolves beam or pulse immediately. |
+| `request_spawn_guided` | position, velocity, guidance_mode, weapon_id, owner_id | `WeaponComponent` → `GuidedProjectilePool`. Spawns a guided missile. |
+| `beam_fired` | origin, endpoint, weapon_id | `ProjectileManager.cs` → VFX system. Provides beam visual endpoints. |
+| `projectile_impact` | position, weapon_id, owner_id, target | `ProjectileManager` → damage pipeline. Hit confirmed. |
+| `hardpoint_destroyed` | ship node, hardpoint_id | `HardpointComponent` → any listener. Emitted when hardpoint HP reaches 0. |
+
+Local signals within a ship scene (between `Ship.gd` and its components) use Godot
+signals directly and do not route through the bus.
+
+---
+
+## 13. Performance Instrumentation
+
+| Metric | Name |
+|---|---|
+| Dumb projectile pool update | `ProjectileManager.dumb_update` |
+| Guided projectile pool update | `ProjectileManager.guided_update` |
+| Projectile collision checks | `ProjectileManager.collision_checks` |
+| Active projectiles (count) | `ProjectileManager.active_count` |
+| Hit detection / component resolve | `HitDetection.component_resolve` |
+
+`ProjectileManager.dumb_update` wraps the full dumb pool update loop.
+`ProjectileManager.guided_update` wraps the full guided pool update loop.
+`ProjectileManager.collision_checks` wraps the collision sweep pass.
+`ProjectileManager.active_count` is set each frame to the total active projectile count
+across both pools.
+
+---
+
+## 14. Files
+
+```
+/core/
+    /resources/
+        /weapons/
+            WeaponResource.gd               ← abstract base
+            BallisticWeaponResource.gd
+            EnergyBeamWeaponResource.gd
+            EnergyPulseWeaponResource.gd
+            MissileDumbWeaponResource.gd
+            MissileGuidedWeaponResource.gd
+            DamageTypeResource.gd
+            DamageTypeMatrixResource.gd
+
+/gameplay/
+    /weapons/
+        ProjectileManager.cs                ← C# only
+        GuidedProjectilePool.gd
+        WeaponComponent.gd                  ← firing logic; attached to WeaponModel node
+        HardpointComponent.gd               ← type, arc, heat, damage state, fire groups
+
+/content/
+    /weapons/
+        /autocannon_light/
+            autocannon_light.tres
+            model.glb
+            icon.png
+        /beam_laser/
+            beam_laser.tres
+            model.glb
+            icon.png
+        /pulse_laser/
+            pulse_laser.tres
+            model.glb
+            icon.png
+        /missile_dumb/
+            missile_dumb.tres
+            model.glb
+            icon.png
+        /missile_heatseeking/
+            missile_heatseeking.tres
+            model.glb
+            icon.png
+
+/data/
+    damage_types.tres                       ← DamageTypeMatrixResource
+```
+
+---
+
+## 15. Dependencies
+
+- `PerformanceMonitor` registered before any weapon system initializes
+- `ContentRegistry` loaded before any ship spawns — indexes weapon Resources and
+  provides lookup by weapon ID
+- `Ship.gd` from the Physics spec — exposes `linear_velocity`, `power_current`,
+  and the unified input interface (`input_fire`)
+- `ShipFactory.gd` from the Ship spec — handles hardpoint empty discovery and
+  `WeaponComponent` attachment
+- `HardpointComponent.gd` sourcing `heat_capacity`, `passive_cooling`, and
+  `overheat_cooldown` from `HardpointTypeResource` (Ship spec, Section 3)
+- `PlayerState` — `track_cursor` and `click_lock` missiles query `PlayerState`
+  for aim point and lock target
+- `HitDetection` system (deferred spec) — provides component region lookup at
+  hit position for step 2 of the damage pipeline
+- VFX system (deferred spec) — receives beam endpoints and impact events via
+  `GameEventBus`
+- `GameEventBus` defines all signals in Section 12 before any ship spawns
+
+---
+
+## 16. Assumptions
+
+- All damage values and multipliers are placeholder starting points; tune after first
+  combat playtest
+- Heat capacity defaults by hardpoint type are TBD — define in `HardpointTypeResource`
+  with conservative values and tune in-editor before finalizing content
+- `component_damage_ratio` values are conservative defaults — increase if hardpoint
+  destruction feels too rare
+- Missile `turn_rate` of 90°/s is an initial estimate — too high makes missiles
+  unavoidable, too low makes them useless; treat as the primary missile difficulty knob
+- `lock_cone_degrees` for `auto_lock` defaults to 60°; tune per missile type
+- Ammo capacity is defined in Resources but assumed unlimited during development;
+  ammo tracking and reload are deferred to a later phase
+- Area explosion damage falloff over `blast_radius` is deferred — flat damage at
+  impact point only for now
+- Weapon model GLBs are placeholder geometry until the art pass; `Muzzle` marker
+  placement is what matters for correct projectile origin
+- AI lead prediction lives in AI profiles (AI spec), not in weapon Resources
+- `HitDetection` region mapping is stubbed during development — treat all hits as
+  hull hits until that spec is implemented
+
+---
+
+## 17. Success Criteria
+
+- [ ] Ballistic, beam, pulse, dumb rocket, and guided missile archetypes all fire and
+      deal damage
+- [ ] Weapon models appear positioned correctly at hardpoint empties on assembled ships
+- [ ] Gimbal, fixed, partial turret, and full turret hardpoints correctly constrain
+      fire arc
+- [ ] Fire groups work correctly — left click fires group 0, right click fires group 1
+- [ ] A hardpoint in multiple groups fires when any of its groups is activated
+- [ ] Damage type matrix visibly affects combat — energy strips shields faster,
+      ballistic chews hull
+- [ ] Continuous beam drains power — an all-energy loadout is starved under sustained
+      fire
+- [ ] Overheat lockout occurs and is visible to the player
+- [ ] Shield regen starts after delay, pauses when taking hits, competes for power
+- [ ] Guided missile tracks target using its Resource-defined guidance mode
+- [ ] `auto_lock` missile acquires the nearest enemy in its forward cone at launch
+- [ ] A hardpoint in damaged state exhibits reduced fire rate and increased heat
+- [ ] A destroyed hardpoint is non-functional; `hardpoint_destroyed` emitted
+- [ ] All projectile positions and velocities maintain Y = 0 at all times
+- [ ] Projectiles inherit firing ship velocity at spawn
+- [ ] 200+ simultaneous dumb projectiles run within frame budget at 60 fps
+- [ ] All weapon stats are editable in the Godot Inspector without opening a script
+- [ ] A new weapon can be added by creating a `/content/weapons/<id>/` folder with a
+      `.tres` and `model.glb` — no code changes required
+- [ ] Weapon Resources loaded via `ContentRegistry` — no hardcoded asset paths in
+      GDScript
+- [ ] `ProjectileManager.dumb_update`, `guided_update`, `collision_checks`, and
+      `active_count` are visible in the performance overlay

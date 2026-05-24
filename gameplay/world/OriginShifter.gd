@@ -36,7 +36,7 @@ func _on_chunk_loaded(_coord: Vector2i) -> void:
 	if not is_instance_valid(_player) or not _player.is_inside_tree():
 		return
 
-	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
+	var player_xz := Vector3(_player.global_position.x, 0.0, _player.global_position.z)
 	if player_xz.length() < shift_threshold:
 		return
 

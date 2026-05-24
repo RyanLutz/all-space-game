@@ -29,6 +29,7 @@ class GuidedProjectile:
 	var damage: float
 	var damage_type: String
 	var component_damage_ratio: float
+	var weapon_id: String
 	var owner_id: int
 	var active: bool = false
 	var lock_cone_degrees: float  # For auto_lock acquisition
@@ -176,16 +177,14 @@ func _apply_damage(proj: GuidedProjectile, target: Node, hit_pos: Vector3, norma
 	if target == null:
 		return
 
-	# Apply direct hit damage
-	if target.has_method("apply_damage"):
-		target.call("apply_damage", proj.damage, proj.damage_type, hit_pos, proj.component_damage_ratio, proj.owner_id)
+	# Emit projectile_impact for DamageResolver to handle all damage math
+	if _event_bus:
+		_event_bus.projectile_impact.emit(hit_pos, proj.weapon_id, proj.owner_id, target)
 
 	# Emit hit signal for VFX
 	if _event_bus:
 		var surface_type := "shield" if (target.get("shield_hp") != null and target.shield_hp > 0.0) else "hull"
 		_event_bus.emit_signal("projectile_hit", hit_pos, normal, surface_type)
-		if surface_type == "shield" and target is Node3D:
-			_event_bus.emit_signal("shield_hit", target as Node3D, (target as Node3D).to_local(hit_pos))
 
 	# Area damage if blast radius > 0
 	if proj.blast_radius > 0.0:
@@ -230,8 +229,8 @@ func _trigger_explosion(explosion_position: Vector3, proj: GuidedProjectile) -> 
 		var falloff := clampf(1.0 - (dist / proj.blast_radius), 0.0, 1.0)
 		var area_damage := proj.damage * falloff
 
-		if area_damage > 0.0 and collider.has_method("apply_damage"):
-			collider.call("apply_damage", area_damage, proj.damage_type, explosion_position, proj.component_damage_ratio, proj.owner_id)
+		if area_damage > 0.0 and _event_bus:
+			_event_bus.projectile_impact.emit(explosion_position, proj.weapon_id, proj.owner_id, collider)
 
 
 # ─── Spawn Handling ──────────────────────────────────────────────────────────────
@@ -272,6 +271,7 @@ func _activate_projectile(
 	proj.damage = stats.get("damage", 100.0)
 	proj.damage_type = _resolve_damage_type(weapon_data)
 	proj.component_damage_ratio = stats.get("component_damage_ratio", 0.2)
+	proj.weapon_id = weapon_data.get("_id", weapon_data.get("weapon_id", ""))
 	proj.owner_id = owner_id
 	proj.blast_radius = stats.get("blast_radius", 0.0)
 	proj.lock_cone_degrees = stats.get("lock_cone_degrees", 60.0)

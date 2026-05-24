@@ -69,6 +69,7 @@ func _ready() -> void:
 		_event_bus.connect("request_tactical_move", _on_request_tactical_move)
 		_event_bus.connect("request_tactical_stop", _on_request_tactical_stop)
 		_event_bus.connect("request_formation_destination", _on_request_formation_destination)
+		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
 
 	# Combat-only init: detection, attack signals, wander target.
 	if not _is_player:
@@ -101,6 +102,11 @@ func cancel_flight_override() -> void:
 	if _flight_mode != FlightMode.NONE:
 		_flight_mode = FlightMode.NONE
 		_arrived = true
+
+
+func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
+	if new_mode == "pilot":
+		cancel_flight_override()
 
 
 # ─── Physics Process ───────────────────────────────────────────────────────
@@ -372,10 +378,9 @@ func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mod
 	if my_id not in ship_ids:
 		return
 
-	# Defer to warp if active — queue the move for after warp ends.
-	var warp: WarpDrive = get_parent().get_node_or_null("WarpDrive") as WarpDrive
-	if warp != null and warp.is_warp_active():
-		warp.queue_move(destination)
+	var ship := get_parent() as Ship
+	if ship != null and ship.is_warp_active():
+		ship.queue_warp_move(destination)
 		return
 
 	_destination = Vector3(destination.x, 0.0, destination.z)

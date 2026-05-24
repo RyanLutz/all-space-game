@@ -40,6 +40,9 @@ var input_fire: Array[bool] = [false, false, false]
 # ─── VFX references (set by ShipFactory) ─────────────────────────────────────
 var shield_mesh: MeshInstance3D = null
 
+# ─── Warp drive reference (discovered in _ready) ─────────────────────────────
+var _warp_drive: WarpDrive = null
+
 # ─── Cached services ─────────────────────────────────────────────────────────
 var _perf: Node
 var _event_bus: Node
@@ -51,6 +54,8 @@ func _ready() -> void:
 	var service_locator := Engine.get_singleton("ServiceLocator")
 	_perf = service_locator.GetService("PerformanceMonitor")
 	_event_bus = service_locator.GetService("GameEventBus")
+
+	_warp_drive = get_node_or_null("WarpDrive") as WarpDrive
 
 	add_to_group("physics_bodies")
 
@@ -215,29 +220,10 @@ func drain_power(rate: float, delta: float) -> bool:
 
 # ─── Damage (SpaceBody contract) ─────────────────────────────────────────────
 
-func apply_damage(amount: float, damage_type: String,
-				  _hit_pos: Vector3, component_ratio: float,
-				  attacker_id: int = 0) -> void:
+func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	time_since_last_hit = 0.0
 
-	# Emit ship_damaged for stance system (defensive fan-out)
-	var attacker_node: Node = instance_from_id(attacker_id) if attacker_id != 0 else null
-	_event_bus.ship_damaged.emit(self, attacker_node, amount)
-
-	# Shield absorption
-	if shield_hp > 0.0:
-		var factor := _damage_vs_shields(damage_type)
-		var absorbed := minf(shield_hp, amount * factor)
-		shield_hp -= absorbed
-		amount = maxf(0.0, amount - absorbed / factor)
-		if shield_hp <= 0.0:
-			_event_bus.emit_signal("shield_depleted", self)
-
-	if amount <= 0.0:
-		return
-
-	# Hull damage (component_ratio reserved for hardpoint damage in later steps)
-	hull_hp -= amount * (1.0 - component_ratio)
+	hull_hp -= amount
 
 	if hull_hp <= 0.0:
 		_die()
@@ -245,11 +231,32 @@ func apply_damage(amount: float, damage_type: String,
 		_event_bus.emit_signal("hull_critical", self, hull_hp / hull_max)
 
 
-func _damage_vs_shields(_damage_type: String) -> float:
-	# Placeholder — damage type multipliers deferred to balancing pass
-	return 1.0
-
-
 func _die() -> void:
-	_event_bus.emit_signal("ship_destroyed", self, global_position, faction)
 	queue_free()
+
+
+# ─── Warp drive query delegates ───────────────────────────────────────────────
+
+var warp_state: String:
+	get:
+		if _warp_drive != null:
+			return _warp_drive.get_state_name()
+		return "IDLE"
+
+
+var warp_charge: float:
+	get:
+		if _warp_drive != null:
+			return _warp_drive.get_charge_ratio()
+		return 0.0
+
+
+func is_warp_active() -> bool:
+	if _warp_drive != null:
+		return _warp_drive.is_warp_active()
+	return false
+
+
+func queue_warp_move(destination: Vector3) -> void:
+	if _warp_drive != null:
+		_warp_drive.queue_move(destination)

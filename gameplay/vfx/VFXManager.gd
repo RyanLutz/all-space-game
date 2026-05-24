@@ -88,7 +88,7 @@ func spawn_effect(effect_id: String, position: Vector3, normal: Vector3 = Vector
 	var instance: GPUParticles3D = _pools[effect_id].acquire()
 	if instance == null:
 		return
-	position.y = 0.5  # Lift above play plane for visibility from top-down
+	position.y = 0.0
 	instance.global_position = position
 	instance.global_transform.basis = _basis_from_normal(normal)
 	instance.restart()
@@ -136,15 +136,10 @@ func _on_projectile_hit(position: Vector3, normal: Vector3, surface_type: String
 	spawn_effect(effect_id, position, normal)
 
 
-func _on_shield_hit(ship: Node3D, hit_position_local: Vector3) -> void:
-	if ship == null or not is_instance_valid(ship):
-		return
-	# Forward to local ShieldEffectPlayer; ship-local effects own their own
-	# state. Skip silently if the host has no shield mesh (e.g., shield_max==0
-	# or shield player not yet implemented).
-	var shield_player: Node = ship.find_child("ShieldEffectPlayer", true, false)
-	if shield_player != null and shield_player.has_method("play_hit"):
-		shield_player.play_hit(hit_position_local)
+func _on_shield_hit(_ship: Node3D, _hit_position_local: Vector3) -> void:
+	# ShieldEffectPlayer now subscribes directly to GameEventBus.shield_hit
+	# and filters by its own ship — no cross-system node traversal required.
+	pass
 
 
 func _on_ship_destroyed(ship: Node, position: Vector3, _faction: String) -> void:

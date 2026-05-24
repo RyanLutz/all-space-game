@@ -184,7 +184,7 @@ func _count_stations() -> int:
 ## ChunkStreamer calls this per chunk before generating asteroid content.
 func get_belt_context_at(world_pos: Vector3) -> Dictionary:
 	var abs_pos   := world_pos + _world_origin
-	var flat_dist := Vector2(abs_pos.x, abs_pos.z).length()
+	var flat_dist := Vector3(abs_pos.x, 0.0, abs_pos.z).length()
 
 	for belt: Dictionary in _belt_regions:
 		if flat_dist >= float(belt.get("inner_radius", 0.0)) \

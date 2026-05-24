@@ -58,12 +58,6 @@ func _input(event: InputEvent) -> void:
 			_player_ship.input_fire[1] = false
 			_player_ship.input_fire[2] = false
 
-		# Entering pilot mode cancels any autopilot — player takes manual control.
-		if _current_mode == "pilot" and _player_ship and is_instance_valid(_player_ship):
-			var ai: AIController = _player_ship.get_node_or_null("AIController") as AIController
-			if ai != null:
-				ai.cancel_flight_override()
-
 		print("[InputManager] Mode: %s → %s" % [old_mode, _current_mode])
 
 	if event.is_action_pressed("toggle_galaxy_map"):

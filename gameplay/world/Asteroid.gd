@@ -43,10 +43,7 @@ func _physics_process(_delta: float) -> void:
 	enforce_play_plane()
 
 
-func apply_damage(amount: float, _damage_type: String = "",
-				  _hit_pos: Vector3 = Vector3.ZERO,
-				  _component_ratio: float = 0.0,
-				  _attacker_id: int = 0) -> void:
+func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	hull_hp = maxf(0.0, hull_hp - amount)
 	if hull_hp <= 0.0:
 		_destroy()
