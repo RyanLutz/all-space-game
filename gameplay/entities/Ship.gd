@@ -96,6 +96,11 @@ func initialize_stats(stats: Dictionary) -> void:
 	shield_regen_delay = stats.get("shield_regen_delay", 4.0)
 	shield_regen_power_draw = stats.get("shield_regen_power_draw", 0.0)
 
+	if _event_bus:
+		_event_bus.ship_hull_changed.emit(self, hull_hp, hull_max)
+		_event_bus.ship_shield_changed.emit(self, shield_hp, shield_max)
+		_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
+
 
 # ─── Physics process ─────────────────────────────────────────────────────────
 
@@ -193,11 +198,16 @@ func _update_shield_regen(delta: float) -> void:
 	var regen := shield_regen_rate * delta
 	shield_hp = minf(shield_hp + regen, shield_max)
 	power_current -= shield_regen_power_draw * delta
+	if _event_bus:
+		_event_bus.ship_shield_changed.emit(self, shield_hp, shield_max)
+		_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 
 
 func _update_power_regen(delta: float) -> void:
 	if power_current < power_capacity:
 		power_current = minf(power_current + power_regen * delta, power_capacity)
+		if _event_bus:
+			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 
 
 # ─── Power Draw (for weapons) ────────────────────────────────────────────────
@@ -205,6 +215,8 @@ func _update_power_regen(delta: float) -> void:
 func draw_power(amount: float) -> bool:
 	if power_current >= amount:
 		power_current -= amount
+		if _event_bus:
+			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 		return true
 	return false
 
@@ -214,6 +226,8 @@ func drain_power(rate: float, delta: float) -> bool:
 	var cost := rate * delta
 	if power_current >= cost:
 		power_current -= cost
+		if _event_bus:
+			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 		return true
 	return false
 
@@ -224,6 +238,8 @@ func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	time_since_last_hit = 0.0
 
 	hull_hp -= amount
+	if _event_bus:
+		_event_bus.ship_hull_changed.emit(self, hull_hp, hull_max)
 
 	if hull_hp <= 0.0:
 		_die()

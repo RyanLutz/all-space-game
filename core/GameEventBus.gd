@@ -29,6 +29,9 @@ signal ship_spawned(ship: Node)
 signal shield_depleted(ship: Node)
 signal hull_critical(ship: Node, percent: float)
 signal power_depleted(ship: Node)
+signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)
+signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)
+signal ship_power_changed(ship: Node, power_current: float, power_capacity: float)
 
 # ─── AI ────────────────────────────────────────────────────────────────────────
 signal ai_state_changed(ship_id: int, old_state: String, new_state: String)

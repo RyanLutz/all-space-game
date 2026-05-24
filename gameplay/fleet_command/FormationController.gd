@@ -16,7 +16,9 @@ var _slots: Array = []
 
 # ─── Timer ─────────────────────────────────────────────────────────────────
 var _tick_timer: Timer
-const TICK_INTERVAL: float = 0.25
+var _tick_interval: float = 0.25
+
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 # ─── State ─────────────────────────────────────────────────────────────────
 var _active: bool = true    # active in pilot mode, halted in tactical
@@ -35,6 +37,7 @@ func _ready() -> void:
 	_event_bus = service_locator.GetService("GameEventBus")
 	_perf = service_locator.GetService("PerformanceMonitor")
 	_player_state = service_locator.GetService("PlayerState")
+	_tick_interval = _BALANCE.formation_tick_interval
 
 	if _event_bus:
 		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
@@ -43,7 +46,7 @@ func _ready() -> void:
 
 	# Set up tick timer
 	_tick_timer = Timer.new()
-	_tick_timer.wait_time = TICK_INTERVAL
+	_tick_timer.wait_time = _tick_interval
 	_tick_timer.autostart = true
 	_tick_timer.timeout.connect(_formation_tick)
 	add_child(_tick_timer)

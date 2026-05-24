@@ -8,22 +8,24 @@ class_name HardpointComponent
 var hardpoint_id: String = ""
 var hardpoint_type: String = "fixed"  # fixed, gimbal, partial_turret, full_turret
 var size: String = "small"
-var fire_arc_degrees: float = 5.0
+var fire_arc_degrees: float = 0.0
 var fire_groups: Array[int] = []  # 0-based indices (converted from 1-based JSON)
 
 # ─── Heat System ─────────────────────────────────────────────────────────────
-var heat_capacity: float = 100.0
+var heat_capacity: float = 0.0
 var heat_current: float = 0.0
 var heat_per_shot: float = 0.0  # Copied from weapon data at assembly
-var passive_cooling: float = 15.0
-var overheat_cooldown: float = 2.0
+var passive_cooling: float = 0.0
+var overheat_cooldown: float = 0.0
 var is_overheated: bool = false
 var _overheat_timer: float = 0.0
 
 # ─── Damage State ────────────────────────────────────────────────────────────
-var hp_max: float = 50.0
-var hp_current: float = 50.0
+var hp_max: float = 0.0
+var hp_current: float = 0.0
 var damage_state: String = "nominal"  # nominal, damaged, critical, destroyed
+
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 # ─── References ──────────────────────────────────────────────────────────────
 var owner_ship: Ship = null
@@ -35,6 +37,12 @@ var _event_bus: Node = null
 func _ready() -> void:
 	var service_locator := Engine.get_singleton("ServiceLocator")
 	_event_bus = service_locator.GetService("GameEventBus")
+	fire_arc_degrees = _BALANCE.default_fire_arc_degrees
+	heat_capacity = _BALANCE.default_heat_capacity
+	passive_cooling = _BALANCE.default_passive_cooling
+	overheat_cooldown = _BALANCE.default_overheat_cooldown
+	hp_max = _BALANCE.default_hardpoint_hp
+	hp_current = hp_max
 
 
 func _physics_process(delta: float) -> void:
@@ -130,8 +138,8 @@ func trigger_overheat() -> void:
 
 func _get_damage_state_heat_multiplier() -> float:
 	match damage_state:
-		"damaged": return 1.3
-		"critical": return 1.8
+		"damaged": return _BALANCE.damaged_heat_multiplier
+		"critical": return _BALANCE.critical_heat_multiplier
 		_: return 1.0
 
 
@@ -187,8 +195,8 @@ func has_weapon() -> bool:
 
 func get_fire_rate_multiplier() -> float:
 	match damage_state:
-		"damaged": return 0.7
-		"critical": return 0.4
+		"damaged": return _BALANCE.damaged_fire_rate_multiplier
+		"critical": return _BALANCE.critical_fire_rate_multiplier
 		"destroyed": return 0.0
 		_: return 1.0
 
@@ -198,5 +206,4 @@ func get_fire_rate_multiplier() -> float:
 func roll_misfire() -> bool:
 	if damage_state != "critical":
 		return false
-	# 15% misfire chance in critical state
-	return randf() < 0.15
+	return randf() < _BALANCE.critical_misfire_chance

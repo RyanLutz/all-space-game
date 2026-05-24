@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="GameplayBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/GameplayBalance.gd" id="1_pbaln"]
+
+[resource]
+script = ExtResource("1_pbaln")
+default_projectile_lifetime = 2.0
+default_component_damage_ratio = 0.1
+pulse_beam_duration = 0.08
+default_missile_turn_rate = 90.0
+default_missile_fuel = 4.0
+default_missile_lock_cone_degrees = 60.0
+default_missile_blast_radius = 80.0
+default_heat_capacity = 100.0
+default_passive_cooling = 15.0
+default_overheat_cooldown = 2.0
+default_hardpoint_hp = 50.0
+default_fire_arc_degrees = 5.0
+damaged_heat_multiplier = 1.3
+critical_heat_multiplier = 1.8
+damaged_fire_rate_multiplier = 0.7
+critical_fire_rate_multiplier = 0.4
+critical_misfire_chance = 0.15
+default_ai_arrival_distance = 25.0
+default_ai_brake_safety_margin = 1.25
+default_ai_wander_arrival_distance = 40.0
+default_ai_wander_radius = 600.0
+default_ai_wander_pause_min = 1.0
+default_ai_wander_pause_max = 3.0
+default_ai_leash_range = 1500.0
+default_ai_engage_distance = 500.0
+default_ai_pursue_thrust_fraction = 0.85
+default_ai_preferred_engage_distance = 350.0
+default_ai_engage_thrust_fraction = 0.7
+default_ai_engagement_ratio_close = 0.7
+default_ai_engagement_ratio_far = 1.3
+default_ai_retreat_distance = 200.0
+default_ai_strafe_thrust_fraction = 0.3
+default_ai_fire_angle_threshold = 15.0
+default_ai_aim_accuracy = 0.7
+default_ai_emergency_stop_speed = 1.0
+default_ai_primary_muzzle_speed = 600.0
+formation_tick_interval = 0.25

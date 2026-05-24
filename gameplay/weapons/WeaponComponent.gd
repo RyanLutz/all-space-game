@@ -29,6 +29,8 @@ var _is_firing_beam: bool = false
 var _pulse_beam_timer: float = 0.0
 var _pulse_beam_duration: float = 0.08
 
+const _BALANCE = preload("res://core/resources/default_balance.tres")
+
 # ─── References ──────────────────────────────────────────────────────────────
 var hardpoint: Node = null
 var _event_bus: Node = null
@@ -45,6 +47,7 @@ func _ready() -> void:
 	var service_locator := Engine.get_singleton("ServiceLocator")
 	_event_bus = service_locator.GetService("GameEventBus")
 	_perf = service_locator.GetService("PerformanceMonitor")
+	_pulse_beam_duration = _BALANCE.pulse_beam_duration
 	_event_bus.hitscan_resolved.connect(_on_hitscan_resolved)
 	call_deferred("_discover_vfx_players")
 
@@ -325,11 +328,11 @@ func _get_weapon_stats() -> Dictionary:
 		"power_per_shot": power_per_shot,
 		"projectile_lifetime": projectile_lifetime,
 		"component_damage_ratio": component_damage_ratio,
-		"turn_rate": 90.0,  # Default guided missile turn rate
-		"fuel": 4.0,         # Default guided missile fuel
+		"turn_rate": _BALANCE.default_missile_turn_rate,
+		"fuel": _BALANCE.default_missile_fuel,
 		"guidance": "auto_lock",
-		"lock_cone_degrees": 60.0,
-		"blast_radius": 80.0
+		"lock_cone_degrees": _BALANCE.default_missile_lock_cone_degrees,
+		"blast_radius": _BALANCE.default_missile_blast_radius
 	}
 
 
@@ -422,5 +425,5 @@ func initialize_from_data(weapon_data: Dictionary) -> void:
 	heat_per_second = stats.get("heat_per_second", 0.0)
 	power_per_shot = stats.get("power_per_shot", 0.0)
 	power_per_second = stats.get("power_per_second", 0.0)
-	projectile_lifetime = stats.get("projectile_lifetime", 2.0)
-	component_damage_ratio = stats.get("component_damage_ratio", 0.1)
+	projectile_lifetime = stats.get("projectile_lifetime", _BALANCE.default_projectile_lifetime)
+	component_damage_ratio = stats.get("component_damage_ratio", _BALANCE.default_component_damage_ratio)
