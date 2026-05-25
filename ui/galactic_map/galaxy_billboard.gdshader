@@ -32,6 +32,18 @@ void vertex() {
 	float screen_scale = clamp(dist / u_dist_ref * u_scale_factor, u_scale_min, u_scale_max);
 	VERTEX.xy *= point_size * screen_scale;
 	v_instance_custom = INSTANCE_CUSTOM;
+
+	// Push depth to far plane so stars render behind the solar system.
+	// Screen X/Y are unchanged — size and position stay identical.
+	vec4 clip_pos = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (PROJECTION_MATRIX[2][2] > 0.0) {
+		// Reverse Z (Godot Forward+ / Mobile): far plane = ndc.z = 0.0
+		clip_pos.z = 0.0;
+	} else {
+		// Standard Z (Compatibility): far plane = ndc.z = 1.0
+		clip_pos.z = clip_pos.w;
+	}
+	POSITION = clip_pos;
 }
 
 void fragment() {
