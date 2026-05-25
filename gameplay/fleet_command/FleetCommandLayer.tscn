@@ -1,0 +1,51 @@
+[gd_scene load_steps=9 format=3 uid="uid://b2v0q1x8fleet01"]
+
+[ext_resource type="Script" path="res://gameplay/fleet_command/FleetCommandLayer.gd" id="1_fcl"]
+[ext_resource type="Script" path="res://gameplay/fleet_command/InputManager.gd" id="2_inm"]
+[ext_resource type="Script" path="res://gameplay/fleet_command/SelectionState.gd" id="3_sel"]
+[ext_resource type="Script" path="res://gameplay/fleet_command/TacticalInputHandler.gd" id="4_tih"]
+[ext_resource type="Script" path="res://gameplay/fleet_command/EscortQueue.gd" id="5_eq"]
+[ext_resource type="Script" path="res://gameplay/fleet_command/FormationController.gd" id="6_fc"]
+[ext_resource type="Script" path="res://gameplay/entities/ShipFactory.gd" id="7_sf"]
+[ext_resource type="Script" path="res://ui/tactical/ContextMenu.gd" id="8_cm"]
+[ext_resource type="Script" path="res://ui/tactical/EscortPanel.gd" id="9_ep"]
+
+[node name="FleetCommandLayer" type="Node"]
+script = ExtResource("1_fcl")
+
+[node name="InputManager" type="Node" parent="."]
+script = ExtResource("2_inm")
+
+[node name="SelectionState" type="Node" parent="."]
+script = ExtResource("3_sel")
+
+[node name="TacticalInputHandler" type="Node" parent="."]
+script = ExtResource("4_tih")
+
+[node name="EscortQueue" type="Node" parent="."]
+script = ExtResource("5_eq")
+
+[node name="FormationController" type="Node" parent="."]
+script = ExtResource("6_fc")
+
+[node name="ShipFactory" type="Node" parent="."]
+script = ExtResource("7_sf")
+
+[node name="TacticalUI" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="ContextMenu" type="Control" parent="TacticalUI"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("8_cm")
+
+[node name="EscortPanel" type="Control" parent="TacticalUI"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -220.0
+offset_right = -10.0
+offset_top = 10.0
+offset_bottom = 200.0
+script = ExtResource("9_ep")

@@ -77,70 +77,12 @@ func _resolve_sibling_references() -> void:
 # ─── Fleet Command wiring ───────────────────────────────────────────────────
 
 func _setup_fleet_command() -> void:
-	# InputManager
-	var input_mgr := InputManager.new()
-	input_mgr.name = "InputManager"
+	const FCL := preload("res://gameplay/fleet_command/FleetCommandLayer.tscn")
+	var fcl := FCL.instantiate()
+	add_child(fcl)
+	_ship_factory = fcl.get_node("ShipFactory") as ShipFactory
 	if _game_camera:
-		input_mgr.set_camera(_game_camera)
-	add_child(input_mgr)
-
-	# SelectionState
-	var selection_state := SelectionState.new()
-	selection_state.name = "SelectionState"
-	add_child(selection_state)
-
-	# TacticalInputHandler
-	var tactical_input := TacticalInputHandler.new()
-	tactical_input.name = "TacticalInputHandler"
-	tactical_input.set_selection_state(selection_state)
-	add_child(tactical_input)
-
-	# EscortQueue
-	var escort_queue := EscortQueue.new()
-	escort_queue.name = "EscortQueue"
-	add_child(escort_queue)
-
-	# StanceController
-	var stance_controller := preload("res://gameplay/fleet_command/StanceController.gd").new()
-	stance_controller.name = "StanceController"
-	add_child(stance_controller)
-
-
-	# FormationController
-	var formation_controller := FormationController.new()
-	formation_controller.name = "FormationController"
-	formation_controller.set_escort_queue(escort_queue)
-	add_child(formation_controller)
-
-	# ShipFactory
-	_ship_factory = ShipFactory.new()
-	_ship_factory.name = "ShipFactory"
-	add_child(_ship_factory)
-
-	# Tactical UI layer (CanvasLayer)
-	var tactical_ui := CanvasLayer.new()
-	tactical_ui.name = "TacticalUI"
-	tactical_ui.layer = 5
-	get_parent().add_child.call_deferred(tactical_ui)
-
-	# ContextMenu
-	var context_menu := TacticalContextMenu.new()
-	context_menu.name = "ContextMenu"
-	context_menu.set_escort_queue(escort_queue)
-	tactical_ui.add_child(context_menu)
-
-	# EscortPanel
-	var escort_panel := EscortPanel.new()
-	escort_panel.name = "EscortPanel"
-	escort_panel.anchor_left = 1.0
-	escort_panel.anchor_right = 1.0
-	escort_panel.anchor_top = 0.0
-	escort_panel.anchor_bottom = 0.0
-	escort_panel.offset_left = -220
-	escort_panel.offset_right = -10
-	escort_panel.offset_top = 10
-	escort_panel.offset_bottom = 200
-	tactical_ui.add_child(escort_panel)
+		fcl.get_node("InputManager").set_camera(_game_camera)
 
 
 # ─── Input ──────────────────────────────────────────────────────────────────
