@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://test/WeaponTest.gd" id="1"]
 [ext_resource type="PackedScene" path="res://gameplay/entities/Ship.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://ui/debug/PerformanceOverlay.tscn" id="3"]
+[ext_resource type="Script" path="res://gameplay/weapons/ProjectileManager.cs" id="4"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_grid"]
 size = Vector2(500, 500)
@@ -41,8 +42,8 @@ fov = 50.0
 
 [node name="Ship" parent="." instance=ExtResource("2")]
 
-[node name="ProjectileManager" type="Node" parent="."]
-script = ExtResource("res://gameplay/weapons/ProjectileManager.cs")
+[node name="ProjectileManager" type="Node3D" parent="."]
+script = ExtResource("4")
 DumbPoolCapacity = 1024
 
 [node name="PerformanceOverlay" parent="." instance=ExtResource("3")]

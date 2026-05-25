@@ -59,13 +59,17 @@ func _discover_vfx_players() -> void:
 	_beam_renderer = parent.get_node_or_null("BeamRenderer") as BeamRenderer
 
 
-func _process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
 
+	# Update cooldown
+	if _fire_cooldown > 0.0:
+		_fire_cooldown -= delta
+
 	# Update active pulse beam visual
 	if _pulse_beam_timer > 0.0:
-		_pulse_beam_timer -= _delta
+		_pulse_beam_timer -= delta
 		if _beam_renderer != null:
 			var from := get_muzzle_pos()
 			var to: Vector3
@@ -93,15 +97,6 @@ func _process(_delta: float) -> void:
 			aim_dir = aim_dir.normalized()
 			to = from + aim_dir * range_val
 		_beam_renderer.update(from, to)
-
-
-func _physics_process(delta: float) -> void:
-	if hardpoint == null or hardpoint.owner_ship == null:
-		return
-
-	# Update cooldown
-	if _fire_cooldown > 0.0:
-		_fire_cooldown -= delta
 
 	# Check if we should be firing
 	var should_fire: bool = hardpoint.should_fire(hardpoint.owner_ship.input_fire)
