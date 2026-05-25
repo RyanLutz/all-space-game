@@ -1492,3 +1492,114 @@ DamageResolver pipeline.
   constants; minor `get_node()` chains remain in complex UI builders
 Spec updated: yes — CODE_CLEANUP_SPEC.md created as temporary build guide; all
 code changes are the permanent record.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 1: Signal & Type Cleanup
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  All GDScript systems
+Spec:    docs/architecture-overhaul-prompt.md §Phase 1
+Problem: Godot 3-style emit_signal("string") and string-based connect() remain
+         throughout codebase. Duck-typing guards used where type is known.
+Decision: Replaced all ~30 emit_signal("name") with typed .emit() calls.
+         Replaced ~30 string-based .connect() with typed .connect().
+         Fixed duck-typing in AIController.gd and VFXManager.gd where Ship
+         type is known. Replaced absolute path get_node_or_null("/root/StarField")
+         with direct autoload access.
+Spec updated: no — pure Godot 4 idiom correction, no behavioral changes.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 2: ServiceLocator → Godot Autoloads
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  Bootstrap, all service consumers, ProjectileManager (C#)
+Spec:    docs/architecture-overhaul-prompt.md §Phase 2
+Problem: ServiceLocator.cs adds a C# bridge hop for every service lookup and
+         loses type information. Godot autoloads do the same thing natively.
+Decision: Registered all GDScript services as autoloads in project.godot:
+         PerformanceMonitor, GameEventBus, ContentRegistry, PlayerState,
+         VFXManager, StanceController, ProjectileManager. Removed ServiceLocator.cs.
+         Replaced ~100 GetService call sites across 40+ files with direct
+         autoload references. Updated ProjectileManager.cs to use GetNode.
+         Removed class_name from autoload scripts (Godot limitation: class_name
+         conflicts with autoload singleton name).
+Spec updated: yes — docs/agent_brief.md Tech Stack table updated; project.godot
+         autoload list is the canonical registry.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 3: Fix Scene Instantiation
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  SolarSystem, ShipFactory
+Spec:    docs/architecture-overhaul-prompt.md §Phase 3
+Problem: SolarSystem.gd used Node3D.new() + set_script() for Star, Planet, Station.
+         ShipFactory used .new() for AIController, WarpDrive, and procedural
+         shield mesh creation.
+Decision: Created Star.tscn, Planet.tscn, Station.tscn, WarpDrive.tscn,
+         AIController.tscn, ShieldMesh.gd + ShieldMesh.tscn. Replaced all
+         set_script and .new() anti-patterns with preload + instantiate.
+         ShipFactory now parents spawned ships to the World node (group "world")
+         instead of get_root().
+Spec updated: yes — docs/spec/core_spec.md §8 Project Structure should be updated
+         (pending agent follow-up).
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 4: UI as Scenes
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  GameOrchestrator, Fleet Command UI
+Spec:    docs/architecture-overhaul-prompt.md §Phase 4
+Problem: GameOrchestrator._setup_fleet_command() constructed an entire UI layer
+         in GDScript with hardcoded pixel anchors and offsets.
+Decision: Created FleetCommandLayer.tscn + FleetCommandLayer.gd. Moved all
+         fleet subsystem nodes (InputManager, SelectionState, TacticalInputHandler,
+         EscortQueue, FormationController, ShipFactory, TacticalUI with ContextMenu
+         and EscortPanel) into the scene. Set EscortPanel anchors in scene file.
+         Simplified GameOrchestrator._setup_fleet_command() to ~6 lines.
+Spec updated: yes — docs/spec/core_spec.md §8 Project Structure should be updated
+         (pending agent follow-up).
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 5: _process → _physics_process
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  WeaponComponent, HardpointComponent
+Spec:    docs/architecture-overhaul-prompt.md §Phase 5
+Problem: WeaponComponent and HardpointComponent ran on _process (display framerate),
+         causing timing desync with Ship._physics_process.
+Decision: Merged WeaponComponent._process() beam visual updates into
+         _physics_process(). HardpointComponent already used _physics_process.
+         Default Godot physics tick (60Hz) matches display rate, so beam visuals
+         remain smooth.
+Spec updated: no — implementation detail with no external behavior change.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 6: JSON → Godot Resources (PENDING)
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  ContentRegistry, all data consumers
+Spec:    docs/architecture-overhaul-prompt.md §Phase 6, docs/spec/core_spec.md §5 §7 §11
+Problem:  Spec mandates JSON for all tunable data. JSON requires per-system
+          parsing boilerplate, loses type safety, and is invisible to the editor.
+          .tres files satisfy all stated requirements (no recompile, text format,
+          version-controlled) while adding type safety and editor integration.
+Options:
+  A. Full migration to .tres — delete all JSON, create Resource classes for
+     all data types. ContentRegistry scans for .tres instead of .json.
+     Loses external moddability (mods need Godot editor).
+  B. Hybrid — internal/config data (.tres): world_config, ai_profiles, factions,
+     archetypes, damage_types. Content data (JSON): ships, weapons, modules, effects.
+     ContentRegistry parses JSON into typed Resources at startup. Mods still work.
+  C. No change — JSON stays everywhere.
+Recommendation: B because it eliminates boilerplate for config while preserving
+                the modding story for player-facing content, which is the actual
+                motivation for JSON.
+Status: Awaiting user confirmation before implementing.
+Spec updated: pending — will update once option is confirmed.
+
