@@ -147,7 +147,7 @@ func _fire_discrete(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Pulse Firing (Energy Pulse) ────────────────────────────────────────────
@@ -190,7 +190,7 @@ func _fire_pulse(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Beam Firing (Energy Beam - Continuous) ───────────────────────────────────
@@ -227,7 +227,7 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 
 	if not _is_firing_beam:
 		# Just started firing
-		_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+		_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 		if _muzzle_flash != null:
 			_muzzle_flash.play()
 
@@ -258,7 +258,7 @@ func _fire_guided(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Projectile Spawning ─────────────────────────────────────────────────────
@@ -276,7 +276,7 @@ func _spawn_dumb_projectile() -> void:
 
 	var velocity: Vector3 = aim_dir * muzzle_speed + inherited_vel
 
-	_event_bus.emit_signal("request_spawn_dumb",
+	_event_bus.request_spawn_dumb.emit(
 		muzzle_pos,
 		velocity,
 		projectile_lifetime,
@@ -308,7 +308,7 @@ func _spawn_guided_projectile() -> void:
 		"stats": stats
 	}
 
-	_event_bus.emit_signal("request_spawn_guided",
+	_event_bus.request_spawn_guided.emit(
 		muzzle_pos,
 		velocity,
 		guidance_mode,
@@ -346,7 +346,7 @@ func _fire_hitscan() -> void:
 	aim_dir.y = 0.0
 	aim_dir = aim_dir.normalized()
 
-	_event_bus.emit_signal("request_fire_hitscan",
+	_event_bus.request_fire_hitscan.emit(
 		muzzle_pos,
 		aim_dir,
 		range_val,
@@ -365,7 +365,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 	aim_dir = aim_dir.normalized()
 
 	# Beam applies damage per second - the hitscan damage is per second value
-	_event_bus.emit_signal("request_fire_hitscan",
+	_event_bus.request_fire_hitscan.emit(
 		muzzle_pos,
 		aim_dir,
 		range_val,

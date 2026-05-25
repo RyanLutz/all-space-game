@@ -25,9 +25,9 @@ func _ready() -> void:
 	_player_state = service_locator.GetService("PlayerState")
 
 	if _event_bus:
-		_event_bus.connect("player_ship_changed", _on_player_ship_changed)
-		_event_bus.connect("cinematic_active_changed", _on_cinematic_active_changed)
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
+		_event_bus.cinematic_active_changed.connect(_on_cinematic_active_changed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	# Pick up existing player ship if already spawned
 	if _player_state and _player_state.active_ship:

@@ -134,7 +134,7 @@ func _load_config() -> void:
 # ─── Catalog ──────────────────────────────────────────────────────────────────
 
 func _gather_catalog() -> void:
-	var starfield := get_node_or_null("/root/StarField")
+	var starfield := StarField
 	if starfield == null:
 		push_error("GalaxyContainer: StarField autoload not found")
 		return
@@ -181,7 +181,7 @@ func _get_nearby_stars(center: Vector3, radius: float) -> Array:
 
 
 func _sync_current_system() -> void:
-	var starfield := get_node_or_null("/root/StarField")
+	var starfield := StarField
 	if starfield and starfield.current_system != null:
 		_current_system_pos = _scaled_pos(starfield.current_system)
 
@@ -238,8 +238,8 @@ func _connect_services() -> void:
 		_perf = sl.GetService("PerformanceMonitor")
 		_event_bus = sl.GetService("GameEventBus")
 		if _event_bus:
-			_event_bus.connect("game_mode_changed", _on_game_mode_changed)
-			_event_bus.connect("system_transition_complete", _on_system_transition_complete)
+			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
+			_event_bus.system_transition_complete.connect(_on_system_transition_complete)
 
 
 func _register_monitors() -> void:
@@ -377,7 +377,7 @@ func _compute_blend(dist: float) -> float:
 # ─── Selection & reachability ─────────────────────────────────────────────────
 
 func _is_reachable(star: SFStarRecord) -> bool:
-	var starfield := get_node_or_null("/root/StarField")
+	var starfield := StarField
 	if starfield == null or starfield.current_system == null:
 		return false
 	var current: SFStarRecord = starfield.current_system

@@ -244,7 +244,7 @@ func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	if hull_hp <= 0.0:
 		_die()
 	elif hull_hp / hull_max < 0.25:
-		_event_bus.emit_signal("hull_critical", self, hull_hp / hull_max)
+		_event_bus.hull_critical.emit(self, hull_hp / hull_max)
 
 
 func _die() -> void:

@@ -155,7 +155,7 @@ func apply_damage(amount: float) -> void:
 	_update_damage_state()
 
 	if damage_state == "destroyed" and prev_state != "destroyed":
-		_event_bus.emit_signal("hardpoint_state_changed", owner_ship, hardpoint_id, "destroyed")
+		_event_bus.hardpoint_state_changed.emit(owner_ship, hardpoint_id, "destroyed")
 
 
 func get_hp_current() -> float:

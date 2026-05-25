@@ -40,7 +40,7 @@ func _ready() -> void:
 	_tick_interval = _BALANCE.formation_tick_interval
 
 	if _event_bus:
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	_load_default_formation()
 

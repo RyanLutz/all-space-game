@@ -36,7 +36,7 @@ func _ready() -> void:
 
 	_event_bus = _service_locator.GetService("GameEventBus")
 	_perf = _service_locator.GetService("PerformanceMonitor")
-	_starfield = get_node_or_null("/root/StarField")
+	_starfield = StarField
 
 	_load_config()
 	_resolve_sibling_references()

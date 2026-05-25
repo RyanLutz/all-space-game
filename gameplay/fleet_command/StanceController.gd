@@ -31,17 +31,17 @@ func _ready() -> void:
 
 	if _event_bus:
 		# Per-ship stance changes
-		_event_bus.connect("request_tactical_set_stance", _on_request_set_stance)
+		_event_bus.request_tactical_set_stance.connect(_on_request_set_stance)
 
 		# Cache escort membership and stance
-		_event_bus.connect("escort_queue_changed", _on_escort_queue_changed)
-		_event_bus.connect("escort_stance_changed", _on_escort_stance_changed)
+		_event_bus.escort_queue_changed.connect(_on_escort_queue_changed)
+		_event_bus.escort_stance_changed.connect(_on_escort_stance_changed)
 
 		# Defensive fan-out
-		_event_bus.connect("ship_damaged", _on_ship_damaged)
+		_event_bus.ship_damaged.connect(_on_ship_damaged)
 
 		# Cleanup
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
 
 
 # ─── Public API (single call site for AIController) ───────────────────────

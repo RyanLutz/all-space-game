@@ -23,8 +23,8 @@ func _ready() -> void:
 	_build_ui()
 
 	if _event_bus:
-		_event_bus.connect("escort_queue_changed", _on_escort_queue_changed)
-		_event_bus.connect("escort_stance_changed", _on_escort_stance_changed)
+		_event_bus.escort_queue_changed.connect(_on_escort_queue_changed)
+		_event_bus.escort_stance_changed.connect(_on_escort_stance_changed)
 
 
 func _build_ui() -> void:

@@ -92,8 +92,8 @@ func _ready() -> void:
 		_event_bus = service_locator.GetService("GameEventBus")
 		_player_state = service_locator.GetService("PlayerState")
 		if _event_bus:
-			_event_bus.connect("player_ship_changed", _on_player_ship_changed)
-			_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+			_event_bus.player_ship_changed.connect(_on_player_ship_changed)
+			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	_galaxy_container = get_node_or_null("../GalaxyContainer")
 	_create_procedural_field()
@@ -519,7 +519,7 @@ func _try_warp_select(screen_pos: Vector2) -> void:
 
 
 func _is_reachable(star: SFStarRecord) -> bool:
-	var starfield := get_node_or_null("/root/StarField")
+	var starfield := StarField
 	if starfield == null or starfield.current_system == null:
 		return false
 	var current: SFStarRecord = starfield.current_system

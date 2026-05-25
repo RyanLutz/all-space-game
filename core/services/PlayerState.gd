@@ -16,7 +16,7 @@ func _ready() -> void:
 func set_active_ship(ship: RigidBody3D) -> void:
 	active_ship = ship
 	if _event_bus:
-		_event_bus.emit_signal("player_ship_changed", ship)
+		_event_bus.player_ship_changed.emit(ship)
 	print("[PlayerState] Active ship set: %s" % (ship.display_name if ship else "null"))
 
 
@@ -27,4 +27,4 @@ func get_active_ship() -> RigidBody3D:
 func clear_active_ship() -> void:
 	active_ship = null
 	if _event_bus:
-		_event_bus.emit_signal("player_ship_changed", null)
+		_event_bus.player_ship_changed.emit(null)

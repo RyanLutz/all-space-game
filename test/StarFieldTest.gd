@@ -57,7 +57,7 @@ func _ready() -> void:
 
 func _get_or_create_starfield() -> Node:
 	# Try the autoload first
-	var sf = get_node_or_null("/root/StarField")
+	var sf = StarField
 	if sf:
 		return sf
 

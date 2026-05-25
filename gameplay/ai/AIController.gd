@@ -61,17 +61,17 @@ func _ready() -> void:
 	_stance_controller = service_locator.GetService("StanceController")
 	_primary_muzzle_speed = _BALANCE.default_ai_primary_muzzle_speed
 
-	var ship := get_parent()
-	_is_player = ship.is_player if "is_player" in ship else false
-	_spawn_position = ship.global_position
+	var ship := get_parent() as Ship
+	_is_player = ship.is_player if ship != null else false
+	_spawn_position = ship.global_position if ship != null else Vector3.ZERO
 	_spawn_position.y = 0.0
 
 	# Flight-mode signal listeners — both player and AI react.
 	if _event_bus:
-		_event_bus.connect("request_tactical_move", _on_request_tactical_move)
-		_event_bus.connect("request_tactical_stop", _on_request_tactical_stop)
-		_event_bus.connect("request_formation_destination", _on_request_formation_destination)
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
+		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
+		_event_bus.request_formation_destination.connect(_on_request_formation_destination)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	# Combat-only init: detection, attack signals, wander target.
 	if not _is_player:
@@ -81,7 +81,7 @@ func _ready() -> void:
 			detection.body_exited.connect(_on_detection_volume_body_exited)
 
 		if _event_bus:
-			_event_bus.connect("request_tactical_attack", _on_request_tactical_attack)
+			_event_bus.request_tactical_attack.connect(_on_request_tactical_attack)
 
 		_cache_primary_muzzle_speed(ship)
 		_pick_new_wander_target()
@@ -141,8 +141,8 @@ func _physics_process(delta: float) -> void:
 # ─── Flight Methods ────────────────────────────────────────────────────────
 
 func _face_destination() -> void:
-	var ship := get_parent()
-	if ship and "input_aim_target" in ship:
+	var ship := get_parent() as Ship
+	if ship != null:
 		ship.input_aim_target = _destination
 
 
@@ -471,7 +471,7 @@ func _on_detection_volume_body_entered(body: Node3D) -> void:
 		if body.is_in_group("enemies"):
 			_target_detected = true
 			_target = body
-			_event_bus.emit_signal("ai_target_acquired",
+			_event_bus.ai_target_acquired.emit(
 				ship.get_instance_id(),
 				body.get_instance_id())
 		return
@@ -480,7 +480,7 @@ func _on_detection_volume_body_entered(body: Node3D) -> void:
 	if body.is_in_group("player"):
 		_target_detected = true
 		_target = body
-		_event_bus.emit_signal("ai_target_acquired",
+		_event_bus.ai_target_acquired.emit(
 			ship.get_instance_id(),
 			body.get_instance_id())
 
@@ -488,7 +488,7 @@ func _on_detection_volume_body_entered(body: Node3D) -> void:
 func _on_detection_volume_body_exited(body: Node3D) -> void:
 	if body == _target:
 		_target_detected = false
-		_event_bus.emit_signal("ai_target_lost", get_parent().get_instance_id())
+		_event_bus.ai_target_lost.emit(get_parent().get_instance_id())
 
 
 # ─── State Transitions ─────────────────────────────────────────────────────
@@ -498,7 +498,7 @@ func _transition_to(new_state: State) -> void:
 	_on_exit_state(_current_state)
 	_current_state = new_state
 	_on_enter_state(new_state)
-	_event_bus.emit_signal("ai_state_changed",
+	_event_bus.ai_state_changed.emit(
 		get_parent().get_instance_id(),
 		State.keys()[old_state],
 		State.keys()[new_state])
@@ -516,8 +516,8 @@ func _on_enter_state(state: State) -> void:
 
 func _on_exit_state(_state: State) -> void:
 	# Clear fire inputs on leaving any state
-	var ship := get_parent()
-	if ship and "input_fire" in ship:
+	var ship := get_parent() as Ship
+	if ship != null:
 		ship.input_fire[0] = false
 
 

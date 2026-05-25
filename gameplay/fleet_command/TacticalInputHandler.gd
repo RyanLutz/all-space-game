@@ -21,7 +21,7 @@ func _ready() -> void:
 	_perf = service_locator.GetService("PerformanceMonitor")
 
 	if _event_bus:
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 
 func set_selection_state(state: SelectionState) -> void:

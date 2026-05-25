@@ -47,7 +47,7 @@ func _ready() -> void:
 
 	# Subscribe to spawn requests
 	if _event_bus:
-		_event_bus.connect("request_spawn_guided", _on_request_spawn_guided)
+		_event_bus.request_spawn_guided.connect(_on_request_spawn_guided)
 
 	print("[GuidedProjectilePool] Ready — capacity: ", pool_capacity)
 
@@ -184,7 +184,7 @@ func _apply_damage(proj: GuidedProjectile, target: Node, hit_pos: Vector3, norma
 	# Emit hit signal for VFX
 	if _event_bus:
 		var surface_type := "shield" if (target.get("shield_hp") != null and target.shield_hp > 0.0) else "hull"
-		_event_bus.emit_signal("projectile_hit", hit_pos, normal, surface_type)
+		_event_bus.projectile_hit.emit(hit_pos, normal, surface_type)
 
 	# Area damage if blast radius > 0
 	if proj.blast_radius > 0.0:
@@ -196,10 +196,10 @@ func _trigger_explosion(explosion_position: Vector3, proj: GuidedProjectile) -> 
 	explosion_position.y = 0.0
 
 	if _event_bus:
-		_event_bus.emit_signal("explosion_triggered", explosion_position, proj.blast_radius, 1.0)
+		_event_bus.explosion_triggered.emit(explosion_position, proj.blast_radius, 1.0)
 		# VFX event — missile detonation
 		var explosion_id := "explosion_small"  # Default; could be weapon-data driven in future
-		_event_bus.emit_signal("missile_detonated", explosion_position, explosion_id)
+		_event_bus.missile_detonated.emit(explosion_position, explosion_id)
 
 	# Query physics for nearby bodies in blast radius
 	var space_state := get_world_3d().direct_space_state

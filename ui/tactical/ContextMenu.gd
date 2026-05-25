@@ -45,7 +45,7 @@ func _ready() -> void:
 	add_submenu_item("Escort", "EscortMenu")
 
 	if _event_bus:
-		_event_bus.connect("context_menu_requested", _on_context_menu_requested)
+		_event_bus.context_menu_requested.connect(_on_context_menu_requested)
 
 
 func set_escort_queue(eq: EscortQueue) -> void:

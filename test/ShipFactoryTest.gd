@@ -27,8 +27,8 @@ func _ready() -> void:
 	_event_bus = service_locator.GetService("GameEventBus")
 
 	if _event_bus:
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
-		_event_bus.connect("player_ship_changed", _on_player_ship_changed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
+		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 
 	# Spawn player ship — axum interceptor
 	print("[ShipFactoryTest] Spawning player ship (axum_fighter_interceptor)...")

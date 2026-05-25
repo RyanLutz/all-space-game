@@ -161,7 +161,8 @@ func _on_missile_detonated(position: Vector3, explosion_id: String) -> void:
 func _on_ship_spawned(ship: Node) -> void:
 	if ship == null:
 		return
-	var class_id: String = ship.get("class_id") if "class_id" in ship else ""
+	var ship_node := ship as Ship
+	var class_id: String = ship_node.class_id if ship_node != null else ""
 	if class_id.is_empty():
 		return
 	var class_data: Dictionary = _content_registry.get_ship(class_id)

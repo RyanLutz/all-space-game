@@ -14,8 +14,8 @@ func _ready() -> void:
 	_event_bus = service_locator.GetService("GameEventBus")
 
 	if _event_bus:
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
 
 
 func get_selection() -> Array[int]:

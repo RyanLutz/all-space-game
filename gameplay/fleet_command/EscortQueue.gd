@@ -26,21 +26,21 @@ func _ready() -> void:
 
 	if _event_bus:
 		# Queue management
-		_event_bus.connect("request_tactical_add_to_escort", _on_request_add_to_escort)
-		_event_bus.connect("request_tactical_remove_from_escort", _on_request_remove_from_escort)
-		_event_bus.connect("request_tactical_set_escort_stance", _on_request_set_escort_stance)
+		_event_bus.request_tactical_add_to_escort.connect(_on_request_add_to_escort)
+		_event_bus.request_tactical_remove_from_escort.connect(_on_request_remove_from_escort)
+		_event_bus.request_tactical_set_escort_stance.connect(_on_request_set_escort_stance)
 
 		# Track "away on orders" — mark when queue members receive orders
-		_event_bus.connect("request_tactical_move", _on_tactical_order_issued)
-		_event_bus.connect("request_tactical_attack", _on_tactical_attack_issued)
-		_event_bus.connect("request_tactical_mine", _on_tactical_order_issued)
+		_event_bus.request_tactical_move.connect(_on_tactical_order_issued)
+		_event_bus.request_tactical_attack.connect(_on_tactical_attack_issued)
+		_event_bus.request_tactical_mine.connect(_on_tactical_order_issued)
 
 		# Mark returned when order completes or is stopped
-		_event_bus.connect("request_tactical_stop", _on_tactical_stop)
-		_event_bus.connect("navigation_order_completed", _on_order_completed)
+		_event_bus.request_tactical_stop.connect(_on_tactical_stop)
+		_event_bus.navigation_order_completed.connect(_on_order_completed)
 
 		# Prune destroyed ships
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
 
 
 # ─── Public Getters ────────────────────────────────────────────────────────
