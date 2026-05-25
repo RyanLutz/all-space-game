@@ -22,6 +22,7 @@ environment = SubResource("Environment_blackspace")
 script = ExtResource("1_orchestrator")
 
 [node name="World" type="Node3D" parent="."]
+groups = [&"world"]
 
 [node name="ChunkStreamer" type="Node3D" parent="World"]
 script = ExtResource("6_chunkstreamer")

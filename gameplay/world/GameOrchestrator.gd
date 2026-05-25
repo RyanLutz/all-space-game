@@ -101,7 +101,7 @@ func _setup_fleet_command() -> void:
 	add_child(escort_queue)
 
 	# StanceController
-	var stance_controller := StanceController.new()
+	var stance_controller := preload("res://gameplay/fleet_command/StanceController.gd").new()
 	stance_controller.name = "StanceController"
 	add_child(stance_controller)
 

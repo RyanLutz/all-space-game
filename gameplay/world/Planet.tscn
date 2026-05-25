@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b2v0q1x8planet1"]
+
+[ext_resource type="Script" path="res://gameplay/world/Planet.gd" id="1_def456"]
+
+[node name="Planet" type="Node3D"]
+script = ExtResource("1_def456")

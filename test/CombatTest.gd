@@ -101,7 +101,7 @@ func _ready() -> void:
 	_tactical_input.set_selection_state(_selection_state)
 	add_child(_tactical_input)
 
-	_stance_controller = StanceController.new()
+	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
 	_stance_controller.name = "StanceController"
 	add_child(_stance_controller)
 

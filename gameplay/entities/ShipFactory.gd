@@ -117,13 +117,18 @@ func spawn_ship(
 	ship.add_to_group("physics_bodies")
 
 	# WarpDrive — attached to all ships for scalability (player + AI)
-	var warp := preload("res://gameplay/world/WarpDrive.gd").new()
+	const _WARP_SCENE := preload("res://gameplay/world/WarpDrive.tscn")
+	var warp := _WARP_SCENE.instantiate() as WarpDrive
 	warp.name = "WarpDrive"
 	warp.setup(resolved_stats.get("warp", {}))
 	ship.add_child(warp)
 
 	# Add to scene tree
-	get_tree().get_root().add_child.call_deferred(ship)
+	var world := get_tree().get_first_node_in_group("world")
+	if world:
+		world.add_child.call_deferred(ship)
+	else:
+		get_tree().get_root().add_child.call_deferred(ship)
 	_event_bus.ship_spawned.emit.call_deferred(ship)
 
 	print("[ShipFactory] Spawned %s (%s) for %s at %s" % [display_name, variant_id, faction, pos])
@@ -155,7 +160,8 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 
 	# AIController — flight + state machine (autopilot-only on player ships).
 	# Must be added after DetectionVolume so its _ready() can find the sibling.
-	var ai := AIController.new()
+	const _AI_SCENE := preload("res://gameplay/ai/AIController.tscn")
+	var ai := _AI_SCENE.instantiate() as AIController
 	ai.name = "AIController"
 	ai.profile = profile_data
 	ship.add_child(ai)
@@ -475,29 +481,10 @@ func _create_shield_mesh(ship: Ship, ship_visual: Node3D,
 	# Art pass will tune per-ship via JSON later.
 	var radius: float = maxf(3.0, pow(mass / 1000.0, 0.33) * 4.0)
 
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	sphere.radial_segments = 16
-	sphere.rings = 8
-
-	var shield_mat := ShaderMaterial.new()
-	shield_mat.shader = shader
-	shield_mat.set_shader_parameter("u_hit_time", -1.0)
-	shield_mat.set_shader_parameter("u_color", Color(0.4, 0.7, 1.0, 0.8))
-	shield_mat.set_shader_parameter("u_ripple_speed", 2.5)
-	shield_mat.set_shader_parameter("u_ripple_falloff", 1.8)
-
-	var shield_mesh := MeshInstance3D.new()
+	const _SHIELD_MESH_SCENE := preload("res://gameplay/entities/ShieldMesh.tscn")
+	var shield_mesh := _SHIELD_MESH_SCENE.instantiate() as ShieldMesh
+	shield_mesh.setup(radius, shader, shield_hit_effect_id)
 	shield_mesh.name = "ShieldMesh"
-	shield_mesh.mesh = sphere
-	shield_mesh.material_override = shield_mat
-	shield_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var shield_player := ShieldEffectPlayer.new()
-	shield_player.name = "ShieldEffectPlayer"
-	shield_player.effect_id = shield_hit_effect_id
-	shield_mesh.add_child(shield_player)
 
 	ship_visual.add_child(shield_mesh)
 	ship.shield_mesh = shield_mesh

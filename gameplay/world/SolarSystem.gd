@@ -105,18 +105,18 @@ func _build_stars() -> void:
 		c.queue_free()
 	_stars.clear()
 
+	const _STAR_SCENE := preload("res://gameplay/world/Star.tscn")
 	var star_datas: Array = _manifest.get("stars", [])
 	for i in star_datas.size():
 		var data: Dictionary = star_datas[i]
-		var star := Node3D.new()
-		star.set_script(load("res://gameplay/world/Star.gd"))
+		var star := _STAR_SCENE.instantiate() as StarBody
 		star.name = "Star_%d" % i
 		_star_group.add_child(star)
 
 		var off: Array = data.get("position_offset", [0.0, 0.0, 0.0])
 		star.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
 
-		(star as StarBody).setup(data)
+		star.setup(data)
 		_stars.append(star)
 
 
@@ -150,20 +150,20 @@ func _build_planets() -> void:
 		station_group.name = "StationGroup"
 		planet.add_child(station_group)
 
+		const _STATION_SCENE := preload("res://gameplay/world/Station.tscn")
 		var stations: Array = data.get("stations", [])
 		for k in stations.size():
-			var station := Node3D.new()
-			station.set_script(load("res://gameplay/world/Station.gd"))
+			var station := _STATION_SCENE.instantiate() as StationPlacement
 			station.name = "Station_%d" % k
 			station_group.add_child(station)
-			(station as StationPlacement).setup(stations[k])
+			station.setup(stations[k])
 
 
 func _spawn_planet(data: Dictionary, parent: Node3D, is_moon: bool) -> Node3D:
-	var planet := Node3D.new()
-	planet.set_script(load("res://gameplay/world/Planet.gd"))
+	const _PLANET_SCENE := preload("res://gameplay/world/Planet.tscn")
+	var planet := _PLANET_SCENE.instantiate() as PlanetBody
 	parent.add_child(planet)
-	(planet as PlanetBody).setup(data, is_moon)
+	planet.setup(data, is_moon)
 	return planet
 
 
