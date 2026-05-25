@@ -1,5 +1,4 @@
 extends Node
-class_name VFXManager
 
 ## Autoload owner of world-space effect pools (impacts, sub-explosions).
 ## Subscribes to GameEventBus combat signals; spawns from pools in world space.
@@ -20,10 +19,9 @@ var _ship_shield_cache: Dictionary = {}     # int instance_id -> String shield_h
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_content_registry = service_locator.GetService("ContentRegistry")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_content_registry = ContentRegistry
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	_event_bus.projectile_hit.connect(_on_projectile_hit)
 	_event_bus.shield_hit.connect(_on_shield_hit)

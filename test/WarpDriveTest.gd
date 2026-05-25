@@ -35,9 +35,7 @@ var _top_down     := true
 
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf = sl.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	_archetype_cfg = _load_archetypes()
 	if _archetype_cfg.is_empty():
@@ -104,10 +102,9 @@ func _rebuild_system() -> void:
 
 
 func _try_spawn_ship() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl == null:
-		return
-	var factory = sl.GetService("ShipFactory")
+	var factory = ShipFactory.new()
+	factory.name = "ShipFactory"
+	add_child(factory)
 	if factory == null:
 		factory = ShipFactory.new()
 		factory.name = "ShipFactory"

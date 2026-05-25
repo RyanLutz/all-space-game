@@ -4,8 +4,7 @@ extends CanvasLayer
 var _perf: Node
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 	visible = false
 	if label:
 		label.position = Vector2(10, 10)

@@ -10,8 +10,7 @@ var _event_bus: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	if _event_bus:
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)

@@ -51,9 +51,8 @@ var _event_bus: Node
 static var _active_ship_count: int = 0
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
 
 	_warp_drive = get_node_or_null("WarpDrive") as WarpDrive
 

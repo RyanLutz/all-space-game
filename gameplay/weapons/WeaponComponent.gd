@@ -44,9 +44,8 @@ var _last_beam_endpoint: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 	_pulse_beam_duration = _BALANCE.pulse_beam_duration
 	_event_bus.hitscan_resolved.connect(_on_hitscan_resolved)
 	call_deferred("_discover_vfx_players")

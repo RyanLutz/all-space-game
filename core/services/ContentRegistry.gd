@@ -1,5 +1,4 @@
 extends Node
-class_name ContentRegistry
 
 ## Scans /content/ at startup and indexes ships, weapons, and modules by folder name.
 ## Weapons are also indexed by `weapon_id` from weapon.json when present (loadout keys).
@@ -15,8 +14,7 @@ var _ai_profiles: Dictionary = {}
 var _perf: Node
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	_perf.begin("ContentRegistry.load")
 

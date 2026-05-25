@@ -25,17 +25,9 @@ var _in_galaxy_map: bool = false
 var _event_bus: Node = null
 var _starfield: Node = null
 var _perf: Node = null
-var _service_locator: Node = null
-
-
 func _ready() -> void:
-	_service_locator = Engine.get_singleton("ServiceLocator")
-	if _service_locator == null:
-		push_error("[GameOrchestrator] ServiceLocator not found.")
-		return
-
-	_event_bus = _service_locator.GetService("GameEventBus")
-	_perf = _service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 	_starfield = StarField
 
 	_load_config()
@@ -112,7 +104,7 @@ func _setup_fleet_command() -> void:
 	var stance_controller := StanceController.new()
 	stance_controller.name = "StanceController"
 	add_child(stance_controller)
-	_service_locator.Register("StanceController", stance_controller)
+
 
 	# FormationController
 	var formation_controller := FormationController.new()

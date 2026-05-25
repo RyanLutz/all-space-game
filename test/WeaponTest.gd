@@ -11,8 +11,8 @@ var _event_bus: Node = null
 var _content_registry: Node = null
 
 func _ready() -> void:
-	_event_bus = ServiceLocator.GetService("GameEventBus")
-	_content_registry = ServiceLocator.GetService("ContentRegistry")
+	_event_bus = GameEventBus
+	_content_registry = ContentRegistry
 
 	_ship = get_node(ship_path) as Ship
 	if _ship == null:

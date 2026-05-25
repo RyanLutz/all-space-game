@@ -34,9 +34,7 @@ func _ready() -> void:
 	add_to_group("asteroids")
 	add_to_group("physics_bodies")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 
 func _physics_process(_delta: float) -> void:

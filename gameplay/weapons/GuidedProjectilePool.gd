@@ -37,9 +37,8 @@ class GuidedProjectile:
 
 # ─── Lifecycle ─────────────────────────────────────────────────────────────────
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	# Pre-allocate pool
 	for i in range(pool_capacity):

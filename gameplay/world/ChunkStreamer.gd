@@ -25,10 +25,8 @@ var _system_streaming_gate: bool = true
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
-		_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	if _event_bus:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)

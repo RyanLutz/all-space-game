@@ -18,7 +18,12 @@ config/icon="res://icon.svg"
 [autoload]
 
 PerformanceMonitor="*res://core/services/PerformanceMonitor.gd"
-ServiceLocator="*res://core/services/ServiceLocator.cs"
+GameEventBus="*res://core/GameEventBus.gd"
+ContentRegistry="*res://core/services/ContentRegistry.gd"
+PlayerState="*res://core/services/PlayerState.gd"
+VFXManager="*res://gameplay/vfx/VFXManager.gd"
+StanceController="*res://gameplay/fleet_command/StanceController.gd"
+ProjectileManager="*res://gameplay/weapons/ProjectileManager.cs"
 GameBootstrap="*res://core/GameBootstrap.gd"
 UITokens="*res://ui/UITokens.gd"
 StarField="*res://core/starfield/StarField.gd"

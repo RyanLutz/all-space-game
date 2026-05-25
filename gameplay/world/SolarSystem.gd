@@ -29,10 +29,8 @@ var _event_bus: Node = null
 func _ready() -> void:
 	add_to_group("solar_systems")
 
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf      = sl.GetService("PerformanceMonitor")
-		_event_bus = sl.GetService("GameEventBus")
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
 
 	_solar_system_root = Node3D.new()
 	_solar_system_root.name = "SolarSystemRoot"

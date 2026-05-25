@@ -36,7 +36,7 @@ var _ship_factory: ShipFactory = null
 var _input_manager: InputManager = null
 var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
-var _stance_controller: StanceController = null
+var _stance_controller: Node = null
 var _cursor_indicator: MeshInstance3D = null
 var _debug_visible: bool = false
 
@@ -64,15 +64,11 @@ var _perf_monitor: Node = null
 func _ready() -> void:
 	print("[CombatTest] Initializing combat test scene...")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator == null:
-		push_error("[CombatTest] ServiceLocator not found. Autoload GameBootstrap required.")
-		return
 
-	_perf_monitor = service_locator.GetService("PerformanceMonitor")
+	_perf_monitor = PerformanceMonitor
 
 	# Connect to weapon fire signals for debugging
-	var event_bus: Node = service_locator.GetService("GameEventBus")
+	var event_bus := GameEventBus
 	if event_bus:
 		event_bus.weapon_fired.connect(_on_weapon_fired)
 		event_bus.request_spawn_dumb.connect(_on_request_spawn_dumb)
@@ -108,7 +104,7 @@ func _ready() -> void:
 	_stance_controller = StanceController.new()
 	_stance_controller.name = "StanceController"
 	add_child(_stance_controller)
-	service_locator.Register("StanceController", _stance_controller)
+
 
 	# Ship factory
 	_ship_factory = ShipFactory.new()
@@ -349,8 +345,7 @@ func _input(event: InputEvent) -> void:
 			if _debug_canvas:
 				_debug_canvas.visible = _debug_visible
 			# Emit signal to all systems that need to toggle debug visuals
-			var service_locator := Engine.get_singleton("ServiceLocator")
-			var event_bus: Node = service_locator.GetService("GameEventBus")
+			var event_bus := GameEventBus
 			if event_bus:
 				event_bus.debug_toggled.emit(_debug_visible)
 			print("[CombatTest] Debug overlay: " + ("ON" if _debug_visible else "OFF"))

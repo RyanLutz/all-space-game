@@ -51,9 +51,7 @@ func _ready() -> void:
 	if _ship:
 		_ai = _ship.get_node_or_null("AIController") as AIController
 
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_event_bus = sl.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	if _event_bus:
 		_event_bus.ship_damaged.connect(_on_ship_damaged)

@@ -35,8 +35,7 @@ var _event_bus: Node = null
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 	fire_arc_degrees = _BALANCE.default_fire_arc_degrees
 	heat_capacity = _BALANCE.default_heat_capacity
 	passive_cooling = _BALANCE.default_passive_cooling

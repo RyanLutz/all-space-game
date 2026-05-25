@@ -18,8 +18,7 @@ func _ready() -> void:
 	if effect_id.is_empty():
 		_build_beam({})
 		return
-	var sl := Engine.get_singleton("ServiceLocator")
-	var content_registry: Node = sl.GetService("ContentRegistry")
+	var content_registry: Node = ContentRegistry
 	var def: Dictionary = content_registry.get_effect(effect_id)
 	_build_beam(def)
 

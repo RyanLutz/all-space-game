@@ -8,8 +8,7 @@ var _fake_chunks: int = 0
 var _perf: Node
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 	# Add the performance overlay
 	var overlay = preload("res://ui/debug/PerformanceOverlay.tscn").instantiate()
 	add_child(overlay)

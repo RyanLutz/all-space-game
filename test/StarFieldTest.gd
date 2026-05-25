@@ -39,9 +39,7 @@ const NEBULA_MESH_ALPHA := 0.12
 
 
 func _ready() -> void:
-	var sl = Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf = sl.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	# StarField is an autoload registered in project.godot.
 	# Fall back to manual instantiation so the test works standalone.

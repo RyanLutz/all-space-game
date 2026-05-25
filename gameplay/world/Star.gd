@@ -87,9 +87,7 @@ var _event_bus: Node = null
 
 func _ready() -> void:
 	add_to_group("stars")
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_event_bus = sl.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 
 func _physics_process(delta: float) -> void:

@@ -10,11 +10,10 @@ var _perf: Node
 var _event_bus: Node
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_content_registry = service_locator.GetService("ContentRegistry")
-	_player_state = service_locator.GetService("PlayerState")
-	_perf = service_locator.GetService("PerformanceMonitor")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_content_registry = ContentRegistry
+	_player_state = PlayerState
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
 
 
 # ─── Public API ─────────────────────────────────────────────────────────────

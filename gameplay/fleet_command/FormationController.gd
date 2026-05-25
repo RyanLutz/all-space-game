@@ -33,10 +33,9 @@ var _player_state: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
-	_player_state = service_locator.GetService("PlayerState")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
+	_player_state = PlayerState
 	_tick_interval = _BALANCE.formation_tick_interval
 
 	if _event_bus:

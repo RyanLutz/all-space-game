@@ -17,9 +17,7 @@ var _perf: Node
 
 
 func _ready() -> void:
-	var sl = Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf = sl.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	var config_file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
 	if not config_file:

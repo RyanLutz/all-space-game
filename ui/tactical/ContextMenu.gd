@@ -20,9 +20,8 @@ var _player_state: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_player_state = service_locator.GetService("PlayerState")
+	_event_bus = GameEventBus
+	_player_state = PlayerState
 
 	# Build Stance submenu
 	_stance_menu = PopupMenu.new()

@@ -55,10 +55,6 @@ var _tactical_input: TacticalInputHandler = null
 
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl == null:
-		push_error("[SolarPlayTest] ServiceLocator not found.")
-		return
 
 	_camera = $GameCamera as Camera3D
 	if _camera == null:
@@ -98,7 +94,7 @@ func _ready() -> void:
 	var stance_controller := StanceController.new()
 	stance_controller.name = "StanceController"
 	add_child(stance_controller)
-	sl.Register("StanceController", stance_controller)
+
 
 	var formation_controller := FormationController.new()
 	formation_controller.name = "FormationController"

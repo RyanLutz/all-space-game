@@ -16,8 +16,7 @@ func _ready() -> void:
 	_muzzle_marker = get_parent().find_child("Muzzle", false, false) as Node3D
 	if effect_id.is_empty():
 		return
-	var sl := Engine.get_singleton("ServiceLocator")
-	var content_registry: Node = sl.GetService("ContentRegistry")
+	var content_registry: Node = ContentRegistry
 	var def: Dictionary = content_registry.get_effect(effect_id)
 	if def.is_empty():
 		return

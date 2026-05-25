@@ -55,10 +55,9 @@ const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_stance_controller = service_locator.GetService("StanceController")
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
+	_stance_controller = StanceController
 	_primary_muzzle_speed = _BALANCE.default_ai_primary_muzzle_speed
 
 	var ship := get_parent() as Ship

@@ -76,9 +76,8 @@ var _weapon_grid: GridContainer = null
 # ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf      = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf      = PerformanceMonitor
 
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -102,7 +101,7 @@ func _ready() -> void:
 		_event_bus.ship_power_changed.connect(_on_ship_power_changed)
 
 	# Bind to the player ship if it already exists (HUD added after spawn)
-	var player_state: PlayerState = service_locator.GetService("PlayerState") as PlayerState
+	var player_state: Node = PlayerState
 	if player_state and player_state.active_ship:
 		_on_player_ship_changed(player_state.active_ship)
 

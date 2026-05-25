@@ -87,11 +87,9 @@ func _ready() -> void:
 
 	_load_galaxy_map_config()
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
-		_player_state = service_locator.GetService("PlayerState")
-		if _event_bus:
+	_event_bus = GameEventBus
+	_player_state = PlayerState
+	if _event_bus:
 			_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 

@@ -9,8 +9,8 @@ namespace AllSpace;
 /// immediate hitscan resolution (beams, pulses).
 ///
 /// C# only — this is the sole C# gameplay system per architecture rules.
-/// Communicates with GDScript systems via GameEventBus signals and
-/// ServiceLocator lookups.
+	/// Communicates with GDScript systems via GameEventBus signals and
+	/// direct autoload node references.
 /// </summary>
 public partial class ProjectileManager : Node3D
 {
@@ -79,9 +79,9 @@ public partial class ProjectileManager : Node3D
 
 	public override void _Ready()
 	{
-		_perf = global::AllSpace.ServiceLocator.Get("PerformanceMonitor");
-		_eventBus = global::AllSpace.ServiceLocator.Get("GameEventBus");
-		_contentRegistry = global::AllSpace.ServiceLocator.Get("ContentRegistry");
+		_perf = GetNode("/root/PerformanceMonitor");
+		_eventBus = GetNode("/root/GameEventBus");
+		_contentRegistry = GetNode("/root/ContentRegistry");
 
 		_dumbPool = new DumbProjectile[DumbPoolCapacity];
 

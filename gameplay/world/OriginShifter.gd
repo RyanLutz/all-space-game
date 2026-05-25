@@ -14,10 +14,8 @@ var _perf: Node = null
 
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_event_bus = sl.GetService("GameEventBus")
-		_perf      = sl.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	_solar_system = get_parent() as SolarSystem
 

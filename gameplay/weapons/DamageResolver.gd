@@ -5,10 +5,8 @@ var _event_bus: Node = null
 var _content_registry: Node = null
 
 func _ready() -> void:
-    var sl := Engine.get_singleton("ServiceLocator")
-    if sl:
-        _event_bus = sl.GetService("GameEventBus")
-        _content_registry = sl.GetService("ContentRegistry")
+    _event_bus = GameEventBus
+    _content_registry = ContentRegistry
     if _event_bus:
         _event_bus.projectile_impact.connect(_on_projectile_impact)
 

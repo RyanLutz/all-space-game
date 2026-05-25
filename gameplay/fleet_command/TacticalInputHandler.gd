@@ -16,9 +16,8 @@ var _perf: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	if _event_bus:
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
@@ -209,10 +208,7 @@ func _ray_plane_intersect(origin: Vector3, direction: Vector3, plane_y: float) -
 
 
 func _get_player_ship() -> Node:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl == null:
-		return null
-	var player_state: Node = sl.GetService("PlayerState")
+	var player_state: Node = PlayerState
 	if player_state == null:
 		return null
 	return player_state.get_active_ship()

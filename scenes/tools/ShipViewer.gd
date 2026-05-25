@@ -22,9 +22,7 @@ var _perf: Node = null
 @onready var _control_panel: Control = $ViewerUI/ControlPanel
 
 func _ready() -> void:
-    var service_locator := Engine.get_singleton("ServiceLocator")
-    if service_locator:
-        _perf = service_locator.GetService("PerformanceMonitor")
+    _perf = PerformanceMonitor
 
     _ship_grid_toggle.pressed.connect(_toggle_ship_grid)
 

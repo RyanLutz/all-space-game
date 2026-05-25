@@ -233,11 +233,9 @@ func _build_tiers() -> void:
 # ─── Services & monitors ──────────────────────────────────────────────────────
 
 func _connect_services() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf = sl.GetService("PerformanceMonitor")
-		_event_bus = sl.GetService("GameEventBus")
-		if _event_bus:
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
+	if _event_bus:
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 			_event_bus.system_transition_complete.connect(_on_system_transition_complete)
 

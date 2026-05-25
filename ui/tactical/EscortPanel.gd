@@ -16,8 +16,7 @@ var _event_bus: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	visible = false
 	_build_ui()
