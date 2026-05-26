@@ -101,22 +101,22 @@ func _process(delta: float) -> void:
 
 func _load_config() -> void:
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg == null:
+	if world_cfg == null or world_cfg.galaxy_map == null:
 		push_error("GalaxyContainer: cannot load world_config.tres")
 		return
-	var cfg: Dictionary = world_cfg.galaxy_map
-	galaxy_scale = float(cfg.get("galaxy_scale", 100.0))
-	lod_mesh_distance = float(cfg.get("lod_mesh_distance", 80.0))
-	lod_fade_range = float(cfg.get("lod_fade_range", 40.0))
-	billboard_pixel_size = float(cfg.get("billboard_pixel_size", 0.01))
-	billboard_dist_ref = float(cfg.get("billboard_dist_ref", 500.0))
-	billboard_scale_min = float(cfg.get("billboard_scale_min", 0.5))
-	billboard_scale_max = float(cfg.get("billboard_scale_max", 5.0))
-	billboard_scale_factor = float(cfg.get("billboard_scale_factor", 1.0))
-	billboard_core_size = float(cfg.get("billboard_core_size", 0.08))
-	billboard_core_intensity = float(cfg.get("billboard_core_intensity", 1.0))
-	billboard_halo_strength = float(cfg.get("billboard_halo_strength", 0.3))
-	spawn_check_interval = float(cfg.get("star_spawn_check_interval", 0.25))
+	var cfg: GalaxyMapConfig = world_cfg.galaxy_map
+	galaxy_scale = cfg.galaxy_scale
+	lod_mesh_distance = cfg.lod_mesh_distance
+	lod_fade_range = cfg.lod_fade_range
+	billboard_pixel_size = cfg.billboard_pixel_size
+	billboard_dist_ref = cfg.billboard_dist_ref
+	billboard_scale_min = cfg.billboard_scale_min
+	billboard_scale_max = cfg.billboard_scale_max
+	billboard_scale_factor = cfg.billboard_scale_factor
+	billboard_core_size = cfg.billboard_core_size
+	billboard_core_intensity = cfg.billboard_core_intensity
+	billboard_halo_strength = cfg.billboard_halo_strength
+	spawn_check_interval = cfg.star_spawn_check_interval
 
 
 # ─── Catalog ──────────────────────────────────────────────────────────────────
@@ -395,15 +395,15 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 		_alphas_reset_for_pilot = false
 		global_position = Vector3.ZERO
 		_star_container.visible = true
-		spawn_check_interval = _get_config_float("star_spawn_check_interval", 0.25)
-		lod_mesh_distance = _get_config_float("lod_mesh_distance", 80.0)
+		# Reset to config defaults (re-loaded from world_config.tres)
+		_load_config()
 		_billboard_field.populate(_catalog, Vector3.ZERO)
 		_update_star_populations()
 	elif old_mode == "galaxy_map":
 		_follow_camera = true
 		_star_container.visible = false
 		_clear_mesh_nodes()
-		spawn_check_interval = _get_config_float("star_spawn_check_interval", 0.25) * 2.0
+		spawn_check_interval *= 2.0
 		lod_mesh_distance = 0.0
 		clear_selection()
 		if _billboard_field:
@@ -415,8 +415,3 @@ func _on_system_transition_complete(_system_id: String) -> void:
 	_sync_current_system()
 
 
-func _get_config_float(key: String, default: float) -> float:
-	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg == null:
-		return default
-	return float(world_cfg.galaxy_map.get(key, default))

@@ -20,10 +20,10 @@ class_name WorldConfig
 @export var debris: Dictionary = {}
 
 # ─── Starfield ──────────────────────────────────────────────────────────────────
-@export var starfield: Dictionary = {}
+@export var starfield: StarfieldConfig = null
 
 # ─── Galaxy Map ─────────────────────────────────────────────────────────────────
-@export var galaxy_map: Dictionary = {}
+@export var galaxy_map: GalaxyMapConfig = null
 
 # ─── Orchestrator ───────────────────────────────────────────────────────────────
 @export var orchestrator: Dictionary = {}

@@ -114,23 +114,6 @@ Define the density distribution of the galaxy.
 | `nebula_radius_min` / `max` | float | Size range of nebulae. |
 | `nebula_colors` | array | List of RGB color presets for nebulae. |
 
-### Sky Shader
-
-Settings for the procedural skybox shader.
-
-| Key | Type | Description |
-|-----|------|-------------|
-| `skybox_star_limit` | int | Max billboard stars rendered in skybox. |
-| `galaxy_noise_influence` | float | Noise scale for galactic structure. |
-| `coarse_frequency` | float | Large-scale noise frequency. |
-| `fine_frequency` | float | Small-scale detail frequency. |
-| `noise_warp_strength` | float | Distortion amount. |
-| `nebula_base_opacity` | float | Base nebula transparency. |
-| `proc_star_density` | float | Probability of a procedural star appearing. |
-| `proc_star_brightness` | float | Base brightness of procedural stars. |
-| `proc_core_boost` | float | Brightness multiplier in the galactic core. |
-| `proc_disc_falloff` | float | Falloff strength in the outer disc. |
-
 ### Warp Travel
 
 | Key | Type | Description |

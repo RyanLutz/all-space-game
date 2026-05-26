@@ -156,7 +156,7 @@ Ship component implementing a dual-mode warp state machine (`IDLE → CHARGING �
 | Star type diversity in generation | `feature_spec-solar_system.md` §3 / §4.1 | **Missing** | Always `yellow_dwarf` or binary placeholders. |
 | Station docking / trading logic | `feature_spec-solar_system.md` §3 | **Deferred** | Station.gd is an acknowledged stub. |
 | Chunk persistence (asteroid damage on revisit) | `feature_spec-chunk_streamer.md` §Assumptions | **Deferred** | Explicitly post-MVP. |
-| Nebula sky shader / volume rendering | `data/world_config.json` `nebula_sky_shader` block | **Not reviewed** | Config exists; no shader file reviewed. |
+| Nebula sky shader / volume rendering | `data/world_config.tres` starfield block | **Removed** | `nebula_sky_shader` sub-block was dead config (no shader consumed it). Removed during config cleanup. |
 | AI spawner reacting to `chunk_loaded` | `feature_spec-chunk_streamer.md` §SpawnPoint Marker | **Not reviewed** | Spawn points are placed, but no AI spawner file was in scope. |
 | `StarRecord.faction_id` economy integration | `StarRecord.gd` comment | **Deferred** | Field exists but is unused. |
 

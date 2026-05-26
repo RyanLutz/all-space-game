@@ -76,6 +76,7 @@ var _galaxy_container: GalaxyContainer = null
 var _proc_field: MeshInstance3D = null
 var _proc_field_cell_size: float = 800.0
 var _proc_field_sphere_radius: float = 8000.0
+var _galaxy_scale: float = 100.0
 
 
 func _ready() -> void:
@@ -103,21 +104,22 @@ func _ready() -> void:
 
 func _load_galaxy_map_config() -> void:
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg == null:
+	if world_cfg == null or world_cfg.galaxy_map == null:
 		return
-	var cfg: Dictionary = world_cfg.galaxy_map
-	_overview_height = float(cfg.get("overview_height", 800.0))
-	_free_flight_speed = float(cfg.get("free_flight_speed", 80.0))
-	_free_flight_fast_mult = float(cfg.get("free_flight_fast_multiplier", 4.0))
-	_pan_speed = float(cfg.get("pan_speed", 1.2))
-	_focus_orbit_speed = float(cfg.get("focus_orbit_speed", 1.0))
-	_focus_zoom_speed = float(cfg.get("focus_zoom_speed", 120.0))
-	_focus_distance_min = float(cfg.get("focus_distance_min", 15.0))
-	_focus_distance_max = float(cfg.get("focus_distance_max", 600.0))
-	_focus_default_distance = float(cfg.get("focus_default_distance", 100.0))
-	_camera_rotation_speed = float(cfg.get("camera_rotation_speed", 0.003))
-	_proc_field_cell_size = float(cfg.get("proc_field_cell_size", 800.0))
-	_proc_field_sphere_radius = float(cfg.get("proc_field_sphere_radius", 8000.0))
+	var cfg: GalaxyMapConfig = world_cfg.galaxy_map
+	_overview_height = cfg.overview_height
+	_free_flight_speed = cfg.free_flight_speed
+	_free_flight_fast_mult = cfg.free_flight_fast_multiplier
+	_pan_speed = cfg.pan_speed
+	_focus_orbit_speed = cfg.focus_orbit_speed
+	_focus_zoom_speed = cfg.focus_zoom_speed
+	_focus_distance_min = cfg.focus_distance_min
+	_focus_distance_max = cfg.focus_distance_max
+	_focus_default_distance = cfg.focus_default_distance
+	_camera_rotation_speed = cfg.camera_rotation_speed
+	_proc_field_cell_size = cfg.proc_field_cell_size
+	_proc_field_sphere_radius = cfg.proc_field_sphere_radius
+	_galaxy_scale = cfg.galaxy_scale
 
 
 func _create_procedural_field() -> void:
@@ -132,7 +134,7 @@ func _create_procedural_field() -> void:
 
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://core/starfield/galaxy_map_field.gdshader")
-	mat.set_shader_parameter("galaxy_scale", 100.0)
+	mat.set_shader_parameter("galaxy_scale", _galaxy_scale)
 	mat.set_shader_parameter("proc_field_cell_size", _proc_field_cell_size)
 	_proc_field.material_override = mat
 	_proc_field.layers = 1
@@ -143,7 +145,7 @@ func _create_procedural_field() -> void:
 func _update_procedural_field() -> void:
 	if _proc_field and _proc_field.material_override:
 		var mat: ShaderMaterial = _proc_field.material_override
-		mat.set_shader_parameter("galaxy_scale", 100.0)
+		mat.set_shader_parameter("galaxy_scale", _galaxy_scale)
 		mat.set_shader_parameter("proc_field_cell_size", _proc_field_cell_size)
 
 

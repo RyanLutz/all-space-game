@@ -33,6 +33,9 @@ func set_galaxy_scale(scale: float) -> void:
 
 func set_billboard_pixel_size(size: float) -> void:
 	_billboard_pixel_size = size
+	if _multimesh and _multimesh.mesh is QuadMesh:
+		var quad: QuadMesh = _multimesh.mesh
+		quad.size = Vector2(size, size)
 
 
 func set_scale_params(dist_ref: float, scale_min: float, scale_max: float, scale_factor: float) -> void:
