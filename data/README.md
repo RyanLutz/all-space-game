@@ -2,6 +2,17 @@
 
 `world_config.tres` drives world generation, environment tuning, and the galaxy map for the **All Space** combat MVP.
 
+## File Layout
+
+| File | Contents |
+|------|----------|
+| `world_config.tres` | Top-level wiring. References the three galaxy sub-configs below plus asteroid, debris, orchestrator, and solar system blocks. |
+| `galaxy_data_config.tres` | **GalaxyDataConfig** — what the galaxy *is*: seed, system count, zones, star types, nebulae, warp ranges. |
+| `galaxy_scene_config.tres` | **GalaxySceneConfig** — how it is *presented*: scale, billboards, mesh/SDF LOD, procedural backdrop. |
+| `galaxy_camera_config.tres` | **GalaxyMapCameraConfig** — map-mode interaction: camera speeds, zoom, orbit, focus. |
+
+**Editing values:** Open the relevant `.tres` file directly in the Godot inspector. External `.tres` files persist inspector edits reliably; embedded sub-resources do not.
+
 ---
 
 ## Table of Contents

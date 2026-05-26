@@ -1,18 +1,9 @@
 [gd_resource type="Resource" script_class="WorldConfig" format=3 uid="uid://c5eao470waqs1"]
 
 [ext_resource type="Script" uid="uid://bylcigonrwhdc" path="res://core/resources/WorldConfig.gd" id="1"]
-[ext_resource type="Script" uid="uid://bw3dvasegq4gt" path="res://core/resources/GalaxyDataConfig.gd" id="2"]
-[ext_resource type="Script" uid="uid://dr2aht6l7vtnc" path="res://core/resources/GalaxySceneConfig.gd" id="3"]
-[ext_resource type="Script" uid="uid://mxgyrc4cpwud" path="res://core/resources/GalaxyMapCameraConfig.gd" id="4"]
-
-[sub_resource type="Resource" id="GalaxyDataConfig_1"]
-script = ExtResource("2")
-
-[sub_resource type="Resource" id="GalaxySceneConfig_1"]
-script = ExtResource("3")
-
-[sub_resource type="Resource" id="GalaxyMapCameraConfig_1"]
-script = ExtResource("4")
+[ext_resource type="Resource" path="res://data/galaxy_data_config.tres" id="2"]
+[ext_resource type="Resource" path="res://data/galaxy_scene_config.tres" id="3"]
+[ext_resource type="Resource" path="res://data/galaxy_camera_config.tres" id="4"]
 
 [resource]
 script = ExtResource("1")
@@ -49,9 +40,9 @@ debris = {
 "speed_max": 160,
 "speed_min": 40
 }
-galaxy_data = SubResource("GalaxyDataConfig_1")
-galaxy_scene = SubResource("GalaxySceneConfig_1")
-galaxy_camera = SubResource("GalaxyMapCameraConfig_1")
+galaxy_data = ExtResource("2")
+galaxy_scene = ExtResource("3")
+galaxy_camera = ExtResource("4")
 orchestrator = {
 "cinematic_thrust_fraction": 1,
 "entry_distance": 4500,

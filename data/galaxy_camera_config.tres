@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GalaxyMapCameraConfig" format=3]
+
+[ext_resource type="Script" path="res://core/resources/GalaxyMapCameraConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+overview_height = 400.0
+camera_rotation_speed = 0.003
+free_flight_speed = 10.0
+free_flight_fast_multiplier = 4.0
+pan_speed = 1.2
+focus_orbit_speed = 1.0
+focus_zoom_speed = 120.0
+focus_distance_min = 15.0
+focus_distance_max = 600.0
+focus_default_distance = 100.0

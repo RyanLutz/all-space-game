@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="GalaxySceneConfig" format=3]
+
+[ext_resource type="Script" path="res://core/resources/GalaxySceneConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+galaxy_scale = 100.0
+billboard_pixel_size = 0.5
+billboard_dist_ref = 500.0
+billboard_scale_min = 0.5
+billboard_scale_max = 5.0
+billboard_scale_factor = 1.0
+billboard_core_size = 0.08
+billboard_core_intensity = 1.5
+billboard_halo_strength = 0.5
+mesh_star_radius = 0.5
+lod_distance = 10.0
+lod_fade_range = 40.0
+spawn_check_interval = 0.25
+proc_field_cell_size = 800.0
+proc_field_sphere_radius = 8000.0
