@@ -1,16 +1,16 @@
 # Graph Report - all-space-game  (2026-05-25)
 
 ## Corpus Check
-- 42 files · ~95,077 words
+- 42 files · ~95,166 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2917 nodes · 2870 edges · 261 communities (216 shown, 45 thin omitted)
+- 2918 nodes · 2871 edges · 261 communities (216 shown, 45 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `796189d6`
+- Built from commit: `d8b0d93c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -239,7 +239,7 @@
 - [[_COMMUNITY_Community 230|Community 230]]
 - [[_COMMUNITY_Community 231|Community 231]]
 - [[_COMMUNITY_Community 232|Community 232]]
-- [[_COMMUNITY_Community 234|Community 234]]
+- [[_COMMUNITY_Community 233|Community 233]]
 - [[_COMMUNITY_Community 235|Community 235]]
 - [[_COMMUNITY_Community 236|Community 236]]
 - [[_COMMUNITY_Community 237|Community 237]]
@@ -269,7 +269,7 @@
 - [[_COMMUNITY_Community 261|Community 261]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `All Space — Decisions Log` - 50 edges
+1. `All Space — Decisions Log` - 51 edges
 2. `All Space — Core Specification` - 30 edges
 3. `galaxy_map` - 26 edges
 4. `ProjectileManager` - 24 edges
@@ -424,8 +424,8 @@ Cohesion: 0.07
 Nodes (26): AI Signals, Audit Log, Cinematic Signals, code:gdscript (# core/GameEventBus.gd), code:block2 (/core/), Combat Signals, Damage Signals, Debug Signals (+18 more)
 
 ### Community 72 - "Community 72"
-Cohesion: 0.06
-Nodes (35): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+27 more)
+Cohesion: 0.05
+Nodes (36): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+28 more)
 
 ### Community 73 - "Community 73"
 Cohesion: 0.08
@@ -896,8 +896,8 @@ Cohesion: 0.18
 Nodes (10): assets, icon, display_name, size, stats, mass, max_speed, power_capacity (+2 more)
 
 ### Community 192 - "Community 192"
-Cohesion: 0.17
-Nodes (16): display_name, faction_display_names, parts, rarity, display_name, faction_display_names, parts, rarity (+8 more)
+Cohesion: 0.22
+Nodes (11): display_name, faction_display_names, rarity, display_name, faction_display_names, rarity, axum, pirate (+3 more)
 
 ### Community 193 - "Community 193"
 Cohesion: 0.18
@@ -956,8 +956,8 @@ Cohesion: 0.22
 Nodes (8): archetype, belts, _comment, galaxy_position, planets, spawn_zones, stars, system_id
 
 ### Community 207 - "Community 207"
-Cohesion: 0.22
-Nodes (9): default_loadout, fire_groups, weapons, hp_fore_port, hp_fore_stbd, hp_mid_turret, hp_fore_port, hp_fore_stbd (+1 more)
+Cohesion: 0.14
+Nodes (14): default_loadout, fire_groups, modules, weapons, hp_fore_port, hp_fore_stbd, hp_mid_turret, slot_armor (+6 more)
 
 ### Community 208 - "Community 208"
 Cohesion: 0.22
@@ -1059,9 +1059,9 @@ Nodes (5): hardpoint_types, donut_hp_wing_port, donut_hp_wing_stbd, sharps_hp_wi
 Cohesion: 0.4
 Nodes (4): default, display_name, id, slots
 
-### Community 234 - "Community 234"
-Cohesion: 0.4
-Nodes (5): modules, slot_armor, slot_engine, slot_power, slot_shield
+### Community 233 - "Community 233"
+Cohesion: 0.6
+Nodes (5): parts, parts, bridge, engine, hull
 
 ### Community 235 - "Community 235"
 Cohesion: 0.4
@@ -1136,7 +1136,7 @@ Cohesion: 0.67
 Nodes (3): Resources Defined, UITheme (`UITheme.tres`), UITokens Resource (`UITokens.tres`)
 
 ## Knowledge Gaps
-- **2001 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+1996 more)
+- **2002 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+1997 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1150,7 +1150,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `zone_arms` connect `Community 208` to `Community 165`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
 - **What connects `$schema`, `plugin`, `type` to the rest of the system?**
-  _2001 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _2002 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.06 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**

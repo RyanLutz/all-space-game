@@ -624,19 +624,10 @@
       "norm_label": "nebulae"
     },
     {
-      "label": "Sky Shader",
-      "file_type": "document",
-      "source_file": "data/README.md",
-      "source_location": "L117",
-      "id": "data_readme_sky_shader",
-      "community": 157,
-      "norm_label": "sky shader"
-    },
-    {
       "label": "Warp Travel",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L134",
+      "source_location": "L117",
       "id": "data_readme_warp_travel",
       "community": 157,
       "norm_label": "warp travel"
@@ -645,7 +636,7 @@
       "label": "Star Types",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L141",
+      "source_location": "L124",
       "id": "data_readme_star_types",
       "community": 157,
       "norm_label": "star types"
@@ -654,7 +645,7 @@
       "label": "Galaxy Map",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L155",
+      "source_location": "L138",
       "id": "data_readme_galaxy_map",
       "community": 157,
       "norm_label": "galaxy map"
@@ -663,7 +654,7 @@
       "label": "Solar System",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L184",
+      "source_location": "L167",
       "id": "data_readme_solar_system",
       "community": 157,
       "norm_label": "solar system"
@@ -672,7 +663,7 @@
       "label": "Orchestrator",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L197",
+      "source_location": "L180",
       "id": "data_readme_orchestrator",
       "community": 157,
       "norm_label": "orchestrator"
@@ -681,7 +672,7 @@
       "label": "Notes",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L216",
+      "source_location": "L199",
       "id": "data_readme_notes",
       "community": 157,
       "norm_label": "notes"
@@ -1927,6 +1918,15 @@
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_json_godot_resources_pending",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 6: json \u2192 godot resources (pending)"
+    },
+    {
+      "label": "2026-05-25 \u2014 Architecture Overhaul Phase 6: Complete Resource Migration (.tres)",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1608",
+      "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres",
+      "community": 72,
+      "norm_label": "2026-05-25 \u2014 architecture overhaul phase 6: complete resource migration (.tres)"
     },
     {
       "label": "development_guide.md",
@@ -9885,6 +9885,15 @@
       "norm_label": "source nodes"
     },
     {
+      "label": "Sky Shader",
+      "file_type": "document",
+      "source_file": "data/README.md",
+      "source_location": "L117",
+      "community": 157,
+      "norm_label": "sky shader",
+      "id": "data_readme_sky_shader"
+    },
+    {
       "label": "effect.json",
       "file_type": "code",
       "source_file": "content/effects/beam_laser_blue/effect.json",
@@ -12886,7 +12895,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L33",
-      "community": 192,
+      "community": 233,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_standard_parts"
     },
@@ -12895,7 +12904,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L34",
-      "community": 192,
+      "community": 233,
       "norm_label": "hull",
       "id": "corvette_patrol_ship_parts_hull"
     },
@@ -12904,7 +12913,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L35",
-      "community": 192,
+      "community": 233,
       "norm_label": "engine",
       "id": "corvette_patrol_ship_parts_engine"
     },
@@ -12913,7 +12922,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L36",
-      "community": 192,
+      "community": 233,
       "norm_label": "bridge",
       "id": "corvette_patrol_ship_parts_bridge"
     },
@@ -12958,7 +12967,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L46",
-      "community": 192,
+      "community": 233,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_heavy_parts"
     },
@@ -13228,7 +13237,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L86",
-      "community": 234,
+      "community": 207,
       "norm_label": "modules",
       "id": "corvette_patrol_ship_default_loadout_modules"
     },
@@ -13237,7 +13246,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L87",
-      "community": 234,
+      "community": 207,
       "norm_label": "slot_shield",
       "id": "corvette_patrol_ship_modules_slot_shield"
     },
@@ -13246,7 +13255,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L88",
-      "community": 234,
+      "community": 207,
       "norm_label": "slot_engine",
       "id": "corvette_patrol_ship_modules_slot_engine"
     },
@@ -13255,7 +13264,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L89",
-      "community": 234,
+      "community": 207,
       "norm_label": "slot_power",
       "id": "corvette_patrol_ship_modules_slot_power"
     },
@@ -13264,7 +13273,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L90",
-      "community": 234,
+      "community": 207,
       "norm_label": "slot_armor",
       "id": "corvette_patrol_ship_modules_slot_armor"
     },
@@ -27228,9 +27237,9 @@
       "source_file": "AGENTS.md",
       "source_location": "L7",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_agents_all_space_agent_instructions",
-      "target": "all_space_game_agents_graphify",
-      "confidence_score": 1.0
+      "target": "all_space_game_agents_graphify"
     },
     {
       "relation": "contains",
@@ -27396,16 +27405,6 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "data/README.md",
-      "source_location": "L117",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "data_readme_starfield",
-      "target": "data_readme_sky_shader"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "data/README.md",
       "source_location": "L134",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -27421,6 +27420,16 @@
       "confidence_score": 1.0,
       "source": "data_readme_starfield",
       "target": "data_readme_star_types"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L117",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "data_readme_starfield",
+      "target": "data_readme_sky_shader"
     },
     {
       "relation": "contains",
@@ -28258,9 +28267,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1498",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_1_signal_type_cleanup",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_1_signal_type_cleanup"
     },
     {
       "relation": "contains",
@@ -28268,9 +28277,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1514",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_2_servicelocator_godot_autoloads",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_2_servicelocator_godot_autoloads"
     },
     {
       "relation": "contains",
@@ -28278,9 +28287,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1533",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_3_fix_scene_instantiation",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_3_fix_scene_instantiation"
     },
     {
       "relation": "contains",
@@ -28288,9 +28297,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1551",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_4_ui_as_scenes",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_4_ui_as_scenes"
     },
     {
       "relation": "contains",
@@ -28298,9 +28307,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1568",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_5_process_physics_process",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_5_process_physics_process"
     },
     {
       "relation": "contains",
@@ -28308,8 +28317,18 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1583",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_json_godot_resources_pending",
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_json_godot_resources_pending"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1608",
+      "weight": 1.0,
+      "source": "docs_decisions_log_all_space_decisions_log",
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres",
       "confidence_score": 1.0
     },
     {
@@ -55506,5 +55525,5 @@
       "source_file": "graphify-out/GRAPH_REPORT.md"
     }
   ],
-  "built_at_commit": "796189d6899dcce019a5fa5e821fd34fb35da88f"
+  "built_at_commit": "d8b0d93c908122269e1804a25398632533146e81"
 }
