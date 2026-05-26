@@ -4,189 +4,14 @@
     "ast_hash": "6bedf4839c626a71840d3294cf74f355",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/content/effects/beam_laser_blue/effect.json": {
-    "mtime": 1779334506.6142209,
-    "ast_hash": "82c85eac0b44d1a763afe04009effe0d",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/beam_laser_red/effect.json": {
-    "mtime": 1779334506.6142209,
-    "ast_hash": "25e4811c8a8a9110e3ab0a16861f9053",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_debris/effect.json": {
-    "mtime": 1779334506.6142209,
-    "ast_hash": "5cd243d91ddf0281e3d8e19ce3322573",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_fireball/effect.json": {
-    "mtime": 1779334506.6144452,
-    "ast_hash": "d32fbb2d16f7771955802fa661caecb6",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_flash/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "b12eebf1f569562a888774f1f9f5c1f9",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_large/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "c9b6dce844a8bf121fddaac0d76e38b8",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_medium/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "ed04ce4ce5df302b617f74205905e4e1",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_shockwave/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "8c96fa751786940772c889c9920ab6ab",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/explosion_small/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "0157337ac91cf12589d49d08eda1af20",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/impact_hull/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "43f36950f12cb30569fc68ab8071500a",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/impact_shield/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "523595739b7115152cabdda3bbcd98dc",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/muzzle_autocannon/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "a55827495dd2f0c0b7de6b0014777a91",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/muzzle_beam_ignite/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "6d5e4717ca9a93469176bd38cf522f7d",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/muzzle_missile_launch/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "d143b9dc4ce9e1706143d64df9701a2d",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/muzzle_pulse_laser/effect.json": {
-    "mtime": 1779334506.6144981,
-    "ast_hash": "340f585cbcb3bb470391a34d5955e307",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/shield_ripple_heavy/effect.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "74f87b3a6ead9ca192cbe4ec70389ed3",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/shield_ripple_light/effect.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "fcdd656f90f3110a653a147c4905ad44",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/trail_ballistic/effect.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "e0506a46edd93c0faf1ee5169cacca42",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/effects/trail_missile_exhaust/effect.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "4ba27fb634aa7bdde9b5c68ef18ca598",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/formations/v_wing/formation.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "fdc7af2052994e9b2ae83380b004f46c",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/modules/engine_standard/module.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "3fdc07b0a555d7cb49049d0aa21455fe",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/modules/shield_standard/module.json": {
-    "mtime": 1779334506.6146505,
-    "ast_hash": "8f8014f72fe3af7c21fb3b1fe242704e",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/ships/axum-fighter-1/ship.json": {
-    "mtime": 1779334506.6162856,
-    "ast_hash": "6a0578fbfc900ca226b21c3719534880",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/ships/corvette_patrol/ship.json": {
-    "mtime": 1779334506.6162856,
-    "ast_hash": "f2b7e596aa98e28b339aec95f535556f",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/systems/sol_start/system.json": {
-    "mtime": 1779334506.6163998,
-    "ast_hash": "c086870ba38db40681fa6aa6f00fd5cf",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/systems/test_authored/system.json": {
-    "mtime": 1779334506.616469,
-    "ast_hash": "cd73c7c859709b95fe5ee9f40e428a81",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/weapons/autocannon-small/weapon.json": {
-    "mtime": 1779334506.6168659,
-    "ast_hash": "10db9bd3e53b94b59370d734885f7368",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/weapons/beam_laser-small/weapon.json": {
-    "mtime": 1779334506.6171904,
-    "ast_hash": "25926eb031e78e87fb1bd04db53333e3",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/weapons/pulse_laser-small/weapon.json": {
-    "mtime": 1779334506.6175227,
-    "ast_hash": "bc3b159abe1ed584d314fb32e53f2408",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/content/weapons/torpedo_launcher-small/weapon.json": {
-    "mtime": 1779334506.6178625,
-    "ast_hash": "030b19ad8472bc7d9cd38b2ebc63eabe",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/data/ai_profiles.json": {
-    "mtime": 1779334506.6191356,
-    "ast_hash": "f1043b8b34154a76c45986e772a23124",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/data/damage_types.json": {
-    "mtime": 1779334506.6191356,
-    "ast_hash": "244da87efc58a4262d8d6bb23778b29f",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/data/factions.json": {
-    "mtime": 1779334506.6192555,
-    "ast_hash": "028e17eca6a6c9afb5749f784f0e1b4f",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/data/solar_system_archetypes.json": {
-    "mtime": 1779334506.6193645,
-    "ast_hash": "e618f7d17422c868eda7ac134e325f28",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/data/world_config.json": {
-    "mtime": 1779334506.619428,
-    "ast_hash": "f1319cc6b391f4f04ec9525e1b3e1178",
-    "semantic_hash": ""
-  },
   "/home/ryan/Projects/all-space-game/gameplay/weapons/ProjectileManager.cs": {
     "mtime": 1779733977.8042905,
     "ast_hash": "54fc2bbddec93eb7766cbbc5b9ab51af",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/AGENTS.md": {
-    "mtime": 1779334506.6006193,
-    "ast_hash": "89169d52e3d4f9d1986acc1dab0d3285",
+    "mtime": 1779744469.568915,
+    "ast_hash": "e0dc4b6907364141be0896a908ddeb8f",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/OFL.txt": {
@@ -220,13 +45,13 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
-    "mtime": 1779589185.7177894,
-    "ast_hash": "9e26a43b7c2670a30c75a754d869de9a",
+    "mtime": 1779740221.224164,
+    "ast_hash": "a5c397924adb8095b531811781a09df1",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
-    "mtime": 1779622362.1307845,
-    "ast_hash": "9166b26ed8329dd255fdfbcecfdd59b2",
+    "mtime": 1779740193.7990139,
+    "ast_hash": "bf19aefc7d1d25c1b0abb424fd2e71b7",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/development_guide.md": {

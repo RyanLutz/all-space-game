@@ -328,16 +328,10 @@ func _state_to_string(s: State) -> String:
 
 
 func _load_archetype_defaults() -> void:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if not file:
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
 		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		file.close()
-		return
-	file.close()
-	var data: Dictionary = json.data
-	var w: Dictionary = data.get("warp", {})
+	var w: Dictionary = archetype_res.warp
 	charge_time        = float(w.get("charge_time",        charge_time))
 	thrust_multiplier  = float(w.get("thrust_multiplier",  thrust_multiplier))
 	damp_override      = float(w.get("damp_override",      damp_override))

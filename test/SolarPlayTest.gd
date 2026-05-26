@@ -152,12 +152,7 @@ func _ready() -> void:
 
 
 func _load_archetypes() -> Dictionary:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if not file:
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
 		return {}
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		file.close()
-		return {}
-	file.close()
-	return json.data
+	return archetype_res.archetypes

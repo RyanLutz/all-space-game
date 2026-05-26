@@ -25,11 +25,11 @@ func _ready() -> void:
 		return
 
 	# Initialize ship stats
-	var ship_data: Dictionary = _content_registry.get_ship("corvette_patrol")
-	if not ship_data.is_empty():
-		var base_stats: Dictionary = ship_data.get("base_stats", {})
+	var ship_data: ShipDefinition = _content_registry.get_ship("corvette_patrol")
+	if ship_data != null:
+		var base_stats: Dictionary = ship_data.base_stats
 		_ship.initialize_stats(base_stats)
-		_ship.class_id = ship_data.get("ship_class", "")
+		_ship.class_id = ship_data.ship_class
 
 	# Assemble hardpoints and weapons
 	_assemble_hardpoints(ship_data)
@@ -37,9 +37,9 @@ func _ready() -> void:
 	print("[WeaponTest] Bootstrap complete — hardpoints assembled")
 
 
-func _assemble_hardpoints(ship_data: Dictionary) -> void:
-	var hardpoint_types: Dictionary = ship_data.get("hardpoint_types", {})
-	var default_loadout: Dictionary = ship_data.get("default_loadout", {})
+func _assemble_hardpoints(ship_data: ShipDefinition) -> void:
+	var hardpoint_types: Dictionary = ship_data.hardpoint_types
+	var default_loadout: Dictionary = ship_data.default_loadout
 	var weapons: Dictionary = default_loadout.get("weapons", {})
 	var fire_groups: Dictionary = default_loadout.get("fire_groups", {})
 
@@ -86,12 +86,12 @@ func _assemble_hardpoints(ship_data: Dictionary) -> void:
 
 
 func _create_weapon(hardpoint_comp: Node, weapon_id: String) -> void:
-	var weapon_data: Dictionary = _content_registry.get_weapon(weapon_id)
-	if weapon_data.is_empty():
+	var weapon_data: WeaponDefinition = _content_registry.get_weapon(weapon_id)
+	if weapon_data == null:
 		push_warning("WeaponTest: Weapon '%s' not found" % weapon_id)
 		return
 
-	var archetype: String = weapon_data.get("archetype", "")
+	var archetype: String = weapon_data.archetype
 	var hardpoint_empty := hardpoint_comp.get_parent() as Node3D
 
 	# Create weapon model (MeshInstance3D or imported model)

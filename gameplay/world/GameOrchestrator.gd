@@ -5,7 +5,7 @@ class_name GameOrchestrator
 ## Loads systems, spawns player and enemies, executes warp transitions,
 ## and wires all fleet-command subsystems.
 
-# ─── Config (loaded from world_config.json) ─────────────────────────────────
+# ─── Config (loaded from world_config.tres) ─────────────────────────────────
 var _config: Dictionary = {}
 var _solar_cfg: Dictionary = {}
 
@@ -47,20 +47,12 @@ func _ready() -> void:
 # ─── Configuration ──────────────────────────────────────────────────────────
 
 func _load_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if file == null:
-		push_error("[GameOrchestrator] Cannot open world_config.json")
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
+		push_error("[GameOrchestrator] Cannot load world_config.tres")
 		return
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("[GameOrchestrator] JSON parse error in world_config.json")
-		return
-
-	var data: Dictionary = json.data
-	_config = data.get("orchestrator", {})
-	_solar_cfg = data.get("solar_system", {})
+	_config = world_cfg.orchestrator
+	_solar_cfg = world_cfg.solar_system
 
 
 # ─── Scene references ───────────────────────────────────────────────────────
@@ -156,17 +148,11 @@ func _load_system(system_id: String, galaxy_seed: int, is_initial: bool = false)
 
 
 func _load_archetype_config() -> Dictionary:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if file == null:
-		push_error("[GameOrchestrator] Cannot open solar_system_archetypes.json")
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
+		push_error("[GameOrchestrator] Cannot load solar_system_archetypes.tres")
 		return {}
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("[GameOrchestrator] JSON parse error in solar_system_archetypes.json")
-		return {}
-	return json.data
+	return archetype_res.archetypes
 
 
 func _extract_galaxy_position(manifest: Dictionary) -> Vector3:

@@ -7,7 +7,7 @@ extends RefCounted
 
 func generate(system_id: String, galaxy_seed: int, cfg: Dictionary) -> Dictionary:
 	# Hand-authored override takes precedence over procedural generation
-	var override_path := "res://content/systems/%s/system.json" % system_id
+	var override_path := "res://content/systems/%s/system.tres" % system_id
 	if ResourceLoader.exists(override_path):
 		return _load_authored(override_path)
 
@@ -226,17 +226,15 @@ func _generate_belts(rng: RandomNumberGenerator, archetype: String,
 # ── Shared helpers ───────────────────────────────────────────────────────────
 
 func _load_authored(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		push_error("SolarSystemGenerator: cannot open %s" % path)
+	var res: SystemData = ResourceLoader.load(path)
+	if res == null:
+		push_error("SolarSystemGenerator: cannot load %s" % path)
 		return {}
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		push_error("SolarSystemGenerator: JSON parse error in %s" % path)
-		file.close()
-		return {}
-	file.close()
-	return json.data
+	var data := {}
+	for prop in res.get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			data[prop.name] = res.get(prop.name)
+	return data
 
 
 ## Returns the key with probability proportional to its float value.

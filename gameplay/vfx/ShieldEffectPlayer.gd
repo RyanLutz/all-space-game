@@ -21,10 +21,10 @@ func _ready() -> void:
 	if effect_id.is_empty() or _material == null:
 		return
 	var content_registry: Node = ContentRegistry
-	var def: Dictionary = content_registry.get_effect(effect_id)
-	if def.is_empty():
+	var def: EffectDefinition = content_registry.get_effect(effect_id)
+	if def == null:
 		return
-	_flash_duration = float(def.get("flash_duration", 0.12))
+	_flash_duration = float(def.flash_duration)
 	_apply_static_params(def)
 
 	_event_bus = GameEventBus
@@ -39,11 +39,11 @@ func play_hit(hit_position_local: Vector3) -> void:
 	_material.set_shader_parameter("u_hit_time", Time.get_ticks_msec() * 0.001)
 
 
-func _apply_static_params(def: Dictionary) -> void:
-	var color := _array_to_color(def.get("color", [0.4, 0.7, 1.0, 0.8]))
+func _apply_static_params(def: EffectDefinition) -> void:
+	var color := _array_to_color(def.color)
 	_material.set_shader_parameter("u_color", color)
-	_material.set_shader_parameter("u_ripple_speed", float(def.get("ripple_speed", 2.5)))
-	_material.set_shader_parameter("u_ripple_falloff", float(def.get("ripple_falloff", 1.8)))
+	_material.set_shader_parameter("u_ripple_speed", float(def.ripple_speed))
+	_material.set_shader_parameter("u_ripple_falloff", float(def.ripple_falloff))
 
 
 func _on_shield_hit(ship: Node3D, hit_position_local: Vector3) -> void:

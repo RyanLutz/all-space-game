@@ -27,12 +27,12 @@ func spawn_ship(
 	weapon_loadout_override: Dictionary = {},
 	ai_profile_id: String = "default"
 ) -> RigidBody3D:
-	var class_data: Dictionary = _content_registry.get_ship(class_id)
-	if class_data.is_empty():
+	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
+	if class_data == null:
 		push_error("ShipFactory: unknown class '%s'" % class_id)
 		return null
 
-	if not class_data["variants"].has(variant_id):
+	if not class_data.variants.has(variant_id):
 		push_error("ShipFactory: unknown variant '%s' for class '%s'" % [variant_id, class_id])
 		return null
 
@@ -48,14 +48,14 @@ func spawn_ship(
 	ship.position.y = 0.0
 
 	# 3. Resolve loadout
-	var loadout: Dictionary = class_data["default_loadout"].duplicate(true)
+	var loadout: Dictionary = class_data.default_loadout.duplicate(true)
 	if weapon_loadout_override.has("weapons"):
 		loadout["weapons"].merge(weapon_loadout_override["weapons"], true)
 	if weapon_loadout_override.has("fire_groups"):
 		loadout["fire_groups"].merge(weapon_loadout_override["fire_groups"], true)
 
 	# 4. Assemble parts from GLB
-	var variant_data: Dictionary = class_data["variants"][variant_id]
+	var variant_data: Dictionary = class_data.variants[variant_id]
 	var ship_visual := ship.get_node("ShipVisual")
 
 	# Clear placeholder hardpoints from base scene immediately — queue_free() leaves
@@ -77,13 +77,13 @@ func spawn_ship(
 
 	# 6. Shield mesh — only for ships with shields
 	if resolved_stats.get("shield_max", 0.0) > 0.0:
-		var class_effects: Dictionary = class_data.get("effects", {})
+		var class_effects: Dictionary = class_data.effects
 		_create_shield_mesh(ship_script, ship_visual,
 				class_effects.get("shield_hit", ""),
 				resolved_stats.get("mass", 1000.0))
 
 	# 7. Resolve name
-	var display_name := _resolve_display_name(variant_data, class_data["class"], faction, variant_id)
+	var display_name := _resolve_display_name(variant_data, class_data.class_type, faction, variant_id)
 
 	# 8. Apply color material
 	_apply_color_material(ship, class_data, faction)
@@ -138,8 +138,8 @@ func spawn_ship(
 # ─── AI Component Attachment ────────────────────────────────────────────────
 
 func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: bool) -> void:
-	var profile_data: Dictionary = _content_registry.get_ai_profile(profile_id)
-	if profile_data.is_empty():
+	var profile_data: AIProfile = _content_registry.get_ai_profile(profile_id)
+	if profile_data == null:
 		push_warning("ShipFactory: AI profile '%s' not found, using empty profile" % profile_id)
 
 	# DetectionVolume — only for combat AI ships, not the player.
@@ -153,7 +153,7 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 
 		var shape := CollisionShape3D.new()
 		var sphere := SphereShape3D.new()
-		sphere.radius = profile_data.get("detection_range", 800.0)
+		sphere.radius = profile_data.detection_range
 		shape.shape = sphere
 		detection.add_child(shape)
 		ship.add_child(detection)
@@ -169,10 +169,10 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 
 # ─── Stat Resolution ────────────────────────────────────────────────────────
 
-func _resolve_stats(class_data: Dictionary, variant_id: String) -> Dictionary:
-	var stats: Dictionary = class_data["base_stats"].duplicate(true)
-	var variant: Dictionary = class_data["variants"][variant_id]
-	var part_stats: Dictionary = class_data.get("part_stats", {})
+func _resolve_stats(class_data: ShipDefinition, variant_id: String) -> Dictionary:
+	var stats: Dictionary = class_data.base_stats.duplicate(true)
+	var variant: Dictionary = class_data.variants[variant_id]
+	var part_stats: Dictionary = class_data.part_stats
 
 	for category in variant["parts"]:
 		var node_name: String = variant["parts"][category]
@@ -274,8 +274,8 @@ func _parse_hardpoint_name(node_name: String) -> Dictionary:
 # ─── Hardpoint Configuration ────────────────────────────────────────────────
 
 func _configure_hardpoints(ship: RigidBody3D, discovered: Array[Node3D],
-						  class_data: Dictionary, loadout: Dictionary) -> void:
-	var type_map: Dictionary = class_data.get("hardpoint_types", {})
+						  class_data: ShipDefinition, loadout: Dictionary) -> void:
+	var type_map: Dictionary = class_data.hardpoint_types
 	var weapon_map: Dictionary = loadout.get("weapons", {})
 	var group_map: Dictionary = loadout.get("fire_groups", {})
 
@@ -316,8 +316,8 @@ func _configure_hardpoints(ship: RigidBody3D, discovered: Array[Node3D],
 
 
 func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: String) -> void:
-	var weapon_data: Dictionary = _content_registry.get_weapon(weapon_id)
-	if weapon_data.is_empty():
+	var weapon_data: WeaponDefinition = _content_registry.get_weapon(weapon_id)
+	if weapon_data == null:
 		push_warning("ShipFactory: weapon '%s' not found in ContentRegistry" % weapon_id)
 		return
 
@@ -342,27 +342,27 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 	weapon_component.initialize_from_data(weapon_data)
 
 	# Copy heat per shot from weapon data to hardpoint
-	var stats: Dictionary = weapon_data.get("stats", {})
+	var stats: Dictionary = weapon_data.stats
 	hardpoint.heat_per_shot = stats.get("heat_per_shot", 10.0)
 
 	# Link hardpoint and weapon
 	hardpoint.set_weapon_model(weapon_model, weapon_component)
 
 	# MuzzleFlashPlayer — always; graceful no-op if effect_id is empty
-	var effects: Dictionary = weapon_data.get("effects", {})
+	var effects: Dictionary = weapon_data.effects
 	var muzzle_player := MuzzleFlashPlayer.new()
 	muzzle_player.name = "MuzzleFlashPlayer"
 	muzzle_player.effect_id = effects.get("muzzle_flash", "")
 	weapon_model.add_child(muzzle_player)
 
 	# BeamRenderer — energy_beam and energy_pulse archetypes
-	if weapon_data.get("archetype", "") in ["energy_beam", "energy_pulse"]:
+	if weapon_data.archetype in ["energy_beam", "energy_pulse"]:
 		var beam_renderer := BeamRenderer.new()
 		beam_renderer.name = "BeamRenderer"
 		beam_renderer.effect_id = effects.get("beam", "")
 		weapon_model.add_child(beam_renderer)
 		# Apply weapon-specific visual overrides
-		var visual: Dictionary = weapon_data.get("visual", {})
+		var visual: Dictionary = weapon_data.visual
 		var alpha: float = float(visual.get("beam_alpha", 1.0))
 		var linger: float = float(visual.get("linger_duration", 0.15))
 		beam_renderer.set_visual_params(alpha, linger)
@@ -378,8 +378,10 @@ func _resolve_display_name(variant_data: Dictionary, class_type: String,
 		return faction_names[faction]
 
 	# 2. Faction vocabulary fallback
-	var faction_data: Dictionary = _content_registry.get_faction(faction)
-	var vocab: Dictionary = faction_data.get("name_vocabulary", {})
+	var faction_data: FactionData = _content_registry.get_faction(faction)
+	if faction_data == null:
+		return variant_data.get("display_name", "Unknown Ship")
+	var vocab: Dictionary = faction_data.name_vocabulary
 	var class_vocab: Dictionary = vocab.get(class_type, {})
 	var name_pool: Array = []
 
@@ -417,7 +419,7 @@ func _dominant_part_category(variant_data: Dictionary) -> String:
 
 # ─── Color Material Application ─────────────────────────────────────────────
 
-func _apply_color_material(ship: Node3D, class_data: Dictionary, faction: String) -> void:
+func _apply_color_material(ship: Node3D, class_data: ShipDefinition, faction: String) -> void:
 	var scheme := _resolve_color_scheme(class_data, faction)
 
 	var material := ShaderMaterial.new()
@@ -431,14 +433,16 @@ func _apply_color_material(ship: Node3D, class_data: Dictionary, faction: String
 	_apply_material_recursive(ship_visual, material)
 
 
-func _resolve_color_scheme(class_data: Dictionary, faction: String) -> Dictionary:
+func _resolve_color_scheme(class_data: ShipDefinition, faction: String) -> Dictionary:
 	# Check for class-level override
-	if class_data.has("color_scheme"):
-		return class_data["color_scheme"]
+	if class_data.color_scheme != null and not class_data.color_scheme.is_empty():
+		return class_data.color_scheme
 
 	# Get from faction data
-	var faction_data: Dictionary = _content_registry.get_faction(faction)
-	var scheme: Dictionary = faction_data.get("color_scheme", {})
+	var faction_data: FactionData = _content_registry.get_faction(faction)
+	if faction_data == null:
+		return {"primary": "#808080", "trim": "#AAAAAA", "accent": "#FFFFFF", "glow": "#808080"}
+	var scheme: Dictionary = faction_data.color_scheme
 
 	# Map faction scheme to expected keys
 	return {

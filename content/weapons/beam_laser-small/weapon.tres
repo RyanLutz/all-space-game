@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/WeaponDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_id = "beam_laser"
+display_name = "Beam Laser"
+archetype = "energy_beam"
+description = "Sustained energy beam. Effective against shields and hull at range."
+stats = {"damage_per_second": 80, "heat_per_second": 30, "power_per_second": 25, "component_damage_ratio": 0.1, "range": 600}
+assets = {"model": "beam_laser-small.glb", "icon": "icon.png"}
+effects = {"muzzle_flash": "muzzle_beam_ignite", "beam": "beam_laser_red"}
+visual = {"beam_alpha": 1, "linger_duration": 0.15}

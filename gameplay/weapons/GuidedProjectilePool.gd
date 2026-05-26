@@ -259,7 +259,7 @@ func _activate_projectile(
 	weapon_data: Dictionary,
 	owner_id: int
 ) -> void:
-	var stats: Dictionary = weapon_data.get("stats", {})
+	var stats: Dictionary = weapon_data.stats
 
 	proj.position = Vector3(spawn_position.x, 0.0, spawn_position.z)
 	proj.velocity = Vector3(velocity.x, 0.0, velocity.z)
@@ -317,7 +317,7 @@ func _acquire_auto_lock(proj: GuidedProjectile) -> void:
 
 # ─── Helpers ───────────────────────────────────────────────────────────────────
 func _resolve_damage_type(weapon_data: Dictionary) -> String:
-	var archetype: String = weapon_data.get("archetype", "")
+	var archetype: String = weapon_data.archetype
 	if archetype.begins_with("missile"):
 		return "missile"
 	return archetype

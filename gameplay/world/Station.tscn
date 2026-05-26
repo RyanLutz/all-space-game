@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://b2v0q1x8stati1"]
+[gd_scene format=3 uid="uid://dwvo64g1c8o5k"]
 
 [ext_resource type="Script" path="res://gameplay/world/Station.gd" id="1_ghi789"]
 

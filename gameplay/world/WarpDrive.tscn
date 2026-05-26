@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://b2v0q1x8warp01"]
+[gd_scene format=3 uid="uid://dwvo64g4sqlnk"]
 
 [ext_resource type="Script" path="res://gameplay/world/WarpDrive.gd" id="1_jkl012"]
 

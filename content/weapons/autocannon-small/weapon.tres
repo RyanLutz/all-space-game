@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/WeaponDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_id = "autocannon_light"
+display_name = "Light Autocannon"
+archetype = "ballistic"
+description = "Rapid-fire kinetic weapon. Low damage per shot, high rate of fire. Effective against hull."
+stats = {"damage": 8, "damage_per_second": 0, "fire_rate": 8, "muzzle_speed": 700, "range": 800, "projectile_lifetime": 1.5, "heat_per_shot": 4, "heat_per_second": 0, "power_per_shot": 0, "power_per_second": 0, "component_damage_ratio": 0.1}
+assets = {"model": "autocannon-small.glb", "icon": "icon.png"}
+effects = {"muzzle_flash": "muzzle_autocannon", "projectile_trail": "trail_ballistic"}

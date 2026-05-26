@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3 uid="uid://b2v0q1x8shield1"]
+[gd_scene format=3 uid="uid://7nc8nlxer7nk"]
 
 [ext_resource type="Script" path="res://gameplay/entities/ShieldMesh.gd" id="1_mno345"]
 [ext_resource type="Script" path="res://gameplay/vfx/ShieldEffectPlayer.gd" id="2_pqr678"]

@@ -100,23 +100,11 @@ func _process(delta: float) -> void:
 # ─── Config loading ───────────────────────────────────────────────────────────
 
 func _load_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if not file:
-		push_error("GalaxyContainer: cannot open world_config.json")
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
+		push_error("GalaxyContainer: cannot load world_config.tres")
 		return
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("GalaxyContainer: JSON parse error — %s" % json.get_error_message())
-		return
-
-	var data: Dictionary = json.data
-	if not data.has("galaxy_map"):
-		push_error("GalaxyContainer: world_config.json missing 'galaxy_map' block")
-		return
-
-	var cfg: Dictionary = data["galaxy_map"]
+	var cfg: Dictionary = world_cfg.galaxy_map
 	galaxy_scale = float(cfg.get("galaxy_scale", 100.0))
 	lod_mesh_distance = float(cfg.get("lod_mesh_distance", 80.0))
 	lod_fade_range = float(cfg.get("lod_fade_range", 40.0))
@@ -428,13 +416,7 @@ func _on_system_transition_complete(_system_id: String) -> void:
 
 
 func _get_config_float(key: String, default: float) -> float:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if not file:
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
 		return default
-	var json := JSON.new()
-	json.parse(file.get_as_text())
-	file.close()
-	var data: Dictionary = json.data
-	if data.has("galaxy_map"):
-		return float(data["galaxy_map"].get(key, default))
-	return default
+	return float(world_cfg.galaxy_map.get(key, default))

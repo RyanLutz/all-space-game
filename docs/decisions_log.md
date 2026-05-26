@@ -1603,3 +1603,34 @@ Recommendation: B because it eliminates boilerplate for config while preserving
 Status: Awaiting user confirmation before implementing.
 Spec updated: pending — will update once option is confirmed.
 
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 6: Complete Resource Migration (.tres)
+
+Agent:   OpenCode (Kimi)
+System:  ContentRegistry + all data/content consumers
+Spec:    docs/architecture-overhaul-prompt.md § "Phase 6 — Migrate ContentRegistry to typed .tres Resources"
+Problem: Option A (full .tres migration) was confirmed. All JSON content and config
+         files needed conversion to typed Godot Resources, with all callers updated.
+Decision: Migrated all data to .tres:
+         - Created 11 Resource class files in core/resources/ (ShipDefinition,
+           WeaponDefinition, ModuleDefinition, EffectDefinition, AIProfile,
+           FactionData, DamageTypeData, WorldConfig, FormationData, SystemData,
+           SolarSystemArchetype)
+         - Converted all content/ and data/ JSON files to .tres via Python script
+         - Updated ContentRegistry.gd to scan .tres and return typed Resources
+         - Replaced all Dictionary parameter types with typed Resources in
+           ShipFactory, WeaponComponent, AIController, VFX classes, FormationController,
+           and all test files
+         - Migrated all direct JSON loaders (GameCamera, ChunkStreamer,
+           GameOrchestrator, OriginShifter, WarpDrive, StarField, GalaxyContainer,
+           GalaxyStar, SolarSystemGenerator, FormationController, test files) to
+           ResourceLoader.load("res://.../*.tres")
+         - Fixed FleetCommandLayer.tscn node types (PopupMenu, PanelContainer)
+         - Deleted all 35 JSON source files from content/ and data/
+         - Added missing properties (warp, generation, belt, color) to Resource
+           classes where conversion script had dropped them
+         Verified: WeaponTest.tscn and Main.tscn both run headless with zero errors.
+         All 11 new Resource classes registered as global classes.
+Spec updated: yes — architecture-overhaul-prompt.md Phase 6 marked complete.
+

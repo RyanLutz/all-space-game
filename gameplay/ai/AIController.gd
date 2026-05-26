@@ -28,7 +28,7 @@ var _thrust_fraction: float = 1.0
 var _current_state: State = State.IDLE
 
 # ─── References ────────────────────────────────────────────────────────────
-var profile: Dictionary = {}
+var profile: AIProfile = null
 var _is_player: bool = false
 
 # ─── Detection ─────────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ func _flight_update() -> void:
 	to_dest.y = 0.0
 	var distance: float = to_dest.length()
 
-	var arrival_distance: float = float(profile.get("arrival_distance", _BALANCE.default_ai_arrival_distance))
+	var arrival_distance: float = float(profile.arrival_distance)
 	if distance <= arrival_distance:
 		ship.input_forward = 0.0
 		ship.input_strafe = 0.0
@@ -167,7 +167,7 @@ func _flight_update() -> void:
 	var speed: float = velocity.length()
 
 	var max_decel: float = (ship.thruster_force * _thrust_fraction) / maxf(ship.mass, 0.001)
-	var brake_safety: float = float(profile.get("brake_safety_margin", _BALANCE.default_ai_brake_safety_margin))
+	var brake_safety: float = float(profile.brake_safety_margin)
 	var braking_distance: float = 0.0
 	if max_decel > 0.0:
 		braking_distance = (speed * speed) / (2.0 * max_decel) * brake_safety
@@ -217,14 +217,14 @@ func _idle_process(delta: float) -> void:
 	var ship := get_parent() as RigidBody3D
 	var dist_to_target := ship.global_position.distance_to(_wander_target)
 
-	if dist_to_target < profile.get("wander_arrival_distance", _BALANCE.default_ai_wander_arrival_distance):
+	if dist_to_target < profile.wander_arrival_distance:
 		_wander_pause_timer -= delta
 		if _wander_pause_timer <= 0.0:
 			_pick_new_wander_target()
 		# Hold position while paused
 		_set_flight_target(ship.global_position, 0.0)
 	else:
-		_set_flight_target(_wander_target, profile.get("wander_thrust_fraction", 0.4))
+		_set_flight_target(_wander_target, profile.wander_thrust_fraction)
 
 	# Face direction of travel while wandering
 	ship.input_aim_target = _wander_target
@@ -233,11 +233,11 @@ func _idle_process(delta: float) -> void:
 
 func _pick_new_wander_target() -> void:
 	var angle := randf() * TAU
-	var dist: float = randf() * float(profile.get("wander_radius", _BALANCE.default_ai_wander_radius))
+	var dist: float = randf() * float(profile.wander_radius)
 	_wander_target = _spawn_position + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
 	_wander_pause_timer = randf_range(
-		profile.get("wander_pause_min", _BALANCE.default_ai_wander_pause_min),
-		profile.get("wander_pause_max", _BALANCE.default_ai_wander_pause_max)
+		profile.wander_pause_min,
+		profile.wander_pause_max
 	)
 
 
@@ -252,16 +252,16 @@ func _pursue_process(_delta: float) -> void:
 	var dist_from_home := ship.global_position.distance_to(_spawn_position)
 	var dist_to_target := ship.global_position.distance_to(_target.global_position)
 
-	if dist_from_home > profile.get("leash_range", _BALANCE.default_ai_leash_range):
+	if dist_from_home > profile.leash_range:
 		_target_detected = false
 		_transition_to(State.IDLE)
 		return
 
-	if dist_to_target <= profile.get("engage_distance", _BALANCE.default_ai_engage_distance):
+	if dist_to_target <= profile.engage_distance:
 		_transition_to(State.ENGAGE)
 		return
 
-	_set_flight_target(_target.global_position, profile.get("pursue_thrust_fraction", _BALANCE.default_ai_pursue_thrust_fraction))
+	_set_flight_target(_target.global_position, profile.pursue_thrust_fraction)
 	ship.input_aim_target = _target.global_position
 	_flight_update()
 
@@ -275,7 +275,7 @@ func _engage_process(_delta: float) -> void:
 		_transition_to(State.IDLE)
 		return
 
-	if ship.global_position.distance_to(_spawn_position) > profile.get("leash_range", 1500.0):
+	if ship.global_position.distance_to(_spawn_position) > profile.leash_range:
 		_transition_to(State.IDLE)
 		return
 
@@ -283,9 +283,9 @@ func _engage_process(_delta: float) -> void:
 	ship.input_aim_target = predicted_pos
 
 	var dist_to_target := ship.global_position.distance_to(_target.global_position)
-	var preferred: float = float(profile.get("preferred_engage_distance", _BALANCE.default_ai_preferred_engage_distance))
+	var preferred: float = float(profile.preferred_engage_distance)
 	var ratio: float = dist_to_target / maxf(preferred, 1.0)
-	var engage_thrust: float = float(profile.get("engage_thrust_fraction", _BALANCE.default_ai_engage_thrust_fraction))
+	var engage_thrust: float = float(profile.engage_thrust_fraction)
 
 	if ratio < _BALANCE.default_ai_engagement_ratio_close:
 		var away := (ship.global_position - _target.global_position).normalized()
@@ -298,7 +298,7 @@ func _engage_process(_delta: float) -> void:
 		# Sweet spot — stop translation, orbit via strafe
 		_set_flight_target(ship.global_position, 0.0)
 		_flight_update()
-		ship.input_strafe = _circle_direction * profile.get("strafe_thrust_fraction", _BALANCE.default_ai_strafe_thrust_fraction)
+		ship.input_strafe = _circle_direction * profile.strafe_thrust_fraction
 
 	# Orbit always faces target — overrides _flight_update's facing.
 	ship.input_aim_target = predicted_pos
@@ -313,7 +313,7 @@ func _engage_process(_delta: float) -> void:
 	var ship_forward := -ship.transform.basis.z
 	if to_predicted.length() > 0.001:
 		var aim_error_rad := ship_forward.angle_to(to_predicted.normalized())
-		if aim_error_rad <= deg_to_rad(profile.get("fire_angle_threshold", _BALANCE.default_ai_fire_angle_threshold)):
+		if aim_error_rad <= deg_to_rad(profile.fire_angle_threshold):
 			ship.input_fire[0] = true
 		else:
 			ship.input_fire[0] = false
@@ -336,9 +336,9 @@ func _tactical_attack_process(_delta: float) -> void:
 	var predicted_pos := _predict_aim_position(_tactical_target)
 
 	var dist_to_target := ship.global_position.distance_to(_tactical_target.global_position)
-	var preferred: float = float(profile.get("preferred_engage_distance", _BALANCE.default_ai_preferred_engage_distance))
+	var preferred: float = float(profile.preferred_engage_distance)
 	var ratio: float = dist_to_target / maxf(preferred, 1.0)
-	var engage_thrust: float = float(profile.get("engage_thrust_fraction", _BALANCE.default_ai_engage_thrust_fraction))
+	var engage_thrust: float = float(profile.engage_thrust_fraction)
 
 	if ratio < _BALANCE.default_ai_engagement_ratio_close:
 		var away := (ship.global_position - _tactical_target.global_position).normalized()
@@ -350,7 +350,7 @@ func _tactical_attack_process(_delta: float) -> void:
 	else:
 		_set_flight_target(ship.global_position, 0.0)
 		_flight_update()
-		ship.input_strafe = _circle_direction * profile.get("strafe_thrust_fraction", _BALANCE.default_ai_strafe_thrust_fraction)
+		ship.input_strafe = _circle_direction * profile.strafe_thrust_fraction
 
 	ship.input_aim_target = predicted_pos
 
@@ -364,7 +364,7 @@ func _tactical_attack_process(_delta: float) -> void:
 	var ship_forward := -ship.transform.basis.z
 	if to_predicted.length() > 0.001:
 		var aim_error_rad := ship_forward.angle_to(to_predicted.normalized())
-		if aim_error_rad <= deg_to_rad(profile.get("fire_angle_threshold", _BALANCE.default_ai_fire_angle_threshold)):
+		if aim_error_rad <= deg_to_rad(profile.fire_angle_threshold):
 			ship.input_fire[0] = true
 		else:
 			ship.input_fire[0] = false
@@ -387,8 +387,7 @@ func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mod
 	_destination = Vector3(destination.x, 0.0, destination.z)
 	_arrived = false
 	_flight_mode = FlightMode.TACTICAL_ORDER
-	_thrust_fraction = float(profile.get("autopilot_thrust_fraction",
-			profile.get("pursue_thrust_fraction", _BALANCE.default_ai_pursue_thrust_fraction)))
+	_thrust_fraction = float(profile.autopilot_thrust_fraction)
 
 
 func _on_request_tactical_stop(ship_ids: Array) -> void:
@@ -417,8 +416,7 @@ func _on_request_formation_destination(ship_id: int, destination: Vector3) -> vo
 	_destination = Vector3(destination.x, 0.0, destination.z)
 	_arrived = false
 	_flight_mode = FlightMode.FORMATION
-	_thrust_fraction = float(profile.get("formation_thrust_fraction",
-			profile.get("pursue_thrust_fraction", _BALANCE.default_ai_pursue_thrust_fraction)))
+	_thrust_fraction = float(profile.formation_thrust_fraction)
 
 
 func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: String) -> void:
@@ -455,7 +453,7 @@ func _predict_aim_position(target: Node3D) -> Vector3:
 
 	var travel_time := distance / _primary_muzzle_speed
 	var target_vel: Vector3 = target.linear_velocity if target is RigidBody3D else Vector3.ZERO
-	var predicted: Vector3 = target.global_position + target_vel * travel_time * float(profile.get("aim_accuracy", _BALANCE.default_ai_aim_accuracy))
+	var predicted: Vector3 = target.global_position + target_vel * travel_time * float(profile.aim_accuracy)
 	predicted.y = 0.0
 	return predicted
 

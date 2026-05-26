@@ -19,23 +19,15 @@ var _perf: Node
 func _ready() -> void:
 	_perf = PerformanceMonitor
 
-	var config_file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if not config_file:
-		push_error("StarField: cannot open world_config.json")
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
+		push_error("StarField: cannot load world_config.tres")
 		return
-	var json := JSON.new()
-	var err := json.parse(config_file.get_as_text())
-	config_file.close()
-	if err != OK:
-		push_error("StarField: JSON parse error — %s" % json.get_error_message())
+	if world_cfg.starfield.is_empty():
+		push_error("StarField: world_config.tres missing 'starfield' block")
 		return
 
-	var data: Dictionary = json.data
-	if not data.has("starfield"):
-		push_error("StarField: world_config.json missing 'starfield' block")
-		return
-
-	_config = data["starfield"]
+	_config = world_cfg.starfield
 	_galaxy_seed = int(_config.get("galaxy_seed", 8675309))
 	generate_catalog()
 

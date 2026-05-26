@@ -48,11 +48,11 @@ func _build_pools() -> void:
 	var effect_ids: Array = _content_registry.get_all_ids("effects")
 	var built := 0
 	for id in effect_ids:
-		var def: Dictionary = _content_registry.get_effect(id)
-		if def.is_empty():
+		var def: EffectDefinition = _content_registry.get_effect(id)
+		if def == null:
 			continue
-		var type: String = def.get("type", "")
-		var pool_size: int = int(def.get("pool_size", 0))
+		var type: String = def.type
+		var pool_size: int = int(def.pool_size)
 		if pool_size <= 0:
 			continue
 		if type != "particle_burst":
@@ -94,14 +94,14 @@ func spawn_effect(effect_id: String, position: Vector3, normal: Vector3 = Vector
 
 func spawn_explosion(explosion_id: String, position: Vector3) -> void:
 	position.y = 0.0
-	var def: Dictionary = _content_registry.get_effect(explosion_id)
+	var def: EffectDefinition = _content_registry.get_effect(explosion_id)
 	if def.is_empty():
 		return
-	if def.get("type", "") != "explosion":
+	if def.type != "explosion":
 		push_warning("[VFXManager] '%s' is not an explosion" % explosion_id)
 		return
 	_perf.begin("VFXManager.explosion_spawn")
-	_sequence_explosion(def.get("layers", []), position)
+	_sequence_explosion(def.layers, position)
 	_perf.end("VFXManager.explosion_spawn")
 
 func _sequence_explosion(layers: Array, position: Vector3) -> void:
@@ -163,8 +163,8 @@ func _on_ship_spawned(ship: Node) -> void:
 	var class_id: String = ship_node.class_id if ship_node != null else ""
 	if class_id.is_empty():
 		return
-	var class_data: Dictionary = _content_registry.get_ship(class_id)
-	var effects: Dictionary = class_data.get("effects", {})
+	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
+	var effects: Dictionary = class_data.effects
 	var explosion_id: String = effects.get("explosion", "")
 	if not explosion_id.is_empty():
 		_ship_explosion_cache[ship.get_instance_id()] = explosion_id

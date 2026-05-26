@@ -1,16 +1,16 @@
 # Graph Report - all-space-game  (2026-05-25)
 
 ## Corpus Check
-- 77 files · ~96,863 words
+- 42 files · ~95,077 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2910 nodes · 2863 edges · 262 communities (216 shown, 46 thin omitted)
+- 2917 nodes · 2870 edges · 261 communities (216 shown, 45 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1eb48ca4`
+- Built from commit: `796189d6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -239,7 +239,6 @@
 - [[_COMMUNITY_Community 230|Community 230]]
 - [[_COMMUNITY_Community 231|Community 231]]
 - [[_COMMUNITY_Community 232|Community 232]]
-- [[_COMMUNITY_Community 233|Community 233]]
 - [[_COMMUNITY_Community 234|Community 234]]
 - [[_COMMUNITY_Community 235|Community 235]]
 - [[_COMMUNITY_Community 236|Community 236]]
@@ -270,7 +269,7 @@
 - [[_COMMUNITY_Community 261|Community 261]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `All Space — Decisions Log` - 44 edges
+1. `All Space — Decisions Log` - 50 edges
 2. `All Space — Core Specification` - 30 edges
 3. `galaxy_map` - 26 edges
 4. `ProjectileManager` - 24 edges
@@ -306,7 +305,7 @@
 - **Data-driven tuning: world_config star_field, effect.json types, UITokens constants** — star_field_world_config, combat_vfx_effect_types_table, ui_design_uitokens_autoload [INFERRED 0.72]
 - **Graphify output trio — report, HTML viewer, embedded graph data** — graph_report_doc, graph_html_doc, graph_html_vis_raw_embed [INFERRED 1.00]
 
-## Communities (262 total, 46 thin omitted)
+## Communities (261 total, 45 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.06
@@ -425,8 +424,8 @@ Cohesion: 0.07
 Nodes (26): AI Signals, Audit Log, Cinematic Signals, code:gdscript (# core/GameEventBus.gd), code:block2 (/core/), Combat Signals, Damage Signals, Debug Signals (+18 more)
 
 ### Community 72 - "Community 72"
-Cohesion: 0.07
-Nodes (29): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+21 more)
+Cohesion: 0.06
+Nodes (35): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+27 more)
 
 ### Community 73 - "Community 73"
 Cohesion: 0.08
@@ -631,6 +630,10 @@ Nodes (3): code:block4 (UITheme.tres), code:gdscript (# UITokens.gd), Godot Them
 ### Community 123 - "Community 123"
 Cohesion: 0.67
 Nodes (3): 12. Performance Instrumentation, code:csharp (// ProjectileManager.cs), code:gdscript (Performance.add_custom_monitor("AllSpace/projectiles_active")
+
+### Community 124 - "Community 124"
+Cohesion: 0.5
+Nodes (3): All Space — Agent Instructions, Autoloads (registered in project.godot / GameBootstrap.gd), graphify
 
 ### Community 127 - "Community 127"
 Cohesion: 0.2
@@ -893,8 +896,8 @@ Cohesion: 0.18
 Nodes (10): assets, icon, display_name, size, stats, mass, max_speed, power_capacity (+2 more)
 
 ### Community 192 - "Community 192"
-Cohesion: 0.22
-Nodes (11): display_name, faction_display_names, rarity, display_name, faction_display_names, rarity, axum, pirate (+3 more)
+Cohesion: 0.17
+Nodes (16): display_name, faction_display_names, parts, rarity, display_name, faction_display_names, parts, rarity (+8 more)
 
 ### Community 193 - "Community 193"
 Cohesion: 0.18
@@ -1056,10 +1059,6 @@ Nodes (5): hardpoint_types, donut_hp_wing_port, donut_hp_wing_stbd, sharps_hp_wi
 Cohesion: 0.4
 Nodes (4): default, display_name, id, slots
 
-### Community 233 - "Community 233"
-Cohesion: 0.6
-Nodes (5): parts, parts, bridge, engine, hull
-
 ### Community 234 - "Community 234"
 Cohesion: 0.4
 Nodes (5): modules, slot_armor, slot_engine, slot_power, slot_shield
@@ -1137,9 +1136,9 @@ Cohesion: 0.67
 Nodes (3): Resources Defined, UITheme (`UITheme.tres`), UITokens Resource (`UITokens.tres`)
 
 ## Knowledge Gaps
-- **1995 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+1990 more)
+- **2001 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+1996 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -1147,11 +1146,11 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `All Space — Decisions Log` connect `Community 72` to `Community 102`, `Community 103`, `Community 104`, `Community 110`, `Community 111`, `Community 112`, `Community 113`, `Community 114`, `Community 115`, `Community 118`, `Community 119`, `Community 120`, `Community 89`, `Community 125`, `Community 126`?**
   _High betweenness centrality (0.002) - this node is a cross-community bridge._
 - **Why does `starfield` connect `Community 165` to `Community 224`, `Community 195`, `Community 173`, `Community 240`, `Community 208`, `Community 178`, `Community 251`, `Community 223`?**
-  _High betweenness centrality (0.002) - this node is a cross-community bridge._
-- **Why does `base_stats` connect `Community 164` to `Community 163`?**
+  _High betweenness centrality (0.001) - this node is a cross-community bridge._
+- **Why does `zone_arms` connect `Community 208` to `Community 165`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
 - **What connects `$schema`, `plugin`, `type` to the rest of the system?**
-  _1995 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _2001 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.06 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**

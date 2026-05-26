@@ -16,10 +16,10 @@ var _hit_flash_timer: float = 0.0
 
 func _ready() -> void:
 	if effect_id.is_empty():
-		_build_beam({})
+		_build_beam(EffectDefinition.new())
 		return
 	var content_registry: Node = ContentRegistry
-	var def: Dictionary = content_registry.get_effect(effect_id)
+	var def: EffectDefinition = content_registry.get_effect(effect_id)
 	_build_beam(def)
 
 
@@ -127,14 +127,14 @@ func set_visual_params(alpha: float, linger_duration: float) -> void:
 			glow_mat.set_shader_parameter("beam_color", color)
 
 
-func _build_beam(def: Dictionary) -> void:
-	var color_core := _array_to_color(def.get("color_core", [0.55, 0.85, 1.0, 1.0]))
-	var color_glow := _array_to_color(def.get("color_glow", [0.2, 0.5, 1.0, 0.4]))
-	var width_core: float = float(def.get("width_core", 0.08))
-	var width_glow: float = float(def.get("width_glow", 0.35))
-	var flicker_hz: float = float(def.get("flicker_hz", 14.0))
-	var alpha: float = float(def.get("alpha", 1.0))
-	_linger_duration = float(def.get("linger_duration", 0.15))
+func _build_beam(def: EffectDefinition) -> void:
+	var color_core := _array_to_color(def.color_core)
+	var color_glow := _array_to_color(def.color_glow)
+	var width_core: float = float(def.width_core)
+	var width_glow: float = float(def.width_glow)
+	var flicker_hz: float = float(def.flicker_hz)
+	var alpha: float = float(def.alpha)
+	_linger_duration = float(def.linger_duration)
 	
 	color_core.a *= alpha
 	color_glow.a *= alpha

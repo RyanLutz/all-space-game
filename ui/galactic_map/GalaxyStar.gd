@@ -91,12 +91,7 @@ func _update_appearance() -> void:
 
 
 func _load_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if file:
-		var json := JSON.new()
-		json.parse(file.get_as_text())
-		file.close()
-		var data: Dictionary = json.data
-		if data.has("galaxy_map"):
-			_mesh_star_radius = float(data["galaxy_map"].get("mesh_star_radius", 0.5))
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg != null:
+		_mesh_star_radius = float(world_cfg.galaxy_map.get("mesh_star_radius", 0.5))
 	_config_loaded = true

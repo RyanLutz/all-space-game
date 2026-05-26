@@ -1,0 +1,8 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/FormationData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "V-Wing"
+slots = [{"role": "wingman_port", "offset": [-25, 0, 15]}, {"role": "wingman_starboard", "offset": [25, 0, 15]}, {"role": "trail_port", "offset": [-40, 0, 30]}, {"role": "trail_starboard", "offset": [40, 0, 30]}]

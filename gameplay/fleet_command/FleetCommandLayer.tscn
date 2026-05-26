@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://b2v0q1x8fleet01"]
+[gd_scene format=3 uid="uid://7nc8m72ashbk"]
 
 [ext_resource type="Script" path="res://gameplay/fleet_command/FleetCommandLayer.gd" id="1_fcl"]
 [ext_resource type="Script" path="res://gameplay/fleet_command/InputManager.gd" id="2_inm"]
@@ -34,13 +34,10 @@ script = ExtResource("7_sf")
 [node name="TacticalUI" type="CanvasLayer" parent="."]
 layer = 5
 
-[node name="ContextMenu" type="Control" parent="TacticalUI"]
-layout_mode = 3
-anchors_preset = 0
+[node name="ContextMenu" type="PopupMenu" parent="TacticalUI"]
 script = ExtResource("8_cm")
 
-[node name="EscortPanel" type="Control" parent="TacticalUI"]
-layout_mode = 3
+[node name="EscortPanel" type="PanelContainer" parent="TacticalUI"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0

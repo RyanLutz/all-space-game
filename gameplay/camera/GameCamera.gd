@@ -102,18 +102,10 @@ func _ready() -> void:
 
 
 func _load_galaxy_map_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if not file:
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
 		return
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		return
-	var data: Dictionary = json.data
-	if not data.has("galaxy_map"):
-		return
-	var cfg: Dictionary = data["galaxy_map"]
+	var cfg: Dictionary = world_cfg.galaxy_map
 	_overview_height = float(cfg.get("overview_height", 800.0))
 	_free_flight_speed = float(cfg.get("free_flight_speed", 80.0))
 	_free_flight_fast_mult = float(cfg.get("free_flight_fast_multiplier", 4.0))

@@ -406,10 +406,10 @@ func get_muzzle_pos() -> Vector3:
 
 # ─── Assembly Initialization ─────────────────────────────────────────────────
 
-func initialize_from_data(weapon_data: Dictionary) -> void:
-	archetype = weapon_data.get("archetype", "")
+func initialize_from_data(weapon_data: WeaponDefinition) -> void:
+	archetype = weapon_data.archetype
 
-	var stats: Dictionary = weapon_data.get("stats", {}) as Dictionary
+	var stats: Dictionary = weapon_data.stats as Dictionary
 	damage = stats.get("damage", 0.0)
 	damage_per_second = stats.get("damage_per_second", 0.0)
 	fire_rate = stats.get("fire_rate", 1.0)

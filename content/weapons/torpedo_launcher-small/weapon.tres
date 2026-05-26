@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/WeaponDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_id = "dumb_rocket"
+display_name = "Dumb Rocket"
+archetype = "missile_dumb"
+description = "Unguided rocket with area damage on impact."
+stats = {"damage": 180, "blast_radius": 80, "muzzle_speed": 600, "component_damage_ratio": 0.2, "projectile_lifetime": 3, "ammo_capacity": 12}
+assets = {"model": "torpedo_launcher-small.glb", "icon": "icon.png"}
+effects = {"muzzle_flash": "muzzle_missile_launch", "projectile_trail": "trail_missile_exhaust"}

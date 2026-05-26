@@ -17,10 +17,10 @@ func _ready() -> void:
 	if effect_id.is_empty():
 		return
 	var content_registry: Node = ContentRegistry
-	var def: Dictionary = content_registry.get_effect(effect_id)
-	if def.is_empty():
+	var def: EffectDefinition = content_registry.get_effect(effect_id)
+	if def == null:
 		return
-	_pool_size = int(def.get("pool_size", 0))
+	_pool_size = int(def.pool_size)
 	if _pool_size == 0:
 		return
 	_particles = _build_particles(def)
@@ -37,23 +37,23 @@ func play() -> void:
 	_particles.restart()
 
 
-func _build_particles(def: Dictionary) -> GPUParticles3D:
+func _build_particles(def: EffectDefinition) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = false
 	p.explosiveness = 1.0
-	p.lifetime = float(def.get("lifetime", 0.2))
-	p.amount = int(def.get("particle_count", 12))
+	p.lifetime = float(def.lifetime)
+	p.amount = int(def.particle_count)
 	p.local_coords = false
 
 	var mat := ParticleProcessMaterial.new()
 	mat.gravity = Vector3.ZERO
-	mat.initial_velocity_min = float(def.get("particle_speed_min", 15.0))
-	mat.initial_velocity_max = float(def.get("particle_speed_max", 40.0))
-	mat.scale_min = float(def.get("scale", 0.8)) * 0.5
-	mat.scale_max = float(def.get("scale", 0.8))
+	mat.initial_velocity_min = float(def.particle_speed_min)
+	mat.initial_velocity_max = float(def.particle_speed_max)
+	mat.scale_min = float(def.scale) * 0.5
+	mat.scale_max = float(def.scale)
 
-	var emit_dir: String = def.get("emit_direction", "sphere")
+	var emit_dir: String = def.emit_direction
 	match emit_dir:
 		"sphere":
 			mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -67,12 +67,12 @@ func _build_particles(def: Dictionary) -> GPUParticles3D:
 			mat.direction = Vector3.UP
 			mat.spread = 90.0
 
-	var color_primary := _array_to_color(def.get("color_primary", [1.0, 1.0, 0.5, 1.0]))
+	var color_primary := _array_to_color(def.color_primary)
 	mat.color = color_primary
 	p.process_material = mat
 
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.3, 0.3) * float(def.get("scale", 0.8))
+	mesh.size = Vector2(0.3, 0.3) * float(def.scale)
 	var draw_mat := StandardMaterial3D.new()
 	draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

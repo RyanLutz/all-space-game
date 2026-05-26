@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/WeaponDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_id = "pulse_laser"
+display_name = "Pulse Laser"
+archetype = "energy_pulse"
+description = "Energy weapon firing concentrated photon bursts. Effective against shields."
+stats = {"damage": 15, "damage_per_second": 0, "fire_rate": 4, "muzzle_speed": 1200, "range": 600, "projectile_lifetime": 0.6, "heat_per_shot": 12, "heat_per_second": 0, "power_per_shot": 8, "power_per_second": 0, "component_damage_ratio": 0.1}
+assets = {"model": "pulse_laser-small.glb", "icon": "icon.png"}
+effects = {"muzzle_flash": "muzzle_pulse_laser", "beam": "beam_laser_blue"}
+visual = {"beam_alpha": 0.8, "linger_duration": 0.08}

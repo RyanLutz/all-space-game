@@ -19,14 +19,14 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
     if _content_registry and _content_registry.has_method("get_weapon"):
         weapon_data = _content_registry.get_weapon(weapon_id)
 
-    var stats: Dictionary = weapon_data.get("stats", {})
+    var stats: Dictionary = weapon_data.stats
     var raw_damage: float = float(stats.get("damage", 0.0))
     # Beams use damage_per_second
     if raw_damage == 0.0 and stats.has("damage_per_second"):
         raw_damage = float(stats.get("damage_per_second", 0.0))
 
     var component_ratio: float = float(stats.get("component_damage_ratio", 0.1))
-    var archetype: String = weapon_data.get("archetype", "ballistic")
+    var archetype: String = weapon_data.archetype
 
     # 2. Determine hit region (query hardpoint at position)
     var hardpoint = _query_hardpoint_at_position(target, position)
