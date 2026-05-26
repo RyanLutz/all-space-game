@@ -36,10 +36,14 @@ script = ExtResource("3_galaxycontainer")
 [node name="PilotHUD" parent="UILayer" unique_id=203426979 instance=ExtResource("3_pilothud")]
 layout_mode = 3
 anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="ModeSwitch" parent="UILayer" unique_id=916395846 instance=ExtResource("4_modeswitch")]
 layout_mode = 3
 anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="GalacticMapLayer" type="CanvasLayer" parent="UILayer" unique_id=833133692]
 layer = 10

@@ -67,8 +67,9 @@ func populate(stars: Array, _camera_pos: Vector3) -> void:
 			Transform3D(Basis(), pos))
 		_multimesh.set_instance_color(i,
 			Color(star.color.r, star.color.g, star.color.b, star.brightness))
+		# Custom data: .r = alpha multiplier, .g = 1.0 (all stars are visitable)
 		_multimesh.set_instance_custom_data(i,
-			Color(1.0, float(star.is_destination), 0.0, 0.0))
+			Color(1.0, 1.0, 0.0, 0.0))
 
 		_instance_map[star.id] = i
 

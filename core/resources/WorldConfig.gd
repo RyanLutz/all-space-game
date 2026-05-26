@@ -19,11 +19,14 @@ class_name WorldConfig
 # ─── Debris ─────────────────────────────────────────────────────────────────────
 @export var debris: Dictionary = {}
 
-# ─── Starfield ──────────────────────────────────────────────────────────────────
-@export var starfield: StarfieldConfig = null
+# ─── Galaxy Data (procedural generation) ────────────────────────────────────────
+@export var galaxy_data: GalaxyDataConfig = null
 
-# ─── Galaxy Map ─────────────────────────────────────────────────────────────────
-@export var galaxy_map: GalaxyMapConfig = null
+# ─── Galaxy Scene (3D presentation) ───────────────────────────────────────────────
+@export var galaxy_scene: GalaxySceneConfig = null
+
+# ─── Galaxy Map Camera (interaction in map mode only) ─────────────────────────────
+@export var galaxy_camera: GalaxyMapCameraConfig = null
 
 # ─── Orchestrator ───────────────────────────────────────────────────────────────
 @export var orchestrator: Dictionary = {}

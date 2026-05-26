@@ -1,6 +1,6 @@
 # World Configuration
 
-`world_config.json` drives world generation, environment tuning, and the galaxy map for the **All Space** combat MVP.
+`world_config.tres` drives world generation, environment tuning, and the galaxy map for the **All Space** combat MVP.
 
 ---
 
@@ -10,8 +10,9 @@
 - [Asteroid Fields](#asteroid-fields)
 - [AI Spawn Points](#ai-spawn-points)
 - [Debris](#debris)
-- [Starfield](#starfield)
-- [Galaxy Map](#galaxy-map)
+- [Galaxy Data](#galaxy-data)
+- [Galaxy Scene](#galaxy-scene)
+- [Galaxy Map Camera](#galaxy-map-camera)
 - [Solar System](#solar-system)
 - [Orchestrator](#orchestrator)
 
@@ -78,17 +79,17 @@ Combat debris (e.g., destroyed ship parts).
 
 ---
 
-## Starfield
+## Galaxy Data
 
-Settings for the `StarField` autoload — procedural galaxy catalog, skybox, and warp travel.
+Settings for the `StarField` autoload — procedural galaxy catalog, nebulae, and warp travel.
+Every star in the catalog is a visitable system.
 
 ### Galaxy Shape
 
 | Key | Type | Description |
 |-----|------|-------------|
 | `galaxy_seed` | int | RNG seed for deterministic galaxy generation. |
-| `backdrop_star_count` | int | Number of distant background stars. |
-| `destination_system_count` | int | Total generated star systems. |
+| `system_count` | int | Total generated star systems. |
 | `galaxy_radius` | float | Galaxy radius in meters. |
 
 ### Zones
@@ -135,25 +136,38 @@ Weights and visual properties for generated stars.
 
 ---
 
-## Galaxy Map
+## Galaxy Scene
 
-3D galaxy map camera, LOD, and interaction tuning.
+3D galaxy scene presentation — coordinate mapping, billboards, mesh/SDF LOD, and procedural backdrop.
+Applies in ALL game modes.
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `galaxy_scale` | float | Visual scale of the galaxy model. |
+| `galaxy_scale` | float | Visual scale of the galaxy model (data units → world units). |
 | `billboard_pixel_size` | float | Base pixel size for star billboards. |
 | `billboard_dist_ref` | float | Distance reference for billboard scaling. |
 | `billboard_scale_min` / `max` | float | Billboard scale clamp. |
 | `billboard_scale_factor` | float | Global billboard scale multiplier. |
-| `mesh_star_radius` | float | Radius of 3D star meshes. |
-| `lod_mesh_distance` | float | Distance at which to switch to mesh LOD. |
-| `lod_fade_range` | float | Distance over which LOD fades. |
+| `billboard_core_size` | float | Core glow size in billboard shader. |
+| `billboard_core_intensity` | float | Core brightness multiplier. |
+| `billboard_halo_strength` | float | Halo glow strength. |
+| `mesh_star_radius` | float | Radius of 3D star meshes (close LOD tier). |
+| `lod_distance` | float | Distance at which close-detail representation begins. |
+| `lod_fade_range` | float | Distance over which LOD crossfades. |
+| `spawn_check_interval` | float | Seconds between star spawn checks. |
+| `proc_field_cell_size` | float | Size of procedural backdrop field cells. |
+| `proc_field_sphere_radius` | float | Radius of procedural backdrop influence sphere. |
+
+---
+
+## Galaxy Map Camera
+
+Camera behavior and player interaction in galaxy map mode only.
+
+| Key | Type | Description |
+|-----|------|-------------|
 | `overview_height` | float | Default camera height in overview mode. |
-| `camera_rotation_speed` | float | Auto-rotation speed. |
-| `star_spawn_check_interval` | float | Seconds between star spawn checks. |
-| `proc_field_cell_size` | float | Size of procedural field cells. |
-| `proc_field_sphere_radius` | float | Radius of procedural influence spheres. |
+| `camera_rotation_speed` | float | Mouse drag rotation speed. |
 | `free_flight_speed` | float | Camera free-flight base speed. |
 | `free_flight_fast_multiplier` | float | Speed multiplier when holding "fast" input. |
 | `pan_speed` | float | Pan drag speed. |

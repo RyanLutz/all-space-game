@@ -92,6 +92,6 @@ func _update_appearance() -> void:
 
 func _load_config() -> void:
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg != null and world_cfg.galaxy_map != null:
-		_mesh_star_radius = world_cfg.galaxy_map.mesh_star_radius
+	if world_cfg != null and world_cfg.galaxy_scene != null:
+		_mesh_star_radius = world_cfg.galaxy_scene.mesh_star_radius
 	_config_loaded = true

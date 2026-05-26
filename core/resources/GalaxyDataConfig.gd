@@ -1,13 +1,16 @@
 extends Resource
-class_name StarfieldConfig
+class_name GalaxyDataConfig
 
-## Typed configuration for procedural galaxy generation (star catalog, nebulae, etc.)
+## Typed configuration for the galaxy data model.
+## Controls procedural generation: star positions, types, nebulae, warp ranges.
+## Every star in the catalog is a visitable system — there are no "backdrop" stars.
 
+# ─── Generation ───────────────────────────────────────────────────────────────
 @export var galaxy_seed: int = 8675309
-@export var backdrop_star_count: int = 80000
-@export var destination_system_count: int = 400
+@export var system_count: int = 400
 @export var galaxy_radius: float = 100000.0
 
+# ─── Zones ────────────────────────────────────────────────────────────────────
 @export var zone_core_center: Dictionary = {
 	"radius_pct": 10.0,
 	"height_pct": 8.0,
@@ -38,10 +41,12 @@ class_name StarfieldConfig
 }
 @export var zone_overlap_pct: float = 15.0
 
+# ─── Colors ─────────────────────────────────────────────────────────────────────
 @export var color_core: Array = [1.0, 0.6, 0.4]
 @export var color_outer: Array = [0.6, 0.8, 1.0]
 @export var color_variation: float = 0.25
 
+# ─── Nebulae ──────────────────────────────────────────────────────────────────
 @export var nebula_count: int = 24
 @export var nebula_radius_min: float = 8000.0
 @export var nebula_radius_max: float = 28000.0
@@ -52,9 +57,11 @@ class_name StarfieldConfig
 	[0.9, 0.6, 0.2],
 ]
 
+# ─── Warp Travel ──────────────────────────────────────────────────────────────
 @export var warp_range_min: float = 8000.0
 @export var warp_range_max: float = 20000.0
 
+# ─── Star Types ───────────────────────────────────────────────────────────────
 @export var star_type_weights: Dictionary = {
 	"red_dwarf": 0.6,
 	"yellow_dwarf": 0.25,

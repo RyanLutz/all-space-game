@@ -2,12 +2,12 @@ class_name GalaxyContainer
 extends Node3D
 
 ## Galaxy rendering root. Reads catalog from StarField autoload, manages LOD
-## population updates, and drives the billboard + mesh tiers.
+## population updates, and drives the billboard + close-detail tiers.
 ##
 ## Billboards are visible in ALL modes. In pilot/tactical, GalaxyContainer
 ## follows the camera so stars appear fixed in the background. In galaxy map,
 ## it stays world-aligned so the camera can fly through the galaxy.
-## Mesh stars are galaxy-map only.
+## Close-detail stars (mesh/SDF) are galaxy-map only.
 
 # ─── Catalog refs ─────────────────────────────────────────────────────────────
 var _catalog: Array[SFStarRecord] = []
@@ -34,9 +34,9 @@ var _alphas_reset_for_pilot: bool = true
 var _spatial_grid: Dictionary = {}   # Vector3i -> Array[SFStarRecord]
 var _grid_cell_size: float = 400.0
 
-# ─── Config (loaded from world_config.json) ───────────────────────────────────
+# ─── Config (loaded from world_config.tres) ─────────────────────────────────
 var galaxy_scale: float = 100.0
-var lod_mesh_distance: float = 80.0
+var lod_distance: float = 80.0
 var lod_fade_range: float = 40.0
 var billboard_pixel_size: float = 0.01
 var billboard_dist_ref: float = 500.0
@@ -101,12 +101,12 @@ func _process(delta: float) -> void:
 
 func _load_config() -> void:
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg == null or world_cfg.galaxy_map == null:
+	if world_cfg == null or world_cfg.galaxy_scene == null:
 		push_error("GalaxyContainer: cannot load world_config.tres")
 		return
-	var cfg: GalaxyMapConfig = world_cfg.galaxy_map
+	var cfg: GalaxySceneConfig = world_cfg.galaxy_scene
 	galaxy_scale = cfg.galaxy_scale
-	lod_mesh_distance = cfg.lod_mesh_distance
+	lod_distance = cfg.lod_distance
 	lod_fade_range = cfg.lod_fade_range
 	billboard_pixel_size = cfg.billboard_pixel_size
 	billboard_dist_ref = cfg.billboard_dist_ref
@@ -116,7 +116,7 @@ func _load_config() -> void:
 	billboard_core_size = cfg.billboard_core_size
 	billboard_core_intensity = cfg.billboard_core_intensity
 	billboard_halo_strength = cfg.billboard_halo_strength
-	spawn_check_interval = cfg.star_spawn_check_interval
+	spawn_check_interval = cfg.spawn_check_interval
 
 
 # ─── Catalog ──────────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ func _build_tiers() -> void:
 	_billboard_field.visible = true
 	add_child(_billboard_field)
 
-	# Star container for mesh-tier nodes (galaxy map only)
+	# Star container for close-detail nodes (galaxy map only)
 	_star_container = Node3D.new()
 	_star_container.name = "StarContainer"
 	_star_container.visible = false
@@ -280,15 +280,15 @@ func _update_star_populations() -> void:
 	var crossfade_data: Dictionary = {}
 
 	# Use spatial grid to only check stars near camera
-	var query_radius := lod_mesh_distance + lod_fade_range
+	var query_radius := lod_distance + lod_fade_range
 	var nearby_stars := _get_nearby_stars(cam_pos, query_radius)
 
 	for star: SFStarRecord in nearby_stars:
 		var pos := _scaled_pos(star)
 		var dist := cam_pos.distance_to(pos)
-		var in_mesh_zone := dist < lod_mesh_distance + lod_fade_range
+		var in_mesh_zone := dist < lod_distance + lod_fade_range
 
-		if in_mesh_zone and lod_mesh_distance > 0.0:
+		if in_mesh_zone and lod_distance > 0.0:
 			mesh_stars.append(star)
 			crossfade_data[star.id] = _compute_blend(dist)
 
@@ -355,7 +355,7 @@ func _apply_crossfades(crossfade_data: Dictionary) -> void:
 
 
 func _compute_blend(dist: float) -> float:
-	var boundary := lod_mesh_distance
+	var boundary := lod_distance
 	var t := (dist - (boundary - lod_fade_range)) / (lod_fade_range * 2.0)
 	return 1.0 - clamp(t, 0.0, 1.0)
 
@@ -404,7 +404,7 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 		_star_container.visible = false
 		_clear_mesh_nodes()
 		spawn_check_interval *= 2.0
-		lod_mesh_distance = 0.0
+		lod_distance = 0.0
 		clear_selection()
 		if _billboard_field:
 			_billboard_field.reset_alphas()
@@ -413,5 +413,4 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 
 func _on_system_transition_complete(_system_id: String) -> void:
 	_sync_current_system()
-
 

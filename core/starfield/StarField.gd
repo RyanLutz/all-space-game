@@ -1,15 +1,15 @@
 class_name StarFieldAutoload
 extends Node
 
-## Full star catalog — backdrop + destination stars. Always in memory.
+## Full star catalog — every star is a visitable system. Always in memory.
 var _catalog: Array[SFStarRecord] = []
-## Filtered subset — destination systems only.
+## Alias for backward compatibility; identical to _catalog since all stars are destinations.
 var _destinations: Array[SFStarRecord] = []
 ## Nebula catalog — always in memory.
 var _nebulae: Array[SFNebulaVolume] = []
 
 var _galaxy_seed: int
-var _config: StarfieldConfig
+var _config: GalaxyDataConfig
 ## Set by warp system on jump — the system the player currently occupies.
 var current_system: SFStarRecord
 
@@ -23,16 +23,17 @@ func _ready() -> void:
 	if world_cfg == null:
 		push_error("StarField: cannot load world_config.tres")
 		return
-	if world_cfg.starfield == null:
-		push_error("StarField: world_config.tres missing 'starfield' block")
+	if world_cfg.galaxy_data == null:
+		push_error("StarField: world_config.tres missing 'galaxy_data' block")
 		return
 
-	_config = world_cfg.starfield
+	_config = world_cfg.galaxy_data
 	_galaxy_seed = _config.galaxy_seed
 	generate_catalog()
 
 
 ## Generates the full galaxy catalog from the seed and config.
+## Every star in the catalog is a visitable system.
 func generate_catalog() -> void:
 	_catalog.clear()
 	_destinations.clear()
@@ -105,38 +106,22 @@ func generate_catalog() -> void:
 		"overlap": overlap,
 	}
 
-	# --- Backdrop stars (own RNG branch) ---
-	var backdrop_count: int = cfg.backdrop_star_count
+	# --- All systems (single RNG branch) ---
+	var system_count: int = cfg.system_count
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _galaxy_seed
-
-	for i in backdrop_count:
-		var record := SFStarRecord.new()
-		record.id = i
-		record.is_destination = false
-		record.galaxy_position = _sample_galaxy_position(rng, zp)
-		record.star_type = _pick_star_type(rng, type_keys, type_cdf)
-		_apply_type_appearance(record, star_types, color_core, color_outer,
-				color_variation, galaxy_radius, rng)
-		_catalog.append(record)
-
-	# --- Destination systems (separate RNG so count doesn't affect backdrop) ---
-	var dest_count: int = cfg.destination_system_count
-	var dest_rng := RandomNumberGenerator.new()
-	dest_rng.seed = _galaxy_seed ^ 0xDEADBEEF
 	var warp_min: float = cfg.warp_range_min
 	var warp_max: float = cfg.warp_range_max
 
-	for i in dest_count:
+	for i in system_count:
 		var record := SFStarRecord.new()
-		record.id = _catalog.size()
-		record.is_destination = true
-		record.galaxy_position = _sample_galaxy_position(dest_rng, zp)
+		record.id = i
+		record.galaxy_position = _sample_galaxy_position(rng, zp)
 		record.system_id = StringName("sys_%05d" % i)
-		record.star_type = _pick_star_type(dest_rng, type_keys, type_cdf)
+		record.star_type = _pick_star_type(rng, type_keys, type_cdf)
 		_apply_type_appearance(record, star_types, color_core, color_outer,
-				color_variation, galaxy_radius, dest_rng)
-		record.warp_range = dest_rng.randf_range(warp_min, warp_max)
+				color_variation, galaxy_radius, rng)
+		record.warp_range = rng.randf_range(warp_min, warp_max)
 		_catalog.append(record)
 		_destinations.append(record)
 
@@ -159,9 +144,7 @@ func generate_catalog() -> void:
 
 	if _perf:
 		_perf.end("StarField.generate")
-		_perf.set_count("StarField.backdrop_count",
-				_catalog.size() - _destinations.size())
-		_perf.set_count("StarField.destination_count", _destinations.size())
+		_perf.set_count("StarField.system_count", _catalog.size())
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +163,7 @@ func get_nebulae() -> Array[SFNebulaVolume]:
 func get_galaxy_seed() -> int:
 	return _galaxy_seed
 
-func get_config() -> StarfieldConfig:
+func get_config() -> GalaxyDataConfig:
 	return _config
 
 

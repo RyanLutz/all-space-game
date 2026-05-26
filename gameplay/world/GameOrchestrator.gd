@@ -172,7 +172,6 @@ func _find_or_create_star_record(system_id: String, galaxy_pos: Vector3) -> SFSt
 	var record := SFStarRecord.new()
 	record.system_id = StringName(system_id)
 	record.galaxy_position = galaxy_pos
-	record.is_destination = true
 	record.star_type = StringName("yellow_dwarf")
 	record.color = Color(1.0, 0.9, 0.5)
 	record.brightness = 0.7

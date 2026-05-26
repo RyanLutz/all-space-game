@@ -1,115 +1,18 @@
-[gd_resource type="Resource" script_class="WorldConfig" load_steps=4 format=3 uid="uid://c5eao470waqs1"]
+[gd_resource type="Resource" script_class="WorldConfig" format=3 uid="uid://c5eao470waqs1"]
 
 [ext_resource type="Script" uid="uid://bylcigonrwhdc" path="res://core/resources/WorldConfig.gd" id="1"]
-[ext_resource type="Script" uid="uid://dx508c0idd718" path="res://core/resources/StarfieldConfig.gd" id="2"]
-[ext_resource type="Script" uid="uid://bnvoyn4vr2xkv" path="res://core/resources/GalaxyMapConfig.gd" id="3"]
+[ext_resource type="Script" uid="uid://bw3dvasegq4gt" path="res://core/resources/GalaxyDataConfig.gd" id="2"]
+[ext_resource type="Script" uid="uid://dr2aht6l7vtnc" path="res://core/resources/GalaxySceneConfig.gd" id="3"]
+[ext_resource type="Script" uid="uid://mxgyrc4cpwud" path="res://core/resources/GalaxyMapCameraConfig.gd" id="4"]
 
-[sub_resource type="Resource" id="StarfieldConfig_1"]
+[sub_resource type="Resource" id="GalaxyDataConfig_1"]
 script = ExtResource("2")
-galaxy_seed = 8675309
-backdrop_star_count = 80000
-destination_system_count = 400
-galaxy_radius = 100000.0
-zone_core_center = {
-"density": 1.0,
-"height_pct": 8.0,
-"radius_pct": 10.0
-}
-zone_core_outer = {
-"density": 0.3,
-"falloff_curve": 1.2,
-"height_pct": 24.0,
-"radius_pct": 42.0
-}
-zone_arms = {
-"arm_count": 2,
-"arm_tightness_end": 0.7,
-"arm_tightness_start": 2.5,
-"arm_width_end": 0.45,
-"arm_width_start": 0.35,
-"density": 0.8,
-"end_radius_pct": 90.0,
-"start_radius_pct": 10.0
-}
-zone_disc = {
-"density": 0.2,
-"falloff_curve": 2.0,
-"height_max_pct": 16.0,
-"height_min_pct": 2.0,
-"radius_pct": 100.0
-}
-zone_overlap_pct = 15.0
-color_core = [1.0, 0.6, 0.4]
-color_outer = [0.6, 0.8, 1.0]
-color_variation = 0.25
-nebula_count = 24
-nebula_radius_min = 8000.0
-nebula_radius_max = 28000.0
-nebula_colors = [[0.8, 0.3, 0.2], [0.3, 0.5, 0.9], [0.6, 0.8, 0.4], [0.9, 0.6, 0.2]]
-warp_range_min = 8000.0
-warp_range_max = 20000.0
-star_type_weights = {
-"blue_giant": 0.08,
-"neutron_star": 0.05,
-"red_dwarf": 0.6,
-"white_dwarf": 0.02,
-"yellow_dwarf": 0.25
-}
-star_types = {
-"blue_giant": {
-"apparent_size": 3.5,
-"brightness": 1.4,
-"color": [0.5, 0.7, 1.0]
-},
-"neutron_star": {
-"apparent_size": 1.2,
-"brightness": 0.9,
-"color": [0.8, 0.9, 1.0]
-},
-"red_dwarf": {
-"apparent_size": 1.5,
-"brightness": 0.35,
-"color": [1.0, 0.3, 0.1]
-},
-"white_dwarf": {
-"apparent_size": 1.5,
-"brightness": 0.5,
-"color": [0.95, 0.97, 1.0]
-},
-"yellow_dwarf": {
-"apparent_size": 2.0,
-"brightness": 0.7,
-"color": [1.0, 0.9, 0.5]
-}
-}
 
-[sub_resource type="Resource" id="GalaxyMapConfig_1"]
+[sub_resource type="Resource" id="GalaxySceneConfig_1"]
 script = ExtResource("3")
-galaxy_scale = 100.0
-billboard_pixel_size = 0.5
-billboard_dist_ref = 500.0
-billboard_scale_min = 0.5
-billboard_scale_max = 5.0
-billboard_scale_factor = 1.0
-billboard_core_size = 0.08
-billboard_core_intensity = 1.5
-billboard_halo_strength = 0.5
-mesh_star_radius = 0.5
-lod_mesh_distance = 10.0
-lod_fade_range = 40.0
-overview_height = 400.0
-camera_rotation_speed = 0.003
-star_spawn_check_interval = 0.25
-proc_field_cell_size = 800.0
-proc_field_sphere_radius = 8000.0
-free_flight_speed = 10.0
-free_flight_fast_multiplier = 4.0
-pan_speed = 1.2
-focus_orbit_speed = 1.0
-focus_zoom_speed = 120.0
-focus_distance_min = 15.0
-focus_distance_max = 600.0
-focus_default_distance = 100.0
+
+[sub_resource type="Resource" id="GalaxyMapCameraConfig_1"]
+script = ExtResource("4")
 
 [resource]
 script = ExtResource("1")
@@ -146,8 +49,9 @@ debris = {
 "speed_max": 160,
 "speed_min": 40
 }
-starfield = SubResource("StarfieldConfig_1")
-galaxy_map = SubResource("GalaxyMapConfig_1")
+galaxy_data = SubResource("GalaxyDataConfig_1")
+galaxy_scene = SubResource("GalaxySceneConfig_1")
+galaxy_camera = SubResource("GalaxyMapCameraConfig_1")
 orchestrator = {
 "cinematic_thrust_fraction": 1,
 "entry_distance": 4500,

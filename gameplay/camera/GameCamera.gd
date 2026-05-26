@@ -56,7 +56,13 @@ var _focus_yaw: float = 0.0
 var _focus_pitch: float = 0.0
 var _navigable_stars: Array[SFStarRecord] = []
 
-# Galaxy map config (loaded from world_config.json)
+# Galaxy scene config (presentation — used in all modes for procedural field)
+var _galaxy_scale: float = 100.0
+var _proc_field_cell_size: float = 800.0
+var _proc_field_sphere_radius: float = 8000.0
+
+# Galaxy map camera config (interaction — map mode only)
+var _overview_height: float = 800.0
 var _free_flight_speed: float = 80.0
 var _free_flight_fast_mult: float = 4.0
 var _pan_speed: float = 1.2
@@ -66,7 +72,6 @@ var _focus_distance_min: float = 15.0
 var _focus_distance_max: float = 600.0
 var _focus_default_distance: float = 100.0
 var _camera_rotation_speed: float = 0.003
-var _overview_height: float = 800.0
 
 var _event_bus: Node = null
 var _player_state: Node = null
@@ -74,9 +79,6 @@ var _galaxy_container: GalaxyContainer = null
 
 # Procedural field (camera-aligned backdrop)
 var _proc_field: MeshInstance3D = null
-var _proc_field_cell_size: float = 800.0
-var _proc_field_sphere_radius: float = 8000.0
-var _galaxy_scale: float = 100.0
 
 
 func _ready() -> void:
@@ -86,7 +88,8 @@ func _ready() -> void:
 	_pilot_height_min = height_min
 	_pilot_height_max = height_max
 
-	_load_galaxy_map_config()
+	_load_galaxy_scene_config()
+	_load_galaxy_camera_config()
 
 	_event_bus = GameEventBus
 	_player_state = PlayerState
@@ -102,11 +105,21 @@ func _ready() -> void:
 		follow(player)
 
 
-func _load_galaxy_map_config() -> void:
+func _load_galaxy_scene_config() -> void:
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	if world_cfg == null or world_cfg.galaxy_map == null:
+	if world_cfg == null or world_cfg.galaxy_scene == null:
 		return
-	var cfg: GalaxyMapConfig = world_cfg.galaxy_map
+	var cfg: GalaxySceneConfig = world_cfg.galaxy_scene
+	_galaxy_scale = cfg.galaxy_scale
+	_proc_field_cell_size = cfg.proc_field_cell_size
+	_proc_field_sphere_radius = cfg.proc_field_sphere_radius
+
+
+func _load_galaxy_camera_config() -> void:
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null or world_cfg.galaxy_camera == null:
+		return
+	var cfg: GalaxyMapCameraConfig = world_cfg.galaxy_camera
 	_overview_height = cfg.overview_height
 	_free_flight_speed = cfg.free_flight_speed
 	_free_flight_fast_mult = cfg.free_flight_fast_multiplier
@@ -117,9 +130,6 @@ func _load_galaxy_map_config() -> void:
 	_focus_distance_max = cfg.focus_distance_max
 	_focus_default_distance = cfg.focus_default_distance
 	_camera_rotation_speed = cfg.camera_rotation_speed
-	_proc_field_cell_size = cfg.proc_field_cell_size
-	_proc_field_sphere_radius = cfg.proc_field_sphere_radius
-	_galaxy_scale = cfg.galaxy_scale
 
 
 func _create_procedural_field() -> void:
@@ -481,15 +491,14 @@ func _try_select_or_focus(screen_pos: Vector2) -> void:
 
 	if hit and hit.collider is GalaxyStar:
 		var star := (hit.collider as GalaxyStar).star_record
-		if star.is_destination:
-			# Find index in navigable list for Tab cycling continuity
-			var idx := -1
-			for i in _navigable_stars.size():
-				if _navigable_stars[i].id == star.id:
-					idx = i
-					break
-			_focus_on_star(star, idx)
-			return
+		# Find index in navigable list for Tab cycling continuity
+		var idx := -1
+		for i in _navigable_stars.size():
+			if _navigable_stars[i].id == star.id:
+				idx = i
+				break
+		_focus_on_star(star, idx)
+		return
 
 	# Clicked off — unfocus if focused, else clear selection
 	if _galaxy_focused:
