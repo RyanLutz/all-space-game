@@ -206,10 +206,12 @@ func _build_tiers() -> void:
 	_billboard_field.name = "BillboardField"
 	_billboard_field.set_galaxy_scale(galaxy_scale)
 	_billboard_field.set_billboard_pixel_size(billboard_pixel_size)
-	_billboard_field.set_scale_params(billboard_dist_ref, billboard_scale_min, billboard_scale_max, billboard_scale_factor)
-	_billboard_field.set_glow_params(billboard_core_size, billboard_core_intensity, billboard_halo_strength)
 	_billboard_field.visible = true
 	add_child(_billboard_field)
+	# Must set shader params AFTER add_child() so GalaxyBillboardField._ready()
+	# has created the ShaderMaterial on material_override.
+	_billboard_field.set_scale_params(billboard_dist_ref, billboard_scale_min, billboard_scale_max, billboard_scale_factor)
+	_billboard_field.set_glow_params(billboard_core_size, billboard_core_intensity, billboard_halo_strength)
 
 	# Star container for close-detail nodes (galaxy map only)
 	_star_container = Node3D.new()
