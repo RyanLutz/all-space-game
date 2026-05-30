@@ -395,11 +395,9 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 	if new_mode == "galaxy_map":
 		_follow_camera = false
 		_alphas_reset_for_pilot = false
-		global_position = Vector3.ZERO
 		_star_container.visible = true
 		# Reset to config defaults (re-loaded from world_config.tres)
 		_load_config()
-		_billboard_field.populate(_catalog, Vector3.ZERO)
 		_update_star_populations()
 	elif old_mode == "galaxy_map":
 		_follow_camera = true

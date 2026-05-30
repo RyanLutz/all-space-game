@@ -73,6 +73,12 @@ var _focus_distance_max: float = 600.0
 var _focus_default_distance: float = 100.0
 var _camera_rotation_speed: float = 0.003
 
+# ─── Transition ────────────────────────────────────────────────────────────────
+var _is_transitioning: bool = false
+var _transition_duration: float = 0.8
+var _transition_bodies_fade_fraction: float = 0.5
+var _transition_tween: Tween = null
+
 var _event_bus: Node = null
 var _player_state: Node = null
 var _galaxy_container: GalaxyContainer = null
@@ -130,6 +136,8 @@ func _load_galaxy_camera_config() -> void:
 	_focus_distance_max = cfg.focus_distance_max
 	_focus_default_distance = cfg.focus_default_distance
 	_camera_rotation_speed = cfg.camera_rotation_speed
+	_transition_duration = cfg.transition_duration
+	_transition_bodies_fade_fraction = cfg.transition_bodies_fade_fraction
 
 
 func _create_procedural_field() -> void:
@@ -195,20 +203,27 @@ func _on_player_ship_changed(ship: Node) -> void:
 # ─── Mode Switching ──────────────────────────────────────────────────────────
 
 func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
-	if old_mode == "galaxy_map":
-		_exit_galaxy_map()
-	elif old_mode == "tactical":
-		_exit_tactical()
+	if _is_transitioning:
+		return
 
-	if new_mode == "galaxy_map":
-		_enter_galaxy_map()
-	elif new_mode == "tactical":
+	if old_mode == "galaxy_map" and new_mode == "pilot":
+		_start_exit_galaxy_map()
+	elif old_mode == "pilot" and new_mode == "galaxy_map":
+		_start_enter_galaxy_map()
+	elif old_mode == "tactical" and new_mode == "pilot":
+		_exit_tactical()
+	elif old_mode == "pilot" and new_mode == "tactical":
 		_enter_tactical()
-	elif new_mode == "pilot":
-		if _galaxy_map_active:
-			_exit_galaxy_map()
-		if _tactical_mode:
-			_exit_tactical()
+	elif new_mode == "galaxy_map" and not _galaxy_map_active:
+		_start_enter_galaxy_map()
+	elif new_mode == "pilot" and _galaxy_map_active:
+		_start_exit_galaxy_map()
+	elif new_mode == "tactical" and not _tactical_mode:
+		_enter_tactical()
+	elif old_mode == "tactical" and new_mode == "galaxy_map":
+		_start_enter_galaxy_map()
+	elif old_mode == "galaxy_map" and new_mode == "tactical":
+		_start_exit_galaxy_map()
 
 
 func _enter_tactical() -> void:
@@ -245,52 +260,122 @@ func _exit_tactical() -> void:
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 
-func _enter_galaxy_map() -> void:
-	_galaxy_map_active = true
+func _start_enter_galaxy_map() -> void:
+	_is_transitioning = true
 	release()
-	# Hide the local solar system so the galaxy map shows only galaxy stars
+
+	# Hide solar system immediately
 	var solar_system := get_tree().get_first_node_in_group("solar_systems")
 	if solar_system:
 		solar_system.visible = false
-	# Position camera above galaxy origin for overview
-	var overview_height: float = _overview_height
-	global_position = Vector3(0, overview_height, 0)
+
+	# Tween GalaxyContainer from current position (following camera) to origin
+	if _galaxy_container != null:
+		_galaxy_container._follow_camera = false
+		var tween := create_tween()
+		tween.set_trans(Tween.TRANS_QUAD)
+		tween.set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(_galaxy_container, "global_position", Vector3.ZERO, _transition_duration)
+		tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
+	else:
+		var timer := get_tree().create_timer(_transition_duration)
+		timer.timeout.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
+
+	# Tween camera to galaxy map overview position
+	var target_pos := Vector3(0, _overview_height, 0)
+	var target_rot := Vector3(-90, 0, 0)
+	_start_camera_tween(target_pos, target_rot, _transition_duration)
+
+	print("[GameCamera] Starting galaxy map transition")
+
+
+func _finish_enter_galaxy_map() -> void:
+	_is_transitioning = false
+	_galaxy_map_active = true
+
+	if _galaxy_container != null:
+		_galaxy_container.global_position = Vector3.ZERO
+
+	# Snap to exact target to ensure precision
+	global_position = Vector3(0, _overview_height, 0)
 	rotation_degrees = Vector3(-90, 0, 0)
-	# Sync free-flight rotation variables to the snapped orientation
 	_galaxy_map_camera_yaw = rotation.y
 	_galaxy_map_camera_pitch = rotation.x
-	_current_height = overview_height
-	_target_height = overview_height
-	# Galaxy-scale zoom limits: min allows getting close to individual mesh stars
-	# (mesh LOD kicks in at ~80 units), max prevents zooming out to useless scale.
+	_current_height = _overview_height
+	_target_height = _overview_height
 	set_zoom_limits(50.0, 10000.0)
+
 	# Load navigable stars for Tab cycling
 	if _galaxy_container:
 		_navigable_stars = _galaxy_container.get_navigable_stars()
+
 	if _event_bus:
 		_event_bus.cinematic_active_changed.emit(false)
-	print("[GameCamera] Entering galaxy map mode")
+
+	print("[GameCamera] Entering galaxy map mode (Y=%.1f)" % _overview_height)
 
 
-func _exit_galaxy_map() -> void:
+func _start_exit_galaxy_map() -> void:
+	_is_transitioning = true
 	_galaxy_map_active = false
 	_rmb_held = false
 	_unfocus()
 	_active_selection = null
 	_navigable_stars.clear()
+
 	# Restore pilot zoom limits
 	set_zoom_limits(_pilot_height_min, _pilot_height_max)
-	# Reset height to pilot default so we don't inherit galaxy-map close zoom
+
+	# GalaxyContainer follows camera immediately (smooth motion during tween)
+	if _galaxy_container != null:
+		_galaxy_container._follow_camera = true
+
+	# Compute target camera position behind the ship
+	var ship = _player_state.get_active_ship() if _player_state else null
+	var start_pos := global_position
+	var target_pos: Vector3
+	if ship:
+		follow(ship)
+		target_pos = _compute_desired_position()
+	else:
+		target_pos = Vector3(start_pos.x, height_default, start_pos.z)
+
+	# Set post-transition target height
 	_target_height = clampf(height_default, height_min, height_max)
+
+	# Tween camera to pilot position
+	var target_rot_degrees := Vector3(-_get_tilt_for_height(), 0, 0)
+	_start_camera_tween(target_pos, target_rot_degrees, _transition_duration)
+
+	# Show solar system and finish when camera tween completes
+	if _transition_tween != null:
+		_transition_tween.finished.connect(func():
+			var solar_system := get_tree().get_first_node_in_group("solar_systems")
+			if solar_system:
+				solar_system.visible = true
+			_finish_exit_galaxy_map()
+		, CONNECT_ONE_SHOT)
+	else:
+		var timer := get_tree().create_timer(_transition_duration)
+		timer.timeout.connect(func():
+			var solar_system := get_tree().get_first_node_in_group("solar_systems")
+			if solar_system:
+				solar_system.visible = true
+			_finish_exit_galaxy_map()
+		, CONNECT_ONE_SHOT)
+
+	print("[GameCamera] Starting pilot transition")
+
+
+func _finish_exit_galaxy_map() -> void:
+	_is_transitioning = false
 	_current_height = _target_height
-	# Show the local solar system again
-	var solar_system := get_tree().get_first_node_in_group("solar_systems")
-	if solar_system:
-		solar_system.visible = true
+
 	var ship = _player_state.get_active_ship() if _player_state else null
 	if ship:
 		follow(ship)
-	print("[GameCamera] Exiting galaxy map mode")
+
+	print("[GameCamera] Exiting galaxy map mode (Y=%.1f)" % _current_height)
 
 
 func _galaxy_map_input(event: InputEvent) -> void:
@@ -534,6 +619,19 @@ func _close_galaxy_map() -> void:
 		_event_bus.game_mode_changed.emit("galaxy_map", "pilot")
 
 
+# ─── Transition Helpers ───────────────────────────────────────────────────────
+
+func _start_camera_tween(target_pos: Vector3, target_rot_degrees: Vector3, duration: float) -> void:
+	if _transition_tween and _transition_tween.is_valid():
+		_transition_tween.kill()
+
+	_transition_tween = create_tween()
+	_transition_tween.set_trans(Tween.TRANS_QUAD)
+	_transition_tween.set_ease(Tween.EASE_IN_OUT)
+	_transition_tween.parallel().tween_property(self, "global_position", target_pos, duration)
+	_transition_tween.parallel().tween_property(self, "rotation_degrees", target_rot_degrees, duration)
+
+
 # ─── Cursor ───────────────────────────────────────────────────────────────────
 
 ## Returns the world-space XZ position under the mouse cursor.
@@ -662,6 +760,9 @@ func _physics_process(delta: float) -> void:
 
 	if _follow_target != null and not is_instance_valid(_follow_target):
 		release()
+
+	if _is_transitioning:
+		return
 
 	_update_zoom(delta)
 

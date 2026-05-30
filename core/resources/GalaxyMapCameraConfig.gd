@@ -13,3 +13,7 @@ class_name GalaxyMapCameraConfig
 @export var focus_distance_min: float = 15.0
 @export var focus_distance_max: float = 600.0
 @export var focus_default_distance: float = 100.0
+
+@export_group("Transition")
+@export var transition_duration: float = 0.8
+@export var transition_bodies_fade_fraction: float = 0.5
