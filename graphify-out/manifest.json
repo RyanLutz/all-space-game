@@ -9,9 +9,19 @@
     "ast_hash": "54fc2bbddec93eb7766cbbc5b9ab51af",
     "semantic_hash": ""
   },
+  "/home/ryan/Projects/all-space-game/tools/clear_godot_cache.sh": {
+    "mtime": 1779834036.4707942,
+    "ast_hash": "74e4944b2dd1ad41d3e3d86534a7080a",
+    "semantic_hash": ""
+  },
   "/home/ryan/Projects/all-space-game/AGENTS.md": {
     "mtime": 1779744469.568915,
     "ast_hash": "e0dc4b6907364141be0896a908ddeb8f",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/CLAUDE.md": {
+    "mtime": 1780144877.1675997,
+    "ast_hash": "89f806371a4df0bc724e771f13ebfdf9",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/OFL.txt": {
@@ -30,8 +40,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/data/README.md": {
-    "mtime": 1779764385.634582,
-    "ast_hash": "32c2217ed7ead2c8cbda2441d71bef7c",
+    "mtime": 1779834398.0543997,
+    "ast_hash": "d1b5623f2c0facf440b0ec6fd573209d",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/All_Space_Project_Vision.md": {
@@ -44,14 +54,9 @@
     "ast_hash": "09c0dc3545cea12a80b8e3be49a7aa11",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
-    "mtime": 1779740221.224164,
-    "ast_hash": "a5c397924adb8095b531811781a09df1",
-    "semantic_hash": ""
-  },
   "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
-    "mtime": 1779753862.2824316,
-    "ast_hash": "c1155b2dca8d044da144109601e46209",
+    "mtime": 1780156488.0219226,
+    "ast_hash": "7eb8fd61f5d5a7b659658c93696370b8",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/development_guide.md": {
@@ -72,6 +77,16 @@
   "/home/ryan/Projects/all-space-game/docs/architecture-overhaul-prompt.md": {
     "mtime": 1779733349.922076,
     "ast_hash": "59ade389064a369e6ab30d4ccb73f9dc",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/todo.md": {
+    "mtime": 1779969381.2147377,
+    "ast_hash": "319ac6ed89ab164e9827e2564d1cd5b5",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
+    "mtime": 1780156499.2700284,
+    "ast_hash": "78cf90c510b44ddcb06803bb63d99e25",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/core_spec.md": {
@@ -155,8 +170,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-galaxy_map/system-galaxy_map.md": {
-    "mtime": 1779594327.5460954,
-    "ast_hash": "ff7a6cf587ccb2ff16c1d436afa63085",
+    "mtime": 1780156400.0191128,
+    "ast_hash": "d4fe18f5332dbdd323d3612aa0af9fcc",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-solar_system/system-solar_system.md": {
@@ -215,8 +230,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/reports/system_reviews/world_galaxy_review.md": {
-    "mtime": 1779764415.83871,
-    "ast_hash": "42a3f6712ea776d129a2abfbf7ba2356",
+    "mtime": 1779829460.126463,
+    "ast_hash": "dd7e32a303447c1807f81b7f5f4b5e53",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/graphify-out/memory/query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio.md": {

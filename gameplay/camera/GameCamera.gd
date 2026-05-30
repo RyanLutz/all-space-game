@@ -48,6 +48,7 @@ var _last_click_pos: Vector2 = Vector2.ZERO
 var _active_selection: SFStarRecord = null
 
 # Focus / orbit state
+const FOCUS_DEFAULT_PITCH_DEG := -25.0   # initial orbit pitch when a star is focused
 var _galaxy_focused: bool = false
 var _focus_target: SFStarRecord = null
 var _focus_index: int = -1
@@ -271,17 +272,33 @@ func _start_enter_galaxy_map() -> void:
 	if solar_system:
 		solar_system.visible = false
 
-	# GalaxyContainer stays exactly where it is (detaches from camera without moving)
+	# Galaxy map operates in container-local space pinned to the world origin, so
+	# the container detaches from the camera and tweens back to origin while the
+	# camera tweens into a focused orbit around the current system's star.
 	if _galaxy_container != null:
 		_galaxy_container._follow_camera = false
 
-	# Camera: keep current yaw, tilt to -cluster_view_angle, pull straight back
-	var yaw := rotation.y
-	var pitch_rad := deg_to_rad(-_cluster_view_angle)
-	var target_basis := Basis.from_euler(Vector3(pitch_rad, yaw, 0))
-	var backward := target_basis.z   # camera looks along -basis.z, backward is +basis.z
-	var camera_target := global_position + backward * _cluster_view_distance
-	var target_rot_degrees := Vector3(-_cluster_view_angle, rad_to_deg(yaw), 0)
+	# Current system is always known at transition time. Without it there is
+	# nothing to focus, so fall back to finishing into free flight.
+	var starfield := StarField
+	if starfield == null or starfield.current_system == null:
+		push_warning("GameCamera: no current system on galaxy map open — entering free flight")
+		_finish_enter_galaxy_map()
+		return
+
+	# Focus point in container-local space (== world space once the container is
+	# pinned to the origin at the end of the transition).
+	var focus_pos: Vector3 = starfield.current_system.galaxy_position / _galaxy_scale
+
+	# Orbit placement must match _focus_on_star's defaults so the per-frame
+	# focused update picks up exactly where the transition leaves off.
+	var entry_pitch := deg_to_rad(FOCUS_DEFAULT_PITCH_DEG)
+	var offset := _orbit_offset(0.0, entry_pitch, _focus_default_distance)
+	var camera_target := focus_pos + offset
+	var look_basis := Basis.looking_at(focus_pos - camera_target, Vector3.UP)
+	var look_euler := look_basis.get_euler()
+	var target_rot_degrees := Vector3(
+		rad_to_deg(look_euler.x), rad_to_deg(look_euler.y), rad_to_deg(look_euler.z))
 
 	if _transition_tween and _transition_tween.is_valid():
 		_transition_tween.kill()
@@ -291,23 +308,40 @@ func _start_enter_galaxy_map() -> void:
 	_transition_tween.set_ease(Tween.EASE_IN_OUT)
 	_transition_tween.parallel().tween_property(self, "global_position", camera_target, _transition_duration)
 	_transition_tween.parallel().tween_property(self, "rotation_degrees", target_rot_degrees, _transition_duration)
+	if _galaxy_container != null:
+		_transition_tween.parallel().tween_property(_galaxy_container, "global_position", Vector3.ZERO, _transition_duration)
 	_transition_tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
 
-	print("[GameCamera] Starting galaxy map transition")
+	print("[GameCamera] Starting galaxy map transition (focus %s)" % starfield.current_system.system_id)
 
 
 func _finish_enter_galaxy_map() -> void:
 	_is_transitioning = false
 	_galaxy_map_active = true
 
-	_galaxy_map_camera_yaw = rotation.y
-	_galaxy_map_camera_pitch = rotation.x
+	# Pin the container to the origin so local star positions equal world space —
+	# every focus/orbit/population calculation assumes this.
+	if _galaxy_container != null:
+		_galaxy_container.global_position = Vector3.ZERO
+		_navigable_stars = _galaxy_container.get_navigable_stars()
+
+	# Free-flight bounds + rotation seed, used after the player drops out of focus.
+	set_zoom_limits(50.0, 10000.0)
 	_current_height = global_position.y
 	_target_height = _current_height
-	set_zoom_limits(50.0, 10000.0)
+	_galaxy_map_camera_yaw = rotation.y
+	_galaxy_map_camera_pitch = rotation.x
 
-	if _galaxy_container:
-		_navigable_stars = _galaxy_container.get_navigable_stars()
+	# Enter focused orbit on the current system immediately.
+	var starfield := StarField
+	if starfield != null and starfield.current_system != null:
+		var current_star: SFStarRecord = starfield.current_system
+		var idx := -1
+		for i in _navigable_stars.size():
+			if _navigable_stars[i].id == current_star.id:
+				idx = i
+				break
+		_focus_on_star(current_star, idx)
 
 	if _event_bus:
 		_event_bus.cinematic_active_changed.emit(false)
@@ -510,9 +544,16 @@ func _process_focused(delta: float) -> void:
 		_focus_pitch = clampf(_focus_pitch, deg_to_rad(-80.0), deg_to_rad(80.0))
 
 	# Spherical offset from focus target
-	var offset := Vector3.FORWARD.rotated(Vector3.RIGHT, _focus_pitch).rotated(Vector3.UP, _focus_yaw) * _focus_distance
+	var offset := _orbit_offset(_focus_yaw, _focus_pitch, _focus_distance)
 	global_position = focus_pos + offset
 	look_at(focus_pos, Vector3.UP)
+
+
+## Spherical orbit offset from a focus point, given orbit yaw/pitch and distance.
+## Shared by the focus-entry transition and the per-frame focused orbit update so
+## both produce identical camera placement (no pop when the transition hands off).
+func _orbit_offset(yaw: float, pitch: float, distance: float) -> Vector3:
+	return Vector3.FORWARD.rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw) * distance
 
 
 func _focus_on_star(star: SFStarRecord, index: int = -1) -> void:
@@ -523,7 +564,7 @@ func _focus_on_star(star: SFStarRecord, index: int = -1) -> void:
 	_focus_index = index
 	_focus_distance = _focus_default_distance
 	_focus_yaw = 0.0
-	_focus_pitch = deg_to_rad(-25.0)
+	_focus_pitch = deg_to_rad(FOCUS_DEFAULT_PITCH_DEG)
 
 	# Also select it
 	_active_selection = star

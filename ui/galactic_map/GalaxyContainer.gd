@@ -329,6 +329,10 @@ func _sync_mesh_nodes(mesh_stars: Array) -> void:
 			_star_container.add_child(node)
 			# Position is LOCAL to StarContainer which is LOCAL to GalaxyContainer
 			node.position = _scaled_pos(star)
+			# Apply selection highlight if this star was selected before its mesh
+			# node existed (e.g. the focused current system on map open).
+			if _active_selection != null and _active_selection.id == star.id:
+				node.set_selected(true)
 			_mesh_star_nodes[star.id] = node
 
 	# Remove stars no longer needed

@@ -1,16 +1,16 @@
-# Graph Report - all-space-game  (2026-05-25)
+# Graph Report - all-space-game  (2026-05-30)
 
 ## Corpus Check
-- 42 files · ~95,166 words
+- 45 files · ~96,970 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2918 nodes · 2871 edges · 261 communities (216 shown, 45 thin omitted)
+- 2937 nodes · 2895 edges · 264 communities (218 shown, 46 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d8b0d93c`
+- Built from commit: `b3e0a42a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -240,6 +240,7 @@
 - [[_COMMUNITY_Community 231|Community 231]]
 - [[_COMMUNITY_Community 232|Community 232]]
 - [[_COMMUNITY_Community 233|Community 233]]
+- [[_COMMUNITY_Community 234|Community 234]]
 - [[_COMMUNITY_Community 235|Community 235]]
 - [[_COMMUNITY_Community 236|Community 236]]
 - [[_COMMUNITY_Community 237|Community 237]]
@@ -267,9 +268,10 @@
 - [[_COMMUNITY_Community 259|Community 259]]
 - [[_COMMUNITY_Community 260|Community 260]]
 - [[_COMMUNITY_Community 261|Community 261]]
+- [[_COMMUNITY_Community 262|Community 262]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `All Space — Decisions Log` - 51 edges
+1. `All Space — Decisions Log` - 52 edges
 2. `All Space — Core Specification` - 30 edges
 3. `galaxy_map` - 26 edges
 4. `ProjectileManager` - 24 edges
@@ -305,7 +307,7 @@
 - **Data-driven tuning: world_config star_field, effect.json types, UITokens constants** — star_field_world_config, combat_vfx_effect_types_table, ui_design_uitokens_autoload [INFERRED 0.72]
 - **Graphify output trio — report, HTML viewer, embedded graph data** — graph_report_doc, graph_html_doc, graph_html_vis_raw_embed [INFERRED 1.00]
 
-## Communities (261 total, 45 thin omitted)
+## Communities (264 total, 46 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.06
@@ -425,7 +427,7 @@ Nodes (26): AI Signals, Audit Log, Cinematic Signals, code:gdscript (# core/Game
 
 ### Community 72 - "Community 72"
 Cohesion: 0.05
-Nodes (36): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+28 more)
+Nodes (37): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+29 more)
 
 ### Community 73 - "Community 73"
 Cohesion: 0.08
@@ -540,8 +542,8 @@ Cohesion: 0.33
 Nodes (6): 8. Missile Guidance Modes, `auto_lock`, `click_lock`, code:gdscript (func _resolve_target_position(proj: GuidedProjectile) -> Vec), code:gdscript (func _acquire_auto_lock(proj: GuidedProjectile, cone_angle_d), `track_cursor`
 
 ### Community 101 - "Community 101"
-Cohesion: 0.4
-Nodes (4): All Space — Agent Instructions, Authoritative Sources, Hard Constraints, Mandatory Protocols
+Cohesion: 0.13
+Nodes (14): All Space — Agent Instructions, Architecture, Authoritative Sources, code:block1 (godot-mono --headless --check-only --quit res://path/to/File), code:block2 (graphify update .), code:block3 (core/           GameEventBus, GameBootstrap, PerformanceMoni), code:block4 ([DEVIATION REQUIRED]), Commands (+6 more)
 
 ### Community 102 - "Community 102"
 Cohesion: 0.4
@@ -756,8 +758,8 @@ Cohesion: 0.1
 Nodes (20): Algorithm, Architecture, Assumptions, Beam Integration, code:block1 (Ship.gd _physics_process), code:gdscript (# In WeaponComponent._physics_process(delta)), code:gdscript (# In HardpointComponent._physics_process(delta)), code:gdscript (# In WeaponComponent._physics_process(delta)) (+12 more)
 
 ### Community 157 - "Community 157"
-Cohesion: 0.1
-Nodes (19): AI Spawn Points, Asteroid Fields, Asteroid Stats, Chunk Streaming, Colors, Debris, Galaxy Map, Galaxy Shape (+11 more)
+Cohesion: 0.11
+Nodes (23): AI Spawn Points, Asteroid Fields, Asteroid Stats, Chunk Streaming, Colors, Debris, File Layout, Galaxy Data (+15 more)
 
 ### Community 158 - "Community 158"
 Cohesion: 0.11
@@ -956,8 +958,8 @@ Cohesion: 0.22
 Nodes (8): archetype, belts, _comment, galaxy_position, planets, spawn_zones, stars, system_id
 
 ### Community 207 - "Community 207"
-Cohesion: 0.14
-Nodes (14): default_loadout, fire_groups, modules, weapons, hp_fore_port, hp_fore_stbd, hp_mid_turret, slot_armor (+6 more)
+Cohesion: 0.22
+Nodes (9): default_loadout, fire_groups, weapons, hp_fore_port, hp_fore_stbd, hp_mid_turret, hp_fore_port, hp_fore_stbd (+1 more)
 
 ### Community 208 - "Community 208"
 Cohesion: 0.22
@@ -1063,6 +1065,10 @@ Nodes (4): default, display_name, id, slots
 Cohesion: 0.6
 Nodes (5): parts, parts, bridge, engine, hull
 
+### Community 234 - "Community 234"
+Cohesion: 0.4
+Nodes (5): modules, slot_armor, slot_engine, slot_power, slot_shield
+
 ### Community 235 - "Community 235"
 Cohesion: 0.4
 Nodes (5): belt_count, binary_star_chance, planet_count, weight, anomaly
@@ -1136,9 +1142,9 @@ Cohesion: 0.67
 Nodes (3): Resources Defined, UITheme (`UITheme.tres`), UITokens Resource (`UITokens.tres`)
 
 ## Knowledge Gaps
-- **2002 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+1997 more)
+- **2007 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+2002 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -1147,10 +1153,10 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.002) - this node is a cross-community bridge._
 - **Why does `starfield` connect `Community 165` to `Community 224`, `Community 195`, `Community 173`, `Community 240`, `Community 208`, `Community 178`, `Community 251`, `Community 223`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
-- **Why does `zone_arms` connect `Community 208` to `Community 165`?**
+- **Why does `UI Design Specification` connect `Community 83` to `Community 97`, `Community 98`, `Community 108`, `Community 109`, `Community 122`, `Community 91`, `Community 94`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
 - **What connects `$schema`, `plugin`, `type` to the rest of the system?**
-  _2002 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _2007 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.06 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**

@@ -1634,3 +1634,37 @@ Decision: Migrated all data to .tres:
          All 11 new Resource classes registered as global classes.
 Spec updated: yes — architecture-overhaul-prompt.md Phase 6 marked complete.
 
+
+---
+
+## 2026-05-30 — Galaxy map opens into focused orbit on the current system
+
+Agent:   Claude Opus (Claude Code)
+System:  Galaxy Map (GameCamera / GalaxyContainer)
+Spec:    docs/spec/system-galaxy_map/system-galaxy_map.md §4, §10
+Problem: Opening the galaxy map from pilot mode dropped the player into a free-flight
+         "cluster zoom-out" view. The focused-orbit mode (spec §10) already existed for
+         star selection but was never the entry state, and the recent "galaxy stays put"
+         transition left GalaxyContainer at the camera's pilot position — so focused
+         orbit (which assumes container-local == world space) would have orbited empty
+         space.
+Decision: Map entry now enters focused orbit on StarField.current_system immediately.
+         - _start_enter_galaxy_map() tweens GalaxyContainer to the world origin and
+           tweens the camera to focus_default_distance from the current system's star
+           (focus_pos = current_system.galaxy_position / galaxy_scale), oriented to look
+           at it. Falls back to free flight only if current_system is null.
+         - _finish_enter_galaxy_map() pins the container to origin and calls
+           _focus_on_star(current_system) so the per-frame focused update takes over.
+         - Added shared _orbit_offset(yaw, pitch, distance) helper used by both the
+           entry transition and _process_focused so camera placement is identical at
+           handoff (no pop). Factored the default focus pitch into the
+           FOCUS_DEFAULT_PITCH_DEG constant.
+         - GalaxyContainer._sync_mesh_nodes now applies the selection highlight when a
+           mesh node spawns for the already-selected star (the focused current system).
+         Esc still drops to free flight; exit transition unchanged (camera tweens back
+         to pilot, solar system re-shows, container follows camera). Star selection by
+         raycast against GalaxyStar collision was already functional and is retained.
+         Changes confined to GameCamera.gd and GalaxyContainer.gd. Verified: Main.tscn
+         boots headless with no GDScript parse/script errors.
+Spec updated: yes — §4 gained a "Map entry state" note; §10 documents the entry
+         focus, the look-at-every-frame invariant, and the shared offset computation.

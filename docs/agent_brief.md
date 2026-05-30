@@ -82,7 +82,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 26 | SolarSystem A–D complete. | Implemented |
 | 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, warp transitions, hand-authored `sol_start` system. | Implemented |
 | 28 | Performance: removed superseded `StarRegistry` autoload, fixed `star_point.gdshader` `INSTANCE_CUSTOM` → `INSTANCE_CUSTOM_DATA`. | Implemented |
-| — | Galaxy Map (3D, camera-attached) | Implemented |
+| — | Galaxy Map (3D, camera-attached; opens into focused orbit on current system) | Implemented |
 
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 
@@ -212,7 +212,8 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
-1. **2026-05-25 — Architecture Overhaul Phases 1–5 complete** — Signal cleanup (typed emit/connect), ServiceLocator deleted in favor of Godot autoloads, scene instantiation anti-patterns fixed (Star/Planet/Station/WarpDrive/ShieldMesh .tscn files), FleetCommandLayer.tscn replaces programmatic UI construction, WeaponComponent merged into _physics_process. Phase 6 (JSON→.tres) pending deviation approval. See decisions_log.md.
+1. **2026-05-30 — Galaxy map opens into focused orbit on current system** — Opening the map from pilot mode now enters focused orbit (spec §10) on `StarField.current_system` immediately instead of free flight. The enter transition pins `GalaxyContainer` to the world origin and tweens the camera to `focus_default_distance` from the current star, looking at it; Esc drops to free flight. Added a shared `_orbit_offset()` helper so the transition and per-frame focused update match at handoff. Changes confined to `GameCamera.gd` and `GalaxyContainer.gd`. See decisions_log.md.
+2. **2026-05-25 — Architecture Overhaul Phases 1–5 complete** — Signal cleanup (typed emit/connect), ServiceLocator deleted in favor of Godot autoloads, scene instantiation anti-patterns fixed (Star/Planet/Station/WarpDrive/ShieldMesh .tscn files), FleetCommandLayer.tscn replaces programmatic UI construction, WeaponComponent merged into _physics_process. Phase 6 (JSON→.tres) pending deviation approval. See decisions_log.md.
 2. **2026-05-20 — Architecture overhaul: native Godot, `.tres` data, no forced ECS** — Abandoned forced ECS architecture in favor of native Godot patterns. `.tres` Resources are now the default data format (JSON requires stated justification). All new content uses `@export` properties with type hints. See `core_spec.md` §4. Agent brief updated. See decisions_log.md.
 3. **2026-05-14 — Spec corrections from codebase audit** — Code authoritative in all cases: `projectile_hit` updated to VFX-notification signature, `ship_damaged` gained `amount` param, `ship_spawned`/`missile_detonated` documented, `lod_billboard_distance` removed from shader, `core/stars/` deleted. See decisions_log.md.
 4. **2026-05-06 — SolarSystem Session D: Tuning + SolarPlayTest scene** — `interrupt_damage` key fix, `origin_shift_threshold` 1000→10000, hand-authored `content/systems/test_authored/system.json`, new `test/SolarPlayTest.tscn` for ongoing solar play testing. See decisions_log.md.

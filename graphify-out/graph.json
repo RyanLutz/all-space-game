@@ -480,6 +480,15 @@
       "norm_label": ".archetypetodamagetype()"
     },
     {
+      "label": "clear_godot_cache.sh",
+      "file_type": "code",
+      "source_file": "tools/clear_godot_cache.sh",
+      "source_location": "L1",
+      "id": "tools_clear_godot_cache_sh",
+      "community": 263,
+      "norm_label": "clear_godot_cache.sh"
+    },
+    {
       "label": "AGENTS.md",
       "file_type": "document",
       "source_file": "AGENTS.md",
@@ -507,6 +516,123 @@
       "norm_label": "graphify"
     },
     {
+      "label": "CLAUDE.md",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L1",
+      "id": "claude_md",
+      "community": 101,
+      "norm_label": "claude.md"
+    },
+    {
+      "label": "CLAUDE.md",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L1",
+      "id": "all_space_game_claude_claude_md",
+      "community": 101,
+      "norm_label": "claude.md"
+    },
+    {
+      "label": "First Actions Every Session",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L5",
+      "id": "all_space_game_claude_first_actions_every_session",
+      "community": 101,
+      "norm_label": "first actions every session"
+    },
+    {
+      "label": "Commands",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L10",
+      "id": "all_space_game_claude_commands",
+      "community": 101,
+      "norm_label": "commands"
+    },
+    {
+      "label": "code:block1 (godot-mono --headless --check-only --quit res://path/to/File)",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L13",
+      "id": "all_space_game_claude_codeblock_1",
+      "community": 101,
+      "norm_label": "code:block1 (godot-mono --headless --check-only --quit res://path/to/file)"
+    },
+    {
+      "label": "code:block2 (graphify update .)",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L18",
+      "id": "all_space_game_claude_codeblock_2",
+      "community": 101,
+      "norm_label": "code:block2 (graphify update .)"
+    },
+    {
+      "label": "Architecture",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L29",
+      "id": "all_space_game_claude_architecture",
+      "community": 101,
+      "norm_label": "architecture"
+    },
+    {
+      "label": "code:block3 (core/           GameEventBus, GameBootstrap, PerformanceMoni)",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L48",
+      "id": "all_space_game_claude_codeblock_3",
+      "community": 101,
+      "norm_label": "code:block3 (core/           gameeventbus, gamebootstrap, performancemoni)"
+    },
+    {
+      "label": "Hard Constraints",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L67",
+      "id": "all_space_game_claude_hard_constraints",
+      "community": 101,
+      "norm_label": "hard constraints"
+    },
+    {
+      "label": "Protocols",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L77",
+      "id": "all_space_game_claude_protocols",
+      "community": 101,
+      "norm_label": "protocols"
+    },
+    {
+      "label": "code:block4 ([DEVIATION REQUIRED])",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L80",
+      "id": "all_space_game_claude_codeblock_4",
+      "community": 101,
+      "norm_label": "code:block4 ([deviation required])"
+    },
+    {
+      "label": "Key Docs",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L95",
+      "id": "all_space_game_claude_key_docs",
+      "community": 101,
+      "norm_label": "key docs"
+    },
+    {
+      "label": "Session End Checklist",
+      "file_type": "document",
+      "source_file": "CLAUDE.md",
+      "source_location": "L106",
+      "id": "all_space_game_claude_session_end_checklist",
+      "community": 101,
+      "norm_label": "session end checklist"
+    },
+    {
       "label": "README.md",
       "file_type": "document",
       "source_file": "data/README.md",
@@ -525,10 +651,19 @@
       "norm_label": "world configuration"
     },
     {
+      "label": "File Layout",
+      "file_type": "document",
+      "source_file": "data/README.md",
+      "source_location": "L5",
+      "id": "data_readme_file_layout",
+      "community": 157,
+      "norm_label": "file layout"
+    },
+    {
       "label": "Table of Contents",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L7",
+      "source_location": "L18",
       "id": "data_readme_table_of_contents",
       "community": 157,
       "norm_label": "table of contents"
@@ -537,7 +672,7 @@
       "label": "Chunk Streaming",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L20",
+      "source_location": "L32",
       "id": "data_readme_chunk_streaming",
       "community": 157,
       "norm_label": "chunk streaming"
@@ -546,7 +681,7 @@
       "label": "Asteroid Fields",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L31",
+      "source_location": "L43",
       "id": "data_readme_asteroid_fields",
       "community": 157,
       "norm_label": "asteroid fields"
@@ -555,7 +690,7 @@
       "label": "Asteroid Stats",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L44",
+      "source_location": "L56",
       "id": "data_readme_asteroid_stats",
       "community": 157,
       "norm_label": "asteroid stats"
@@ -564,7 +699,7 @@
       "label": "AI Spawn Points",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L56",
+      "source_location": "L68",
       "id": "data_readme_ai_spawn_points",
       "community": 157,
       "norm_label": "ai spawn points"
@@ -573,25 +708,25 @@
       "label": "Debris",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L67",
+      "source_location": "L79",
       "id": "data_readme_debris",
       "community": 157,
       "norm_label": "debris"
     },
     {
-      "label": "Starfield",
+      "label": "Galaxy Data",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L81",
-      "id": "data_readme_starfield",
+      "source_location": "L93",
+      "id": "data_readme_galaxy_data",
       "community": 157,
-      "norm_label": "starfield"
+      "norm_label": "galaxy data"
     },
     {
       "label": "Galaxy Shape",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L85",
+      "source_location": "L98",
       "id": "data_readme_galaxy_shape",
       "community": 157,
       "norm_label": "galaxy shape"
@@ -600,7 +735,7 @@
       "label": "Zones",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L94",
+      "source_location": "L106",
       "id": "data_readme_zones",
       "community": 157,
       "norm_label": "zones"
@@ -609,7 +744,7 @@
       "label": "Colors",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L104",
+      "source_location": "L116",
       "id": "data_readme_colors",
       "community": 157,
       "norm_label": "colors"
@@ -618,7 +753,7 @@
       "label": "Nebulae",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L109",
+      "source_location": "L121",
       "id": "data_readme_nebulae",
       "community": 157,
       "norm_label": "nebulae"
@@ -627,7 +762,7 @@
       "label": "Warp Travel",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L117",
+      "source_location": "L129",
       "id": "data_readme_warp_travel",
       "community": 157,
       "norm_label": "warp travel"
@@ -636,25 +771,34 @@
       "label": "Star Types",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L124",
+      "source_location": "L136",
       "id": "data_readme_star_types",
       "community": 157,
       "norm_label": "star types"
     },
     {
-      "label": "Galaxy Map",
+      "label": "Galaxy Scene",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L138",
-      "id": "data_readme_galaxy_map",
+      "source_location": "L150",
+      "id": "data_readme_galaxy_scene",
       "community": 157,
-      "norm_label": "galaxy map"
+      "norm_label": "galaxy scene"
+    },
+    {
+      "label": "Galaxy Map Camera",
+      "file_type": "document",
+      "source_file": "data/README.md",
+      "source_location": "L174",
+      "id": "data_readme_galaxy_map_camera",
+      "community": 157,
+      "norm_label": "galaxy map camera"
     },
     {
       "label": "Solar System",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L167",
+      "source_location": "L192",
       "id": "data_readme_solar_system",
       "community": 157,
       "norm_label": "solar system"
@@ -663,7 +807,7 @@
       "label": "Orchestrator",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L180",
+      "source_location": "L205",
       "id": "data_readme_orchestrator",
       "community": 157,
       "norm_label": "orchestrator"
@@ -672,7 +816,7 @@
       "label": "Notes",
       "file_type": "document",
       "source_file": "data/README.md",
-      "source_location": "L199",
+      "source_location": "L224",
       "id": "data_readme_notes",
       "community": 157,
       "norm_label": "notes"
@@ -910,150 +1054,6 @@
       "id": "docs_systems_lookup_table",
       "community": 116,
       "norm_label": "lookup table"
-    },
-    {
-      "label": "agent_brief.md",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L1",
-      "id": "docs_agent_brief_md",
-      "community": 81,
-      "norm_label": "agent_brief.md"
-    },
-    {
-      "label": "All Space \u2014 Agent Brief",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L1",
-      "id": "docs_agent_brief_all_space_agent_brief",
-      "community": 81,
-      "norm_label": "all space \u2014 agent brief"
-    },
-    {
-      "label": "What This Project Is",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L6",
-      "id": "docs_agent_brief_what_this_project_is",
-      "community": 81,
-      "norm_label": "what this project is"
-    },
-    {
-      "label": "Tech Stack",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L17",
-      "id": "docs_agent_brief_tech_stack",
-      "community": 81,
-      "norm_label": "tech stack"
-    },
-    {
-      "label": "Hard Constraints",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L33",
-      "id": "docs_agent_brief_hard_constraints",
-      "community": 81,
-      "norm_label": "hard constraints"
-    },
-    {
-      "label": "Build Status",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L48",
-      "id": "docs_agent_brief_build_status",
-      "community": 81,
-      "norm_label": "build status"
-    },
-    {
-      "label": "Graphify-First Protocol",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L91",
-      "id": "docs_agent_brief_graphify_first_protocol",
-      "community": 81,
-      "norm_label": "graphify-first protocol"
-    },
-    {
-      "label": "Living Spec Protocol",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L105",
-      "id": "docs_agent_brief_living_spec_protocol",
-      "community": 81,
-      "norm_label": "living spec protocol"
-    },
-    {
-      "label": "Spec-Before-Code Protocol",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L120",
-      "id": "docs_agent_brief_spec_before_code_protocol",
-      "community": 81,
-      "norm_label": "spec-before-code protocol"
-    },
-    {
-      "label": "Deviation Protocol",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L130",
-      "id": "docs_agent_brief_deviation_protocol",
-      "community": 81,
-      "norm_label": "deviation protocol"
-    },
-    {
-      "label": "code:block1 ([DEVIATION REQUIRED])",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L138",
-      "id": "docs_agent_brief_codeblock_1",
-      "community": 81,
-      "norm_label": "code:block1 ([deviation required])"
-    },
-    {
-      "label": "Clean Code Protocol",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L156",
-      "id": "docs_agent_brief_clean_code_protocol",
-      "community": 81,
-      "norm_label": "clean code protocol"
-    },
-    {
-      "label": "Session End Checklist",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L167",
-      "id": "docs_agent_brief_session_end_checklist",
-      "community": 81,
-      "norm_label": "session end checklist"
-    },
-    {
-      "label": "Agent Tiers",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L178",
-      "id": "docs_agent_brief_agent_tiers",
-      "community": 81,
-      "norm_label": "agent tiers"
-    },
-    {
-      "label": "Key Files",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L193",
-      "id": "docs_agent_brief_key_files",
-      "community": 81,
-      "norm_label": "key files"
-    },
-    {
-      "label": "Recent Decisions",
-      "file_type": "document",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L209",
-      "id": "docs_agent_brief_recent_decisions",
-      "community": 81,
-      "norm_label": "recent decisions"
     },
     {
       "label": "decisions_log.md",
@@ -1927,6 +1927,15 @@
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 6: complete resource migration (.tres)"
+    },
+    {
+      "label": "2026-05-30 \u2014 Galaxy map opens into focused orbit on the current system",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1640",
+      "id": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
+      "community": 72,
+      "norm_label": "2026-05-30 \u2014 galaxy map opens into focused orbit on the current system"
     },
     {
       "label": "development_guide.md",
@@ -3286,6 +3295,168 @@
       "id": "docs_architecture_overhaul_prompt_execution_order_summary",
       "community": 213,
       "norm_label": "execution order summary"
+    },
+    {
+      "label": "todo.md",
+      "file_type": "document",
+      "source_file": "docs/todo.md",
+      "source_location": "L1",
+      "id": "docs_todo_md",
+      "community": 262,
+      "norm_label": "todo.md"
+    },
+    {
+      "label": "Weapons System",
+      "file_type": "document",
+      "source_file": "docs/todo.md",
+      "source_location": "L1",
+      "id": "docs_todo_weapons_system",
+      "community": 262,
+      "norm_label": "weapons system"
+    },
+    {
+      "label": "agent_brief.md",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L1",
+      "id": "docs_agent_brief_md",
+      "community": 81,
+      "norm_label": "agent_brief.md"
+    },
+    {
+      "label": "All Space \u2014 Agent Brief",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L1",
+      "id": "docs_agent_brief_all_space_agent_brief",
+      "community": 81,
+      "norm_label": "all space \u2014 agent brief"
+    },
+    {
+      "label": "What This Project Is",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L6",
+      "id": "docs_agent_brief_what_this_project_is",
+      "community": 81,
+      "norm_label": "what this project is"
+    },
+    {
+      "label": "Tech Stack",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L17",
+      "id": "docs_agent_brief_tech_stack",
+      "community": 81,
+      "norm_label": "tech stack"
+    },
+    {
+      "label": "Hard Constraints",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L33",
+      "id": "docs_agent_brief_hard_constraints",
+      "community": 81,
+      "norm_label": "hard constraints"
+    },
+    {
+      "label": "Build Status",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L48",
+      "id": "docs_agent_brief_build_status",
+      "community": 81,
+      "norm_label": "build status"
+    },
+    {
+      "label": "Graphify-First Protocol",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L91",
+      "id": "docs_agent_brief_graphify_first_protocol",
+      "community": 81,
+      "norm_label": "graphify-first protocol"
+    },
+    {
+      "label": "Living Spec Protocol",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L105",
+      "id": "docs_agent_brief_living_spec_protocol",
+      "community": 81,
+      "norm_label": "living spec protocol"
+    },
+    {
+      "label": "Spec-Before-Code Protocol",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L120",
+      "id": "docs_agent_brief_spec_before_code_protocol",
+      "community": 81,
+      "norm_label": "spec-before-code protocol"
+    },
+    {
+      "label": "Deviation Protocol",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L130",
+      "id": "docs_agent_brief_deviation_protocol",
+      "community": 81,
+      "norm_label": "deviation protocol"
+    },
+    {
+      "label": "code:block1 ([DEVIATION REQUIRED])",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L138",
+      "id": "docs_agent_brief_codeblock_1",
+      "community": 81,
+      "norm_label": "code:block1 ([deviation required])"
+    },
+    {
+      "label": "Clean Code Protocol",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L156",
+      "id": "docs_agent_brief_clean_code_protocol",
+      "community": 81,
+      "norm_label": "clean code protocol"
+    },
+    {
+      "label": "Session End Checklist",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L167",
+      "id": "docs_agent_brief_session_end_checklist",
+      "community": 81,
+      "norm_label": "session end checklist"
+    },
+    {
+      "label": "Agent Tiers",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L178",
+      "id": "docs_agent_brief_agent_tiers",
+      "community": 81,
+      "norm_label": "agent tiers"
+    },
+    {
+      "label": "Key Files",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L193",
+      "id": "docs_agent_brief_key_files",
+      "community": 81,
+      "norm_label": "key files"
+    },
+    {
+      "label": "Recent Decisions",
+      "file_type": "document",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L209",
+      "id": "docs_agent_brief_recent_decisions",
+      "community": 81,
+      "norm_label": "recent decisions"
     },
     {
       "label": "core_spec.md",
@@ -6873,7 +7044,7 @@
       "label": "5. Resource \u2014 GalaxyMapConfig",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L88",
+      "source_location": "L90",
       "id": "system_galaxy_map_system_galaxy_map_5_resource_galaxymapconfig",
       "community": 144,
       "norm_label": "5. resource \u2014 galaxymapconfig"
@@ -6882,7 +7053,7 @@
       "label": "6. Nodes and Responsibilities",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L106",
+      "source_location": "L108",
       "id": "system_galaxy_map_system_galaxy_map_6_nodes_and_responsibilities",
       "community": 144,
       "norm_label": "6. nodes and responsibilities"
@@ -6891,7 +7062,7 @@
       "label": "GalaxyContainer",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L108",
+      "source_location": "L110",
       "id": "system_galaxy_map_system_galaxy_map_galaxycontainer",
       "community": 144,
       "norm_label": "galaxycontainer"
@@ -6900,7 +7071,7 @@
       "label": "BillboardField (MultiMeshInstance3D)",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L112",
+      "source_location": "L114",
       "id": "system_galaxy_map_system_galaxy_map_billboardfield_multimeshinstance3d",
       "community": 144,
       "norm_label": "billboardfield (multimeshinstance3d)"
@@ -6909,7 +7080,7 @@
       "label": "ProceduralField (MeshInstance3D)",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L120",
+      "source_location": "L122",
       "id": "system_galaxy_map_system_galaxy_map_proceduralfield_meshinstance3d",
       "community": 144,
       "norm_label": "proceduralfield (meshinstance3d)"
@@ -6918,7 +7089,7 @@
       "label": "StarContainer",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L126",
+      "source_location": "L128",
       "id": "system_galaxy_map_system_galaxy_map_starcontainer",
       "community": 144,
       "norm_label": "starcontainer"
@@ -6927,7 +7098,7 @@
       "label": "GalaxyStar",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L130",
+      "source_location": "L132",
       "id": "system_galaxy_map_system_galaxy_map_galaxystar",
       "community": 144,
       "norm_label": "galaxystar"
@@ -6936,7 +7107,7 @@
       "label": "7. Coordinate Scaling",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L136",
+      "source_location": "L138",
       "id": "system_galaxy_map_system_galaxy_map_7_coordinate_scaling",
       "community": 144,
       "norm_label": "7. coordinate scaling"
@@ -6945,7 +7116,7 @@
       "label": "8. LOD Strategy",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L146",
+      "source_location": "L148",
       "id": "system_galaxy_map_system_galaxy_map_8_lod_strategy",
       "community": 144,
       "norm_label": "8. lod strategy"
@@ -6954,7 +7125,7 @@
       "label": "9. Navigation \u2014 Free Flight",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L160",
+      "source_location": "L162",
       "id": "system_galaxy_map_system_galaxy_map_9_navigation_free_flight",
       "community": 144,
       "norm_label": "9. navigation \u2014 free flight"
@@ -6963,7 +7134,7 @@
       "label": "10. Navigation \u2014 Focused Orbit",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L172",
+      "source_location": "L174",
       "id": "system_galaxy_map_system_galaxy_map_10_navigation_focused_orbit",
       "community": 144,
       "norm_label": "10. navigation \u2014 focused orbit"
@@ -6972,7 +7143,7 @@
       "label": "11. Star Selection",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L181",
+      "source_location": "L191",
       "id": "system_galaxy_map_system_galaxy_map_11_star_selection",
       "community": 144,
       "norm_label": "11. star selection"
@@ -6981,7 +7152,7 @@
       "label": "12. Signals",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L191",
+      "source_location": "L201",
       "id": "system_galaxy_map_system_galaxy_map_12_signals",
       "community": 144,
       "norm_label": "12. signals"
@@ -6990,7 +7161,7 @@
       "label": "13. Dependencies",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L201",
+      "source_location": "L211",
       "id": "system_galaxy_map_system_galaxy_map_13_dependencies",
       "community": 144,
       "norm_label": "13. dependencies"
@@ -6999,7 +7170,7 @@
       "label": "14. Performance Instrumentation",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L214",
+      "source_location": "L224",
       "id": "system_galaxy_map_system_galaxy_map_14_performance_instrumentation",
       "community": 144,
       "norm_label": "14. performance instrumentation"
@@ -7008,7 +7179,7 @@
       "label": "15. Files",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L227",
+      "source_location": "L237",
       "id": "system_galaxy_map_system_galaxy_map_15_files",
       "community": 144,
       "norm_label": "15. files"
@@ -7017,7 +7188,7 @@
       "label": "16. Constraints and Invariants",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L244",
+      "source_location": "L254",
       "id": "system_galaxy_map_system_galaxy_map_16_constraints_and_invariants",
       "community": 144,
       "norm_label": "16. constraints and invariants"
@@ -7026,7 +7197,7 @@
       "label": "17. Success Criteria",
       "file_type": "document",
       "source_file": "docs/spec/system-galaxy_map/system-galaxy_map.md",
-      "source_location": "L256",
+      "source_location": "L266",
       "id": "system_galaxy_map_system_galaxy_map_17_success_criteria",
       "community": 144,
       "norm_label": "17. success criteria"
@@ -9726,7 +9897,7 @@
       "label": "2. Dead Code Analysis",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L37",
+      "source_location": "L42",
       "id": "system_reviews_world_galaxy_review_2_dead_code_analysis",
       "community": 148,
       "norm_label": "2. dead code analysis"
@@ -9735,7 +9906,7 @@
       "label": "3. Spec Deviations",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L50",
+      "source_location": "L55",
       "id": "system_reviews_world_galaxy_review_3_spec_deviations",
       "community": 148,
       "norm_label": "3. spec deviations"
@@ -9744,7 +9915,7 @@
       "label": "3.1 ChunkStreamer",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L52",
+      "source_location": "L57",
       "id": "system_reviews_world_galaxy_review_3_1_chunkstreamer",
       "community": 148,
       "norm_label": "3.1 chunkstreamer"
@@ -9753,7 +9924,7 @@
       "label": "3.2 Solar System / Star Rendering",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L60",
+      "source_location": "L65",
       "id": "system_reviews_world_galaxy_review_3_2_solar_system_star_rendering",
       "community": 148,
       "norm_label": "3.2 solar system / star rendering"
@@ -9762,7 +9933,7 @@
       "label": "3.3 WarpDrive",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L69",
+      "source_location": "L74",
       "id": "system_reviews_world_galaxy_review_3_3_warpdrive",
       "community": 148,
       "norm_label": "3.3 warpdrive"
@@ -9771,7 +9942,7 @@
       "label": "3.4 GameEventBus Signals",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L76",
+      "source_location": "L81",
       "id": "system_reviews_world_galaxy_review_3_4_gameeventbus_signals",
       "community": 148,
       "norm_label": "3.4 gameeventbus signals"
@@ -9780,7 +9951,7 @@
       "label": "4. Opportunities for Improvement",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L85",
+      "source_location": "L90",
       "id": "system_reviews_world_galaxy_review_4_opportunities_for_improvement",
       "community": 148,
       "norm_label": "4. opportunities for improvement"
@@ -9789,7 +9960,7 @@
       "label": "4.1 Critical Bugs",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L87",
+      "source_location": "L92",
       "id": "system_reviews_world_galaxy_review_4_1_critical_bugs",
       "community": 148,
       "norm_label": "4.1 critical bugs"
@@ -9798,7 +9969,7 @@
       "label": "code:gdscript (@onready var _mesh: MeshInstance3D = $MeshInstance3D)",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L95",
+      "source_location": "L100",
       "id": "system_reviews_world_galaxy_review_codeblock_1",
       "community": 148,
       "norm_label": "code:gdscript (@onready var _mesh: meshinstance3d = $meshinstance3d)"
@@ -9807,7 +9978,7 @@
       "label": "4.2 Performance & Architecture",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L106",
+      "source_location": "L111",
       "id": "system_reviews_world_galaxy_review_4_2_performance_architecture",
       "community": 148,
       "norm_label": "4.2 performance & architecture"
@@ -9816,7 +9987,7 @@
       "label": "4.3 Code Quality & Error Handling",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L120",
+      "source_location": "L125",
       "id": "system_reviews_world_galaxy_review_4_3_code_quality_error_handling",
       "community": 148,
       "norm_label": "4.3 code quality & error handling"
@@ -9825,7 +9996,7 @@
       "label": "5. Missing Implementations",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L147",
+      "source_location": "L152",
       "id": "system_reviews_world_galaxy_review_5_missing_implementations",
       "community": 148,
       "norm_label": "5. missing implementations"
@@ -9834,7 +10005,7 @@
       "label": "6. File Inventory",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L165",
+      "source_location": "L170",
       "id": "system_reviews_world_galaxy_review_6_file_inventory",
       "community": 148,
       "norm_label": "6. file inventory"
@@ -9843,7 +10014,7 @@
       "label": "Summary",
       "file_type": "document",
       "source_file": "reports/system_reviews/world_galaxy_review.md",
-      "source_location": "L196",
+      "source_location": "L201",
       "id": "system_reviews_world_galaxy_review_summary",
       "community": 148,
       "norm_label": "summary"
@@ -9883,6 +10054,24 @@
       "id": "memory_query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio_source_nodes",
       "community": 117,
       "norm_label": "source nodes"
+    },
+    {
+      "label": "Starfield",
+      "file_type": "document",
+      "source_file": "data/README.md",
+      "source_location": "L81",
+      "community": 157,
+      "norm_label": "starfield",
+      "id": "data_readme_starfield"
+    },
+    {
+      "label": "Galaxy Map",
+      "file_type": "document",
+      "source_file": "data/README.md",
+      "source_location": "L138",
+      "community": 157,
+      "norm_label": "galaxy map",
+      "id": "data_readme_galaxy_map"
     },
     {
       "label": "Sky Shader",
@@ -13237,7 +13426,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L86",
-      "community": 207,
+      "community": 234,
       "norm_label": "modules",
       "id": "corvette_patrol_ship_default_loadout_modules"
     },
@@ -13246,7 +13435,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L87",
-      "community": 207,
+      "community": 234,
       "norm_label": "slot_shield",
       "id": "corvette_patrol_ship_modules_slot_shield"
     },
@@ -13255,7 +13444,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L88",
-      "community": 207,
+      "community": 234,
       "norm_label": "slot_engine",
       "id": "corvette_patrol_ship_modules_slot_engine"
     },
@@ -13264,7 +13453,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L89",
-      "community": 207,
+      "community": 234,
       "norm_label": "slot_power",
       "id": "corvette_patrol_ship_modules_slot_power"
     },
@@ -13273,7 +13462,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L90",
-      "community": 207,
+      "community": 234,
       "norm_label": "slot_armor",
       "id": "corvette_patrol_ship_modules_slot_armor"
     },
@@ -16725,15 +16914,6 @@
       "id": "services_servicelocator_servicelocator_ready"
     },
     {
-      "label": "CLAUDE.md",
-      "file_type": "document",
-      "source_file": "CLAUDE.md",
-      "source_location": "L1",
-      "community": 101,
-      "norm_label": "claude.md",
-      "id": "claude_md"
-    },
-    {
       "label": "All Space \u2014 Agent Instructions",
       "file_type": "document",
       "source_file": "CLAUDE.md",
@@ -16741,15 +16921,6 @@
       "community": 101,
       "norm_label": "all space \u2014 agent instructions",
       "id": "all_space_game_claude_all_space_agent_instructions"
-    },
-    {
-      "label": "Hard Constraints",
-      "file_type": "document",
-      "source_file": "CLAUDE.md",
-      "source_location": "L7",
-      "community": 101,
-      "norm_label": "hard constraints",
-      "id": "all_space_game_claude_hard_constraints"
     },
     {
       "label": "Authoritative Sources",
@@ -27244,12 +27415,162 @@
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "claude_md",
+      "target": "all_space_game_claude_claude_md",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "claude_md",
+      "target": "all_space_game_claude_all_space_agent_instructions"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_first_actions_every_session",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L10",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_commands",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L29",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_architecture",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L67",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_hard_constraints",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L77",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_protocols",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L95",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_key_docs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L106",
+      "weight": 1.0,
+      "source": "all_space_game_claude_claude_md",
+      "target": "all_space_game_claude_session_end_checklist",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L13",
+      "weight": 1.0,
+      "source": "all_space_game_claude_commands",
+      "target": "all_space_game_claude_codeblock_1",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L18",
+      "weight": 1.0,
+      "source": "all_space_game_claude_commands",
+      "target": "all_space_game_claude_codeblock_2",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L48",
+      "weight": 1.0,
+      "source": "all_space_game_claude_architecture",
+      "target": "all_space_game_claude_codeblock_3",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L7",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "all_space_game_claude_all_space_agent_instructions",
+      "target": "all_space_game_claude_hard_constraints"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "CLAUDE.md",
+      "source_location": "L80",
+      "weight": 1.0,
+      "source": "all_space_game_claude_protocols",
+      "target": "all_space_game_claude_codeblock_4",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
       "source_file": "data/README.md",
       "source_location": "L1",
       "weight": 1.0,
       "confidence_score": 1.0,
       "source": "data_readme_md",
       "target": "data_readme_world_configuration"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "data_readme_world_configuration",
+      "target": "data_readme_file_layout",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -27305,21 +27626,31 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "data/README.md",
-      "source_location": "L81",
+      "source_location": "L93",
       "weight": 1.0,
-      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_starfield"
+      "target": "data_readme_galaxy_data",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "data/README.md",
-      "source_location": "L155",
+      "source_location": "L150",
       "weight": 1.0,
-      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_galaxy_map"
+      "target": "data_readme_galaxy_scene",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L174",
+      "weight": 1.0,
+      "source": "data_readme_world_configuration",
+      "target": "data_readme_galaxy_map_camera",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -27355,11 +27686,91 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "data/README.md",
+      "source_location": "L81",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "data_readme_world_configuration",
+      "target": "data_readme_starfield"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L155",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "data_readme_world_configuration",
+      "target": "data_readme_galaxy_map"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
       "source_location": "L44",
       "weight": 1.0,
       "confidence_score": 1.0,
       "source": "data_readme_asteroid_fields",
       "target": "data_readme_asteroid_stats"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L98",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_galaxy_shape",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L106",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_zones",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L116",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_colors",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L121",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_nebulae",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L129",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_warp_travel",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L136",
+      "weight": 1.0,
+      "source": "data_readme_galaxy_data",
+      "target": "data_readme_star_types",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -27420,16 +27831,6 @@
       "confidence_score": 1.0,
       "source": "data_readme_starfield",
       "target": "data_readme_star_types"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "data/README.md",
-      "source_location": "L117",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "data_readme_starfield",
-      "target": "data_readme_sky_shader"
     },
     {
       "relation": "contains",
@@ -27670,156 +28071,6 @@
       "confidence_score": 1.0,
       "source": "docs_systems_systems_catalog",
       "target": "docs_systems_lookup_table"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L1",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_md",
-      "target": "docs_agent_brief_all_space_agent_brief"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L6",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_what_this_project_is"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L17",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_tech_stack"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L33",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_hard_constraints"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L33",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_build_status"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L76",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_graphify_first_protocol"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L90",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_living_spec_protocol"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L120",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_spec_before_code_protocol"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L105",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_deviation_protocol"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L156",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_clean_code_protocol"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L131",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_session_end_checklist"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L142",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_agent_tiers"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L157",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_key_files"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L173",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_all_space_agent_brief",
-      "target": "docs_agent_brief_recent_decisions"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/agent_brief.md",
-      "source_location": "L113",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_agent_brief_deviation_protocol",
-      "target": "docs_agent_brief_codeblock_1"
     },
     {
       "relation": "contains",
@@ -28327,8 +28578,18 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1608",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres",
+      "target": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1640",
+      "weight": 1.0,
+      "source": "docs_decisions_log_all_space_decisions_log",
+      "target": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
       "confidence_score": 1.0
     },
     {
@@ -30250,6 +30511,166 @@
       "confidence_score": 1.0,
       "source": "docs_architecture_overhaul_prompt_if_option_a_or_b_is_confirmed_implementation_steps",
       "target": "docs_architecture_overhaul_prompt_codeblock_24"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/todo.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_todo_md",
+      "target": "docs_todo_weapons_system",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_md",
+      "target": "docs_agent_brief_all_space_agent_brief"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_what_this_project_is"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L17",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_tech_stack"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L33",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_hard_constraints"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L33",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_build_status"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L76",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_graphify_first_protocol"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L90",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_living_spec_protocol"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L120",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_spec_before_code_protocol"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L105",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_deviation_protocol"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L156",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_clean_code_protocol"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L131",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_session_end_checklist"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L142",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_agent_tiers"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L157",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_key_files"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L173",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_all_space_agent_brief",
+      "target": "docs_agent_brief_recent_decisions"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/agent_brief.md",
+      "source_location": "L113",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_agent_brief_deviation_protocol",
+      "target": "docs_agent_brief_codeblock_1"
     },
     {
       "relation": "contains",
@@ -37510,6 +37931,16 @@
       "confidence_score": 1.0,
       "source": "memory_query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio_q_why_does_gameeventbus_signal_contract_specification_bridge_agent_workflow_combat_vfx_and_graphify",
       "target": "memory_query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio_source_nodes"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "data/README.md",
+      "source_location": "L117",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "data_readme_starfield",
+      "target": "data_readme_sky_shader"
     },
     {
       "relation": "contains",
@@ -45281,26 +45712,6 @@
       "confidence_score": 1.0,
       "source": "services_servicelocator_servicelocator_get",
       "target": "services_servicelocator_servicelocator_getservice"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "CLAUDE.md",
-      "source_location": "L1",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "claude_md",
-      "target": "all_space_game_claude_all_space_agent_instructions"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "CLAUDE.md",
-      "source_location": "L7",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "all_space_game_claude_all_space_agent_instructions",
-      "target": "all_space_game_claude_hard_constraints"
     },
     {
       "relation": "contains",
@@ -55525,5 +55936,5 @@
       "source_file": "graphify-out/GRAPH_REPORT.md"
     }
   ],
-  "built_at_commit": "d8b0d93c908122269e1804a25398632533146e81"
+  "built_at_commit": "b3e0a42ae0158e7da8f3e1124b7000fe71458db6"
 }

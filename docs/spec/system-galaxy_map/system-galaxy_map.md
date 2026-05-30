@@ -83,6 +83,8 @@ Layer 2 — Solar system geometry
 
 Mode transitions are driven by `GameEventBus` signal `game_mode_changed`. The system listens for this signal and responds without polling.
 
+**Map entry state.** Opening the galaxy map from pilot mode does **not** drop the player into free flight. The camera enters **focused orbit** (§10) on the current system immediately — `StarField.current_system` is always known at transition time. The enter transition pins `GalaxyContainer` to the world origin (so container-local star positions equal world space) and tweens the camera to `focus_default_distance` from the current system's star, oriented to look at it. Free flight is reached only when the player presses Esc to drop out of focus.
+
 ---
 
 ## 5. Resource — GalaxyMapConfig
@@ -171,10 +173,18 @@ not yet written).
 
 ## 10. Navigation — Focused Orbit
 
-Active when a system is focused. WASD input is reinterpreted as orbit-relative zoom
-and yaw; Q/E orbits pitch. Right-drag orbits around the focus point. Scroll wheel
-zooms. Esc or left-click off-star unfocuses. Full input mapping and clamp values live
-in `phase-galaxy_navigation.md` (tier 3 — not yet written).
+Active when a system is focused — including the moment the map is opened, which
+focuses the current system (§4). The camera orbits the focus point at a spherical
+offset (`focus_default_distance`, default yaw 0, default pitch −25°) and reorients to
+look at the focus point every frame; there is no free camera rotation while focused.
+WASD input is reinterpreted as orbit-relative zoom and yaw; Q/E orbits pitch.
+Right-drag orbits around the focus point. Scroll wheel zooms. Esc or left-click
+off-star unfocuses (drops to free flight). Full input mapping and clamp values live in
+`phase-galaxy_navigation.md` (tier 3 — not yet written).
+
+The focus-entry transition and the per-frame focused-orbit update share a single
+spherical-offset computation so the camera placement is identical at handoff — there
+is no visible pop when the open transition completes.
 
 ---
 
