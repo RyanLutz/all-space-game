@@ -62,7 +62,8 @@ var _proc_field_cell_size: float = 800.0
 var _proc_field_sphere_radius: float = 8000.0
 
 # Galaxy map camera config (interaction — map mode only)
-var _overview_height: float = 800.0
+var _cluster_view_distance: float = 40.0
+var _cluster_view_angle: float = 45.0
 var _free_flight_speed: float = 80.0
 var _free_flight_fast_mult: float = 4.0
 var _pan_speed: float = 1.2
@@ -126,7 +127,8 @@ func _load_galaxy_camera_config() -> void:
 	if world_cfg == null or world_cfg.galaxy_camera == null:
 		return
 	var cfg: GalaxyMapCameraConfig = world_cfg.galaxy_camera
-	_overview_height = cfg.overview_height
+	_cluster_view_distance = cfg.cluster_view_distance
+	_cluster_view_angle = cfg.cluster_view_angle
 	_free_flight_speed = cfg.free_flight_speed
 	_free_flight_fast_mult = cfg.free_flight_fast_multiplier
 	_pan_speed = cfg.pan_speed
@@ -269,22 +271,47 @@ func _start_enter_galaxy_map() -> void:
 	if solar_system:
 		solar_system.visible = false
 
-	# Tween GalaxyContainer from current position (following camera) to origin
+	# Compute cluster-view targets anchored to the current solar system star
+	var starfield := StarField
+	if starfield == null or starfield.current_system == null:
+		push_error("GameCamera: No current system for transition")
+		_finish_enter_galaxy_map()
+		return
+
+	var current_system: SFStarRecord = starfield.current_system
+	var billboard_local: Vector3 = current_system.galaxy_position / _galaxy_scale
+
+	var star_world_pos := Vector3.ZERO
+	if solar_system:
+		var root := solar_system.get_node_or_null("SolarSystemRoot") as Node3D
+		if root:
+			var star_group := root.get_node_or_null("StarGroup") as Node3D
+			if star_group and star_group.get_child_count() > 0:
+				var star := star_group.get_child(0) as Node3D
+				if star:
+					star_world_pos = star.global_position
+
+	var galaxy_target := star_world_pos - billboard_local
+
+	# Camera looks at the star from cluster_view_distance away at cluster_view_angle
+	var yaw := rotation.y
+	var target_rot_degrees := Vector3(-_cluster_view_angle, rad_to_deg(yaw), 0)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-_cluster_view_angle), yaw, 0))
+	var camera_target := star_world_pos - basis.z * _cluster_view_distance
+
+	# Single tween for both camera and GalaxyContainer
+	if _transition_tween and _transition_tween.is_valid():
+		_transition_tween.kill()
+
+	_transition_tween = create_tween()
+	_transition_tween.set_trans(Tween.TRANS_QUAD)
+	_transition_tween.set_ease(Tween.EASE_IN_OUT)
+	_transition_tween.parallel().tween_property(self, "global_position", camera_target, _transition_duration)
+	_transition_tween.parallel().tween_property(self, "rotation_degrees", target_rot_degrees, _transition_duration)
 	if _galaxy_container != null:
 		_galaxy_container._follow_camera = false
-		var tween := create_tween()
-		tween.set_trans(Tween.TRANS_QUAD)
-		tween.set_ease(Tween.EASE_IN_OUT)
-		tween.tween_property(_galaxy_container, "global_position", Vector3.ZERO, _transition_duration)
-		tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
-	else:
-		var timer := get_tree().create_timer(_transition_duration)
-		timer.timeout.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
-
-	# Tween camera to galaxy map overview position
-	var target_pos := Vector3(0, _overview_height, 0)
-	var target_rot := Vector3(-90, 0, 0)
-	_start_camera_tween(target_pos, target_rot, _transition_duration)
+		_transition_tween.parallel().tween_property(_galaxy_container, "global_position", galaxy_target, _transition_duration)
+	_transition_tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
 
 	print("[GameCamera] Starting galaxy map transition")
 
@@ -293,16 +320,53 @@ func _finish_enter_galaxy_map() -> void:
 	_is_transitioning = false
 	_galaxy_map_active = true
 
-	if _galaxy_container != null:
-		_galaxy_container.global_position = Vector3.ZERO
+	# Snap GalaxyContainer to exact computed target
+	var starfield := StarField
+	if starfield and starfield.current_system != null:
+		var current_system: SFStarRecord = starfield.current_system
+		var billboard_local: Vector3 = current_system.galaxy_position / _galaxy_scale
 
-	# Snap to exact target to ensure precision
-	global_position = Vector3(0, _overview_height, 0)
-	rotation_degrees = Vector3(-90, 0, 0)
+		var solar_system := get_tree().get_first_node_in_group("solar_systems") as Node3D
+		var star_world_pos := Vector3.ZERO
+		if solar_system:
+			var root := solar_system.get_node_or_null("SolarSystemRoot") as Node3D
+			if root:
+				var star_group := root.get_node_or_null("StarGroup") as Node3D
+				if star_group and star_group.get_child_count() > 0:
+					var star := star_group.get_child(0) as Node3D
+					if star:
+						star_world_pos = star.global_position
+
+		if _galaxy_container != null:
+			_galaxy_container.global_position = star_world_pos - billboard_local
+
+	# Snap camera to prevent any tween overshoot drift
+	var yaw := rotation.y
+	var snap_rot := Vector3(-_cluster_view_angle, rad_to_deg(yaw), 0)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-_cluster_view_angle), yaw, 0))
+	var snap_pos: Vector3
+	if starfield and starfield.current_system != null:
+		var billboard_local: Vector3 = starfield.current_system.galaxy_position / _galaxy_scale
+		var solar_system := get_tree().get_first_node_in_group("solar_systems") as Node3D
+		var star_world_pos := Vector3.ZERO
+		if solar_system:
+			var root := solar_system.get_node_or_null("SolarSystemRoot") as Node3D
+			if root:
+				var star_group := root.get_node_or_null("StarGroup") as Node3D
+				if star_group and star_group.get_child_count() > 0:
+					var star := star_group.get_child(0) as Node3D
+					if star:
+						star_world_pos = star.global_position
+		snap_pos = star_world_pos - basis.z * _cluster_view_distance
+	else:
+		snap_pos = global_position
+
+	global_position = snap_pos
+	rotation_degrees = snap_rot
 	_galaxy_map_camera_yaw = rotation.y
 	_galaxy_map_camera_pitch = rotation.x
-	_current_height = _overview_height
-	_target_height = _overview_height
+	_current_height = global_position.y
+	_target_height = _current_height
 	set_zoom_limits(50.0, 10000.0)
 
 	# Load navigable stars for Tab cycling
@@ -312,7 +376,7 @@ func _finish_enter_galaxy_map() -> void:
 	if _event_bus:
 		_event_bus.cinematic_active_changed.emit(false)
 
-	print("[GameCamera] Entering galaxy map mode (Y=%.1f)" % _overview_height)
+	print("[GameCamera] Entering galaxy map mode (Y=%.1f)" % _current_height)
 
 
 func _start_exit_galaxy_map() -> void:
