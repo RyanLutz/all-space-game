@@ -275,34 +275,14 @@ func _start_enter_galaxy_map() -> void:
 	if _galaxy_container != null:
 		_galaxy_container._follow_camera = false
 
-	# Compute target camera position looking at the current system's billboard
-	var starfield := StarField
-	if starfield == null or starfield.current_system == null:
-		push_error("GameCamera: No current system for transition")
-		_finish_enter_galaxy_map()
-		return
-
-	var current_system: SFStarRecord = starfield.current_system
-	var billboard_offset: Vector3 = current_system.galaxy_position / _galaxy_scale
-	var billboard_pos: Vector3 = _galaxy_container.global_position + billboard_offset
-
-	# Direction from camera to billboard on the XZ plane
-	var to_billboard := billboard_pos - global_position
-	var yaw := atan2(to_billboard.x, to_billboard.z)
-
-	# Camera target: cluster_view_distance away from billboard at cluster_view_angle pitch
-	var h_back := _cluster_view_distance * cos(deg_to_rad(_cluster_view_angle))
-	var v_up := _cluster_view_distance * sin(deg_to_rad(_cluster_view_angle))
-
-	var camera_target := Vector3(
-		billboard_pos.x - sin(yaw) * h_back,
-		billboard_pos.y + v_up,
-		billboard_pos.z - cos(yaw) * h_back
-	)
-
+	# Camera: keep current yaw, tilt to -cluster_view_angle, pull straight back
+	var yaw := rotation.y
+	var pitch_rad := deg_to_rad(-_cluster_view_angle)
+	var target_basis := Basis.from_euler(Vector3(pitch_rad, yaw, 0))
+	var backward := target_basis.z   # camera looks along -basis.z, backward is +basis.z
+	var camera_target := global_position + backward * _cluster_view_distance
 	var target_rot_degrees := Vector3(-_cluster_view_angle, rad_to_deg(yaw), 0)
 
-	# Tween camera to cluster view
 	if _transition_tween and _transition_tween.is_valid():
 		_transition_tween.kill()
 
@@ -320,14 +300,12 @@ func _finish_enter_galaxy_map() -> void:
 	_is_transitioning = false
 	_galaxy_map_active = true
 
-	# Sync map camera state to current orientation
 	_galaxy_map_camera_yaw = rotation.y
 	_galaxy_map_camera_pitch = rotation.x
 	_current_height = global_position.y
 	_target_height = _current_height
 	set_zoom_limits(50.0, 10000.0)
 
-	# Load navigable stars for Tab cycling
 	if _galaxy_container:
 		_navigable_stars = _galaxy_container.get_navigable_stars()
 
