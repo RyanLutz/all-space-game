@@ -88,6 +88,18 @@ var _galaxy_container: GalaxyContainer = null
 # Procedural field (camera-aligned backdrop)
 var _proc_field: MeshInstance3D = null
 
+# ─── Celestial backdrop pass (scene camera) ─────────────────────────────────────
+# Visual layer convention (system-solar_system.md §4): Layer 1 = gameplay,
+# Layer 2 = backdrop (planets, moons, star corona haze).
+const GAMEPLAY_LAYER := 1
+const BACKDROP_LAYER := 2
+@export_group("Scene Backdrop")
+@export var backdrop_far: float = 2.0e6   # scene-camera far plane (orbital scale)
+
+var _celestial_viewport: SubViewport = null
+var _scene_camera: Camera3D = null
+var _backdrop_quad: MeshInstance3D = null
+
 
 func _ready() -> void:
 	add_to_group("game_camera")
@@ -107,10 +119,91 @@ func _ready() -> void:
 
 	_galaxy_container = get_node_or_null("../GalaxyContainer")
 	_create_procedural_field()
+	_create_celestial_pass()
 
 	var player := get_tree().get_first_node_in_group("player")
 	if player is Node3D:
 		follow(player)
+
+
+# ─── Celestial backdrop pass ────────────────────────────────────────────────────
+# Backdrop bodies (Layer 2) live at orbital distances below the play plane. They
+# render into a dedicated SubViewport that shares the main World3D, through a
+# scene camera that mirrors this camera every frame. The SubViewport texture is
+# composited behind gameplay by a screen-aligned quad on this camera that draws
+# first with depth disabled, so Layer-1 gameplay always draws on top.
+# See system-camera.md "Scene / Backdrop Camera".
+func _create_celestial_pass() -> void:
+	# This (gameplay) camera sees only gameplay; backdrop is excluded.
+	cull_mask = 1 << (GAMEPLAY_LAYER - 1)
+
+	_celestial_viewport = SubViewport.new()
+	_celestial_viewport.name = "CelestialViewport"
+	_celestial_viewport.transparent_bg = true
+	_celestial_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_celestial_viewport.handle_input_locally = false
+	_celestial_viewport.size = get_viewport().get_visible_rect().size
+	# Defer World3D sharing until inside the tree (get_viewport() valid here).
+	_celestial_viewport.world_3d = get_viewport().world_3d
+	add_child(_celestial_viewport)
+
+	_scene_camera = Camera3D.new()
+	_scene_camera.name = "SceneCamera"
+	_scene_camera.cull_mask = 1 << (BACKDROP_LAYER - 1)
+	_scene_camera.far = backdrop_far
+	_scene_camera.current = true
+	_celestial_viewport.add_child(_scene_camera)
+
+	# Screen-aligned quad that displays the celestial texture behind gameplay.
+	_backdrop_quad = MeshInstance3D.new()
+	_backdrop_quad.name = "BackdropComposite"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	_backdrop_quad.mesh = quad
+	_backdrop_quad.layers = 1 << (GAMEPLAY_LAYER - 1)
+	_backdrop_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_backdrop_quad.extra_cull_margin = 1.0e6
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://gameplay/camera/scene_backdrop.gdshader")
+	mat.set_shader_parameter("backdrop", _celestial_viewport.get_texture())
+	mat.render_priority = -128
+	_backdrop_quad.material_override = mat
+	add_child(_backdrop_quad)
+
+	_update_backdrop_quad()
+
+
+## Mirror the gameplay camera into the scene camera and keep the composite quad
+## sized to the frustum. Called each frame after this camera's transform settles.
+func _update_celestial_pass() -> void:
+	if _scene_camera == null or not is_instance_valid(_scene_camera):
+		return
+
+	# Keep the SubViewport matched to the window so SCREEN_UV aligns 1:1.
+	var vp_size := get_viewport().get_visible_rect().size
+	if _celestial_viewport.size != Vector2i(vp_size):
+		_celestial_viewport.size = Vector2i(vp_size)
+		_update_backdrop_quad()
+
+	# Scene camera mirrors transform/projection but keeps its own larger far.
+	_scene_camera.global_transform = global_transform
+	_scene_camera.fov = fov
+	_scene_camera.keep_aspect = keep_aspect
+	_scene_camera.near = near
+	_scene_camera.projection = projection
+
+
+## Size and place the composite quad to exactly fill this camera's near frustum.
+func _update_backdrop_quad() -> void:
+	if _backdrop_quad == null:
+		return
+	var z := near + 0.05
+	var vp_size := get_viewport().get_visible_rect().size
+	var aspect: float = (vp_size.x / vp_size.y) if vp_size.y > 0.0 else 1.0
+	var half_h := z * tan(deg_to_rad(fov * 0.5))
+	var half_w := half_h * aspect
+	_backdrop_quad.position = Vector3(0.0, 0.0, -z)
+	_backdrop_quad.scale = Vector3(half_w * 2.0, half_h * 2.0, 1.0)
 
 
 func _load_galaxy_scene_config() -> void:
@@ -803,6 +896,9 @@ func _physics_process(delta: float) -> void:
 		release()
 
 	if _is_transitioning:
+		# Transform is driven by the tween this frame; still mirror the backdrop
+		# so it tracks during the move.
+		_update_celestial_pass()
 		return
 
 	_update_zoom(delta)
@@ -822,3 +918,5 @@ func _physics_process(delta: float) -> void:
 		var desired: Vector3 = _compute_desired_position()
 		global_position = _smooth_follow(desired, delta)
 		_update_orientation()
+
+	_update_celestial_pass()

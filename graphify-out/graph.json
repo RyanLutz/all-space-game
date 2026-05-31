@@ -1934,8 +1934,17 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1640",
       "id": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
-      "community": 72,
+      "community": 233,
       "norm_label": "2026-05-30 \u2014 galaxy map opens into focused orbit on the current system"
+    },
+    {
+      "label": "2026-05-30 \u2014 Scene camera via SubViewport; star reworked to corona + wall of fire",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1672",
+      "id": "docs_decisions_log_2026_05_30_scene_camera_via_subviewport_star_reworked_to_corona_wall_of_fire",
+      "community": 233,
+      "norm_label": "2026-05-30 \u2014 scene camera via subviewport; star reworked to corona + wall of fire"
     },
     {
       "label": "development_guide.md",
@@ -5691,10 +5700,19 @@
       "norm_label": "target management"
     },
     {
+      "label": "Scene / Backdrop Camera",
+      "file_type": "document",
+      "source_file": "docs/spec/system-camera/system-camera.md",
+      "source_location": "L127",
+      "id": "system_camera_system_camera_scene_backdrop_camera",
+      "community": 152,
+      "norm_label": "scene / backdrop camera"
+    },
+    {
       "label": "5. Signals",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L129",
+      "source_location": "L156",
       "id": "system_camera_system_camera_5_signals",
       "community": 152,
       "norm_label": "5. signals"
@@ -5703,7 +5721,7 @@
       "label": "6. Performance Instrumentation",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L139",
+      "source_location": "L166",
       "id": "system_camera_system_camera_6_performance_instrumentation",
       "community": 152,
       "norm_label": "6. performance instrumentation"
@@ -5712,7 +5730,7 @@
       "label": "7. Files",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L147",
+      "source_location": "L174",
       "id": "system_camera_system_camera_7_files",
       "community": 152,
       "norm_label": "7. files"
@@ -5721,7 +5739,7 @@
       "label": "code:block2 (/core/)",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L149",
+      "source_location": "L176",
       "id": "system_camera_system_camera_codeblock_2",
       "community": 152,
       "norm_label": "code:block2 (/core/)"
@@ -5730,7 +5748,7 @@
       "label": "8. Dependencies",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L169",
+      "source_location": "L197",
       "id": "system_camera_system_camera_8_dependencies",
       "community": 152,
       "norm_label": "8. dependencies"
@@ -5739,7 +5757,7 @@
       "label": "9. Assumptions",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L180",
+      "source_location": "L208",
       "id": "system_camera_system_camera_9_assumptions",
       "community": 152,
       "norm_label": "9. assumptions"
@@ -5748,7 +5766,7 @@
       "label": "10. Success Criteria",
       "file_type": "document",
       "source_file": "docs/spec/system-camera/system-camera.md",
-      "source_location": "L191",
+      "source_location": "L219",
       "id": "system_camera_system_camera_10_success_criteria",
       "community": 152,
       "norm_label": "10. success criteria"
@@ -7260,7 +7278,7 @@
       "label": "3. Coordinate Systems and the Visual Plane",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L48",
+      "source_location": "L55",
       "id": "system_solar_system_system_solar_system_3_coordinate_systems_and_the_visual_plane",
       "community": 153,
       "norm_label": "3. coordinate systems and the visual plane"
@@ -7269,43 +7287,115 @@
       "label": "Visual Plane Rules",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L54",
+      "source_location": "L61",
       "id": "system_solar_system_system_solar_system_visual_plane_rules",
       "community": 153,
       "norm_label": "visual plane rules"
     },
     {
-      "label": "4. Resources",
+      "label": "Star Representation",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L70",
-      "id": "system_solar_system_system_solar_system_4_resources",
+      "source_location": "L74",
+      "id": "system_solar_system_system_solar_system_star_representation",
       "community": 153,
-      "norm_label": "4. resources"
+      "norm_label": "star representation"
     },
     {
-      "label": "5. Hand-Authored Override (JSON)",
+      "label": "4. Visual Rendering Layers",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L88",
-      "id": "system_solar_system_system_solar_system_5_hand_authored_override_json",
+      "source_location": "L86",
+      "id": "system_solar_system_system_solar_system_4_visual_rendering_layers",
       "community": 153,
-      "norm_label": "5. hand-authored override (json)"
+      "norm_label": "4. visual rendering layers"
     },
     {
-      "label": "6. Observable Behavior",
+      "label": "Scene Camera",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L102",
-      "id": "system_solar_system_system_solar_system_6_observable_behavior",
+      "source_location": "L103",
+      "id": "system_solar_system_system_solar_system_scene_camera",
       "community": 153,
-      "norm_label": "6. observable behavior"
+      "norm_label": "scene camera"
+    },
+    {
+      "label": "5. Resources",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L130",
+      "id": "system_solar_system_system_solar_system_5_resources",
+      "community": 153,
+      "norm_label": "5. resources"
+    },
+    {
+      "label": "`SolarSystemGenerationConfig` (one shared resource)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L134",
+      "id": "system_solar_system_system_solar_system_solarsystemgenerationconfig_one_shared_resource",
+      "community": 153,
+      "norm_label": "`solarsystemgenerationconfig` (one shared resource)"
+    },
+    {
+      "label": "`SolarSystemArchetypeResource` (one per archetype)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L140",
+      "id": "system_solar_system_system_solar_system_solarsystemarchetyperesource_one_per_archetype",
+      "community": 153,
+      "norm_label": "`solarsystemarchetyperesource` (one per archetype)"
+    },
+    {
+      "label": "`StarTypeResource` (one per star type)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L148",
+      "id": "system_solar_system_system_solar_system_startyperesource_one_per_star_type",
+      "community": 153,
+      "norm_label": "`startyperesource` (one per star type)"
+    },
+    {
+      "label": "`WarpDriveConfig` (one shared resource)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L156",
+      "id": "system_solar_system_system_solar_system_warpdriveconfig_one_shared_resource",
+      "community": 153,
+      "norm_label": "`warpdriveconfig` (one shared resource)"
+    },
+    {
+      "label": "`BeltGenerationConfig` (one shared resource)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L162",
+      "id": "system_solar_system_system_solar_system_beltgenerationconfig_one_shared_resource",
+      "community": 153,
+      "norm_label": "`beltgenerationconfig` (one shared resource)"
+    },
+    {
+      "label": "6. Hand-Authored Override (JSON)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L170",
+      "id": "system_solar_system_system_solar_system_6_hand_authored_override_json",
+      "community": 153,
+      "norm_label": "6. hand-authored override (json)"
+    },
+    {
+      "label": "7. Observable Behavior",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L184",
+      "id": "system_solar_system_system_solar_system_7_observable_behavior",
+      "community": 153,
+      "norm_label": "7. observable behavior"
     },
     {
       "label": "6.1 System Generation",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L104",
+      "source_location": "L186",
       "id": "system_solar_system_system_solar_system_6_1_system_generation",
       "community": 153,
       "norm_label": "6.1 system generation"
@@ -7314,7 +7404,7 @@
       "label": "6.2 Orbital Drift",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L117",
+      "source_location": "L198",
       "id": "system_solar_system_system_solar_system_6_2_orbital_drift",
       "community": 153,
       "norm_label": "6.2 orbital drift"
@@ -7323,7 +7413,7 @@
       "label": "6.3 Star Exclusion Zone",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L124",
+      "source_location": "L204",
       "id": "system_solar_system_system_solar_system_6_3_star_exclusion_zone",
       "community": 153,
       "norm_label": "6.3 star exclusion zone"
@@ -7332,7 +7422,7 @@
       "label": "6.4 Belt Context Query",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L132",
+      "source_location": "L216",
       "id": "system_solar_system_system_solar_system_6_4_belt_context_query",
       "community": 153,
       "norm_label": "6.4 belt context query"
@@ -7341,7 +7431,7 @@
       "label": "6.5 Origin Shifting",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L140",
+      "source_location": "L224",
       "id": "system_solar_system_system_solar_system_6_5_origin_shifting",
       "community": 153,
       "norm_label": "6.5 origin shifting"
@@ -7350,64 +7440,73 @@
       "label": "6.6 In-System Warp",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L148",
+      "source_location": "L232",
       "id": "system_solar_system_system_solar_system_6_6_in_system_warp",
       "community": 153,
       "norm_label": "6.6 in-system warp"
     },
     {
+      "label": "code:block2 (IDLE \u2192 CHARGING \u2192 READY \u2192 ACTIVE \u2192 DECELERATING \u2192 IDLE)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L236",
+      "id": "system_solar_system_system_solar_system_codeblock_2",
+      "community": 153,
+      "norm_label": "code:block2 (idle \u2192 charging \u2192 ready \u2192 active \u2192 decelerating \u2192 idle)"
+    },
+    {
       "label": "6.7 Pilot / Tactical Dual Mode",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L166",
+      "source_location": "L252",
       "id": "system_solar_system_system_solar_system_6_7_pilot_tactical_dual_mode",
       "community": 153,
       "norm_label": "6.7 pilot / tactical dual mode"
     },
     {
-      "label": "7. Signals",
+      "label": "8. Signals",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L178",
-      "id": "system_solar_system_system_solar_system_7_signals",
+      "source_location": "L264",
+      "id": "system_solar_system_system_solar_system_8_signals",
       "community": 153,
-      "norm_label": "7. signals"
+      "norm_label": "8. signals"
     },
     {
-      "label": "8. Performance Instrumentation",
+      "label": "9. Performance Instrumentation",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L195",
-      "id": "system_solar_system_system_solar_system_8_performance_instrumentation",
+      "source_location": "L281",
+      "id": "system_solar_system_system_solar_system_9_performance_instrumentation",
       "community": 153,
-      "norm_label": "8. performance instrumentation"
+      "norm_label": "9. performance instrumentation"
     },
     {
-      "label": "9. Scene and Data Files",
+      "label": "10. Scene and Data Files",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L212",
-      "id": "system_solar_system_system_solar_system_9_scene_and_data_files",
+      "source_location": "L298",
+      "id": "system_solar_system_system_solar_system_10_scene_and_data_files",
       "community": 153,
-      "norm_label": "9. scene and data files"
+      "norm_label": "10. scene and data files"
     },
     {
-      "label": "10. Dependencies",
+      "label": "11. Dependencies",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L240",
-      "id": "system_solar_system_system_solar_system_10_dependencies",
+      "source_location": "L327",
+      "id": "system_solar_system_system_solar_system_11_dependencies",
       "community": 153,
-      "norm_label": "10. dependencies"
+      "norm_label": "11. dependencies"
     },
     {
-      "label": "11. Success Criteria",
+      "label": "12. Success Criteria",
       "file_type": "document",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
-      "source_location": "L252",
-      "id": "system_solar_system_system_solar_system_11_success_criteria",
+      "source_location": "L340",
+      "id": "system_solar_system_system_solar_system_12_success_criteria",
       "community": 153,
-      "norm_label": "11. success criteria"
+      "norm_label": "12. success criteria"
     },
     {
       "label": "system-performance_monitor.md",
@@ -10054,6 +10153,78 @@
       "id": "memory_query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio_source_nodes",
       "community": 117,
       "norm_label": "source nodes"
+    },
+    {
+      "label": "4. Resources",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L70",
+      "community": 153,
+      "norm_label": "4. resources",
+      "id": "system_solar_system_system_solar_system_4_resources"
+    },
+    {
+      "label": "5. Hand-Authored Override (JSON)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L88",
+      "community": 153,
+      "norm_label": "5. hand-authored override (json)",
+      "id": "system_solar_system_system_solar_system_5_hand_authored_override_json"
+    },
+    {
+      "label": "6. Observable Behavior",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L102",
+      "community": 153,
+      "norm_label": "6. observable behavior",
+      "id": "system_solar_system_system_solar_system_6_observable_behavior"
+    },
+    {
+      "label": "7. Signals",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L178",
+      "community": 153,
+      "norm_label": "7. signals",
+      "id": "system_solar_system_system_solar_system_7_signals"
+    },
+    {
+      "label": "8. Performance Instrumentation",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L195",
+      "community": 153,
+      "norm_label": "8. performance instrumentation",
+      "id": "system_solar_system_system_solar_system_8_performance_instrumentation"
+    },
+    {
+      "label": "9. Scene and Data Files",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L212",
+      "community": 153,
+      "norm_label": "9. scene and data files",
+      "id": "system_solar_system_system_solar_system_9_scene_and_data_files"
+    },
+    {
+      "label": "10. Dependencies",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L240",
+      "community": 153,
+      "norm_label": "10. dependencies",
+      "id": "system_solar_system_system_solar_system_10_dependencies"
+    },
+    {
+      "label": "11. Success Criteria",
+      "file_type": "document",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L252",
+      "community": 153,
+      "norm_label": "11. success criteria",
+      "id": "system_solar_system_system_solar_system_11_success_criteria"
     },
     {
       "label": "Starfield",
@@ -13084,7 +13255,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L33",
-      "community": 233,
+      "community": 192,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_standard_parts"
     },
@@ -13093,7 +13264,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L34",
-      "community": 233,
+      "community": 192,
       "norm_label": "hull",
       "id": "corvette_patrol_ship_parts_hull"
     },
@@ -13102,7 +13273,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L35",
-      "community": 233,
+      "community": 192,
       "norm_label": "engine",
       "id": "corvette_patrol_ship_parts_engine"
     },
@@ -13111,7 +13282,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L36",
-      "community": 233,
+      "community": 192,
       "norm_label": "bridge",
       "id": "corvette_patrol_ship_parts_bridge"
     },
@@ -13156,7 +13327,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L46",
-      "community": 233,
+      "community": 192,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_heavy_parts"
     },
@@ -27418,9 +27589,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L1",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "claude_md",
-      "target": "all_space_game_claude_claude_md",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_claude_md"
     },
     {
       "relation": "contains",
@@ -27438,9 +27609,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L5",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_first_actions_every_session",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_first_actions_every_session"
     },
     {
       "relation": "contains",
@@ -27448,9 +27619,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L10",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_commands",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_commands"
     },
     {
       "relation": "contains",
@@ -27458,9 +27629,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L29",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_architecture",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_architecture"
     },
     {
       "relation": "contains",
@@ -27468,9 +27639,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L67",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_hard_constraints",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_hard_constraints"
     },
     {
       "relation": "contains",
@@ -27478,9 +27649,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L77",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_protocols",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_protocols"
     },
     {
       "relation": "contains",
@@ -27488,9 +27659,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L95",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_key_docs",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_key_docs"
     },
     {
       "relation": "contains",
@@ -27498,9 +27669,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L106",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_claude_md",
-      "target": "all_space_game_claude_session_end_checklist",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_session_end_checklist"
     },
     {
       "relation": "contains",
@@ -27508,9 +27679,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L13",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_commands",
-      "target": "all_space_game_claude_codeblock_1",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_codeblock_1"
     },
     {
       "relation": "contains",
@@ -27518,9 +27689,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L18",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_commands",
-      "target": "all_space_game_claude_codeblock_2",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_codeblock_2"
     },
     {
       "relation": "contains",
@@ -27528,9 +27699,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L48",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_architecture",
-      "target": "all_space_game_claude_codeblock_3",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_codeblock_3"
     },
     {
       "relation": "contains",
@@ -27548,9 +27719,9 @@
       "source_file": "CLAUDE.md",
       "source_location": "L80",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "all_space_game_claude_protocols",
-      "target": "all_space_game_claude_codeblock_4",
-      "confidence_score": 1.0
+      "target": "all_space_game_claude_codeblock_4"
     },
     {
       "relation": "contains",
@@ -27568,9 +27739,9 @@
       "source_file": "data/README.md",
       "source_location": "L5",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_file_layout",
-      "confidence_score": 1.0
+      "target": "data_readme_file_layout"
     },
     {
       "relation": "contains",
@@ -27628,9 +27799,9 @@
       "source_file": "data/README.md",
       "source_location": "L93",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_galaxy_data",
-      "confidence_score": 1.0
+      "target": "data_readme_galaxy_data"
     },
     {
       "relation": "contains",
@@ -27638,9 +27809,9 @@
       "source_file": "data/README.md",
       "source_location": "L150",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_galaxy_scene",
-      "confidence_score": 1.0
+      "target": "data_readme_galaxy_scene"
     },
     {
       "relation": "contains",
@@ -27648,9 +27819,9 @@
       "source_file": "data/README.md",
       "source_location": "L174",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_world_configuration",
-      "target": "data_readme_galaxy_map_camera",
-      "confidence_score": 1.0
+      "target": "data_readme_galaxy_map_camera"
     },
     {
       "relation": "contains",
@@ -27718,9 +27889,9 @@
       "source_file": "data/README.md",
       "source_location": "L98",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_galaxy_shape",
-      "confidence_score": 1.0
+      "target": "data_readme_galaxy_shape"
     },
     {
       "relation": "contains",
@@ -27728,9 +27899,9 @@
       "source_file": "data/README.md",
       "source_location": "L106",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_zones",
-      "confidence_score": 1.0
+      "target": "data_readme_zones"
     },
     {
       "relation": "contains",
@@ -27738,9 +27909,9 @@
       "source_file": "data/README.md",
       "source_location": "L116",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_colors",
-      "confidence_score": 1.0
+      "target": "data_readme_colors"
     },
     {
       "relation": "contains",
@@ -27748,9 +27919,9 @@
       "source_file": "data/README.md",
       "source_location": "L121",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_nebulae",
-      "confidence_score": 1.0
+      "target": "data_readme_nebulae"
     },
     {
       "relation": "contains",
@@ -27758,9 +27929,9 @@
       "source_file": "data/README.md",
       "source_location": "L129",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_warp_travel",
-      "confidence_score": 1.0
+      "target": "data_readme_warp_travel"
     },
     {
       "relation": "contains",
@@ -27768,9 +27939,9 @@
       "source_file": "data/README.md",
       "source_location": "L136",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "data_readme_galaxy_data",
-      "target": "data_readme_star_types",
-      "confidence_score": 1.0
+      "target": "data_readme_star_types"
     },
     {
       "relation": "contains",
@@ -28588,9 +28759,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1640",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system"
     },
     {
       "relation": "contains",
@@ -29041,6 +29212,16 @@
       "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
       "target": "docs_decisions_log_success_criteria_verified"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1672",
+      "weight": 1.0,
+      "source": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
+      "target": "docs_decisions_log_2026_05_30_scene_camera_via_subviewport_star_reworked_to_corona_wall_of_fire",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -30518,9 +30699,9 @@
       "source_file": "docs/todo.md",
       "source_location": "L1",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_todo_md",
-      "target": "docs_todo_weapons_system",
-      "confidence_score": 1.0
+      "target": "docs_todo_weapons_system"
     },
     {
       "relation": "contains",
@@ -33336,6 +33517,16 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/spec/system-camera/system-camera.md",
+      "source_location": "L127",
+      "weight": 1.0,
+      "source": "system_camera_system_camera_4_key_behaviors",
+      "target": "system_camera_system_camera_scene_backdrop_camera",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-camera/system-camera.md",
       "source_location": "L149",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -34936,6 +35127,96 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L86",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_4_visual_rendering_layers",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L130",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_5_resources",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L170",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_6_hand_authored_override_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L184",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_7_observable_behavior",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L264",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_8_signals",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L281",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_9_performance_instrumentation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L298",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_10_scene_and_data_files",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L327",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_11_dependencies",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L340",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_system_spec_solar_system",
+      "target": "system_solar_system_system_solar_system_12_success_criteria",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
       "source_location": "L70",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -35046,6 +35327,146 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L74",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_3_coordinate_systems_and_the_visual_plane",
+      "target": "system_solar_system_system_solar_system_star_representation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L103",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_4_visual_rendering_layers",
+      "target": "system_solar_system_system_solar_system_scene_camera",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L134",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_5_resources",
+      "target": "system_solar_system_system_solar_system_solarsystemgenerationconfig_one_shared_resource",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L140",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_5_resources",
+      "target": "system_solar_system_system_solar_system_solarsystemarchetyperesource_one_per_archetype",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L148",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_5_resources",
+      "target": "system_solar_system_system_solar_system_startyperesource_one_per_star_type",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L156",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_5_resources",
+      "target": "system_solar_system_system_solar_system_warpdriveconfig_one_shared_resource",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L162",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_5_resources",
+      "target": "system_solar_system_system_solar_system_beltgenerationconfig_one_shared_resource",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L186",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_1_system_generation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L198",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_2_orbital_drift",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L204",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_3_star_exclusion_zone",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L216",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_4_belt_context_query",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L224",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_5_origin_shifting",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L232",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_6_in_system_warp",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L252",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_7_observable_behavior",
+      "target": "system_solar_system_system_solar_system_6_7_pilot_tactical_dual_mode",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
       "source_location": "L104",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -35091,6 +35512,16 @@
       "confidence_score": 1.0,
       "source": "system_solar_system_system_solar_system_6_observable_behavior",
       "target": "system_solar_system_system_solar_system_6_5_origin_shifting"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-solar_system/system-solar_system.md",
+      "source_location": "L236",
+      "weight": 1.0,
+      "source": "system_solar_system_system_solar_system_6_6_in_system_warp",
+      "target": "system_solar_system_system_solar_system_codeblock_2",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",
@@ -55936,5 +56367,5 @@
       "source_file": "graphify-out/GRAPH_REPORT.md"
     }
   ],
-  "built_at_commit": "b3e0a42ae0158e7da8f3e1124b7000fe71458db6"
+  "built_at_commit": "e0301ccf4dcf3b5b7d7f7d2f9817fbf535e6d8b0"
 }

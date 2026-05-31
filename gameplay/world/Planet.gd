@@ -32,6 +32,9 @@ func _build_visual() -> void:
 	_mesh_instance.name = "PlanetMesh"
 	# Mesh center at the planet node's position (node itself sits at Y = -planet_depth)
 	_mesh_instance.position = Vector3.ZERO
+	# Backdrop body — rendered by the scene camera, not the gameplay camera.
+	# Visual Layer 2 (system-solar_system.md §4). Never the Godot default (1).
+	_mesh_instance.layers = 1 << 1
 
 	var sphere := SphereMesh.new()
 	sphere.radius = visual_radius

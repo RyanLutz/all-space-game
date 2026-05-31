@@ -29,19 +29,26 @@ The solar system is a **visual backdrop** to gameplay. Ships, projectiles, and a
 SolarSystem (Node3D)
     ├── SolarSystemRoot (Node3D — repositioned on origin shifts)
     │   ├── StarGroup (Node3D)
-    │   │   └── Star nodes (mesh, light, exclusion zone)
+    │   │   ├── Star_0 (Node3D)
+    │   │   │   ├── MeshInstance3D (QuadMesh billboard — solar_star_sdf.gdshader)
+    │   │   │   ├── OmniLight3D
+    │   │   │   ├── ExclusionRingMesh (MeshInstance3D — flat disc at Y=0)
+    │   │   │   └── ExclusionArea (Area3D + SphereShape3D)
+    │   │   └── Star_1 (Node3D — binary systems only)
     │   └── PlanetGroup (Node3D)
-    │       └── Planet nodes (mesh, moons, stations)
+    │       ├── Planet_0 (Node3D)
+    │       │   ├── MeshInstance3D (SphereMesh)
+    │       │   ├── MoonGroup (Node3D)
+    │       │   │   └── Moon_0 (Node3D)
+    │       │   └── StationGroup (Node3D)
+    │       │       └── Station_0 (Node3D)
+    │       └── Planet_1 …
     └── OriginShifter (Node3D)
 ```
 
-`SolarSystemGenerator` is a pure-logic script, not part of the scene tree. It runs
-once per system load and returns a manifest dictionary. `SolarSystem` reads the manifest
-and instantiates nodes. Exact node names, types, and tree structure live in
-`phase-solar_generation.md` (tier 3 — not yet written).
+`SolarSystemGenerator` is a pure-logic script node, not part of the scene tree. It runs once per system load and returns a manifest dictionary. `SolarSystem` reads that manifest and instantiates nodes.
 
-`WarpDrive` is a child component of each ship scene — documented here because its
-behavior is governed by solar system state.
+`WarpDrive` is a child component of each ship scene — not part of the solar system scene tree. It is documented here because its behavior is governed by solar system state (exclusion zone proximity, `GameEventBus` signals).
 
 ---
 
@@ -55,37 +62,112 @@ behavior is governed by solar system state.
 
 | Body | Y position |
 |---|---|
-| Star | Below play plane — `Y = –star_center_depth` |
+| Star corona haze | Below play plane — `Y = –star_center_depth` |
+| Star light | Below play plane — emitter near `Y = –star_center_depth` |
 | Planet | Below play plane — `Y = –planet_depth` |
 | Moon | Below play plane — same rule as planets |
-| Exclusion ring disc | `Y = 0` — visible danger indicator |
+| Star fire wall | `Y = 0` — visible danger indicator at the exclusion radius |
 | Ships, projectiles, asteroids | `Y = 0` always |
 
 `planet_depth` must always be greater than `visual_radius`. The generator enforces this constraint — no planet mesh may intersect `Y = 0`.
 
-The star uses a `QuadMesh` billboard with `solar_star_sdf.gdshader` rather than a `SphereMesh`. The SDF shader computes a perfect analytical sphere from UV coordinates. The billboard always faces the camera, so the star presents a smooth disc with no polygon faceting at any viewing angle. Corona glow, solar flares, plasma surface detail, and limb darkening are all shader-computed. Planets use a standard `SphereMesh`.
+### Star Representation
+
+The star has **no solid body mesh**. An earlier design used a `QuadMesh` billboard driven by an analytical SDF sphere shader (`solar_star_sdf.gdshader`); that approach is abandoned — it never rendered reliably and is removed from this spec. The star is instead represented by two parts:
+
+1. **A distant landmark** — an `OmniLight3D` that colors the scene, plus a **camera-facing additive corona-haze billboard** sitting far below the play plane at `Y = –star_center_depth`. The billboard uses a baked radial-gradient texture (soft glow + corona falloff), not an analytical shader, so there is no geometry trick that can fail. It reads as a glowing landmark to navigate by, never as a hard-edged disc. The corona billboard is a backdrop object (visual Layer 2 — see §4).
+
+2. **A wall of fire** — the gameplay-relevant boundary. See §6.3. The danger the player interacts with is the exclusion boundary at `Y = 0`, so that is where the dramatic visual lives, not on the distant body.
+
+Planets use a standard `SphereMesh`.
 
 ---
 
-## 4. Resources
+## 4. Visual Rendering Layers
 
-Tunable generation values live in Resource files, not in code. Resources are the data
-layer for this system.
+This is the project-wide visual layer convention. It is documented here because the scene camera design originates with the planet rendering problem. It must be consistent across all systems.
 
-| Resource | Purpose | Path pattern |
+Godot 4 provides 20 visual layers for 3D objects. All Space uses the following assignment:
+
+| Layer | Name | Objects |
 |---|---|---|
-| `SolarSystemGenerationConfig` | Global generation bounds (max planets, moon ranges, orbit radii, speeds) | `data/solar_system/generation_config.tres` |
-| `SolarSystemArchetypeResource` | Per-archetype parameters (weight, planet count, binary probability, belt count). Archetypes: barren, inhabited, industrial, frontier, anomaly | `data/solar_system/archetypes/<name>.tres` |
-| `StarTypeResource` | Per-star-type visual and gameplay parameters (depth, radius, exclusion, damage, light, shader colors). Types: yellow_dwarf, red_giant, neutron | `data/solar_system/star_types/<name>.tres` |
-| `WarpDriveConfig` | All warp drive tunables (charge time, thrust multiplier, damping, max speed, interrupt thresholds, energy rates, deceleration profile) | `data/solar_system/warp_drive_config.tres` |
-| `BeltGenerationConfig` | Belt width bounds and density multiplier range | `data/solar_system/belt_generation_config.tres` |
+| 1 | Gameplay | Ships, projectiles, asteroids, stations, star fire wall, fire-wall embers |
+| 2 | Scene Backdrop | Planets, moons, star corona haze |
+| 3–19 | Reserved | Future systems |
+| 20 | Debug | Dev overlays, editor gizmos |
 
-Full field schemas for all Resources live in `phase-solar_generation.md` and
-`phase-warp_drive.md` (tier 3 — not yet written).
+**Every `MeshInstance3D` and `Area3D` node must have its visual layer set explicitly.** The default in Godot is Layer 1. Backdrop objects must be changed to Layer 2 at instantiation time. Nothing should use the default implicitly.
+
+Visual layers control visibility only — they determine which camera sees which objects. They do not control render order. Render order is controlled separately by camera pass configuration, described below.
+
+### Scene Camera
+
+Planets, moons, and the star corona haze exist at orbital distances that exceed the gameplay camera's far plane. Rather than push the gameplay camera's far plane out — which degrades depth buffer precision for gameplay objects — a dedicated **scene camera** renders the backdrop on a separate pass, and the two passes are composited.
+
+**Compositing mechanism — SubViewport.** Godot has no "depth-clear-only" `Camera3D` mode, and a single `Viewport` only ever renders one current camera. The two passes are therefore separated by viewports:
+
+- The **backdrop pass** renders into a dedicated `SubViewport` (the *celestial viewport*) that **shares the main `World3D`** — so the solar system's `OmniLight3D` and `WorldEnvironment` apply to backdrop bodies, and those bodies keep their real world-space transforms.
+- The celestial viewport's camera (the *scene camera*) **mirrors the gameplay camera's global transform, FOV, and projection every frame**, so the two passes stay perfectly aligned. It does not follow a target of its own.
+- The celestial viewport's output texture is composited **behind** the gameplay render (a full-rect background fed by the SubViewport, with the main viewport's background made transparent).
+
+Because the backdrop is a separate render composited behind, gameplay objects always draw on top of backdrop objects with no z-fighting, regardless of actual world-space depth.
+
+Camera configuration:
+
+| Camera | Cull mask | Far plane | Role |
+|---|---|---|---|
+| Scene camera (celestial SubViewport) | **Layer 2 only** | Sized to cover the full range of planetary orbital distances without clipping | Renders the backdrop, composited behind |
+| Gameplay camera (main viewport) | **Layer 1 only** | Sized for gameplay-scale objects (ships, projectiles, asteroids) | Renders gameplay on top |
+
+The star fire wall (§6.3) is a gameplay-layer object at `Y = 0` (Layer 1) — it composites *with* ships, not behind them. Only the distant corona haze is a backdrop object (Layer 2).
+
+The galaxy backdrop (StarField / galaxy map) is camera-attached and handled separately; it is not affected by this setup. The solar system's `OmniLight3D` nodes are not layer-restricted — lights illuminate all layers by default, which is the correct behavior.
+
+The scene camera, the celestial SubViewport, and the per-frame mirroring are **owned and configured by the Camera system spec**. Their existence is a dependency of this system.
 
 ---
 
-## 5. Hand-Authored Override (JSON)
+## 5. Resources
+
+Tunable generation values live in Resource files, not in code. Resources are the data layer for this system.
+
+### `SolarSystemGenerationConfig` (one shared resource)
+
+Holds global generation bounds that apply across all archetypes: maximum planet count, moon count ranges, first orbit radius, orbit radius step ranges, and orbit speed ranges. Loaded once at startup.
+
+**Path:** `data/solar_system/generation_config.tres`
+
+### `SolarSystemArchetypeResource` (one per archetype)
+
+Holds the parameters that define a specific archetype: archetype selection weight, planet count range, binary star probability, and belt count range. One resource per archetype — adding a new archetype means adding a new `.tres` file, no code changes.
+
+**Path:** `data/solar_system/archetypes/<archetype_name>.tres`
+
+Archetypes: `barren`, `inhabited`, `industrial`, `frontier`, `anomaly`.
+
+### `StarTypeResource` (one per star type)
+
+Holds the visual and gameplay parameters for a specific star type: center depth, corona haze radius, exclusion radius, damage per second, light energy, light range, the corona color, and the fire-wall tunables (fire colors, scroll speed, wall height, ignite distance). One resource per star type — adding a new star type means adding a new `.tres` file.
+
+**Path:** `data/solar_system/star_types/<star_type_name>.tres`
+
+Star types: `yellow_dwarf`, `red_giant`, `neutron`.
+
+### `WarpDriveConfig` (one shared resource)
+
+Holds all warp drive parameters: charge time, thrust multiplier, damping override, maximum warp speed, interrupt damage threshold, exclusion approach margin, minimum warp distance, charge energy rate, hold energy rate, and deceleration profile parameters.
+
+**Path:** `data/solar_system/warp_drive_config.tres`
+
+### `BeltGenerationConfig` (one shared resource)
+
+Holds belt generation bounds: minimum and maximum belt width, and density multiplier range.
+
+**Path:** `data/solar_system/belt_generation_config.tres`
+
+---
+
+## 6. Hand-Authored Override (JSON)
 
 Any system can be fully hand-authored. `SolarSystemGenerator` checks for a hand-authored file before running procedural logic. If found, it loads that file exactly and skips generation.
 
@@ -99,35 +181,37 @@ All positional values in the file are game world units. The format is identical 
 
 ---
 
-## 6. Observable Behavior
+## 7. Observable Behavior
 
 ### 6.1 System Generation
 
-On load, `SolarSystem` calls `SolarSystemGenerator` with the system ID and galaxy seed.
-The generator first checks for a hand-authored `system.json`; if present, it loads
-that file and skips procedural generation. Otherwise it derives a deterministic seed,
-selects an archetype, and generates stars, planets, moons, belts, and station anchors
-from the archetype's resource parameters. The result is a manifest dictionary.
-`SolarSystem` reads the manifest and instantiates nodes. The same seed always
-produces the same manifest and scene.
+On load, `SolarSystem` calls `SolarSystemGenerator` with the system ID and galaxy seed. The generator:
 
-Full generation algorithm and manifest structure live in `phase-solar_generation.md`
-(tier 3 — not yet written).
+1. Checks for a hand-authored `system.json`. If present, loads and returns it.
+2. Derives a deterministic per-system seed by hashing the galaxy seed with the system ID.
+3. Selects an archetype by weighted random draw seeded deterministically.
+4. Generates stars, planets, moons, belts, and station anchors from that archetype's resource parameters.
+5. Returns a manifest dictionary. No scene manipulation occurs inside the generator.
+
+`SolarSystem` reads the manifest and instantiates nodes. The same seed always produces the same manifest and the same scene.
 
 ### 6.2 Orbital Drift
 
-Planets and moons orbit in real time at slow angular speeds. Orbit updates are batched
-in a single loop on `SolarSystem`, not in per-body `_process` calls. All orbital motion
-is on the XZ plane with zero inclination. Full batch loop and position formulas live
-in `phase-solar_generation.md` (tier 3 — not yet written).
+Planets and moons orbit in real time at slow angular speeds visible over a play session. Orbit updates are batched in a single loop on `SolarSystem` — not in per-body `_process` calls. Each body's orbital position is computed from its angle, orbit radius, and parent anchor. Moon orbits are computed relative to their parent planet's current world position.
+
+All orbital motion is on the XZ plane. Orbital inclination is always zero.
 
 ### 6.3 Star Exclusion Zone
 
 The exclusion zone is a vertical cylinder at `Y = 0` centered on the star's XZ position. Distance checks ignore `Y` entirely — the star body is below the play plane.
 
-Ships inside the exclusion radius receive heat damage at `damage_per_second` (from `StarTypeResource`). Entry and exit emit `exclusion_zone_entered` and `exclusion_zone_exited` on `GameEventBus`. The `ExclusionRingMesh` flat disc is the visual indicator of the boundary.
+Ships inside the exclusion radius receive heat damage at `damage_per_second` (from `StarTypeResource`). Entry and exit emit `exclusion_zone_entered` and `exclusion_zone_exited` on `GameEventBus`.
 
-Binary systems generate two exclusion zones. The generator ensures a navigable gap exists between them.
+**The wall of fire is the boundary indicator.** A vertical ring of animated fire stands at the exclusion radius — a cylinder mesh at `Y = 0` driven by a scrolling-noise fire shader (`star_fire_wall.gdshader`), optionally accented by ember `GPUParticles3D`. It replaces the earlier flat red ring disc. The wall is **visual-only and non-colliding** — it never affects physics; the exclusion damage and entry/exit signals are governed entirely by the flat-distance check described above.
+
+The wall's intensity is driven by **player proximity**: it is faint or invisible at a distance and ignites/intensifies as the nearest ship approaches the boundary. The distance check already computed per ship for damage is reused to feed the shader's intensity uniform — no separate proximity pass. Fire colors, scroll speed, wall height, and ignite distance are tunables on `StarTypeResource`.
+
+Binary systems generate two exclusion zones, each with its own fire wall. The generator ensures a navigable gap exists between them.
 
 ### 6.4 Belt Context Query
 
@@ -147,21 +231,23 @@ Returns whether the given world position falls within a belt region, and if so, 
 
 ### 6.6 In-System Warp
 
-`WarpDrive` is a ship component implementing warp as an interruptible speed mode, not
-a teleport. It owns a state machine: `IDLE → CHARGING → READY → ACTIVE → DECELERATING → IDLE`.
+`WarpDrive` is a ship component implementing warp as an interruptible speed mode, not a teleport. It owns a state machine:
 
-Two modes exist:
-- **Plotted mode** — player designates a destination, warp charges, then confirms to
-  autopilot at warp speed.
-- **Manual mode** — player holds the warp input to charge and enter `ACTIVE`; releasing
-  transitions to `DECELERATING`.
+```
+IDLE → CHARGING → READY → ACTIVE → DECELERATING → IDLE
+```
 
-Interrupt conditions (both modes): damage above threshold, approaching star exclusion
-zone, energy depletion. Weapons are disabled during `ACTIVE`.
+`READY` is only entered in Plotted mode, where the player has right-clicked a distant destination and then pressed the engage input. Manual mode transitions directly from `CHARGING` to `ACTIVE` while the input is held.
 
-All parameters come from `WarpDriveConfig.tres`. Full state machine logic, transition
-conditions, speed curves, and energy consumption formulas live in `phase-warp_drive.md`
-(tier 3 — not yet written).
+**Plotted mode:** Player designates a destination → warp charges → player confirms engagement → `NavigationController` autopilots to destination at warp speed.
+
+**Manual mode:** Player holds the warp input → charge builds → ship enters `ACTIVE` with boosted thrust and near-zero damping → player releases input → `DECELERATING` state brakes to a stop.
+
+**Interrupt conditions** (both modes): taking damage above the interrupt threshold, approaching within the exclusion margin of a star exclusion zone, energy depletion. Weapons are disabled during `ACTIVE`.
+
+**Speed behavior during `ACTIVE`:** Thrust force is multiplied by the warp thrust multiplier. Linear damping is overridden to near zero. Velocity approaches `max_warp_speed` with a cubic ease-out falloff — the ship accelerates quickly then softens as it approaches the cap.
+
+All `WarpDrive` parameters come from `WarpDriveConfig.tres`. State transitions emit `warp_state_changed`. Interrupts emit `warp_interrupted` with a reason string.
 
 ### 6.7 Pilot / Tactical Dual Mode
 
@@ -175,7 +261,7 @@ Mode transitions are signaled via `GameEventBus`. `SolarSystem` does not decide 
 
 ---
 
-## 7. Signals
+## 8. Signals
 
 These signals must be registered on `GameEventBus` before any solar system implementation:
 
@@ -192,7 +278,7 @@ These signals must be registered on `GameEventBus` before any solar system imple
 
 ---
 
-## 8. Performance Instrumentation
+## 9. Performance Instrumentation
 
 | Metric | Trigger |
 |---|---|
@@ -209,19 +295,20 @@ These signals must be registered on `GameEventBus` before any solar system imple
 
 ---
 
-## 9. Scene and Data Files
+## 10. Scene and Data Files
 
 | Path | Purpose |
 |---|---|
 | `gameplay/world/SolarSystem.tscn` | Root scene; instantiates from generator manifest |
 | `gameplay/world/SolarSystem.gd` | Scene management, belt query, origin offset tracking |
 | `gameplay/world/SolarSystemGenerator.gd` | Pure generation logic; returns manifest dictionary |
-| `gameplay/world/Star.gd` | SDF star visual, exclusion zone, OmniLight |
+| `gameplay/world/Star.gd` | Star visual (corona haze billboard + OmniLight), fire-wall boundary, exclusion zone |
+| `gameplay/world/star_fire_wall.gdshader` | Scrolling-noise fire shader for the exclusion-boundary wall |
+| `gameplay/world/star_corona.gdshader` | Additive radial-gradient corona-haze billboard shader |
 | `gameplay/world/Planet.gd` | Orbital drift, moon mode |
 | `gameplay/world/Station.gd` | Placement anchor — docking logic deferred to Station spec |
 | `gameplay/world/OriginShifter.gd` | Floating origin management |
 | `gameplay/world/WarpDrive.gd` | In-system warp state machine — child of ship scenes |
-| `core/starfield/solar_star_sdf.gdshader` | SDF sphere shader for the solar star |
 | `data/solar_system/generation_config.tres` | Global generation bounds |
 | `data/solar_system/archetypes/barren.tres` | Archetype resource |
 | `data/solar_system/archetypes/inhabited.tres` | Archetype resource |
@@ -237,7 +324,7 @@ These signals must be registered on `GameEventBus` before any solar system imple
 
 ---
 
-## 10. Dependencies
+## 11. Dependencies
 
 | Dependency | Reason |
 |---|---|
@@ -246,20 +333,23 @@ These signals must be registered on `GameEventBus` before any solar system imple
 | `ChunkStreamer` | Calls `get_belt_context_at()` — must be implemented before belt query is exercised |
 | Ship `apply_damage()` interface | Exclusion zone calls this — Ship must define this interface first |
 | `GameOrchestrator` | Calls system load and unload; consumes `spawn_zones` from the manifest |
+| Camera system — scene camera | Scene camera must exist and be configured before planets can render correctly |
 
 ---
 
-## 11. Success Criteria
+## 12. Success Criteria
 
 - [ ] Same `system_id` + `galaxy_seed` always produces identical layout
 - [ ] Hand-authored `system.json` loads exactly as defined — no procedural modification applied
 - [ ] Binary stars generate two exclusion zones with a navigable gap between them
 - [ ] Planets visibly drift over a five-minute session
 - [ ] No planet mesh intersects `Y = 0` — `visual_radius < planet_depth` enforced by generator
-- [ ] Star renders as a smooth glowing disc — no polygon faceting at any camera angle
-- [ ] Star corona visible at the disc edge
-- [ ] Solar flares animate at the star surface
+- [ ] Star reads as a soft glowing corona-haze landmark — no hard-edged disc, no polygon faceting at any camera angle
+- [ ] Corona haze always faces the camera (billboard)
 - [ ] `OmniLight3D` visibly colors nearby ships and asteroids
+- [ ] Wall of fire stands at the exclusion radius and animates
+- [ ] Fire wall ignites/intensifies as the player approaches and is faint or invisible far away
+- [ ] Fire wall is visual-only — it never collides with or deflects ships
 - [ ] Exclusion zone deals heat damage inside its boundary
 - [ ] `exclusion_zone_entered` and `exclusion_zone_exited` emit correctly on boundary crossing
 - [ ] `get_belt_context_at()` returns `in_belt: true` and correct density data inside belt radius
@@ -273,3 +363,7 @@ These signals must be registered on `GameEventBus` before any solar system imple
 - [ ] `SolarSystem.orbit_update` under 0.1ms at maximum system size
 - [ ] No tunable values in `.gd` files — all in `.tres` resources or hand-authored JSON
 - [ ] No `Vector2`, `Node2D`, or 2D physics nodes anywhere in this system
+- [ ] Planets, moons, and corona haze are assigned to visual Layer 2 at instantiation — not the Godot default
+- [ ] Planets visible at maximum orbital distance without clipping
+- [ ] No z-fighting between planets and gameplay objects at any camera position
+- [ ] Backdrop (celestial SubViewport) composites behind all gameplay geometry; scene camera transform/FOV mirror the gameplay camera with no parallax mismatch

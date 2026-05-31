@@ -1668,3 +1668,39 @@ Decision: Map entry now enters focused orbit on StarField.current_system immedia
          boots headless with no GDScript parse/script errors.
 Spec updated: yes — §4 gained a "Map entry state" note; §10 documents the entry
          focus, the look-at-every-frame invariant, and the shared offset computation.
+
+### 2026-05-30 — Scene camera via SubViewport; star reworked to corona + wall of fire
+
+**Context.** The solar-system spec §4 described the planet/backdrop render pass as two
+cameras on one rig in one viewport, with the gameplay camera in a "depth-clear-only"
+mode that resets depth but preserves the scene camera's color. Godot 4 has no such
+`Camera3D` mode, and a `Viewport` renders only one current camera — so the mechanism as
+written is not buildable. Separately, the spec §3 star used a `QuadMesh` + analytic SDF
+sphere shader (`solar_star_sdf.gdshader`) that never rendered reliably for the user.
+
+**[DEVIATION] Compositing.** Spec: `system-solar_system.md` §4. The depth-clear-only
+single-viewport pass cannot be implemented in Godot. Resolved (user chose SubViewport):
+the backdrop renders into a dedicated `SubViewport` (the *celestial viewport*) that
+shares the main `World3D`; its *scene camera* mirrors the gameplay camera's transform/FOV
+each frame; the SubViewport texture is composited behind the gameplay render with the
+main viewport background transparent. Cull masks: gameplay camera Layer 1, scene camera
+Layer 2. Ownership of the pass moved to the Camera system spec.
+
+**Decision — star representation.** The SDF/sphere star body is abandoned. The in-system
+star is now (1) an `OmniLight3D` + a camera-facing **additive corona-haze billboard**
+(baked radial-gradient texture, no analytic shader) far below the plane on Layer 2, as a
+landmark; and (2) a **wall of fire** at the exclusion radius on Layer 1 as the danger
+boundary. The fire wall replaces the flat red ring disc. It is visual-only/non-colliding;
+exclusion damage and entry/exit signals stay on the existing flat-distance check in
+`Star._physics_process`, whose per-ship distance also drives the wall's proximity-based
+ignite intensity. New shader: `gameplay/world/star_fire_wall.gdshader`. Fire colors,
+scroll speed, wall height, and ignite distance are `StarTypeResource` tunables.
+
+**Files (planned).** `gameplay/camera/GameCamera.gd`, `Main.tscn`, `gameplay/world/Star.gd`,
+`gameplay/world/Planet.gd`, `gameplay/world/star_fire_wall.gdshader`.
+
+**Spec updated:** yes — `system-solar_system.md` §3, §4, §5, §6.3, §10, §12 and
+`system-camera.md` (new Scene / Backdrop Camera section, §10). Code implementation in
+progress this session.
+
+---

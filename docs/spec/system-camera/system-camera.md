@@ -124,6 +124,33 @@ live in `phase-camera_settings.md` (tier 3 — not yet written).
 
 On `_ready`, the camera searches the scene for the first node in the `"player"` group and calls `follow()` on it. It also connects to `GameEventBus.player_ship_changed` and calls `follow()` whenever that signal fires.
 
+### Scene / Backdrop Camera
+
+The camera system owns a second render pass for **backdrop** geometry — distant celestial bodies (planets, moons, the star corona haze) that sit far below the play plane at orbital distances exceeding the gameplay far plane. Pushing the gameplay camera's far plane out to reach them would wreck depth-buffer precision for gameplay-scale objects, so the backdrop is rendered separately and composited behind the gameplay render.
+
+The Camera system is the **authoritative owner** of this pass; the Solar System system depends on it (see `system-solar_system.md` §4) but does not build it.
+
+**Why a SubViewport.** Godot has no "depth-clear-only" `Camera3D` mode, and one `Viewport` renders only its single current camera. Two passes therefore require two viewports.
+
+**Structure:**
+
+- A dedicated `SubViewport` (the *celestial viewport*) renders the backdrop. It **shares the main `World3D`** (`world_3d` assigned from the main viewport) so that solar-system lights and the `WorldEnvironment` apply to backdrop bodies and those bodies keep their real world-space transforms — no duplicate scene, no position remapping.
+- The celestial viewport contains the **scene camera** (`Camera3D`), which is set `current` within that viewport.
+- The celestial viewport's texture is drawn **behind** the gameplay render: a full-rect background node fed by the SubViewport, with the main viewport's background set transparent so gameplay composites on top.
+
+**Cull masks and far planes:**
+
+| Camera | Cull mask | Far plane |
+|---|---|---|
+| Gameplay camera (main viewport) | Layer 1 only | gameplay-scale |
+| Scene camera (celestial SubViewport) | Layer 2 only | sized for orbital distances |
+
+**Per-frame mirroring.** The scene camera does not follow a target. Each frame it copies the gameplay camera's `global_transform`, `fov`, `projection`, `near`, and `keep_aspect` (far excepted — it keeps its own larger far plane). This keeps the two passes perfectly aligned so the backdrop shows correct parallax as the gameplay camera moves and zooms. The celestial viewport's size tracks the main viewport's size.
+
+Mirroring runs in the same per-frame pipeline as the follow update, after the gameplay camera's transform is finalized for the frame.
+
+**Visual layer convention** (project-wide; defined in `system-solar_system.md` §4): Layer 1 = gameplay (ships, projectiles, asteroids, stations, the star fire wall), Layer 2 = backdrop (planets, moons, star corona haze). Every `MeshInstance3D` sets its layer explicitly at instantiation — never the Godot default.
+
 ---
 
 ## 5. Signals
@@ -156,6 +183,7 @@ If profiling identifies the camera as a concern, wrap the full physics process b
     /camera/
         GameCamera.gd
         GameCamera.tscn             ← Camera3D with GameCamera.gd attached
+        scene_backdrop.gdshader     ← composites the celestial SubViewport behind gameplay
 
 /content/
     /camera/
@@ -203,3 +231,6 @@ If profiling identifies the camera as a concern, wrap the full physics process b
 - [ ] All `CameraSettingsResource` fields are tunable in the Godot Inspector without opening a script
 - [ ] `GameEventBus.player_ship_changed` causes the camera to smoothly retarget the new ship
 - [ ] Adding a new camera preset requires only a new `CameraSettingsResource` `.tres` file — no code changes
+- [ ] Backdrop bodies (Layer 2) render via the celestial SubViewport and composite behind gameplay geometry
+- [ ] Scene camera mirrors the gameplay camera's transform and FOV every frame — backdrop parallax tracks the gameplay view at all zoom levels with no misalignment
+- [ ] Backdrop bodies at maximum orbital distance are visible without clipping while gameplay depth precision is unaffected
