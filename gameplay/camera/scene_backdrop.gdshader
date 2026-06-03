@@ -7,5 +7,7 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shad
 uniform sampler2D backdrop : source_color, hint_default_black, filter_linear;
 
 void fragment() {
-	ALBEDO = texture(backdrop, SCREEN_UV).rgb;
+	vec4 sample = texture(backdrop, SCREEN_UV);
+	ALBEDO = sample.rgb;
+	ALPHA = sample.a;
 }
