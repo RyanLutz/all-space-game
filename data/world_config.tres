@@ -53,6 +53,20 @@ orchestrator = {
 "player_faction": "militia",
 "player_ship_class": "axum-fighter-1",
 "player_ship_variant": "axum_fighter_patrol",
+"player_starting_loadout": {
+"weapons": {
+"sharps_hp_wing_port": "autocannon_light",
+"sharps_hp_wing_stbd": "autocannon_light",
+"donut_hp_wing_port": "autocannon_light",
+"donut_hp_wing_stbd": "autocannon_light"
+},
+"fire_groups": {
+"sharps_hp_wing_port": [1],
+"sharps_hp_wing_stbd": [1],
+"donut_hp_wing_port": [1],
+"donut_hp_wing_stbd": [1]
+}
+},
 "starting_system_id": "sol_start"
 }
 solar_system = {

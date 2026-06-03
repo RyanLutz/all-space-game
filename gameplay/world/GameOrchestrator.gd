@@ -53,6 +53,8 @@ func _load_config() -> void:
 		return
 	_config = world_cfg.orchestrator
 	_solar_cfg = world_cfg.solar_system
+	# Initialize player identity from config (no save file yet — future: load_save() instead)
+	PlayerState.new_game(_config)
 
 
 # ─── Scene references ───────────────────────────────────────────────────────
@@ -183,16 +185,13 @@ func _find_or_create_star_record(system_id: String, galaxy_pos: Vector3) -> SFSt
 # ─── Player Spawn ───────────────────────────────────────────────────────────
 
 func _spawn_player(pos: Vector3) -> void:
-	var class_id: String = _config.get("player_ship_class", "axum-fighter-1")
-	var variant_id: String = _config.get("player_ship_variant", "axum_fighter_patrol")
-	var faction: String = _config.get("player_faction", "militia")
-
 	_player_ship = _ship_factory.spawn_ship(
-		class_id,
-		variant_id,
+		PlayerState.ship_class,
+		PlayerState.ship_variant,
 		Vector3(pos.x, 0.0, pos.z),
-		faction,
-		true
+		PlayerState.faction,
+		true,
+		PlayerState.loadout
 	) as RigidBody3D
 
 	if _player_ship == null:
