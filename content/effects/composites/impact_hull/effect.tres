@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_mmwrh"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_spark/atom.tres" id="2_t33ny"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_rgo53"]
+
+[sub_resource type="Resource" id="Resource_wcxp1"]
+script = ExtResource("1_mmwrh")
+atom = ExtResource("2_t33ny")
+
+[resource]
+script = ExtResource("3_rgo53")
+effect_id = "impact_hull"
+layers = Array[ExtResource("1_mmwrh")]([SubResource("Resource_wcxp1")])

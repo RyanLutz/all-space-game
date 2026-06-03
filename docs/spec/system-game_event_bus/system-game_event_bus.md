@@ -48,22 +48,25 @@ the **syntax** — exact GDScript declarations.
 
 | Signal | Args | Emitted By | Listened By |
 |---|---|---|---|
-| `projectile_hit` | `position: Vector3, normal: Vector3, surface_type: String` | ProjectileManager | VFXManager |
+| `projectile_hit` | `position: Vector3, normal: Vector3, surface_type: String` | ProjectileManager | EffectsService |
 | `projectile_impact` | `position: Vector3, weapon_id: String, owner_id: int, target: Node` | ProjectileManager | Damage pipeline |
-| `missile_detonated` | `position: Vector3, explosion_id: String` | GuidedProjectilePool | VFXManager |
-| `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship | SelectionState, EscortQueue, StanceController, future: VFX, Audio |
-| `weapon_fired` | `ship: Node, weapon_id: String, position: Vector3` | WeaponComponent, ProjectileManager (hitscan) | Future: VFX, Audio |
-| `beam_fired` | `origin: Vector3, end: Vector3, weapon_id: String` | WeaponComponent | VFXManager |
+| `missile_detonated` | `position: Vector3, explosion_id: String` | GuidedProjectilePool | EffectsService |
+| `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship | SelectionState, EscortQueue, StanceController, EffectsService, future: Audio |
+| `weapon_fired` | `ship: Node, weapon_id: String, position: Vector3` | WeaponComponent, ProjectileManager (hitscan) | Future: Audio |
+| `beam_fired` | `origin: Vector3, end: Vector3, weapon_id: String` | WeaponComponent | *(beam visual is local via BeamRenderer)* |
 | `hardpoint_state_changed` | `ship: Node, hardpoint_id: String, new_state: String` | HardpointComponent | Future: Ship (capability update), UI |
 | `hardpoint_destroyed` | `ship: Node, hardpoint_id: String` | HardpointComponent | UI, Audio |
-| `shield_hit` | `ship: Node3D, hit_position_local: Vector3` | Damage pipeline | VFXManager |
+| `shield_hit` | `ship: Node3D, hit_position_local: Vector3` | Damage pipeline | ShieldEffectPlayer (per-ship) |
 | `projectile_spawned` | `position: Vector3, velocity: Vector3, weapon_data: Dictionary` | *(not yet emitted)* | Future: VFX (tracer), Debug overlay |
+| `effect_requested` | `effect_id: String, position: Vector3, params: Dictionary` | Any system | EffectsService |
 
 **`hardpoint_state_changed` — `new_state` values:** `"nominal"`, `"damaged"`, `"critical"`, `"destroyed"`
 
 **`projectile_hit` — note:** Emitted after damage has already been applied by ProjectileManager. Listeners use this for VFX and audio only — damage application is not their responsibility. `surface_type` values: `"hull"`, `"shield"`.
 
-**`missile_detonated` — `explosion_id` note:** References a content/effects/ folder defining the explosion layers. VFXManager uses this to select the appropriate layered explosion effect.
+**`missile_detonated` — `explosion_id` note:** References a `content/effects/composites/` explosion composite. EffectsService resolves it via `ContentRegistry.get_composite()` and fires the layered explosion.
+
+**`effect_requested` — note:** Generic world-space one-shot request — the general entry point for effects without a dedicated signal. `effect_id` names a composite under `content/effects/composites/`; `params` carries any of the composite's `dynamic_params` values. Consumed by EffectsService. See [`system-vfx/system-effects.md`](../system-vfx/system-effects.md).
 
 **`projectile_spawned` — status:** Defined but not yet emitted by any system. Reserved for VFX tracer effects.
 
@@ -155,7 +158,7 @@ etc.
 |---|---|---|---|
 | `chunk_loaded` | `chunk_coords: Vector2i` | ChunkStreamer | Future: AI spawner, Debug overlay |
 | `chunk_unloaded` | `chunk_coords: Vector2i` | ChunkStreamer | Future: AI spawner (despawn), Debug overlay |
-| `explosion_triggered` | `position: Vector3, radius: float, intensity: float` | Asteroid (on destruction), GuidedProjectilePool (blast) | Future: VFX, Audio, physics impulse system |
+| `explosion_triggered` | `position: Vector3, radius: float, intensity: float` | Asteroid (on destruction), GuidedProjectilePool (blast) | Future: Audio, physics impulse system. VFX is **not** driven from here — see note |
 
 **`chunk_coords` — `Vector2i` is permitted** for integer grid coordinates. This is
 the one place `Vector2i` is used; world positions derived from chunk coordinates must
@@ -163,7 +166,14 @@ be `Vector3` with Y = 0.
 
 **`explosion_triggered` — `intensity`:** A normalized float (0.0–1.0) representing
 the relative scale of the explosion. `1.0` for a ship death or large asteroid.
-`0.4–0.6` for a small asteroid. Used by VFX to select the appropriate effect tier.
+`0.4–0.6` for a small asteroid. Reserved for future Audio / physics-impulse consumers.
+
+**`explosion_triggered` — VFX is decoupled:** Explosion *visuals* are not spawned from
+this signal, to avoid double-spawning. Each source emits its own dedicated VFX request
+alongside `explosion_triggered`: missiles emit `missile_detonated` (explicit effect id),
+and asteroids emit `effect_requested("explosion_<tier>", …)`. Both are consumed by
+EffectsService. A single VFX consumer on `explosion_triggered` would fire twice for
+missiles (which emit both signals), so the broadcast is left to non-VFX consumers.
 
 ---
 

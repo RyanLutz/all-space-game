@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ParticleAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/ParticleAtomResource.gd" id="1_4y30m"]
+
+[resource]
+script = ExtResource("1_4y30m")
+pool_size = 0
+lifetime = 0.6
+particle_count = 40
+speed_min = 10.0
+speed_max = 30.0
+emit_shape = "normal"
+spread_degrees = 18.0
+color = Color(0.5, 0.7, 1, 0.9)
+particle_size = 0.4
+atom_id = "particle_engine_plume"
+sustained = true

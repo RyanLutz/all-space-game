@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_vtf7a"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_trail_kinetic/atom.tres" id="2_cp0fs"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_17tul"]
+
+[sub_resource type="Resource" id="Resource_1xfvp"]
+script = ExtResource("1_vtf7a")
+atom = ExtResource("2_cp0fs")
+
+[resource]
+script = ExtResource("3_17tul")
+effect_id = "trail_ballistic"
+layers = Array[ExtResource("1_vtf7a")]([SubResource("Resource_1xfvp")])

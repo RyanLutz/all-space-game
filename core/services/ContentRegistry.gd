@@ -7,7 +7,8 @@ extends Node
 var ships: Dictionary = {}       # id -> ShipDefinition
 var weapons: Dictionary = {}     # id -> WeaponDefinition
 var modules: Dictionary = {}     # id -> ModuleDefinition
-var effects: Dictionary = {}     # id -> EffectDefinition
+var effect_atoms: Dictionary = {}      # id -> AtomResource subclass
+var effect_composites: Dictionary = {} # id -> EffectResource
 var _factions: Dictionary = {}   # id -> FactionData
 var _ai_profiles: Dictionary = {} # id -> AIProfile
 var _damage_types: Dictionary = {} # archetype -> DamageTypeData
@@ -22,15 +23,17 @@ func _ready() -> void:
 	_scan_content_directory("res://content/ships", ships, "ship.tres")
 	_scan_content_directory("res://content/weapons", weapons, "weapon.tres")
 	_scan_content_directory("res://content/modules", modules, "module.tres")
-	_scan_content_directory("res://content/effects", effects, "effect.tres")
+	_scan_content_directory("res://content/effects/atoms", effect_atoms, "atom.tres")
+	_scan_content_directory("res://content/effects/composites", effect_composites, "effect.tres")
 	_scan_data_directory("res://data/factions", _factions)
 	_scan_data_directory("res://data/ai_profiles", _ai_profiles)
 	_scan_data_directory("res://data/damage_types", _damage_types)
 
 	_perf.end("ContentRegistry.load")
 
-	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effects, %d factions, %d AI profiles, %d damage types" % [
-		ships.size(), weapons.size(), modules.size(), effects.size(),
+	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effect atoms, %d effect composites, %d factions, %d AI profiles, %d damage types" % [
+		ships.size(), weapons.size(), modules.size(),
+		effect_atoms.size(), effect_composites.size(),
 		_factions.size(), _ai_profiles.size(), _damage_types.size()
 	])
 
@@ -102,8 +105,12 @@ func get_module(id: String) -> ModuleDefinition:
 	return modules.get(id, null)
 
 
-func get_effect(id: String) -> EffectDefinition:
-	return effects.get(id, null)
+func get_composite(id: String) -> EffectResource:
+	return effect_composites.get(id, null)
+
+
+func get_atom(id: String) -> AtomResource:
+	return effect_atoms.get(id, null)
 
 
 func get_all_ids(category: String) -> Array:
@@ -111,7 +118,8 @@ func get_all_ids(category: String) -> Array:
 		"ships": return ships.keys()
 		"weapons": return weapons.keys()
 		"modules": return modules.keys()
-		"effects": return effects.keys()
+		"effect_atoms": return effect_atoms.keys()
+		"effect_composites": return effect_composites.keys()
 		_:
 			return []
 
@@ -138,8 +146,6 @@ func get_asset_path(content_data: Resource, asset_key: String) -> String:
 		base_path = content_data._base_path
 	elif content_data is ModuleDefinition:
 		base_path = content_data._base_path
-	elif content_data is EffectDefinition:
-		base_path = content_data._base_path
 
 	var assets: Dictionary = {}
 	if content_data is ShipDefinition:
@@ -147,8 +153,6 @@ func get_asset_path(content_data: Resource, asset_key: String) -> String:
 	elif content_data is WeaponDefinition:
 		assets = content_data.assets
 	elif content_data is ModuleDefinition:
-		assets = content_data.assets
-	elif content_data is EffectDefinition:
 		assets = content_data.assets
 
 	var filename: String = assets.get(asset_key, "")

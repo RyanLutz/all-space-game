@@ -33,12 +33,16 @@ func _register_custom_monitors() -> void:
 		func(): return PerformanceMonitor.get_avg_ms("ShipFactory.assemble"))
 	Performance.add_custom_monitor("AllSpace/content_load_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ContentRegistry.load"))
-	Performance.add_custom_monitor("AllSpace/vfx_active",
-		func(): return PerformanceMonitor.get_count("VFXManager.active_effects"))
-	Performance.add_custom_monitor("AllSpace/vfx_pool_reclaim_ms",
-		func(): return PerformanceMonitor.get_avg_ms("VFXManager.pool_reclaim"))
-	Performance.add_custom_monitor("AllSpace/vfx_explosion_spawn_ms",
-		func(): return PerformanceMonitor.get_avg_ms("VFXManager.explosion_spawn"))
+	Performance.add_custom_monitor("AllSpace/fx_active_atoms",
+		func(): return PerformanceMonitor.get_count("EffectsService.active_atoms"))
+	Performance.add_custom_monitor("AllSpace/fx_active_sustained",
+		func(): return PerformanceMonitor.get_count("EffectsService.active_sustained"))
+	Performance.add_custom_monitor("AllSpace/fx_pool_build_ms",
+		func(): return PerformanceMonitor.get_avg_ms("EffectsService.pool_build"))
+	Performance.add_custom_monitor("AllSpace/fx_pool_reclaim_ms",
+		func(): return PerformanceMonitor.get_avg_ms("EffectsService.pool_reclaim"))
+	Performance.add_custom_monitor("AllSpace/fx_composite_spawn_ms",
+		func(): return PerformanceMonitor.get_avg_ms("EffectsService.composite_spawn"))
 	Performance.add_custom_monitor("AllSpace/star_count",
 		func(): return PerformanceMonitor.get_count("StarField.star_count"))
 	Performance.add_custom_monitor("AllSpace/solar_planet_count",

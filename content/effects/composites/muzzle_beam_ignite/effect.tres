@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_5j40k"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_spark_energy/atom.tres" id="2_qfsep"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_4b06w"]
+
+[sub_resource type="Resource" id="Resource_2lf7y"]
+script = ExtResource("1_5j40k")
+atom = ExtResource("2_qfsep")
+scale = 0.6
+
+[resource]
+script = ExtResource("3_4b06w")
+effect_id = "muzzle_beam_ignite"
+layers = Array[ExtResource("1_5j40k")]([SubResource("Resource_2lf7y")])

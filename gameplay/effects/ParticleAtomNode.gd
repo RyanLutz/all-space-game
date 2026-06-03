@@ -1,0 +1,127 @@
+class_name ParticleAtomNode
+extends GPUParticles3D
+
+## Runtime node for a ParticleAtomResource. Implements the shared atom interface
+## the compositor calls uniformly: play() / stop() / is_alive() / is_sustained().
+## Built once and reused from an EffectPool; positioned in world space at play().
+
+var _res: ParticleAtomResource = null
+var _sustained: bool = false
+var _age: float = 0.0
+var _active: bool = false
+
+
+func configure(res: ParticleAtomResource) -> void:
+	_res = res
+	_sustained = res.sustained
+	one_shot = not _sustained
+	explosiveness = 1.0 if not _sustained else 0.0
+	emitting = false
+	local_coords = false
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lifetime = maxf(0.05, res.lifetime)
+	amount = maxi(1, res.particle_count)
+	visibility_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
+
+	process_material = res.process_material if res.process_material != null \
+		else _build_placeholder_process(res)
+	draw_pass_1 = _build_draw_mesh(res)
+
+	set_process(false)
+
+
+func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> void:
+	var t := global_xform
+	t.basis = t.basis.scaled(Vector3.ONE * maxf(0.01, scale_mult))
+	global_transform = t
+	if params.has("intensity"):
+		amount_ratio = clampf(float(params["intensity"]), 0.0, 1.0)
+	_age = 0.0
+	_active = true
+	emitting = true
+	restart()
+	set_process(true)
+
+
+func stop() -> void:
+	emitting = false
+	_active = false
+	set_process(false)
+
+
+func is_alive() -> bool:
+	return _active
+
+
+func is_sustained() -> bool:
+	return _sustained
+
+
+func _process(delta: float) -> void:
+	if _sustained:
+		return   # sustained atoms live until stop()
+	_age += delta
+	if _age >= lifetime:
+		_active = false
+		set_process(false)
+
+
+# ── Placeholder construction (used when the resource supplies no materials) ──────
+
+func _build_placeholder_process(res: ParticleAtomResource) -> ParticleProcessMaterial:
+	var mat := ParticleProcessMaterial.new()
+	mat.gravity = res.gravity
+	mat.initial_velocity_min = res.speed_min
+	mat.initial_velocity_max = res.speed_max
+	mat.scale_min = res.particle_size * 0.5
+	mat.scale_max = res.particle_size
+	match res.emit_shape:
+		"sphere":
+			mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			mat.emission_sphere_radius = res.emit_radius
+			mat.direction = Vector3.ZERO
+			mat.spread = 180.0
+		"normal":
+			# Local +Y, oriented by the spawn basis (surface normal in world space).
+			mat.direction = Vector3.UP
+			mat.spread = res.spread_degrees
+		"ring":
+			mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+			mat.emission_ring_axis = Vector3.UP
+			mat.emission_ring_radius = res.emit_radius
+			mat.emission_ring_inner_radius = res.emit_radius * 0.9
+			mat.direction = Vector3.UP
+			mat.spread = res.spread_degrees
+		_:
+			mat.direction = Vector3.UP
+			mat.spread = res.spread_degrees
+	mat.color = res.color
+	if res.use_color_ramp:
+		var ramp := Gradient.new()
+		ramp.set_color(0, res.color)
+		ramp.set_color(1, res.color_end)
+		var ramp_tex := GradientTexture1D.new()
+		ramp_tex.gradient = ramp
+		mat.color_ramp = ramp_tex
+	return mat
+
+
+func _build_draw_mesh(res: ParticleAtomResource) -> Mesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * res.particle_size
+	if res.draw_material != null:
+		mesh.material = res.draw_material
+		return mesh
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	if res.billboard:
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_color = res.color
+	mat.emission_enabled = true
+	mat.emission = Color(res.color.r, res.color.g, res.color.b)
+	mat.emission_energy_multiplier = 2.0
+	mesh.material = mat
+	return mesh

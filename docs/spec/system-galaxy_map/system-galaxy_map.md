@@ -83,7 +83,15 @@ Layer 2 — Solar system geometry
 
 Mode transitions are driven by `GameEventBus` signal `game_mode_changed`. The system listens for this signal and responds without polling.
 
-**Map entry state.** Opening the galaxy map from pilot mode does **not** drop the player into free flight. The camera enters **focused orbit** (§10) on the current system immediately — `StarField.current_system` is always known at transition time. The enter transition pins `GalaxyContainer` to the world origin (so container-local star positions equal world space) and tweens the camera to `focus_default_distance` from the current system's star, oriented to look at it. Free flight is reached only when the player presses Esc to drop out of focus.
+**Map entry state.** Opening the galaxy map from pilot mode does **not** drop the player into free flight. The camera enters **focused orbit** (§10) on the current system immediately — `StarField.current_system` is always known at transition time.
+
+The galaxy **stays put** on open: `GalaxyContainer` stops following the camera but is *not* moved to the origin, so the current system's star keeps a fixed world position throughout the transition. The camera flies to `focus_default_distance` from that star and ends oriented at it. Because the focus target does not move, the camera placement is computed against the star's true world position (`GalaxyContainer.get_star_world_position()`, which applies the container transform) rather than assuming the container is at the origin.
+
+The transition drives camera position and rotation from a single interpolation that **slerps the rotation quaternion** (shortest arc). Euler-angle interpolation is not used here: the focused-orbit target orientation can sit near the antipode of the pilot yaw, and lerping Euler angles across that gap produces a ~180° camera swing.
+
+On exit, the camera tweens back to the ship while `GalaxyContainer` drifts in parallel to the camera's final pilot position; camera-following is re-enabled only at the end of the tween, so the galaxy re-attaches as the fixed backdrop with no pop.
+
+Free flight is reached only when the player presses Esc to drop out of focus.
 
 ---
 

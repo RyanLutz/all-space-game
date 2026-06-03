@@ -41,9 +41,9 @@ ProjectileManager.cs          GuidedProjectilePool.gd
               │
               ▼
     ┌─────────────────────┐
-    │  DamageResolver.gd    │  ← NEW — this spec
-    │  (autoload or child   │
-    │   of ShipFactory)     │
+    │  DamageResolver.gd    │  ← autoload (project.godot)
+    │  registered after     │
+    │  ContentRegistry      │
     └─────────────────────┘
               │
     ┌─────────┴─────────┐
@@ -57,11 +57,12 @@ apply_damage()   apply_damage()
       GameEventBus.gd
 ```
 
-**Key design decision:** `DamageResolver` is a dedicated GDScript autoload (or a child
-node under a `World` manager) that listens to `projectile_impact` and performs all
-damage math. It never holds state — it is a pure function from `(hit_event, target)`
-to `(hp_changes, signals)`. This keeps the C# ProjectileManager clean and avoids
-cross-language damage logic.
+**Key design decision:** `DamageResolver` is a dedicated GDScript autoload (registered
+in `project.godot` after `ContentRegistry`, on which it depends) that listens to
+`projectile_impact` and performs all damage math. It never holds state — it is a pure
+function from `(hit_event, target)` to `(hp_changes, signals)`. This keeps the C#
+ProjectileManager clean and avoids cross-language damage logic. As the sole subscriber
+to `projectile_impact`, it must be in the tree or no weapon damage resolves at all.
 
 ---
 
@@ -71,10 +72,14 @@ When `projectile_impact` fires:
 
 ```gdscript
 func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node):
-    # 1. Resolve weapon data from ContentRegistry
-    var weapon_data := ContentRegistry.get_weapon(weapon_id)
-    var raw_damage: float = weapon_data.damage
-    var component_ratio: float = weapon_data.component_damage_ratio
+    # 1. Resolve weapon data from ContentRegistry.
+    # get_weapon() returns a typed WeaponDefinition resource (or null), NOT a Dictionary.
+    # Numeric tunables live in its `stats` Dictionary; `archetype` is a direct property.
+    var weapon_data: WeaponDefinition = ContentRegistry.get_weapon(weapon_id)
+    if weapon_data == null:
+        return
+    var raw_damage: float = weapon_data.stats.get("damage", 0.0)
+    var component_ratio: float = weapon_data.stats.get("component_damage_ratio", 0.1)
     
     # 2. Determine hit region
     var hardpoint := _query_hardpoint_at_position(target, position)

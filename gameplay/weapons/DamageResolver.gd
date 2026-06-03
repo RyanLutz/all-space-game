@@ -1,131 +1,136 @@
 extends Node
-class_name DamageResolver
+
+## Autoload (registered in project.godot). Sole subscriber to `projectile_impact`;
+## turns weapon hits into `apply_damage()` calls on the target. No `class_name` — the
+## autoload singleton name would collide with it.
 
 var _event_bus: Node = null
 var _content_registry: Node = null
 
 func _ready() -> void:
-    _event_bus = GameEventBus
-    _content_registry = ContentRegistry
-    if _event_bus:
-        _event_bus.projectile_impact.connect(_on_projectile_impact)
+	_event_bus = GameEventBus
+	_content_registry = ContentRegistry
+	if _event_bus:
+		_event_bus.projectile_impact.connect(_on_projectile_impact)
 
 func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node) -> void:
-    if target == null or not is_instance_valid(target):
-        return
+	if target == null or not is_instance_valid(target):
+		return
 
-    # 1. Resolve weapon data
-    var weapon_data: Dictionary = {}
-    if _content_registry and _content_registry.has_method("get_weapon"):
-        weapon_data = _content_registry.get_weapon(weapon_id)
+	# 1. Resolve weapon data (typed resource — get_weapon returns WeaponDefinition or null)
+	var weapon_data: WeaponDefinition = null
+	if _content_registry and _content_registry.has_method("get_weapon"):
+		weapon_data = _content_registry.get_weapon(weapon_id)
+	if weapon_data == null:
+		return
 
-    var stats: Dictionary = weapon_data.stats
-    var raw_damage: float = float(stats.get("damage", 0.0))
-    # Beams use damage_per_second
-    if raw_damage == 0.0 and stats.has("damage_per_second"):
-        raw_damage = float(stats.get("damage_per_second", 0.0))
+	var stats: Dictionary = weapon_data.stats
+	var raw_damage: float = float(stats.get("damage", 0.0))
+	# Beams use damage_per_second
+	if raw_damage == 0.0 and stats.has("damage_per_second"):
+		raw_damage = float(stats.get("damage_per_second", 0.0))
 
-    var component_ratio: float = float(stats.get("component_damage_ratio", 0.1))
-    var archetype: String = weapon_data.archetype
+	var component_ratio: float = float(stats.get("component_damage_ratio", 0.1))
+	var archetype: String = weapon_data.archetype
 
-    # 2. Determine hit region (query hardpoint at position)
-    var hardpoint = _query_hardpoint_at_position(target, position)
+	# 2. Determine hit region (query hardpoint at position)
+	var hardpoint = _query_hardpoint_at_position(target, position)
 
-    # 3. Damage type multipliers
-    var vs_shields: float = 1.0
-    var vs_hull: float = 1.0
-    match archetype:
-        "energy_beam", "energy_pulse":
-            vs_shields = 1.5
-            vs_hull = 0.8
-        "ballistic":
-            vs_shields = 0.6
-            vs_hull = 1.2
-        "missile_dumb", "missile_guided":
-            vs_shields = 1.0
-            vs_hull = 1.1
+	# 3. Damage type multipliers
+	var vs_shields: float = 1.0
+	var vs_hull: float = 1.0
+	match archetype:
+		"energy_beam", "energy_pulse":
+			vs_shields = 1.5
+			vs_hull = 0.8
+		"ballistic":
+			vs_shields = 0.6
+			vs_hull = 1.2
+		"missile_dumb", "missile_guided":
+			vs_shields = 1.0
+			vs_hull = 1.1
 
-    # 4. Shield absorption
-    var shield_hp: float = 0.0
-    if target.has_method("get_shield"):
-        shield_hp = target.get_shield()
-    elif "shield_hp" in target:
-        shield_hp = target.shield_hp
+	# 4. Shield absorption
+	var shield_hp: float = 0.0
+	if target.has_method("get_shield"):
+		shield_hp = target.get_shield()
+	elif "shield_hp" in target:
+		shield_hp = target.shield_hp
 
-    var shield_absorbed: float = 0.0
-    var remaining_damage: float = raw_damage
+	var shield_absorbed: float = 0.0
+	var remaining_damage: float = raw_damage
 
-    if shield_hp > 0.0:
-        shield_absorbed = min(raw_damage * vs_shields, shield_hp)
-        remaining_damage = max(0.0, raw_damage - shield_absorbed)
+	if shield_hp > 0.0:
+		shield_absorbed = min(raw_damage * vs_shields, shield_hp)
+		remaining_damage = max(0.0, raw_damage - shield_absorbed)
 
-        # Update target shield
-        var new_shield_hp := max(0.0, shield_hp - shield_absorbed)
-        if target.has_method("set_shield"):
-            target.set_shield(new_shield_hp)
-        elif "shield_hp" in target:
-            target.shield_hp = new_shield_hp
+		# Update target shield
+		var new_shield_hp: float = maxf(0.0, shield_hp - shield_absorbed)
+		if target.has_method("set_shield"):
+			target.set_shield(new_shield_hp)
+		elif "shield_hp" in target:
+			target.shield_hp = new_shield_hp
 
-        # Emit shield hit for VFX
-        if _event_bus and target is Node3D:
-            _event_bus.shield_hit.emit(target as Node3D, (target as Node3D).to_local(position))
+		# Emit shield hit for VFX
+		if _event_bus and target is Node3D:
+			_event_bus.shield_hit.emit(target as Node3D, (target as Node3D).to_local(position))
 
-        # Emit shield depleted if shield reached zero
-        if new_shield_hp <= 0.0 and _event_bus:
-            _event_bus.shield_depleted.emit(target)
+		# Emit shield depleted if shield reached zero
+		if new_shield_hp <= 0.0 and _event_bus:
+			_event_bus.shield_depleted.emit(target)
 
-    # 5. Hull damage multiplier
-    var hull_damage: float = remaining_damage * vs_hull
+	# 5. Hull damage multiplier
+	var hull_damage: float = remaining_damage * vs_hull
 
-    # 6. Component split
-    var hardpoint_damage: float = 0.0
-    if hardpoint != null and component_ratio > 0.0:
-        hardpoint_damage = hull_damage * component_ratio
-        hull_damage = hull_damage * (1.0 - component_ratio)
+	# 6. Component split
+	var hardpoint_damage: float = 0.0
+	if hardpoint != null and component_ratio > 0.0:
+		hardpoint_damage = hull_damage * component_ratio
+		hull_damage = hull_damage * (1.0 - component_ratio)
 
-    # 7-8. Apply damage
-    var attacker_node: Node = instance_from_id(owner_id) if owner_id != 0 else null
+	# 7-8. Apply damage
+	var attacker_node: Node = instance_from_id(owner_id) if owner_id != 0 else null
 
-    if hull_damage > 0.0:
-        if target.has_method("apply_damage"):
-            target.apply_damage(hull_damage, owner_id)
-        if _event_bus:
-            _event_bus.ship_damaged.emit(target, attacker_node, hull_damage)
+	if hull_damage > 0.0:
+		if target.has_method("apply_damage"):
+			target.apply_damage(hull_damage, owner_id)
+		if _event_bus:
+			_event_bus.ship_damaged.emit(target, attacker_node, hull_damage)
 
-    if hardpoint != null and hardpoint_damage > 0.0:
-        if hardpoint.has_method("apply_damage"):
-            hardpoint.apply_damage(hardpoint_damage)
+	if hardpoint != null and hardpoint_damage > 0.0:
+		if hardpoint.has_method("apply_damage"):
+			hardpoint.apply_damage(hardpoint_damage)
 
-    # 9. Hardpoint state check
-    if hardpoint != null and hardpoint.has_method("get_hp_current"):
-        if hardpoint.get_hp_current() <= 0.0:
-            var hp_id: String = hardpoint.hardpoint_id if "hardpoint_id" in hardpoint else ""
-            if _event_bus:
-                _event_bus.hardpoint_destroyed.emit(target, hp_id)
+	# 9. Hardpoint state check
+	if hardpoint != null and hardpoint.has_method("get_hp_current"):
+		if hardpoint.get_hp_current() <= 0.0:
+			var hp_id: String = hardpoint.hardpoint_id if "hardpoint_id" in hardpoint else ""
+			if _event_bus:
+				_event_bus.hardpoint_destroyed.emit(target, hp_id)
 
-    # 10. Ship destruction check
-    if not is_instance_valid(target):
-        return
+	# 10. Ship destruction check
+	if not is_instance_valid(target):
+		return
 
-    var target_hull: float = 999.0
-    if target.has_method("get_hull"):
-        target_hull = target.get_hull()
-    elif "hull_hp" in target:
-        target_hull = target.hull_hp
+	var target_hull: float = 999.0
+	if target.has_method("get_hull"):
+		target_hull = target.get_hull()
+	elif "hull_hp" in target:
+		target_hull = target.hull_hp
 
-    if target_hull <= 0.0:
-        var faction: String = "unknown"
-        if "faction" in target:
-            faction = target.faction
-        if _event_bus:
-            _event_bus.ship_destroyed.emit(target, target.global_position if target is Node3D else position, faction)
+	if target_hull <= 0.0:
+		var faction: String = "unknown"
+		if "faction" in target:
+			faction = target.faction
+		if _event_bus:
+			_event_bus.ship_destroyed.emit(target, target.global_position if target is Node3D else position, faction)
 
 func _query_hardpoint_at_position(target: Node, _position: Vector3) -> Node:
-    # For MVP: if target has a HardpointComponent as child, return it
-    # Future: raycast or spatial query to determine which hardpoint was hit
-    if target == null:
-        return null
-    for child in target.get_children():
-        if child is HardpointComponent:
-            return child
-    return null
+	# For MVP: if target has a HardpointComponent as child, return it
+	# Future: raycast or spatial query to determine which hardpoint was hit
+	if target == null:
+		return null
+	for child in target.get_children():
+		if child is HardpointComponent:
+			return child
+	return null

@@ -161,6 +161,16 @@ Mirroring runs in the same per-frame pipeline as the follow update, after the ga
 |---|---|---|
 | `player_ship_changed` | `GameEventBus` | Call `follow(ship)` — smoothly retargets to the new player ship |
 
+### `CameraEffects` — screen-space effects companion (planned, not yet built)
+
+The [Effects System](../system-vfx/system-effects.md) owns **world-space** effects only.
+**Screen-space** responses (camera shake, FOV pulse, chromatic aberration, vignette
+flash) are owned here by a future `CameraEffects` node. The two never call each other:
+they react independently to the same `GameEventBus` signals. In particular, on
+`warp_state_changed` the Effects System spawns/stops the world-space warp field while
+`CameraEffects` independently drives the screen-space response. `CameraEffects` is not
+yet implemented — this records the contract and ownership boundary.
+
 ---
 
 ## 6. Performance Instrumentation

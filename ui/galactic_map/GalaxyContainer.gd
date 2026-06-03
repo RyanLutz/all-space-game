@@ -182,8 +182,12 @@ func get_navigable_stars() -> Array[SFStarRecord]:
 	return _destinations.duplicate()
 
 
+## True world-space position of a star, accounting for wherever the container
+## currently sits. The container is NOT pinned to the origin during galaxy map
+## mode (the galaxy stays put when the map opens), so callers that place the
+## camera relative to a star must use this rather than the raw scaled-local pos.
 func get_star_world_position(star: SFStarRecord) -> Vector3:
-	return _scaled_pos(star)
+	return to_global(_scaled_pos(star))
 
 
 func get_mesh_star_node(star_id: int) -> GalaxyStar:
@@ -255,10 +259,14 @@ func _update_star_populations() -> void:
 	# In pilot/tactical mode GalaxyContainer follows the camera, so local origin
 	# is the camera position. In galaxy map mode we stay at origin, so we must
 	# query from the actual camera world position.
+	# Star positions are stored in container-local scaled space, so the camera
+	# must be expressed in that same space. The container is parked off-origin
+	# (it stays put when the map opens), hence to_local() rather than the raw
+	# global position.
 	var cam_pos := Vector3.ZERO
 	var check_pos := Vector3.ZERO
 	if not _follow_camera and _camera:
-		cam_pos = _camera.global_position
+		cam_pos = to_local(_camera.global_position)
 		check_pos = cam_pos
 
 	# Skip if camera hasn't moved enough since last update
@@ -404,7 +412,9 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 		_load_config()
 		_update_star_populations()
 	elif old_mode == "galaxy_map":
-		_follow_camera = true
+		# GameCamera drifts the container back to the camera's pilot position and
+		# re-enables _follow_camera at the end of the exit tween (no pop). Do not
+		# flip it here, or _process would snap the container mid-transition.
 		_star_container.visible = false
 		_clear_mesh_nodes()
 		spawn_check_interval *= 2.0

@@ -12,6 +12,10 @@ signal beam_fired(origin: Vector3, end: Vector3, weapon_id: String)
 signal projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node)
 signal projectile_spawned(position: Vector3, velocity: Vector3,
 						  weapon_data: Dictionary)
+## Generic world-space one-shot effect request. `params` carries any of the
+## composite's dynamic_params values — the general entry point for effects without
+## a dedicated signal. Consumed by EffectsService. See system-vfx/system-effects.md §7.
+signal effect_requested(effect_id: String, position: Vector3, params: Dictionary)
 
 # ─── Requests ──────────────────────────────────────────────────────────────────
 signal request_spawn_dumb(position: Vector3, velocity: Vector3, lifetime: float,

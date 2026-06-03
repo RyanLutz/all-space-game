@@ -26,6 +26,9 @@ signal shield_hit(ship: Node3D, hit_position_local: Vector3)
 signal projectile_spawned(position: Vector3, velocity: Vector3,
                           weapon_data: Dictionary)
 
+# ─── Effects ─────────────────────────────────────────────────────────────────
+signal effect_requested(effect_id: String, position: Vector3, params: Dictionary)
+
 # ─── Requests ──────────────────────────────────────────────────────────────────
 signal request_spawn_dumb(position: Vector3, velocity: Vector3, lifetime: float,
                           weapon_id: String, owner_id: int)

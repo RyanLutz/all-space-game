@@ -1,6 +1,13 @@
 # Combat VFX System
 *Tier 2 — System Spec. No code. No internal variable names.*
 
+> ⚠️ **SUPERSEDED (2026-06-01) by [`system-effects.md`](system-effects.md).** The
+> combat-VFX behaviors here (muzzle flashes, beams, impacts, shield ripples,
+> explosions) are now composite effects in the general Effects System. `VFXManager`,
+> `EffectDefinition`, and the per-category `effect.tres` files have been removed and
+> replaced by `EffectsService` + the atom/compositor model. This document remains for
+> historical reference only — do not treat it as authoritative.
+
 ---
 
 ## 1. Overview

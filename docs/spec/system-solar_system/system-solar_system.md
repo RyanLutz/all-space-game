@@ -30,10 +30,10 @@ SolarSystem (Node3D)
     ├── SolarSystemRoot (Node3D — repositioned on origin shifts)
     │   ├── StarGroup (Node3D)
     │   │   ├── Star_0 (Node3D)
-    │   │   │   ├── MeshInstance3D (QuadMesh billboard — solar_star_sdf.gdshader)
-    │   │   │   ├── OmniLight3D
-    │   │   │   ├── ExclusionRingMesh (MeshInstance3D — flat disc at Y=0)
-    │   │   │   └── ExclusionArea (Area3D + SphereShape3D)
+    │   │   │   ├── StarLight (OmniLight3D)
+    │   │   │   ├── CoronaHaze (MeshInstance3D — billboard, star_corona.gdshader, Layer 2)
+    │   │   │   ├── FireWall (MeshInstance3D — cylinder, star_fire_wall.gdshader, Layer 1)
+    │   │   │   └── FireEmbers (GPUParticles3D — ring sparks at the boundary, Layer 1)
     │   │   └── Star_1 (Node3D — binary systems only)
     │   └── PlanetGroup (Node3D)
     │       ├── Planet_0 (Node3D)
@@ -75,7 +75,7 @@ SolarSystem (Node3D)
 
 The star has **no solid body mesh**. An earlier design used a `QuadMesh` billboard driven by an analytical SDF sphere shader (`solar_star_sdf.gdshader`); that approach is abandoned — it never rendered reliably and is removed from this spec. The star is instead represented by two parts:
 
-1. **A distant landmark** — an `OmniLight3D` that colors the scene, plus a **camera-facing additive corona-haze billboard** sitting far below the play plane at `Y = –star_center_depth`. The billboard uses a baked radial-gradient texture (soft glow + corona falloff), not an analytical shader, so there is no geometry trick that can fail. It reads as a glowing landmark to navigate by, never as a hard-edged disc. The corona billboard is a backdrop object (visual Layer 2 — see §4).
+1. **A distant landmark** — an `OmniLight3D` that colors the scene, plus a **camera-facing additive corona-haze billboard** sitting far below the play plane at `Y = –star_center_depth`. The billboard composites a **layered radial falloff — a tight bright core plus a broad soft halo** — whose rim is modulated by an animated seamless-noise field (slow swirling corona flares) and a gentle brightness pulse. It is not an analytical SDF sphere, so there is no geometry trick that can fail. It reads as a *living* glowing landmark to navigate by, never as a hard-edged disc. The corona billboard is a backdrop object (visual Layer 2 — see §4).
 
 2. **A wall of fire** — the gameplay-relevant boundary. See §6.3. The danger the player interacts with is the exclusion boundary at `Y = 0`, so that is where the dramatic visual lives, not on the distant body.
 
@@ -147,7 +147,7 @@ Archetypes: `barren`, `inhabited`, `industrial`, `frontier`, `anomaly`.
 
 ### `StarTypeResource` (one per star type)
 
-Holds the visual and gameplay parameters for a specific star type: center depth, corona haze radius, exclusion radius, damage per second, light energy, light range, the corona color, and the fire-wall tunables (fire colors, scroll speed, wall height, ignite distance). One resource per star type — adding a new star type means adding a new `.tres` file.
+Holds the visual and gameplay parameters for a specific star type: center depth, corona haze radius, exclusion radius, damage per second, light energy, light range, the corona color, the fire-wall tunables (fire colors, scroll speed, wall height, ignite distance), and the ember tunables (ember count, lifetime, rise height, sprite size). One resource per star type — adding a new star type means adding a new `.tres` file.
 
 **Path:** `data/solar_system/star_types/<star_type_name>.tres`
 
@@ -207,9 +207,9 @@ The exclusion zone is a vertical cylinder at `Y = 0` centered on the star's XZ p
 
 Ships inside the exclusion radius receive heat damage at `damage_per_second` (from `StarTypeResource`). Entry and exit emit `exclusion_zone_entered` and `exclusion_zone_exited` on `GameEventBus`.
 
-**The wall of fire is the boundary indicator.** A vertical ring of animated fire stands at the exclusion radius — a cylinder mesh at `Y = 0` driven by a scrolling-noise fire shader (`star_fire_wall.gdshader`), optionally accented by ember `GPUParticles3D`. It replaces the earlier flat red ring disc. The wall is **visual-only and non-colliding** — it never affects physics; the exclusion damage and entry/exit signals are governed entirely by the flat-distance check described above.
+**The wall of fire is the boundary indicator.** A vertical ring of animated fire stands at the exclusion radius — a cylinder mesh at `Y = 0` driven by a domain-warped scrolling-noise fire shader (`star_fire_wall.gdshader`) with a white-hot base core and a subtle flicker. It is accented by a ring of rising **ember `GPUParticles3D`** at the boundary (ring emission at the exclusion radius, Layer 1), which lift off the base and fade out as they rise. It replaces the earlier flat red ring disc. The wall and its embers are **visual-only and non-colliding** — they never affect physics; the exclusion damage and entry/exit signals are governed entirely by the flat-distance check described above.
 
-The wall's intensity is driven by **player proximity**: it is faint or invisible at a distance and ignites/intensifies as the nearest ship approaches the boundary. The distance check already computed per ship for damage is reused to feed the shader's intensity uniform — no separate proximity pass. Fire colors, scroll speed, wall height, and ignite distance are tunables on `StarTypeResource`.
+The wall's intensity is driven by **player proximity**: it is faint or invisible at a distance and ignites/intensifies as the nearest ship approaches the boundary. The distance check already computed per ship for damage is reused to feed the shader's intensity uniform — no separate proximity pass. The embers share that same proximity value: emission is silent far away and thickens (via `amount_ratio`) as a ship nears. Fire colors, scroll speed, wall height, ignite distance, and the ember tunables (count, lifetime, rise height, sprite size) are tunables on `StarTypeResource`.
 
 Binary systems generate two exclusion zones, each with its own fire wall. The generator ensures a navigable gap exists between them.
 
@@ -302,7 +302,7 @@ These signals must be registered on `GameEventBus` before any solar system imple
 | `gameplay/world/SolarSystem.tscn` | Root scene; instantiates from generator manifest |
 | `gameplay/world/SolarSystem.gd` | Scene management, belt query, origin offset tracking |
 | `gameplay/world/SolarSystemGenerator.gd` | Pure generation logic; returns manifest dictionary |
-| `gameplay/world/Star.gd` | Star visual (corona haze billboard + OmniLight), fire-wall boundary, exclusion zone |
+| `gameplay/world/Star.gd` | Star visual (corona haze billboard + OmniLight), fire-wall boundary + rising embers, exclusion zone |
 | `gameplay/world/star_fire_wall.gdshader` | Scrolling-noise fire shader for the exclusion-boundary wall |
 | `gameplay/world/star_corona.gdshader` | Additive radial-gradient corona-haze billboard shader |
 | `gameplay/world/Planet.gd` | Orbital drift, moon mode |
@@ -349,7 +349,8 @@ These signals must be registered on `GameEventBus` before any solar system imple
 - [ ] `OmniLight3D` visibly colors nearby ships and asteroids
 - [ ] Wall of fire stands at the exclusion radius and animates
 - [ ] Fire wall ignites/intensifies as the player approaches and is faint or invisible far away
-- [ ] Fire wall is visual-only — it never collides with or deflects ships
+- [ ] Ember sparks rise from the boundary and fade out; their emission is gated by the same proximity value as the wall
+- [ ] Fire wall and embers are visual-only — they never collide with or deflect ships
 - [ ] Exclusion zone deals heat damage inside its boundary
 - [ ] `exclusion_zone_entered` and `exclusion_zone_exited` emit correctly on boundary crossing
 - [ ] `get_belt_context_at()` returns `in_belt: true` and correct density data inside belt radius

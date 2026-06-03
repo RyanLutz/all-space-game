@@ -1,0 +1,26 @@
+extends Node3D
+class_name MuzzleFlashPlayer
+
+## Local muzzle-flash adapter. Attached as a child of WeaponModel by ShipFactory;
+## called directly by WeaponComponent (`play()`) — no GameEventBus interaction.
+## It does not own its own particles: it asks EffectsService (a direct autoload
+## call, not a bus signal) to fire the weapon's one-shot muzzle composite from
+## pooled atoms at the Muzzle marker. Empty effect_id = graceful no-op.
+## See docs/spec/system-vfx/system-effects.md §2, §6.
+
+var effect_id: String = ""
+var _muzzle_marker: Node3D = null
+var _effects: Node = null
+
+
+func _ready() -> void:
+	_muzzle_marker = get_parent().find_child("Muzzle", false, false) as Node3D
+	_effects = EffectsService
+
+
+func play() -> void:
+	if effect_id.is_empty() or _effects == null:
+		return
+	var pos: Vector3 = _muzzle_marker.global_position if _muzzle_marker != null \
+		else global_position
+	_effects.spawn(effect_id, Transform3D(global_transform.basis, pos))

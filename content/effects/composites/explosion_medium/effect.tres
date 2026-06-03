@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_vfqtl"]
+[ext_resource type="Resource" path="res://content/effects/atoms/light_flash/atom.tres" id="2_nyw8h"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_fireball/atom.tres" id="3_t340v"]
+[ext_resource type="Resource" path="res://content/effects/atoms/mesh_shockwave/atom.tres" id="4_ukolu"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_debris/atom.tres" id="5_p66ma"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="6_fa08a"]
+
+[sub_resource type="Resource" id="Resource_3dkrs"]
+script = ExtResource("1_vfqtl")
+atom = ExtResource("2_nyw8h")
+scale = 1.2
+
+[sub_resource type="Resource" id="Resource_8cla7"]
+script = ExtResource("1_vfqtl")
+atom = ExtResource("3_t340v")
+delay = 0.04
+scale = 1.5
+
+[sub_resource type="Resource" id="Resource_7krdx"]
+script = ExtResource("1_vfqtl")
+atom = ExtResource("4_ukolu")
+delay = 0.08
+scale = 1.8
+
+[sub_resource type="Resource" id="Resource_uy4x4"]
+script = ExtResource("1_vfqtl")
+atom = ExtResource("5_p66ma")
+delay = 0.04
+scale = 1.1
+
+[resource]
+script = ExtResource("6_fa08a")
+effect_id = "explosion_medium"
+layers = Array[ExtResource("1_vfqtl")]([SubResource("Resource_3dkrs"), SubResource("Resource_8cla7"), SubResource("Resource_7krdx"), SubResource("Resource_uy4x4")])

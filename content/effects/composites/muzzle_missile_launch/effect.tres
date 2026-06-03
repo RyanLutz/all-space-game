@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_hiqb0"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_spark/atom.tres" id="2_snb1c"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_udp7r"]
+
+[sub_resource type="Resource" id="Resource_sfxqu"]
+script = ExtResource("1_hiqb0")
+atom = ExtResource("2_snb1c")
+
+[resource]
+script = ExtResource("3_udp7r")
+effect_id = "muzzle_missile_launch"
+layers = Array[ExtResource("1_hiqb0")]([SubResource("Resource_sfxqu")])

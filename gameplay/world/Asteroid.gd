@@ -94,10 +94,22 @@ func _destroy() -> void:
 		get_parent().add_child(debris)
 
 	if _event_bus:
+		# Dedicated VFX request — EffectsService spawns the tier-matched explosion
+		# composite. Mirrors how missiles emit missile_detonated for their VFX.
+		_event_bus.effect_requested.emit(
+			_explosion_effect_by_tier(), global_position, {})
+		# Generic broadcast for future audio / physics-impulse consumers.
 		_event_bus.explosion_triggered.emit(
 			global_position, _explosion_radius_by_tier(), 0.6)
 
 	queue_free()
+
+
+func _explosion_effect_by_tier() -> String:
+	match size_tier:
+		"small", "medium", "large":
+			return "explosion_%s" % size_tier
+	return "explosion_medium"
 
 
 func _explosion_radius_by_tier() -> float:

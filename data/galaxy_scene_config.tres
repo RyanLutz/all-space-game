@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="GalaxySceneConfig" format=3 uid="uid://casvhx024lvl8"]
 
-[ext_resource type="Script" path="res://core/resources/GalaxySceneConfig.gd" id="1"]
+[ext_resource type="Script" uid="uid://dr2aht6l7vtnc" path="res://core/resources/GalaxySceneConfig.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -8,7 +8,7 @@ billboard_pixel_size = 4.0
 billboard_scale_min = 1.0
 billboard_scale_max = 2.0
 billboard_core_size = 0.012
-billboard_core_intensity = 1.0
-billboard_halo_strength = 0.002
+billboard_core_intensity = 2.0
+billboard_halo_strength = 0.001
 lod_distance = 1.0
 lod_fade_range = 4.0
