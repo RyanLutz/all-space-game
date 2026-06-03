@@ -15,6 +15,30 @@ Spec updated: yes / no / pending
 
 ---
 
+## 2026-06-02 — Session: Pilot/solar system bug fixes (6 issues)
+Agent:    Claude Sonnet 4.6 (Claude Code)
+System:   ShipFactory, GameCamera, WarpDrive, Planet, scene_backdrop, factions
+Result:   Implemented
+Notes:
+  1. ShieldMesh sphere — `ShipFactory._apply_material_recursive` now skips `ShieldMesh`
+     nodes so the colorize shader no longer overwrites the shield ripple shader.
+  2. Camera bounce on origin shift — `GameCamera` subscribes to `origin_shifted`,
+     shifts `global_position` by the same offset and zeroes spring velocity.
+  3. Faction colors grey — Created `data/factions/militia.tres` (green/gold).
+     Orchestrator was using `"militia"` faction but no .tres existed; grey fallback applied.
+  4. Camera wobble + cursor blend — `smoothing_speed` lowered 10→7; `_compute_desired_position`
+     blends look-point toward cursor based on speed ratio (capped by `cursor_blend_cap` = 900 units).
+     New export vars: `cursor_blend_max`, `cursor_blend_cap`.
+  5. Warp requires full stop — `WarpDrive._on_destination_plotted` now queues destination
+     while DECELERATING; `_enter_idle` auto-starts charging if a queued warp exists.
+  6. Planet visibility — Added `blend_mix` to `scene_backdrop.gdshader` (was opaque, empty
+     sky showed as solid black hiding backdrop); scene camera `far` now synced every frame;
+     `Planet.setup()` calls `update_orbit(0.0)` so initial position is correct on frame one.
+     If planets still invisible after this, SubViewport world_3d wiring may need investigation.
+Spec updated: no (all fixes internal to existing systems; no behavior contracts changed)
+
+---
+
 ## 2026-05-02 — Star System Phase 4: ExclusionArea + star_exclusion_entered signal
 
 Agent:   Claude Sonnet (Cursor)
@@ -1704,3 +1728,233 @@ scroll speed, wall height, and ignite distance are `StarTypeResource` tunables.
 progress this session.
 
 ---
+
+---
+
+## 2026-05-30 — Galaxy map enter transition: fix 180° camera swing + moving-target misalignment
+
+Agent:   Claude Opus (Claude Code)
+System:  Galaxy Map (GameCamera / GalaxyContainer)
+Spec:    docs/spec/system-galaxy_map/system-galaxy_map.md §4, §10
+Problem: Zooming out into the galaxy map swung the camera wildly ~180° and the
+         current system looked misaligned. Two causes, same root: (1) the enter
+         transition tweened rotation_degrees (Euler) from the pilot orientation
+         (yaw 0) to the focused-orbit orientation, whose yaw is ~180° because the
+         orbit offset is built from Vector3.FORWARD (−Z) — linear Euler interp
+         across that gap is the swing; (2) it simultaneously tweened
+         GalaxyContainer to the world origin, so the star's world position moved
+         during the flight while the camera aimed at its final position.
+Decision: "Galaxy stays put" model. The container freezes where it detaches (no
+         longer pinned to origin); focus/orbit resolve true world positions.
+         - GalaxyContainer.get_star_world_position() now returns to_global(scaled)
+           instead of the raw local scaled position.
+         - _update_star_populations() queries with to_local(camera) so free flight
+           works with the container parked off-origin.
+         - _start_enter_galaxy_map() no longer tweens the container; it freezes it,
+           computes the star's fixed world position, and drives the camera with a
+           single tween_method that lerps position and slerps the rotation
+           quaternion (shortest arc) toward a fixed look-at target. No Euler wrap.
+         - _finish_enter_galaxy_map() no longer snaps the container to origin.
+         - Exit now drifts the container to the camera's final pilot position in
+           parallel with the camera tween; _follow_camera is re-enabled in
+           _finish_exit_galaxy_map (container already aligned → no snap). The
+           immediate _follow_camera=true was removed from GalaxyContainer's exit
+           handler so _process can't snap mid-transition. _unfocus() skips its
+           camera reposition while _is_transitioning.
+         Changes confined to GameCamera.gd and GalaxyContainer.gd. Verified:
+         Main.tscn boots headless with no GDScript parse/script errors.
+Spec updated: yes — §4 entry-state note rewritten (galaxy stays put, quaternion
+         slerp rationale, exit drift); §10 unchanged in intent.
+
+---
+
+## 2026-05-31 — Star visual-effect enhancement: corona, fire wall, embers
+
+Agent:   Claude Opus (Claude Code)
+System:  Solar System — Star visual (Star.gd, star_corona.gdshader, star_fire_wall.gdshader)
+Spec:    docs/spec/system-solar_system/system-solar_system.md §2, §3, §5, §6.3, §10, §12
+Problem: The star rework (corona haze + proximity wall of fire, SDF removed) was
+         implemented but visually plain and unverified. The corona was a single
+         flat radial falloff; the fire wall was straight scrolling noise; and the
+         ember GPUParticles3D that §4's Layer-1 table already reserves had never
+         been built.
+Decision: Enhanced the three star visual effects, staying within the existing
+         data-driven, "robust by construction" approach (no analytic geometry):
+         - star_corona.gdshader: layered tight bright core + broad soft halo,
+           with the halo rim modulated by an animated seamless-noise field
+           (polar-sampled swirling flares) and a gentle brightness pulse. New
+           uniforms: corona_noise, core/halo falloff + strength, flare_amount,
+           swirl_speed, pulse_speed/depth.
+         - star_fire_wall.gdshader: domain-warped dual-octave flame field, a
+           white-hot base core (new color_core uniform), and a subtle noise
+           flicker. Unchanged proximity `intensity` contract.
+         - Star.gd: added a FireEmbers GPUParticles3D — ring emission at the
+           exclusion radius (Y=0, Layer 1), local_coords so it rides origin
+           shifts, rising + fading via a hot→cool color_ramp, soft procedurally
+           generated additive spark sprite. Emission is gated by the same
+           per-ship proximity value that drives the wall: emitting toggles above
+           a small threshold and amount_ratio thins the ring with distance.
+           Refactored _make_fire_noise into shared _make_fbm_noise(frequency)
+           (now fBm, 4 octaves) and added _make_spark_texture().
+         New data-driven tunables (read from the star manifest dict with
+         defaults, consistent with the existing fire-wall tunables; documented on
+         StarTypeResource): ember_count, ember_lifetime, ember_rise, ember_size.
+         Also corrected the stale §2 scene tree (it still showed the removed SDF
+         billboard, ExclusionRingMesh disc, and ExclusionArea — the exclusion
+         zone is a flat-distance check, not an Area3D). All star visual effects
+         remain visual-only and non-colliding.
+         Verification note: headless `--check-only` could not complete (it hangs
+         while an editor instance holds the import lock); relied on the IDE's
+         live GDScript diagnostics, which were clean after all edits. Still needs
+         in-editor visual verification, same as the prior star-rework entry.
+Spec updated: yes — §2 (Star scene tree), §3 (corona description), §5 (ember
+         tunables on StarTypeResource), §6.3 (embers + warped wall), §10 (Star.gd
+         description), §12 (ember success criteria).
+
+---
+
+## 2026-06-01 — Effects System migration: atoms + compositor replace Combat VFX
+
+Agent:   Claude Opus (Claude Code)
+System:  Effects (EffectsService, atom/composite Resources) — supersedes Combat VFX
+Spec:    docs/spec/system-vfx/system-effects.md (full)
+Problem: The new system-effects.md spec supersedes the rigid type-keyed Combat VFX
+         subsystem (EffectDefinition + VFXManager branching on `type` + ad-hoc
+         explosion `layers` sequencer + GPUParticles3D-only EffectPool). User
+         directed a full migration this session with placeholder materials.
+Decision: Implemented the full atom + compositor architecture.
+         - New Resource layer core/resources/effects/: AtomResource (base;
+           make_node() + `sustained`), ParticleAtomResource, MeshAtomResource,
+           LightAtomResource, DecalAtomResource (reserved — make_node()→null),
+           CompositeLayerResource, EffectResource.
+         - New runtime gameplay/effects/: EffectsService (autoload; compositor +
+           pools + bus subscriber), generalized EffectPool (ring buffer over atom
+           nodes), ParticleAtomNode/MeshAtomNode/LightAtomNode sharing a duck-typed
+           play(xform,scale,params)/stop()/is_alive()/is_sustained() interface so
+           the compositor never branches on atom type, EffectsUtils (Y→Z mesh
+           correction), rewritten MuzzleFlashPlayer (thin adapter → EffectsService),
+           BeamRenderer (per-frame local; reads beam color from the composite's
+           MeshAtom), ShieldEffectPlayer (drives shield_ripple shader), new
+           EnginePlumePlayer (sustained).
+         - Compositor: one-shot fire-and-forget; sustained returns a handle;
+           per-layer delay/scale/offset with Y=0 enforced; pooled atoms by atom_id,
+           inline/unpooled atoms via transient nodes reclaimed periodically.
+         - Content regenerated by tools/generate_effects_content.gd (headless
+           ResourceSaver): 12 atoms + 17 composites, placeholder materials. Folder
+           layout content/effects/{atoms/<id>/atom.tres, composites/<id>/effect.tres}.
+         - Wiring: project.godot autoload VFXManager→EffectsService; GameBootstrap
+           metrics → EffectsService.{pool_build,pool_reclaim,composite_spawn,
+           active_atoms,active_sustained}; ContentRegistry scans atoms/+composites/
+           with get_atom()/get_composite(); GameEventBus gains effect_requested;
+           ShieldMesh.tscn script path → gameplay/effects/. ShipFactory/WeaponComponent
+           unchanged (players keep class_name + call contract).
+         - Retired: VFXManager.gd, EffectPool.gd(old), the three old players,
+           EffectDefinition.gd, all legacy content/effects/*/effect.tres, gameplay/vfx/.
+         Deviations/adaptations (documented in spec): (1) effect references are
+         string ids resolved via ContentRegistry, not embedded EffectResource
+         sub-resources — matches the existing effects/assets Dictionary convention;
+         (2) appearance is placeholder StandardMaterial3D/.gdshader pending a
+         VisualShader art pass (§12); (3) DecalAtom reserved, not built. Follow-ups
+         shipped-but-inert (parity-preserving, flagged): engine plume (no EngineEmpty
+         markers / ThrusterComponent caller), projectile trails (disabled atoms; need
+         ProjectileManager attachment), warp field (no ship opts in). CameraEffects
+         screen-space companion out of scope (camera spec notes the contract).
+         Also fixed a latent bug in star_corona.gdshader (redefined the built-in
+         shader constant TAU → SHADER ERROR) surfaced by the boot test.
+         Verified: headless --import rebuilt the global class cache (old gameplay/vfx
+         paths were stale after the file moves); content generator run + Main.tscn
+         headless boot are clean — ContentRegistry loads 12 atoms + 17 composites,
+         EffectsService builds 5 pools, no script/parse/shader errors; dead-reference
+         grep for VFXManager/EffectDefinition/gameplay/vfx is empty. Still needs an
+         in-editor visual pass (WeaponTest/CombatTest/PilotLoopTest).
+Spec updated: yes — system-effects.md (§4 string-id note + filenames/placeholder
+         note, §10 migration-status & follow-ups), system-combat_vfx.md (superseded
+         header), system-camera.md (CameraEffects contract note), SIGNAL_CATALOG.md
+         + system-game_event_bus.md (effect_requested + listener updates to
+         EffectsService/ShieldEffectPlayer), SYSTEMS.md (step 17 row), agent_brief.md.
+
+## 2026-06-01 — Fix: DamageResolver never in tree (no weapon damage resolved)
+
+Agent:   Claude Opus (Claude Code)
+System:  Weapons / Damage Resolution
+Spec:    docs/spec/system-weapons/phase-damage_resolution.md
+Problem: User reported asteroids not taking damage. Audit of every GameEventBus
+         signal (emitter ↔ subscriber map) found the root cause: `DamageResolver`
+         is the ONLY subscriber to `projectile_impact`, but it was never
+         instantiated — not an autoload, not in any .tscn, never `.new()`'d. So
+         the projectile/hitscan/guided pipeline emitted `projectile_impact` into
+         the void and `apply_damage()` was never called for ANY target (ships,
+         asteroids, hardpoints, shields). Asteroids surfaced it because their only
+         damage path is this pipeline (ships also receive star-proximity damage via
+         Star.gd, masking the bug). Asteroid.apply_damage() and the C# raycast hit
+         detection were both already correct — purely a wiring gap.
+Fix:     Registered DamageResolver as an autoload in project.godot, after
+         ContentRegistry (dependency) and ProjectileManager (producer). The spec
+         already sanctioned "autoload or child node under a World manager"; chose
+         autoload since it is global, stateless, and depends only on autoloads.
+Audit notes (not bugs, left as-is):
+         - `weapon_fired` has no bus subscriber by design — VFX spec routes muzzle
+           flashes via direct local calls, not the bus.
+         - Announcement-only signals with no current consumer (ai_state_changed,
+           ai_target_acquired/lost, hull_critical, hardpoint_state_changed/destroyed,
+           warp_interrupted, galactic_map_toggled, tactical_selection_changed,
+           exclusion_zone_entered/exited, chunk_unloaded, shield_depleted,
+           power_depleted) — fire-and-forget / future-HUD hooks, not invented here.
+         - `explosion_triggered` (asteroid death + guided blast) has no subscriber,
+           so destroyed asteroids show no blast VFX. Deferred: the content/effects/*
+           set is deleted on this branch (VFX mid-rewrite), so wiring an explosion
+           effect id has nothing to resolve yet. Flagged for the effects pass.
+Verified: pending in-editor run (CombatTest / PilotLoopTest) — see below.
+Spec updated: yes — phase-damage_resolution.md (autoload decision + sole-subscriber
+         warning); CLAUDE.md autoload list (added DamageResolver, corrected stale
+         VFXManager → EffectsService).
+
+## 2026-06-01 — Fix: asteroid destruction had no explosion VFX
+
+Agent:   Claude Opus (Claude Code)
+System:  World (Asteroid) / Effects
+Spec:    docs/spec/system-game_event_bus/system-game_event_bus.md (explosion_triggered note)
+Problem: `Asteroid._destroy()` emitted only `explosion_triggered`, which has no VFX
+         consumer, so destroyed asteroids produced no blast visual. (The prior log
+         entry deferred this assuming effects were deleted — incorrect: the new
+         atom/composite system has explosion_small/medium/large composites under
+         content/effects/composites/.)
+Decision: Did NOT make EffectsService consume `explosion_triggered` directly —
+         GuidedProjectilePool emits both `explosion_triggered` and `missile_detonated`,
+         so a VFX consumer on the broadcast would double-spawn for missiles. Instead,
+         asteroid now emits a dedicated VFX request `effect_requested("explosion_<tier>",
+         pos, {})` (consumed by EffectsService), mirroring how missiles use
+         `missile_detonated`. `explosion_triggered` stays a pure broadcast for future
+         audio / physics-impulse consumers. size_tier (small/medium/large) maps 1:1 to
+         the explosion composites; unknown tiers fall back to explosion_medium.
+Verified: headless --import clean; Main.tscn boot loads 17 composites, EffectsService
+         builds pools, no errors. Live blast spawn still needs a desktop combat run
+         (destroy an asteroid) — can't fire weapons headless.
+Spec updated: yes — system-game_event_bus.md (explosion_triggered: VFX decoupled note +
+         emitter/consumer table). effect_requested contract already covered "Any system".
+
+## 2026-06-01 — Fix: DamageResolver used stale Dictionary weapon API
+
+Agent:   Claude Opus (Claude Code)
+System:  Weapons / Damage Resolution
+Spec:    docs/spec/system-weapons/phase-damage_resolution.md
+Problem: After wiring DamageResolver into the tree, projectile_impact fired but the
+         handler used the pre-overhaul API: `var weapon_data: Dictionary =
+         ContentRegistry.get_weapon(weapon_id)`. The JSON→Resource migration changed
+         get_weapon() to return a typed WeaponDefinition resource (or null), so the
+         assignment to a Dictionary-typed var was a type mismatch. Latent because
+         DamageResolver was never in the tree to execute.
+Fix:     Typed `weapon_data` as WeaponDefinition, added a null guard, and read
+         `stats`/`archetype` as resource properties (stats remains a Dictionary).
+Note:    ProjectileManager.cs still calls get_weapon().AsGodotDictionary() (now empty),
+         but its proj.Damage is vestigial — DamageResolver recomputes all damage from
+         weapon_id, so C# damage of 0 is harmless. Dead C# weapon-cache code flagged
+         for a later cleanup, out of scope here.
+Unrelated: A `rendering_light_culler.cpp @ prepare_camera()` ("!res") engine error was
+         observed stamped with the DamageResolver stack frame. That is a rendering-side
+         error (likely the new SubViewport scene camera), misattributed to whatever
+         GDScript frame was active; it is not produced by the damage code.
+Verified: headless --import + Main.tscn boot clean. Live damage numbers still need a
+         desktop combat run.
+Spec updated: yes — phase-damage_resolution.md algorithm step 1 (typed WeaponDefinition,
+         null guard, stats Dictionary access).

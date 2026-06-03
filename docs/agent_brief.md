@@ -67,7 +67,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 14 | Fleet Command — selection, orders, stance, escort queue | Implemented |
 | 15 | ChunkStreamer + Asteroid + Debris | Implemented |
 | 16 | GameEventBus signal audit | Implemented |
-| 17 | Combat VFX System (Session 1: VFX core + pools; Session 2: local players) | In progress |
+| 17 | Effects System (atoms + compositor; supersedes Combat VFX — EffectsService, atom/composite Resources, generated content, VFXManager retired) | Implemented — needs in-editor visual verification |
 | 18 | UI Foundation (UITokens, UITheme, StatBar, SegBar, HeatBar, WeaponSlot, RosterRow, ModeSwitch) | Implemented |
 | 19 | Pilot HUD (PilotHUD, Radar — five panels, hit flash, event subscriptions) | Implemented |
 | 20 | Star System — Phase 1 (StarRecord, StarRegistry skeleton, catalog generation, LOD 0 MultiMesh point shader, `world_config.galaxy` block) | Implemented |
@@ -83,8 +83,8 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, warp transitions, hand-authored `sol_start` system. | Implemented |
 | 28 | Performance: removed superseded `StarRegistry` autoload, fixed `star_point.gdshader` `INSTANCE_CUSTOM` → `INSTANCE_CUSTOM_DATA`. | Implemented |
 | — | Galaxy Map (3D, camera-attached; opens into focused orbit on current system) | Implemented |
-| — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification |
-| — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification |
+| — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification (backdrop blend_mix fix applied 2026-06-02) |
+| — | Star VFX enhancement (layered animated corona, domain-warped fire wall + white-hot core, proximity-gated ember GPUParticles3D) | Implemented — needs in-editor visual verification |
 
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 
@@ -214,11 +214,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
-1. **2026-05-30 — Scene camera via SubViewport; star reworked to corona + wall of fire** — The solar-system §4 "depth-clear-only" two-camera pass is not buildable in Godot (no such Camera3D mode; one viewport = one camera). Resolved to a celestial `SubViewport` sharing the main `World3D`, with a scene camera mirroring the gameplay camera transform/FOV each frame and compositing behind gameplay (cull masks: gameplay=Layer 1, scene=Layer 2). The SDF/sphere star is abandoned: star = OmniLight3D + additive corona-haze billboard (Layer 2 landmark) + a proximity-driven wall of fire at the exclusion radius (Layer 1, visual-only, replaces the ring disc). Specs updated (`system-solar_system.md` §3/§4/§5/§6.3/§10/§12, `system-camera.md`). Code in progress. See decisions_log.md.
-2. **2026-05-30 — Galaxy map opens into focused orbit on current system** — Opening the map from pilot mode now enters focused orbit (spec §10) on `StarField.current_system` immediately instead of free flight. The enter transition pins `GalaxyContainer` to the world origin and tweens the camera to `focus_default_distance` from the current star, looking at it; Esc drops to free flight. Added a shared `_orbit_offset()` helper so the transition and per-frame focused update match at handoff. Changes confined to `GameCamera.gd` and `GalaxyContainer.gd`. See decisions_log.md.
-2. **2026-05-25 — Architecture Overhaul Phases 1–5 complete** — Signal cleanup (typed emit/connect), ServiceLocator deleted in favor of Godot autoloads, scene instantiation anti-patterns fixed (Star/Planet/Station/WarpDrive/ShieldMesh .tscn files), FleetCommandLayer.tscn replaces programmatic UI construction, WeaponComponent merged into _physics_process. Phase 6 (JSON→.tres) pending deviation approval. See decisions_log.md.
-2. **2026-05-20 — Architecture overhaul: native Godot, `.tres` data, no forced ECS** — Abandoned forced ECS architecture in favor of native Godot patterns. `.tres` Resources are now the default data format (JSON requires stated justification). All new content uses `@export` properties with type hints. See `core_spec.md` §4. Agent brief updated. See decisions_log.md.
-3. **2026-05-14 — Spec corrections from codebase audit** — Code authoritative in all cases: `projectile_hit` updated to VFX-notification signature, `ship_damaged` gained `amount` param, `ship_spawned`/`missile_detonated` documented, `lod_billboard_distance` removed from shader, `core/stars/` deleted. See decisions_log.md.
-4. **2026-05-06 — SolarSystem Session D: Tuning + SolarPlayTest scene** — `interrupt_damage` key fix, `origin_shift_threshold` 1000→10000, hand-authored `content/systems/test_authored/system.json`, new `test/SolarPlayTest.tscn` for ongoing solar play testing. See decisions_log.md.
-5. **2026-05-06 — SolarSystem Session C: OriginShifter + ChunkStreamer belt integration** — `OriginShifter.gd` created, `SolarSystem` emits `system_loaded`/`system_unloaded`, `ChunkStreamer` gates streaming on `system_loaded` and queries belt context per chunk. See decisions_log.md.
+1. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.
+2. **2026-06-01 — Effects System migration (atoms + compositor) replaces Combat VFX** — Full migration to `system-vfx/system-effects.md`. Retired `VFXManager`, `EffectDefinition`, legacy `content/effects/*/effect.tres`, `gameplay/vfx/`. Boots clean headless. See decisions_log.md.
+3. **2026-05-31 — Star visual-effect enhancement (corona, fire wall, embers)** — Polished star shaders; added `FireEmbers` GPUParticles3D proximity-gated at exclusion radius; new data-driven tunables. Specs updated. Needs in-editor visual verification. See decisions_log.md.
 <!-- RECENT-DECISIONS-END -->

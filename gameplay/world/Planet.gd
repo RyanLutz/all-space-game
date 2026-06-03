@@ -25,6 +25,9 @@ func setup(data: Dictionary, is_moon: bool = false) -> void:
 	visual_radius = float(data.get("visual_radius", 600.0))
 	moon_mode     = is_moon
 	_build_visual()
+	# Initialise world position immediately so the very first rendered frame shows
+	# the planet at its correct orbit position instead of the group origin.
+	update_orbit(0.0)
 
 
 func _build_visual() -> void:

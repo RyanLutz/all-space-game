@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/FactionData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "militia"
+name = "Militia"
+color_scheme = {"primary": "#2E6E3A", "secondary": "#B8C8A0", "accent": "#FFD700"}
+culture = "independent"

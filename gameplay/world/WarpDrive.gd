@@ -40,6 +40,10 @@ var _base_damp: float = 0.0
 var _queued_destination: Vector3 = Vector3.ZERO
 var _has_queued_move: bool = false
 
+# Warp destination queued while DECELERATING — fires when state reaches IDLE.
+var _queued_warp_destination: Vector3 = Vector3.ZERO
+var _has_queued_warp: bool = false
+
 # ─── Cached references ───────────────────────────────────────────────────────
 var _ship: Ship = null
 var _ai: AIController = null
@@ -129,19 +133,21 @@ func _on_warp_key_released() -> void:
 
 
 func _on_destination_plotted(destination: Vector3) -> void:
-	if _state != State.IDLE:
-		return
 	if not _ship or not _ship.is_player:
 		return
-	# WarpDrive owns distance validation for plotted destinations.
 	var dist := Vector3(destination.x - _ship.global_position.x,
 						0.0,
 						destination.z - _ship.global_position.z).length()
 	if dist < min_distance:
 		return
-	_plotted_destination = destination
-	_mode = Mode.PLOTTED
-	_enter_charging()
+	if _state == State.IDLE:
+		_plotted_destination = destination
+		_mode = Mode.PLOTTED
+		_enter_charging()
+	elif _state == State.DECELERATING:
+		# Queue it — we'll start charging the moment deceleration completes.
+		_queued_warp_destination = destination
+		_has_queued_warp = true
 
 
 func _on_ship_damaged(victim: Node, _attacker: Node, amount: float) -> void:
@@ -241,6 +247,15 @@ func _enter_idle() -> void:
 		if _event_bus:
 			_event_bus.request_tactical_move.emit(
 				[_ship.get_instance_id()], _queued_destination, "replace")
+
+	# Start a new plotted warp that was requested while decelerating
+	if _has_queued_warp:
+		_has_queued_warp = false
+		var dest := _queued_warp_destination
+		_queued_warp_destination = Vector3.ZERO
+		_plotted_destination = dest
+		_mode = Mode.PLOTTED
+		_enter_charging()
 
 
 func _enter_charging() -> void:

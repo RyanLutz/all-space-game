@@ -8,7 +8,9 @@ class_name GameCamera
 
 # ─── Angle & Position ─────────────────────────────────────────────────────────
 @export_group("Angle & Position")
-@export var smoothing_speed: float = 10.0     # spring response; higher = snappier
+@export var smoothing_speed: float = 7.0      # spring response; higher = snappier
+@export var cursor_blend_max: float = 0.55    # max lerp fraction toward cursor at top speed
+@export var cursor_blend_cap: float = 900.0   # max world-units the look-point drifts from ship
 
 # ─── Zoom ─────────────────────────────────────────────────────────────────────
 @export_group("Zoom")
@@ -116,6 +118,7 @@ func _ready() -> void:
 	if _event_bus:
 			_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
+			_event_bus.origin_shifted.connect(_on_origin_shifted)
 
 	_galaxy_container = get_node_or_null("../GalaxyContainer")
 	_create_procedural_field()
@@ -190,6 +193,7 @@ func _update_celestial_pass() -> void:
 	_scene_camera.fov = fov
 	_scene_camera.keep_aspect = keep_aspect
 	_scene_camera.near = near
+	_scene_camera.far = backdrop_far
 	_scene_camera.projection = projection
 
 
@@ -296,6 +300,15 @@ func _on_player_ship_changed(ship: Node) -> void:
 		release()
 
 
+func _on_origin_shifted(offset: Vector3) -> void:
+	# Shift camera position by the same offset so the spring doesn't bounce.
+	# OriginShifter moves all physics_bodies but not the camera; without this the
+	# spring sees the ship suddenly jump by the full shift distance.
+	global_position += offset
+	# Zero spring velocity so accumulated momentum from before the shift is dropped.
+	_spring_velocity = Vector3.ZERO
+
+
 # ─── Mode Switching ──────────────────────────────────────────────────────────
 
 func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
@@ -365,33 +378,32 @@ func _start_enter_galaxy_map() -> void:
 	if solar_system:
 		solar_system.visible = false
 
-	# Galaxy map operates in container-local space pinned to the world origin, so
-	# the container detaches from the camera and tweens back to origin while the
-	# camera tweens into a focused orbit around the current system's star.
+	# Freeze the galaxy where it is — it stops following the camera but does NOT
+	# move. The current system's star keeps its world position, so the camera can
+	# fly to it without the target sliding underfoot during the transition.
 	if _galaxy_container != null:
 		_galaxy_container._follow_camera = false
 
-	# Current system is always known at transition time. Without it there is
-	# nothing to focus, so fall back to finishing into free flight.
+	# Current system is always known at transition time. Without it (or without a
+	# container to resolve world positions) there is nothing to focus, so fall
+	# back to finishing into free flight.
 	var starfield := StarField
-	if starfield == null or starfield.current_system == null:
-		push_warning("GameCamera: no current system on galaxy map open — entering free flight")
+	if starfield == null or starfield.current_system == null or _galaxy_container == null:
+		push_warning("GameCamera: cannot focus current system on galaxy map open — entering free flight")
 		_finish_enter_galaxy_map()
 		return
 
-	# Focus point in container-local space (== world space once the container is
-	# pinned to the origin at the end of the transition).
-	var focus_pos: Vector3 = starfield.current_system.galaxy_position / _galaxy_scale
+	# World position of the current system's star (galaxy stays put).
+	var star_world := _galaxy_container.get_star_world_position(starfield.current_system)
 
-	# Orbit placement must match _focus_on_star's defaults so the per-frame
-	# focused update picks up exactly where the transition leaves off.
-	var entry_pitch := deg_to_rad(FOCUS_DEFAULT_PITCH_DEG)
-	var offset := _orbit_offset(0.0, entry_pitch, _focus_default_distance)
-	var camera_target := focus_pos + offset
-	var look_basis := Basis.looking_at(focus_pos - camera_target, Vector3.UP)
-	var look_euler := look_basis.get_euler()
-	var target_rot_degrees := Vector3(
-		rad_to_deg(look_euler.x), rad_to_deg(look_euler.y), rad_to_deg(look_euler.z))
+	# Orbit placement matches _focus_on_star's defaults so the per-frame focused
+	# update picks up exactly where the transition leaves off (no pop at handoff).
+	var offset := _orbit_offset(0.0, deg_to_rad(FOCUS_DEFAULT_PITCH_DEG), _focus_default_distance)
+	var camera_target := star_world + offset
+
+	var start_pos := global_position
+	var start_quat := global_transform.basis.get_rotation_quaternion()
+	var target_quat := Basis.looking_at(star_world - camera_target, Vector3.UP).get_rotation_quaternion()
 
 	if _transition_tween and _transition_tween.is_valid():
 		_transition_tween.kill()
@@ -399,10 +411,16 @@ func _start_enter_galaxy_map() -> void:
 	_transition_tween = create_tween()
 	_transition_tween.set_trans(Tween.TRANS_QUAD)
 	_transition_tween.set_ease(Tween.EASE_IN_OUT)
-	_transition_tween.parallel().tween_property(self, "global_position", camera_target, _transition_duration)
-	_transition_tween.parallel().tween_property(self, "rotation_degrees", target_rot_degrees, _transition_duration)
-	if _galaxy_container != null:
-		_transition_tween.parallel().tween_property(_galaxy_container, "global_position", Vector3.ZERO, _transition_duration)
+	# Drive position and rotation from one method so they stay in sync, and slerp
+	# the rotation (shortest arc) instead of interpolating Euler angles — the
+	# latter wraps and produces a ~180° camera swing when the target yaw is near
+	# the pilot yaw's antipode.
+	_transition_tween.tween_method(
+		func(t: float) -> void:
+			global_transform = Transform3D(
+				Basis(start_quat.slerp(target_quat, t)),
+				start_pos.lerp(camera_target, t)),
+		0.0, 1.0, _transition_duration)
 	_transition_tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
 
 	print("[GameCamera] Starting galaxy map transition (focus %s)" % starfield.current_system.system_id)
@@ -412,10 +430,9 @@ func _finish_enter_galaxy_map() -> void:
 	_is_transitioning = false
 	_galaxy_map_active = true
 
-	# Pin the container to the origin so local star positions equal world space —
-	# every focus/orbit/population calculation assumes this.
+	# The container stays where it was frozen (galaxy stays put); focus/orbit math
+	# resolves true world positions via GalaxyContainer.get_star_world_position().
 	if _galaxy_container != null:
-		_galaxy_container.global_position = Vector3.ZERO
 		_navigable_stars = _galaxy_container.get_navigable_stars()
 
 	# Free-flight bounds + rotation seed, used after the player drops out of focus.
@@ -453,10 +470,6 @@ func _start_exit_galaxy_map() -> void:
 	# Restore pilot zoom limits
 	set_zoom_limits(_pilot_height_min, _pilot_height_max)
 
-	# GalaxyContainer follows camera immediately (smooth motion during tween)
-	if _galaxy_container != null:
-		_galaxy_container._follow_camera = true
-
 	# Compute target camera position behind the ship
 	var ship = _player_state.get_active_ship() if _player_state else null
 	var start_pos := global_position
@@ -473,6 +486,13 @@ func _start_exit_galaxy_map() -> void:
 	# Tween camera to pilot position
 	var target_rot_degrees := Vector3(-_get_tilt_for_height(), 0, 0)
 	_start_camera_tween(target_pos, target_rot_degrees, _transition_duration)
+
+	# Drift the galaxy to the camera's final pilot position in parallel, so it
+	# re-attaches as a fixed backdrop with no pop. Following is re-enabled only at
+	# the end of the tween (in _finish_exit_galaxy_map), where the container is
+	# already at target_pos so resuming follow is a no-op.
+	if _galaxy_container != null and _transition_tween != null:
+		_transition_tween.parallel().tween_property(_galaxy_container, "global_position", target_pos, _transition_duration)
 
 	# Show solar system and finish when camera tween completes
 	if _transition_tween != null:
@@ -497,6 +517,11 @@ func _start_exit_galaxy_map() -> void:
 func _finish_exit_galaxy_map() -> void:
 	_is_transitioning = false
 	_current_height = _target_height
+
+	# Resume camera-following now that the container has drifted to the camera's
+	# pilot position — no snap, the galaxy is already aligned as the backdrop.
+	if _galaxy_container != null:
+		_galaxy_container._follow_camera = true
 
 	var ship = _player_state.get_active_ship() if _player_state else null
 	if ship:
@@ -675,8 +700,9 @@ func _unfocus() -> void:
 	_galaxy_focused = false
 	_focus_target = null
 	_focus_index = -1
-	# Reset camera to position above the last focus point at overview height
-	if _active_selection != null and _galaxy_container != null:
+	# Drop to free flight directly above the last focus point. Skipped during the
+	# exit transition, where the camera is about to tween back to the ship anyway.
+	if not _is_transitioning and _active_selection != null and _galaxy_container != null:
 		var star_pos := _galaxy_container.get_star_world_position(_active_selection)
 		global_position = Vector3(star_pos.x, _current_height, star_pos.z)
 	# Restore free-flight rotation from current look direction
@@ -788,17 +814,32 @@ func _compute_desired_position() -> Vector3:
 	if _follow_target == null:
 		return global_position
 
-	var target_pos: Vector3 = _follow_target.global_position
+	var ship_pos: Vector3 = _follow_target.global_position
 
-	# Position camera behind target based on current tilt angle
-	# No cursor offset - fixed position relative to target
+	# Speed-based cursor blend: at rest the camera centres on the ship; at full
+	# speed the look-point drifts up to cursor_blend_max toward the cursor so the
+	# visible area leads in the direction of travel.
+	var look_point := ship_pos
+	var cursor_world := get_cursor_world_position()
+	if cursor_world != Vector3.ZERO:
+		var speed_ratio := 0.0
+		if _follow_target is RigidBody3D:
+			var rb := _follow_target as RigidBody3D
+			var max_spd: float = rb.get("max_speed") if rb.get("max_speed") != null else 300.0
+			speed_ratio = clampf(rb.linear_velocity.length() / maxf(max_spd, 1.0), 0.0, 1.0)
+		var raw_offset := (cursor_world - ship_pos) * speed_ratio * cursor_blend_max
+		# Cap drift so the camera never wanders more than cursor_blend_cap from ship
+		if raw_offset.length() > cursor_blend_cap:
+			raw_offset = raw_offset.normalized() * cursor_blend_cap
+		look_point = ship_pos + raw_offset
+
 	var tilt_angle := _get_tilt_for_height()
 	var depth_back: float = _current_height * tan(deg_to_rad(90.0 - tilt_angle))
 
 	return Vector3(
-		target_pos.x,
+		look_point.x,
 		_current_height,
-		target_pos.z + depth_back
+		look_point.z + depth_back
 	)
 
 

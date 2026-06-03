@@ -1,16 +1,16 @@
-# Graph Report - all-space-game  (2026-05-30)
+# Graph Report - all-space-game  (2026-06-02)
 
 ## Corpus Check
-- 45 files · ~99,064 words
+- 46 files · ~105,730 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2956 nodes · 2921 edges · 264 communities (217 shown, 47 thin omitted)
+- 3010 nodes · 2974 edges · 266 communities (220 shown, 46 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.77)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e0301ccf`
+- Built from commit: `07e67785`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -269,9 +269,11 @@
 - [[_COMMUNITY_Community 260|Community 260]]
 - [[_COMMUNITY_Community 261|Community 261]]
 - [[_COMMUNITY_Community 262|Community 262]]
+- [[_COMMUNITY_Community 264|Community 264]]
+- [[_COMMUNITY_Community 265|Community 265]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `All Space — Decisions Log` - 52 edges
+1. `All Space — Decisions Log` - 59 edges
 2. `All Space — Core Specification` - 30 edges
 3. `galaxy_map` - 26 edges
 4. `ProjectileManager` - 24 edges
@@ -307,7 +309,7 @@
 - **Data-driven tuning: world_config star_field, effect.json types, UITokens constants** — star_field_world_config, combat_vfx_effect_types_table, ui_design_uitokens_autoload [INFERRED 0.72]
 - **Graphify output trio — report, HTML viewer, embedded graph data** — graph_report_doc, graph_html_doc, graph_html_vis_raw_embed [INFERRED 1.00]
 
-## Communities (264 total, 47 thin omitted)
+## Communities (266 total, 46 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.06
@@ -427,7 +429,7 @@ Nodes (26): AI Signals, Audit Log, Cinematic Signals, code:gdscript (# core/Game
 
 ### Community 72 - "Community 72"
 Cohesion: 0.05
-Nodes (36): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+28 more)
+Nodes (43): 2026-04-16 — Pre-implementation spec audit and 3D cleanup, 2026-04-17 — Custom monitor registration moved to GameBootstrap, 2026-04-17 — DumbProjectile struct stores combat values directly, 2026-04-17 — Fire group indexing: 1-based in JSON, 0-based internally, 2026-04-17 — Hitscan requests queued for physics tick, 2026-04-17 — input_forward sign convention: positive = forward, 2026-04-17 — NavigationController monitor registration in PerformanceMonitor, 2026-04-17 — NavigationController tuning in base_stats (flat schema) (+35 more)
 
 ### Community 73 - "Community 73"
 Cohesion: 0.08
@@ -550,12 +552,12 @@ Cohesion: 0.4
 Nodes (5): 2026-04-19 — Phase 13: Tactical mode camera + input layer, Deviation, Modified files, New files, Not yet implemented (later phases)
 
 ### Community 103 - "Community 103"
-Cohesion: 0.4
-Nodes (5): 2026-04-20 — Phase 14: Fleet Command — selection, orders, stance, escort queue, Deviations, Key design decisions, Modified files, New files
+Cohesion: 0.29
+Nodes (7): 2026-04-20 — Phase 14: Fleet Command — selection, orders, stance, escort queue, Deviations, Key design decisions, Modified files, Modified files, New files, New files
 
 ### Community 104 - "Community 104"
-Cohesion: 0.4
-Nodes (5): 2026-05-10 — Main Scene Integration: GameOrchestrator + Warp Transitions, Files created, Files modified, Key discoveries (deviations from brief assumptions), Success criteria verified
+Cohesion: 0.29
+Nodes (7): 2026-05-10 — Main Scene Integration: GameOrchestrator + Warp Transitions, Files created, Files created, Files modified, Files modified, Key discoveries (deviations from brief assumptions), Success criteria verified
 
 ### Community 105 - "Community 105"
 Cohesion: 0.4
@@ -582,24 +584,24 @@ Cohesion: 0.5
 Nodes (4): 2026-04-19 — Phase 10: GameCamera — Pilot mode, Files created, Implementation notes, Spec compliance
 
 ### Community 111 - "Community 111"
-Cohesion: 0.5
-Nodes (4): 2026-04-19 — Phase 11: AIController + NavigationController integration, Files touched / created, Implementation notes, Spec compliance
+Cohesion: 0.33
+Nodes (6): 2026-04-19 — Phase 11: AIController + NavigationController integration, Files touched / created, Implementation notes, Implementation notes, Spec compliance, Spec compliance
 
 ### Community 112 - "Community 112"
-Cohesion: 0.5
-Nodes (4): 2026-04-29 — UI Session 1: Foundation Layer, Decisions made, Deviations, What was built
+Cohesion: 0.29
+Nodes (7): 2026-04-29 — UI Session 1: Foundation Layer, Decisions made, Decisions made, Deviations, Deviations, What was built, What was built
 
 ### Community 113 - "Community 113"
-Cohesion: 0.5
-Nodes (4): 2026-04-29 — UI Session 2: Pilot HUD, Decisions made, Deviations, What was built
+Cohesion: 0.33
+Nodes (6): 2026-04-29 — UI Session 2: Pilot HUD, Decisions made, Deviations, Deviations, What was built, What was built
 
 ### Community 114 - "Community 114"
-Cohesion: 0.5
-Nodes (4): 2026-05-05 — SolarSystem Session A: Generator + Flyable Test Scene, Files created, Key decisions, Prerequisites added
+Cohesion: 0.33
+Nodes (6): 2026-05-05 — SolarSystem Session A: Generator + Flyable Test Scene, Files created, Files created, Key decisions, Key decisions, Prerequisites added
 
 ### Community 115 - "Community 115"
-Cohesion: 0.5
-Nodes (4): 2026-05-05 — StarField S4: Galactic Map Nebula + Polish, Files modified, Key decisions, Success criteria status
+Cohesion: 0.4
+Nodes (5): 2026-05-05 — StarField S4: Galactic Map Nebula + Polish, Files modified, Key decisions, Key decisions, Success criteria status
 
 ### Community 116 - "Community 116"
 Cohesion: 0.5
@@ -610,12 +612,12 @@ Cohesion: 0.5
 Nodes (3): Answer, Q: Why does GameEventBus signal contract specification bridge agent workflow, combat VFX, and graphify?, Source Nodes
 
 ### Community 118 - "Community 118"
-Cohesion: 0.67
-Nodes (3): 2026-04-21 — Phase 15: ChunkStreamer + Asteroid + Debris, Deviations, What was built
+Cohesion: 0.5
+Nodes (4): 2026-04-21 — Phase 15: ChunkStreamer + Asteroid + Debris, Deviations, Deviations, What was built
 
 ### Community 119 - "Community 119"
-Cohesion: 0.67
-Nodes (3): 2026-04-21 — Phase 16: GameEventBus signal audit, Changes to spec, Deviations
+Cohesion: 0.5
+Nodes (4): 2026-04-21 — Phase 16: GameEventBus signal audit, Changes to spec, Deviations, Deviations
 
 ### Community 120 - "Community 120"
 Cohesion: 0.67
@@ -637,6 +639,10 @@ Nodes (3): 12. Performance Instrumentation, code:csharp (// ProjectileManager.cs
 Cohesion: 0.5
 Nodes (3): All Space — Agent Instructions, Autoloads (registered in project.godot / GameBootstrap.gd), graphify
 
+### Community 126 - "Community 126"
+Cohesion: 0.67
+Nodes (3): 2026-04-25 — Phase 17 Session 2: Local Effect Players, Deviations, Deviations
+
 ### Community 127 - "Community 127"
 Cohesion: 0.2
 Nodes (9): 1. Overview, 6. Performance Instrumentation, 7. Files, 8. Dependencies, 9. Assumptions, code:gdscript (# InputManager), code:block30 (/systems/fleet_command/), Fleet Command & Tactical Mode — Feature Specification (+1 more)
@@ -654,8 +660,8 @@ Cohesion: 0.29
 Nodes (7): 5.1 Formation Definitions, 5.2 Stance Values, 5. JSON Data Format, code:block25 (/content/formations/), code:json ({), code:gdscript (enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }), code:json ({)
 
 ### Community 131 - "Community 131"
-Cohesion: 0.67
-Nodes (3): 4.1 Tab Key & Mode Transition, code:gdscript (# InputManager._input(event)), code:gdscript (func _physics_process(delta: float) -> void:)
+Cohesion: 0.07
+Nodes (28): 10. Files, 11. Dependencies, 12. Assumptions, 13. Success Criteria, 1. Overview, 2. Architecture, 3. The Atom Model, 4. Resource Definitions (+20 more)
 
 ### Community 132 - "Community 132"
 Cohesion: 0.67
@@ -739,7 +745,7 @@ Nodes (22): 1. Goal, 2. Critical Issues (Fix in Order), 3. Additional Godot Anti
 
 ### Community 152 - "Community 152"
 Cohesion: 0.08
-Nodes (23): 10. Success Criteria, 1. Overview, 2. Architecture, 3. Resource Definitions, 4. Key Behaviors, 5. Signals, 6. Performance Instrumentation, 7. Files (+15 more)
+Nodes (24): 10. Success Criteria, 1. Overview, 2. Architecture, 3. Resource Definitions, 4. Key Behaviors, 5. Signals, 6. Performance Instrumentation, 7. Files (+16 more)
 
 ### Community 153 - "Community 153"
 Cohesion: 0.06
@@ -898,8 +904,8 @@ Cohesion: 0.18
 Nodes (10): assets, icon, display_name, size, stats, mass, max_speed, power_capacity (+2 more)
 
 ### Community 192 - "Community 192"
-Cohesion: 0.17
-Nodes (16): display_name, faction_display_names, parts, rarity, display_name, faction_display_names, parts, rarity (+8 more)
+Cohesion: 0.22
+Nodes (11): display_name, faction_display_names, rarity, display_name, faction_display_names, rarity, axum, pirate (+3 more)
 
 ### Community 193 - "Community 193"
 Cohesion: 0.18
@@ -1137,22 +1143,30 @@ Nodes (4): zone_core_center, density, height_pct, radius_pct
 Cohesion: 0.67
 Nodes (3): Resources Defined, UITheme (`UITheme.tres`), UITokens Resource (`UITokens.tres`)
 
+### Community 264 - "Community 264"
+Cohesion: 0.6
+Nodes (5): parts, parts, bridge, engine, hull
+
+### Community 265 - "Community 265"
+Cohesion: 0.67
+Nodes (3): 4.1 Tab Key & Mode Transition, code:gdscript (# InputManager._input(event)), code:gdscript (func _physics_process(delta: float) -> void:)
+
 ## Knowledge Gaps
-- **2015 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+2010 more)
+- **2062 isolated node(s):** `$schema`, `plugin`, `type`, `command`, `enabled` (+2057 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **47 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `All Space — Decisions Log` connect `Community 72` to `Community 102`, `Community 103`, `Community 104`, `Community 233`, `Community 110`, `Community 111`, `Community 112`, `Community 113`, `Community 114`, `Community 115`, `Community 118`, `Community 119`, `Community 120`, `Community 89`, `Community 125`, `Community 126`?**
   _High betweenness centrality (0.002) - this node is a cross-community bridge._
-- **Why does `galaxy_map` connect `Community 143` to `Community 178`?**
-  _High betweenness centrality (0.001) - this node is a cross-community bridge._
-- **Why does `asteroid_fields` connect `Community 203` to `Community 178`?**
+- **Why does `starfield` connect `Community 165` to `Community 224`, `Community 195`, `Community 173`, `Community 240`, `Community 208`, `Community 178`, `Community 251`, `Community 223`?**
+  _High betweenness centrality (0.002) - this node is a cross-community bridge._
+- **Why does `UI Design System` connect `Community 175` to `Community 227`, `Community 228`, `Community 242`, `Community 243`, `Community 214`, `Community 219`, `Community 255`?**
   _High betweenness centrality (0.001) - this node is a cross-community bridge._
 - **What connects `$schema`, `plugin`, `type` to the rest of the system?**
-  _2015 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _2062 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.06 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**

@@ -20,8 +20,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/CLAUDE.md": {
-    "mtime": 1780144877.1675997,
-    "ast_hash": "89f806371a4df0bc724e771f13ebfdf9",
+    "mtime": 1780369383.9666376,
+    "ast_hash": "761345fc8170b93dc6237bb8e1598632",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/OFL.txt": {
@@ -49,16 +49,6 @@
     "ast_hash": "59c5fa244b6323f56f65c4f36f1fdf06",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/SYSTEMS.md": {
-    "mtime": 1779589173.0874817,
-    "ast_hash": "09c0dc3545cea12a80b8e3be49a7aa11",
-    "semantic_hash": ""
-  },
-  "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
-    "mtime": 1780186290.3264778,
-    "ast_hash": "4cd965b06c94251c9f2edfcddb902b87",
-    "semantic_hash": ""
-  },
   "/home/ryan/Projects/all-space-game/docs/development_guide.md": {
     "mtime": 1779764412.700507,
     "ast_hash": "8b23f7e4bfe611a7ba2873592db4d1ff",
@@ -84,9 +74,19 @@
     "ast_hash": "319ac6ed89ab164e9827e2564d1cd5b5",
     "semantic_hash": ""
   },
+  "/home/ryan/Projects/all-space-game/docs/SYSTEMS.md": {
+    "mtime": 1780368255.5055015,
+    "ast_hash": "3bdeb6fe614b7781771d61cbe6557d10",
+    "semantic_hash": ""
+  },
   "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
-    "mtime": 1780186304.510725,
-    "ast_hash": "9709f67db0c434659d21f11e561537a4",
+    "mtime": 1780454585.256193,
+    "ast_hash": "d8547942d2107513d04b064f8a9255b4",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
+    "mtime": 1780454609.0337842,
+    "ast_hash": "daf2738199e831ff374ed0a0dd8ff816",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/core_spec.md": {
@@ -129,19 +129,19 @@
     "ast_hash": "14c3f2e5e97e8ec5e005b2660fc85659",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/spec/system-weapons/phase-damage_resolution.md": {
-    "mtime": 1779590597.8957357,
-    "ast_hash": "b6e2c03e65ffb30247e89b3cb4959b76",
-    "semantic_hash": ""
-  },
   "/home/ryan/Projects/all-space-game/docs/spec/system-weapons/phase-heat_power_timing.md": {
     "mtime": 1779590621.2333422,
     "ast_hash": "780f8bcbeb15faf7bb30f4a52bd0114a",
     "semantic_hash": ""
   },
+  "/home/ryan/Projects/all-space-game/docs/spec/system-weapons/phase-damage_resolution.md": {
+    "mtime": 1780370404.7959368,
+    "ast_hash": "a65e5d07c690d00511f20dc78bbde2c3",
+    "semantic_hash": ""
+  },
   "/home/ryan/Projects/all-space-game/docs/spec/system-camera/system-camera.md": {
-    "mtime": 1780190918.026863,
-    "ast_hash": "7248f6da2bb50432678c8ee22f3c57ff",
+    "mtime": 1780368276.9253304,
+    "ast_hash": "8f2a74487d7fcfef411231c1d82d35a4",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-tactical_mode/system-fleet_command.md": {
@@ -154,29 +154,34 @@
     "ast_hash": "e5d7a350d3a23e94abcd1603782b235c",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/spec/system-game_event_bus/system-game_event_bus.md": {
-    "mtime": 1779590501.9698527,
-    "ast_hash": "1bdd01cdda7ad15536804953f072b17b",
+  "/home/ryan/Projects/all-space-game/docs/spec/system-game_event_bus/SIGNAL_CATALOG.md": {
+    "mtime": 1780368296.3706298,
+    "ast_hash": "86351125ce84d3585fba92e0d4316d48",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/spec/system-game_event_bus/SIGNAL_CATALOG.md": {
-    "mtime": 1779590479.1226988,
-    "ast_hash": "e785dbad9f5bb2fe9d61ed66eb41ef14",
+  "/home/ryan/Projects/all-space-game/docs/spec/system-game_event_bus/system-game_event_bus.md": {
+    "mtime": 1780369677.184632,
+    "ast_hash": "485262f655cb914e90760331548827ef",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/spec/system-vfx/system-effects.md": {
+    "mtime": 1780368204.4105725,
+    "ast_hash": "783e5bc31f4b57a048197665b2821316",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-vfx/system-combat_vfx.md": {
-    "mtime": 1779594310.4517424,
-    "ast_hash": "07757f215d20f99ecf4126ff57631b64",
+    "mtime": 1780368218.5452886,
+    "ast_hash": "b3da3e1355bbd8d613f7b02cfb8c7562",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-galaxy_map/system-galaxy_map.md": {
-    "mtime": 1780156400.0191128,
-    "ast_hash": "d4fe18f5332dbdd323d3612aa0af9fcc",
+    "mtime": 1780196141.3218124,
+    "ast_hash": "369b8c9c86a7252fa0445ca9f4dcbcee",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-solar_system/system-solar_system.md": {
-    "mtime": 1780190919.0466743,
-    "ast_hash": "225b56bf9d27c7b4c022fadcc94b5ffd",
+    "mtime": 1780277181.1614416,
+    "ast_hash": "0b0addac0534e6a0517adb0f9d155656",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-performance_monitor/system-performance_monitor.md": {

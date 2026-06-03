@@ -454,6 +454,8 @@ func _resolve_color_scheme(class_data: ShipDefinition, faction: String) -> Dicti
 
 
 func _apply_material_recursive(node: Node, material: Material) -> void:
+	if node is ShieldMesh:
+		return  # ShieldMesh manages its own shader; colorize must not override it
 	if node is MeshInstance3D:
 		(node as MeshInstance3D).material_override = material
 	for child in node.get_children():
