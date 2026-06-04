@@ -12,9 +12,6 @@ class_name WeaponDefinition
 # ─── Stats ────────────────────────────────────────────────────────────────────
 @export var stats: Dictionary = {}
 
-# ─── Visual Overrides ─────────────────────────────────────────────────────────
-@export var visual: Dictionary = {}
-
 # ─── Assets & Effects ─────────────────────────────────────────────────────────
 @export var assets: Dictionary = {}
 @export var effects: Dictionary = {}

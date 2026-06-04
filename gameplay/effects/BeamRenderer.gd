@@ -5,9 +5,10 @@ class_name BeamRenderer
 ## WeaponComponent calls update(from, to) every physics frame while firing and
 ## stop() when done. A beam is a sustained mesh stretched along its length —
 ## it is driven per-frame here rather than through the compositor (the compositor
-## is fire-and-forget). Appearance comes from the beam composite's MeshAtom color;
-## widths/flicker/linger are constants/weapon overrides preserved from the prior
-## implementation. See docs/spec/system-vfx/system-effects.md §6.
+## is fire-and-forget). Colour comes from the weapon's beam effect slot
+## (`effects.beam.color` in weapon.tres) when set, else falls back to the beam
+## composite's MeshAtom colour; widths/flicker/linger are constants/weapon
+## overrides. See docs/spec/system-vfx/system-effects.md §6.
 
 const SHADER := preload("res://assets/shaders/beam_core.gdshader")
 const WIDTH_CORE := 0.08
@@ -15,13 +16,14 @@ const WIDTH_GLOW := 0.35
 const FLICKER_HZ := 14.0
 
 var effect_id: String = ""
+var _color_override: Color = Color.WHITE
+var _use_color_override: bool = false
 var _core: MeshInstance3D = null
 var _glow: MeshInstance3D = null
 var _active: bool = false
 var _linger_timer: float = 0.0
 var _linger_duration: float = 0.15
 var _hit_flash_timer: float = 0.0
-var _alpha: float = 1.0
 
 
 func _ready() -> void:
@@ -78,20 +80,21 @@ func trigger_hit_flash(duration: float = 0.1) -> void:
 	_set_param("u_hit_intensity", 1.0)
 
 
-func set_visual_params(alpha: float, linger_duration: float) -> void:
-	_alpha = alpha
+## Set by ShipFactory before add_child() so _ready() builds with this colour.
+func set_color_override(c: Color) -> void:
+	_color_override = c
+	_use_color_override = true
+
+
+func set_visual_params(linger_duration: float) -> void:
 	_linger_duration = linger_duration
-	for mi in [_core, _glow]:
-		var mat := _material(mi)
-		if mat != null:
-			var c := mat.get_shader_parameter("beam_color") as Color
-			c.a = (1.0 if mi == _core else 0.4) * alpha
-			mat.set_shader_parameter("beam_color", c)
 
 
 # ── Construction ────────────────────────────────────────────────────────────────
 
 func _resolve_beam_color() -> Color:
+	if _use_color_override:
+		return _color_override
 	if effect_id.is_empty():
 		return Color(0.55, 0.85, 1.0, 1.0)
 	var composite: EffectResource = ContentRegistry.get_composite(effect_id)
@@ -104,9 +107,9 @@ func _resolve_beam_color() -> Color:
 
 
 func _build_beam(color: Color) -> void:
-	_core = _make_segment(WIDTH_CORE, Color(color.r, color.g, color.b, 1.0 * _alpha))
+	_core = _make_segment(WIDTH_CORE, color)
 	add_child(_core)
-	_glow = _make_segment(WIDTH_GLOW, Color(color.r, color.g, color.b, 0.4 * _alpha))
+	_glow = _make_segment(WIDTH_GLOW, Color(color.r, color.g, color.b, color.a * 0.4))
 	add_child(_glow)
 
 

@@ -271,12 +271,36 @@ across every composite that references it.
 ### Dynamic Parameters
 
 Most effects are fully authored — every value lives on the Resources. A minority need a
-runtime value the Resource cannot know at author time, such as engine plume intensity
-driven by throttle. For these, the composite declares parameter names in
-`dynamic_params`, and a spawning system passes a small dictionary of named values when
-it requests the effect (e.g. `{ "intensity": 0.7 }`). Atoms that read dynamic input
-declare which names they consume; atoms that do not, ignore the dictionary entirely.
-This keeps the common case simple while leaving one clean slot for genuine runtime input.
+runtime or per-caller value the Resource cannot know at author time, such as engine plume
+intensity driven by throttle, or a beam colour that varies per weapon. For these, the
+composite declares parameter names in `dynamic_params`, and a spawning system passes a
+small dictionary of named values when it requests the effect (e.g. `{ "color":
+Color(0,0.8,1), "alpha": 0.8 }`). The same dictionary is delivered to **every** layer's
+atom; each atom reads the keys it understands and ignores the rest. This is why a single
+generic composite (one `beam_laser`, one `explosion`) replaces former colour/size variant
+families — the variation is a caller param, not a separate Resource.
+
+**Canonical param keys** (atoms apply them to the *placeholder* material only; authored
+`ShaderMaterial`s manage their own appearance). Every atom re-reads its params on each
+`play()`, so pooled reuse falls back to the Resource default when a key is absent:
+
+| Key | Type | Honoured by | Effect |
+|---|---|---|---|
+| `color` | Color | Mesh, Particle, Light | Primary tint (albedo + emission / light colour / particle start colour) |
+| `alpha` | float | Mesh, Particle | Multiplies the colour's alpha |
+| `color_end` | Color | Particle (when `use_color_ramp`) | Ramp end colour |
+| `energy` | float | Light | Overrides light energy |
+| `intensity` | float | Particle | Drives `amount_ratio` (throttle-style) |
+| `scale` | float | *EffectsService* | Master multiplier on **every** layer's authored scale, preserving per-layer ratios (one `explosion` composite drives all size tiers) |
+
+`scale` is handled by `EffectsService` (multiplied into each layer's scale before
+`play()`); the rest are read by the atom nodes themselves.
+
+**Effect-slot shape.** Ship/weapon `effects` dictionary values are resolved by
+`EffectsUtils.resolve_slot(value) -> [id, params]`. A slot is either a bare composite-id
+`String` (no params) or a `{ "id": "...", <param>: <value>, ... }` Dictionary whose
+remaining keys become the spawn params. Authors write the bare string when no override is
+needed and the dict form only when a param is set.
 
 ---
 
@@ -285,17 +309,24 @@ This keeps the common case simple while leaving one clean slot for genuine runti
 The Combat VFX fields fold into this model. Weapon and ship Resources reference
 `EffectResource` composites rather than the old per-category effect types.
 
-> **Implementation note (reference by id).** This codebase already references all
+> **Implementation note (reference by id + params).** This codebase references all
 > content by **string id** through a per-resource `effects: Dictionary`
 > (`ShipDefinition.effects`, `WeaponDefinition.effects` — mirroring `assets`).
-> The fields below are therefore stored as **composite ids** (e.g.
-> `effects = {"explosion": "explosion_small", "muzzle_flash": "muzzle_autocannon"}`)
-> and resolved to `EffectResource` via `ContentRegistry.get_composite(id)`, rather
-> than embedding sub-resources in every `.tres`. This matches the existing content
-> pattern and keeps ship/weapon files free of effect ext-resource coupling. The
-> keys in use today: ship `explosion` / `shield_hit`; weapon `muzzle_flash` /
-> `beam` / `projectile_trail`. New keys `engine_plume` / `warp_field` are reserved
-> for when ships opt in (no content references them yet).
+> Each slot value is resolved by `EffectsUtils.resolve_slot()` (see §4 Dynamic
+> Parameters) and is either a bare composite-id `String` or a `{ "id": ...,
+> <params> }` Dictionary. Examples in use today:
+> `effects = {"muzzle_flash": "muzzle_autocannon"}` (bare),
+> `effects = {"beam": {"id": "beam_laser", "color": Color(1,0.4,0.3,1), "alpha": 1.0}}`
+> (weapon beam colour), `effects = {"explosion": {"id": "explosion", "scale": 1.5}}`
+> (ship explosion size tier). Composites resolve via `ContentRegistry.get_composite(id)`;
+> params flow to the atoms at spawn. The keys in use today: ship `explosion` /
+> `shield_hit`; weapon `muzzle_flash` / `beam` / `projectile_trail`. Keys
+> `engine_plume` / `warp_field` are reserved for when ships opt in.
+>
+> **Removed:** the former `WeaponDefinition.visual` dictionary. Its `beam_alpha` is
+> now the `alpha` param on the weapon's `beam` effect slot; its `linger_duration` —
+> being beam *behaviour*, not appearance — moved into `WeaponDefinition.stats`
+> (read by `ShipFactory` when configuring `BeamRenderer`).
 
 **Weapon Resources:**
 
@@ -354,7 +385,10 @@ locally by `MuzzleFlashPlayer` via direct call from `WeaponComponent`.
 
 **Beam** — a sustained `MeshAtom` stretched from `Muzzle` to hit point, plus an optional
 `LightAtom` at the impact end. Driven locally by `BeamRenderer`, updated each physics
-frame while firing, stopped the same frame fire ceases.
+frame while firing, stopped the same frame fire ceases. Colour comes from the weapon's
+`beam` effect slot (`effects.beam.color`) via `BeamRenderer.set_color_override()`, falling
+back to the composite `MeshAtom` colour; `alpha` from the slot, `linger_duration` from the
+weapon's `stats`. One generic `beam_laser` composite serves every beam colour.
 
 **Engine plume** — a sustained `ParticleAtom`, intensity driven by throttle through
 `dynamic_params`. Owned locally by `EnginePlumePlayer`, updated by `ThrusterComponent`.
@@ -363,11 +397,14 @@ frame while firing, stopped the same frame fire ceases.
 shielded hits, `EffectsService` additionally routes to the ship's `ShieldEffectPlayer`.
 
 **Shield ripple** — a `MeshAtom`/shader effect on the ship's `ShieldMesh`, driven locally
-by `ShieldEffectPlayer` from a `ShaderMaterial`'s hit-origin uniforms.
+by `ShieldEffectPlayer` from a `ShaderMaterial`'s hit-origin uniforms. One generic
+`shield_ripple` composite (intensity/colour are caller params, not separate Resources).
 
 **Explosion** — a one-shot composite layering `LightAtom` flash, `ParticleAtom` fireball,
-`MeshAtom` shockwave ring, and `ParticleAtom` debris, each with its own delay and scale.
-Sub-atoms are shared across explosion tiers at different scales.
+`MeshAtom` shockwave ring, and `ParticleAtom` debris, each with its own delay and authored
+per-layer scale. A single generic `explosion` composite drives all size tiers: the ship's
+`explosion` effect slot passes a master `scale` param (e.g. `1.5` for the corvette) which
+`EffectsService` multiplies into every layer, preserving the authored per-layer ratios.
 
 **Warp field** — a sustained composite layering a `MeshAtom` distortion shell and a
 `ParticleAtom` streak field, spawned at the ship by `EffectsService` on warp entry and
@@ -493,25 +530,21 @@ its role and boundaries only.
             ...
         /composites/                            ← shared EffectResource .tres files
             /muzzle_autocannon/
-                muzzle_autocannon.tres
-            /beam_laser_blue/
-                beam_laser_blue.tres
+                effect.tres
+            /beam_laser/                         ← generic; colour is a caller param
+                effect.tres
             /engine_plume_standard/
-                engine_plume_standard.tres
+                effect.tres
             /impact_hull/
-                impact_hull.tres
+                effect.tres
             /impact_shield/
-                impact_shield.tres
-            /shield_ripple_light/
-                shield_ripple_light.tres
-            /explosion_small/
-                explosion_small.tres
-            /explosion_medium/
-                explosion_medium.tres
-            /explosion_large/
-                explosion_large.tres
+                effect.tres
+            /shield_ripple/                      ← generic; intensity/colour are caller params
+                effect.tres
+            /explosion/                          ← generic; size tiers via `scale` param
+                effect.tres
             /warp_field/
-                warp_field.tres
+                effect.tres
         /materials/                             ← VisualShader-authored ShaderMaterials
             ...
 ```
@@ -534,9 +567,14 @@ effect Resources are superseded by this system.
 ### Migration status & follow-ups
 
 The architecture, runtime, content, and signal/autoload wiring are implemented and
-boot clean. `ContentRegistry` loads 12 atoms + 17 composites; `EffectsService` pools
+boot clean. `ContentRegistry` loads 11 atoms + 13 composites; `EffectsService` pools
 and the compositor are live; impacts, muzzle flashes, beams, shield ripples, and
-explosions route through the new model with behavior parity. Three items are
+explosions route through the new model with behavior parity. The atom param contract
+(§4 Dynamic Parameters) collapsed former colour/size variant families into generic
+composites: `beam_laser_blue`+`beam_laser_red` → `beam_laser` (and `mesh_beam_*` →
+`mesh_beam`); `shield_ripple_light`+`heavy` → `shield_ripple`;
+`explosion_small`/`medium`/`large` → `explosion` (+ `scale` param). Per-instance colour,
+alpha, and size are now caller params. Three items are
 intentionally **shipped but not yet active**, matching prior behavior, and are
 follow-ups (flagged, not regressions):
 

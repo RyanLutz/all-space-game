@@ -2604,10 +2604,19 @@
       "norm_label": "code:block1 (## yyyy-mm-dd \u2014 short title)"
     },
     {
-      "label": "2026-06-02 \u2014 Session: Pilot/solar system bug fixes (6 issues)",
+      "label": "2026-06-03 \u2014 Effects parameterization: atom param contract + variant-composite collapse",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
       "source_location": "L18",
+      "id": "docs_decisions_log_2026_06_03_effects_parameterization_atom_param_contract_variant_composite_collapse",
+      "community": 72,
+      "norm_label": "2026-06-03 \u2014 effects parameterization: atom param contract + variant-composite collapse"
+    },
+    {
+      "label": "2026-06-02 \u2014 Session: Pilot/solar system bug fixes (6 issues)",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L61",
       "id": "docs_decisions_log_2026_06_02_session_pilot_solar_system_bug_fixes_6_issues",
       "community": 72,
       "norm_label": "2026-06-02 \u2014 session: pilot/solar system bug fixes (6 issues)"
@@ -2616,7 +2625,7 @@
       "label": "2026-05-02 \u2014 Star System Phase 4: ExclusionArea + star_exclusion_entered signal",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L42",
+      "source_location": "L85",
       "id": "docs_decisions_log_2026_05_02_star_system_phase_4_exclusionarea_star_exclusion_entered_signal",
       "community": 72,
       "norm_label": "2026-05-02 \u2014 star system phase 4: exclusionarea + star_exclusion_entered signal"
@@ -2625,7 +2634,7 @@
       "label": "2026-05-02 \u2014 Star System Phase 2 depth fix: reversed-Z occlusion",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L66",
+      "source_location": "L109",
       "id": "docs_decisions_log_2026_05_02_star_system_phase_2_depth_fix_reversed_z_occlusion",
       "community": 72,
       "norm_label": "2026-05-02 \u2014 star system phase 2 depth fix: reversed-z occlusion"
@@ -2634,7 +2643,7 @@
       "label": "2026-05-01 \u2014 Star System Phase 3: LOD 2 mesh, surface + corona shaders, light range plumbing",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L93",
+      "source_location": "L136",
       "id": "docs_decisions_log_2026_05_01_star_system_phase_3_lod_2_mesh_surface_corona_shaders_light_range_plumbing",
       "community": 72,
       "norm_label": "2026-05-01 \u2014 star system phase 3: lod 2 mesh, surface + corona shaders, light range plumbing"
@@ -2643,7 +2652,7 @@
       "label": "2026-05-01 \u2014 Star System Phase 2: fullscreen 3D quad replaces SubViewport for LOD 1",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L149",
+      "source_location": "L192",
       "id": "docs_decisions_log_2026_05_01_star_system_phase_2_fullscreen_3d_quad_replaces_subviewport_for_lod_1",
       "community": 72,
       "norm_label": "2026-05-01 \u2014 star system phase 2: fullscreen 3d quad replaces subviewport for lod 1"
@@ -2652,7 +2661,7 @@
       "label": "2026-04-16 \u2014 Pre-implementation spec audit and 3D cleanup",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L186",
+      "source_location": "L229",
       "id": "docs_decisions_log_2026_04_16_pre_implementation_spec_audit_and_3d_cleanup",
       "community": 72,
       "norm_label": "2026-04-16 \u2014 pre-implementation spec audit and 3d cleanup"
@@ -2661,7 +2670,7 @@
       "label": "2026-04-17 \u2014 Ship physics stats: physics spec authoritative for hull fields",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L249",
+      "source_location": "L292",
       "id": "docs_decisions_log_2026_04_17_ship_physics_stats_physics_spec_authoritative_for_hull_fields",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 ship physics stats: physics spec authoritative for hull fields"
@@ -2670,7 +2679,7 @@
       "label": "2026-04-17 \u2014 input_forward sign convention: positive = forward",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L268",
+      "source_location": "L311",
       "id": "docs_decisions_log_2026_04_17_input_forward_sign_convention_positive_forward",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 input_forward sign convention: positive = forward"
@@ -2679,7 +2688,7 @@
       "label": "2026-04-17 \u2014 NavigationController monitor registration in PerformanceMonitor",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L287",
+      "source_location": "L330",
       "id": "docs_decisions_log_2026_04_17_navigationcontroller_monitor_registration_in_performancemonitor",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 navigationcontroller monitor registration in performancemonitor"
@@ -2688,7 +2697,7 @@
       "label": "2026-04-17 \u2014 Custom monitor registration moved to GameBootstrap",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L306",
+      "source_location": "L349",
       "id": "docs_decisions_log_2026_04_17_custom_monitor_registration_moved_to_gamebootstrap",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 custom monitor registration moved to gamebootstrap"
@@ -2697,7 +2706,7 @@
       "label": "2026-04-17 \u2014 NavigationController tuning in base_stats (flat schema)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L331",
+      "source_location": "L374",
       "id": "docs_decisions_log_2026_04_17_navigationcontroller_tuning_in_base_stats_flat_schema",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 navigationcontroller tuning in base_stats (flat schema)"
@@ -2706,7 +2715,7 @@
       "label": "2026-04-17 \u2014 ProjectileManager extends Node3D instead of Node",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L350",
+      "source_location": "L393",
       "id": "docs_decisions_log_2026_04_17_projectilemanager_extends_node3d_instead_of_node",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 projectilemanager extends node3d instead of node"
@@ -2715,7 +2724,7 @@
       "label": "2026-04-17 \u2014 DumbProjectile struct stores combat values directly",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L365",
+      "source_location": "L408",
       "id": "docs_decisions_log_2026_04_17_dumbprojectile_struct_stores_combat_values_directly",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 dumbprojectile struct stores combat values directly"
@@ -2724,7 +2733,7 @@
       "label": "2026-04-17 \u2014 Hitscan requests queued for physics tick",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L382",
+      "source_location": "L425",
       "id": "docs_decisions_log_2026_04_17_hitscan_requests_queued_for_physics_tick",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 hitscan requests queued for physics tick"
@@ -2733,7 +2742,7 @@
       "label": "2026-04-17 \u2014 Fire group indexing: 1-based in JSON, 0-based internally",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L398",
+      "source_location": "L441",
       "id": "docs_decisions_log_2026_04_17_fire_group_indexing_1_based_in_json_0_based_internally",
       "community": 72,
       "norm_label": "2026-04-17 \u2014 fire group indexing: 1-based in json, 0-based internally"
@@ -2742,7 +2751,7 @@
       "label": "2026-04-18 \u2014 Phase 8: GuidedProjectilePool implementation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L417",
+      "source_location": "L460",
       "id": "docs_decisions_log_2026_04_18_phase_8_guidedprojectilepool_implementation",
       "community": 72,
       "norm_label": "2026-04-18 \u2014 phase 8: guidedprojectilepool implementation"
@@ -2751,7 +2760,7 @@
       "label": "2026-04-18 \u2014 GuidedProjectilePool: Shadowing and type inference fixes",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L441",
+      "source_location": "L484",
       "id": "docs_decisions_log_2026_04_18_guidedprojectilepool_shadowing_and_type_inference_fixes",
       "community": 72,
       "norm_label": "2026-04-18 \u2014 guidedprojectilepool: shadowing and type inference fixes"
@@ -2760,7 +2769,7 @@
       "label": "2026-04-18 \u2014 Phase 9: ShipFactory + Ship visual assembly implementation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L456",
+      "source_location": "L499",
       "id": "docs_decisions_log_2026_04_18_phase_9_shipfactory_ship_visual_assembly_implementation",
       "community": 125,
       "norm_label": "2026-04-18 \u2014 phase 9: shipfactory + ship visual assembly implementation"
@@ -2769,7 +2778,7 @@
       "label": "2026-04-18 \u2014 Hardpoint empty naming must include part name for uniqueness",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L483",
+      "source_location": "L526",
       "id": "docs_decisions_log_2026_04_18_hardpoint_empty_naming_must_include_part_name_for_uniqueness",
       "community": 125,
       "norm_label": "2026-04-18 \u2014 hardpoint empty naming must include part name for uniqueness"
@@ -2778,7 +2787,7 @@
       "label": "2026-04-19 \u2014 Phase 10: GameCamera \u2014 Pilot mode",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L511",
+      "source_location": "L554",
       "id": "docs_decisions_log_2026_04_19_phase_10_gamecamera_pilot_mode",
       "community": 110,
       "norm_label": "2026-04-19 \u2014 phase 10: gamecamera \u2014 pilot mode"
@@ -2787,7 +2796,7 @@
       "label": "Files created",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L516",
+      "source_location": "L559",
       "id": "docs_decisions_log_files_created",
       "community": 110,
       "norm_label": "files created"
@@ -2796,7 +2805,7 @@
       "label": "Implementation notes",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L526",
+      "source_location": "L569",
       "id": "docs_decisions_log_implementation_notes",
       "community": 110,
       "norm_label": "implementation notes"
@@ -2805,7 +2814,7 @@
       "label": "Spec compliance",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L536",
+      "source_location": "L579",
       "id": "docs_decisions_log_spec_compliance",
       "community": 110,
       "norm_label": "spec compliance"
@@ -2814,7 +2823,7 @@
       "label": "2026-04-19 \u2014 Phase 11: AIController + NavigationController integration",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L542",
+      "source_location": "L585",
       "id": "docs_decisions_log_2026_04_19_phase_11_aicontroller_navigationcontroller_integration",
       "community": 111,
       "norm_label": "2026-04-19 \u2014 phase 11: aicontroller + navigationcontroller integration"
@@ -2823,7 +2832,7 @@
       "label": "Files touched / created",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L547",
+      "source_location": "L590",
       "id": "docs_decisions_log_files_touched_created",
       "community": 111,
       "norm_label": "files touched / created"
@@ -2832,8 +2841,8 @@
       "label": "Implementation notes",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L559",
-      "id": "docs_decisions_log_implementation_notes_559",
+      "source_location": "L602",
+      "id": "docs_decisions_log_implementation_notes_602",
       "community": 111,
       "norm_label": "implementation notes"
     },
@@ -2841,8 +2850,8 @@
       "label": "Spec compliance",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L565",
-      "id": "docs_decisions_log_spec_compliance_565",
+      "source_location": "L608",
+      "id": "docs_decisions_log_spec_compliance_608",
       "community": 111,
       "norm_label": "spec compliance"
     },
@@ -2850,7 +2859,7 @@
       "label": "2026-04-19 \u2014 Step 12: Pilot loop integration test scene",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L571",
+      "source_location": "L614",
       "id": "docs_decisions_log_2026_04_19_step_12_pilot_loop_integration_test_scene",
       "community": 72,
       "norm_label": "2026-04-19 \u2014 step 12: pilot loop integration test scene"
@@ -2859,7 +2868,7 @@
       "label": "2026-04-19 \u2014 Phase 13: Tactical mode camera + input layer",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L583",
+      "source_location": "L626",
       "id": "docs_decisions_log_2026_04_19_phase_13_tactical_mode_camera_input_layer",
       "community": 102,
       "norm_label": "2026-04-19 \u2014 phase 13: tactical mode camera + input layer"
@@ -2868,7 +2877,7 @@
       "label": "New files",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L591",
+      "source_location": "L634",
       "id": "docs_decisions_log_new_files",
       "community": 102,
       "norm_label": "new files"
@@ -2877,7 +2886,7 @@
       "label": "Modified files",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L596",
+      "source_location": "L639",
       "id": "docs_decisions_log_modified_files",
       "community": 102,
       "norm_label": "modified files"
@@ -2886,7 +2895,7 @@
       "label": "Deviation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L602",
+      "source_location": "L645",
       "id": "docs_decisions_log_deviation",
       "community": 102,
       "norm_label": "deviation"
@@ -2895,7 +2904,7 @@
       "label": "Not yet implemented (later phases)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L605",
+      "source_location": "L648",
       "id": "docs_decisions_log_not_yet_implemented_later_phases",
       "community": 102,
       "norm_label": "not yet implemented (later phases)"
@@ -2904,7 +2913,7 @@
       "label": "2026-04-20 \u2014 Phase 14: Fleet Command \u2014 selection, orders, stance, escort queue",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L612",
+      "source_location": "L655",
       "id": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
       "community": 103,
       "norm_label": "2026-04-20 \u2014 phase 14: fleet command \u2014 selection, orders, stance, escort queue"
@@ -2913,8 +2922,8 @@
       "label": "New files",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L620",
-      "id": "docs_decisions_log_new_files_620",
+      "source_location": "L663",
+      "id": "docs_decisions_log_new_files_663",
       "community": 103,
       "norm_label": "new files"
     },
@@ -2922,8 +2931,8 @@
       "label": "Modified files",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L628",
-      "id": "docs_decisions_log_modified_files_628",
+      "source_location": "L671",
+      "id": "docs_decisions_log_modified_files_671",
       "community": 103,
       "norm_label": "modified files"
     },
@@ -2931,7 +2940,7 @@
       "label": "Key design decisions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L639",
+      "source_location": "L682",
       "id": "docs_decisions_log_key_design_decisions",
       "community": 103,
       "norm_label": "key design decisions"
@@ -2940,7 +2949,7 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L646",
+      "source_location": "L689",
       "id": "docs_decisions_log_deviations",
       "community": 103,
       "norm_label": "deviations"
@@ -2949,7 +2958,7 @@
       "label": "2026-04-21 \u2014 Phase 15: ChunkStreamer + Asteroid + Debris",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L655",
+      "source_location": "L698",
       "id": "docs_decisions_log_2026_04_21_phase_15_chunkstreamer_asteroid_debris",
       "community": 118,
       "norm_label": "2026-04-21 \u2014 phase 15: chunkstreamer + asteroid + debris"
@@ -2958,7 +2967,7 @@
       "label": "What was built",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L661",
+      "source_location": "L704",
       "id": "docs_decisions_log_what_was_built",
       "community": 118,
       "norm_label": "what was built"
@@ -2967,8 +2976,8 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L668",
-      "id": "docs_decisions_log_deviations_668",
+      "source_location": "L711",
+      "id": "docs_decisions_log_deviations_711",
       "community": 118,
       "norm_label": "deviations"
     },
@@ -2976,7 +2985,7 @@
       "label": "2026-04-21 \u2014 Phase 16: GameEventBus signal audit",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L675",
+      "source_location": "L718",
       "id": "docs_decisions_log_2026_04_21_phase_16_gameeventbus_signal_audit",
       "community": 119,
       "norm_label": "2026-04-21 \u2014 phase 16: gameeventbus signal audit"
@@ -2985,7 +2994,7 @@
       "label": "Changes to spec",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L687",
+      "source_location": "L730",
       "id": "docs_decisions_log_changes_to_spec",
       "community": 119,
       "norm_label": "changes to spec"
@@ -2994,8 +3003,8 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L704",
-      "id": "docs_decisions_log_deviations_704",
+      "source_location": "L747",
+      "id": "docs_decisions_log_deviations_747",
       "community": 119,
       "norm_label": "deviations"
     },
@@ -3003,7 +3012,7 @@
       "label": "2026-04-25 \u2014 Phase 17 Session 2: Local Effect Players",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L709",
+      "source_location": "L752",
       "id": "docs_decisions_log_2026_04_25_phase_17_session_2_local_effect_players",
       "community": 126,
       "norm_label": "2026-04-25 \u2014 phase 17 session 2: local effect players"
@@ -3012,8 +3021,8 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L733",
-      "id": "docs_decisions_log_deviations_733",
+      "source_location": "L776",
+      "id": "docs_decisions_log_deviations_776",
       "community": 126,
       "norm_label": "deviations"
     },
@@ -3021,7 +3030,7 @@
       "label": "2026-04-29 \u2014 Per-part `-colonly` collision from parts GLB",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L740",
+      "source_location": "L783",
       "id": "docs_decisions_log_2026_04_29_per_part_colonly_collision_from_parts_glb",
       "community": 72,
       "norm_label": "2026-04-29 \u2014 per-part `-colonly` collision from parts glb"
@@ -3030,7 +3039,7 @@
       "label": "2026-04-29 \u2014 UI Session 2: Pilot HUD",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L759",
+      "source_location": "L802",
       "id": "docs_decisions_log_2026_04_29_ui_session_2_pilot_hud",
       "community": 113,
       "norm_label": "2026-04-29 \u2014 ui session 2: pilot hud"
@@ -3039,8 +3048,8 @@
       "label": "What was built",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L765",
-      "id": "docs_decisions_log_what_was_built_765",
+      "source_location": "L808",
+      "id": "docs_decisions_log_what_was_built_808",
       "community": 113,
       "norm_label": "what was built"
     },
@@ -3048,7 +3057,7 @@
       "label": "Decisions made",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L782",
+      "source_location": "L825",
       "id": "docs_decisions_log_decisions_made",
       "community": 113,
       "norm_label": "decisions made"
@@ -3057,8 +3066,8 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L810",
-      "id": "docs_decisions_log_deviations_810",
+      "source_location": "L853",
+      "id": "docs_decisions_log_deviations_853",
       "community": 113,
       "norm_label": "deviations"
     },
@@ -3066,7 +3075,7 @@
       "label": "2026-04-29 \u2014 UI Session 1: Foundation Layer",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L817",
+      "source_location": "L860",
       "id": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
       "community": 112,
       "norm_label": "2026-04-29 \u2014 ui session 1: foundation layer"
@@ -3075,8 +3084,8 @@
       "label": "What was built",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L823",
-      "id": "docs_decisions_log_what_was_built_823",
+      "source_location": "L866",
+      "id": "docs_decisions_log_what_was_built_866",
       "community": 112,
       "norm_label": "what was built"
     },
@@ -3084,8 +3093,8 @@
       "label": "Decisions made",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L864",
-      "id": "docs_decisions_log_decisions_made_864",
+      "source_location": "L907",
+      "id": "docs_decisions_log_decisions_made_907",
       "community": 112,
       "norm_label": "decisions made"
     },
@@ -3093,8 +3102,8 @@
       "label": "Deviations",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L883",
-      "id": "docs_decisions_log_deviations_883",
+      "source_location": "L926",
+      "id": "docs_decisions_log_deviations_926",
       "community": 112,
       "norm_label": "deviations"
     },
@@ -3102,7 +3111,7 @@
       "label": "2026-05-02 \u2014 Star System Phase 5: LOD Crossfade + Performance Validation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L890",
+      "source_location": "L933",
       "id": "docs_decisions_log_2026_05_02_star_system_phase_5_lod_crossfade_performance_validation",
       "community": 89,
       "norm_label": "2026-05-02 \u2014 star system phase 5: lod crossfade + performance validation"
@@ -3111,7 +3120,7 @@
       "label": "`StarRecord` additions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L901",
+      "source_location": "L944",
       "id": "docs_decisions_log_starrecord_additions",
       "community": 89,
       "norm_label": "`starrecord` additions"
@@ -3120,7 +3129,7 @@
       "label": "Crossfade state machine (StarRegistry._update_lod)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L907",
+      "source_location": "L950",
       "id": "docs_decisions_log_crossfade_state_machine_starregistry_update_lod",
       "community": 89,
       "norm_label": "crossfade state machine (starregistry._update_lod)"
@@ -3129,7 +3138,7 @@
       "label": "Crossfade weight routing",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L915",
+      "source_location": "L958",
       "id": "docs_decisions_log_crossfade_weight_routing",
       "community": 89,
       "norm_label": "crossfade weight routing"
@@ -3138,7 +3147,7 @@
       "label": "mix() in all four shaders",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L921",
+      "source_location": "L964",
       "id": "docs_decisions_log_mix_in_all_four_shaders",
       "community": 89,
       "norm_label": "mix() in all four shaders"
@@ -3147,7 +3156,7 @@
       "label": "Performance optimisation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L927",
+      "source_location": "L970",
       "id": "docs_decisions_log_performance_optimisation",
       "community": 89,
       "norm_label": "performance optimisation"
@@ -3156,7 +3165,7 @@
       "label": "Frustum-cull stub",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L932",
+      "source_location": "L975",
       "id": "docs_decisions_log_frustum_cull_stub",
       "community": 89,
       "norm_label": "frustum-cull stub"
@@ -3165,7 +3174,7 @@
       "label": "All four overlay metrics confirmed",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L937",
+      "source_location": "L980",
       "id": "docs_decisions_log_all_four_overlay_metrics_confirmed",
       "community": 89,
       "norm_label": "all four overlay metrics confirmed"
@@ -3174,7 +3183,7 @@
       "label": "2026-05-05 \u2014 StarField S2: Galactic Map UI Layer",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L947",
+      "source_location": "L990",
       "id": "docs_decisions_log_2026_05_05_starfield_s2_galactic_map_ui_layer",
       "community": 120,
       "norm_label": "2026-05-05 \u2014 starfield s2: galactic map ui layer"
@@ -3183,7 +3192,7 @@
       "label": "Files created / modified",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L952",
+      "source_location": "L995",
       "id": "docs_decisions_log_files_created_modified",
       "community": 120,
       "norm_label": "files created / modified"
@@ -3192,7 +3201,7 @@
       "label": "Key decisions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L960",
+      "source_location": "L1003",
       "id": "docs_decisions_log_key_decisions",
       "community": 120,
       "norm_label": "key decisions"
@@ -3201,7 +3210,7 @@
       "label": "2026-05-05 \u2014 StarField S4: Galactic Map Nebula + Polish",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L987",
+      "source_location": "L1030",
       "id": "docs_decisions_log_2026_05_05_starfield_s4_galactic_map_nebula_polish",
       "community": 115,
       "norm_label": "2026-05-05 \u2014 starfield s4: galactic map nebula + polish"
@@ -3210,7 +3219,7 @@
       "label": "Files modified",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L992",
+      "source_location": "L1035",
       "id": "docs_decisions_log_files_modified",
       "community": 115,
       "norm_label": "files modified"
@@ -3219,8 +3228,8 @@
       "label": "Key decisions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L997",
-      "id": "docs_decisions_log_key_decisions_997",
+      "source_location": "L1040",
+      "id": "docs_decisions_log_key_decisions_1040",
       "community": 115,
       "norm_label": "key decisions"
     },
@@ -3228,7 +3237,7 @@
       "label": "Success criteria status",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1009",
+      "source_location": "L1052",
       "id": "docs_decisions_log_success_criteria_status",
       "community": 115,
       "norm_label": "success criteria status"
@@ -3237,7 +3246,7 @@
       "label": "2026-05-05 \u2014 SolarSystem Session A: Generator + Flyable Test Scene",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1024",
+      "source_location": "L1067",
       "id": "docs_decisions_log_2026_05_05_solarsystem_session_a_generator_flyable_test_scene",
       "community": 114,
       "norm_label": "2026-05-05 \u2014 solarsystem session a: generator + flyable test scene"
@@ -3246,7 +3255,7 @@
       "label": "Prerequisites added",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1029",
+      "source_location": "L1072",
       "id": "docs_decisions_log_prerequisites_added",
       "community": 114,
       "norm_label": "prerequisites added"
@@ -3255,8 +3264,8 @@
       "label": "Files created",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1035",
-      "id": "docs_decisions_log_files_created_1035",
+      "source_location": "L1078",
+      "id": "docs_decisions_log_files_created_1078",
       "community": 114,
       "norm_label": "files created"
     },
@@ -3264,8 +3273,8 @@
       "label": "Key decisions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1045",
-      "id": "docs_decisions_log_key_decisions_1045",
+      "source_location": "L1088",
+      "id": "docs_decisions_log_key_decisions_1088",
       "community": 114,
       "norm_label": "key decisions"
     },
@@ -3273,7 +3282,7 @@
       "label": "2026-05-06 \u2014 SolarSystem Session C: OriginShifter + ChunkStreamer Belt Integration",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1072",
+      "source_location": "L1115",
       "id": "docs_decisions_log_2026_05_06_solarsystem_session_c_originshifter_chunkstreamer_belt_integration",
       "community": 72,
       "norm_label": "2026-05-06 \u2014 solarsystem session c: originshifter + chunkstreamer belt integration"
@@ -3282,7 +3291,7 @@
       "label": "2026-05-06 \u2014 SolarSystem Session D: Tuning Pass + SolarPlayTest Scene",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1115",
+      "source_location": "L1158",
       "id": "docs_decisions_log_2026_05_06_solarsystem_session_d_tuning_pass_solarplaytest_scene",
       "community": 72,
       "norm_label": "2026-05-06 \u2014 solarsystem session d: tuning pass + solarplaytest scene"
@@ -3291,7 +3300,7 @@
       "label": "2026-05-07 \u2014 NavigationController dissolved into AIController",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1146",
+      "source_location": "L1189",
       "id": "docs_decisions_log_2026_05_07_navigationcontroller_dissolved_into_aicontroller",
       "community": 72,
       "norm_label": "2026-05-07 \u2014 navigationcontroller dissolved into aicontroller"
@@ -3300,7 +3309,7 @@
       "label": "2026-05-10 \u2014 Main Scene Integration: GameOrchestrator + Warp Transitions",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1210",
+      "source_location": "L1253",
       "id": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
       "community": 104,
       "norm_label": "2026-05-10 \u2014 main scene integration: gameorchestrator + warp transitions"
@@ -3309,7 +3318,7 @@
       "label": "Key discoveries (deviations from brief assumptions)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1224",
+      "source_location": "L1267",
       "id": "docs_decisions_log_key_discoveries_deviations_from_brief_assumptions",
       "community": 104,
       "norm_label": "key discoveries (deviations from brief assumptions)"
@@ -3318,8 +3327,8 @@
       "label": "Files created",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1258",
-      "id": "docs_decisions_log_files_created_1258",
+      "source_location": "L1301",
+      "id": "docs_decisions_log_files_created_1301",
       "community": 104,
       "norm_label": "files created"
     },
@@ -3327,8 +3336,8 @@
       "label": "Files modified",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1267",
-      "id": "docs_decisions_log_files_modified_1267",
+      "source_location": "L1310",
+      "id": "docs_decisions_log_files_modified_1310",
       "community": 104,
       "norm_label": "files modified"
     },
@@ -3336,7 +3345,7 @@
       "label": "Success criteria verified",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1279",
+      "source_location": "L1322",
       "id": "docs_decisions_log_success_criteria_verified",
       "community": 104,
       "norm_label": "success criteria verified"
@@ -3345,7 +3354,7 @@
       "label": "2026-05-12 \u2014 Galaxy Map: 2D canvas replaced with camera-attached 3D MultiMesh",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1292",
+      "source_location": "L1335",
       "id": "docs_decisions_log_2026_05_12_galaxy_map_2d_canvas_replaced_with_camera_attached_3d_multimesh",
       "community": 72,
       "norm_label": "2026-05-12 \u2014 galaxy map: 2d canvas replaced with camera-attached 3d multimesh"
@@ -3354,7 +3363,7 @@
       "label": "2026-05-14 \u2014 Spec corrections from codebase audit",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1312",
+      "source_location": "L1355",
       "id": "docs_decisions_log_2026_05_14_spec_corrections_from_codebase_audit",
       "community": 72,
       "norm_label": "2026-05-14 \u2014 spec corrections from codebase audit"
@@ -3363,7 +3372,7 @@
       "label": "2026-05-20 \u2014 Architecture overhaul: native Godot, `.tres` data, no forced ECS",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1327",
+      "source_location": "L1370",
       "id": "docs_decisions_log_2026_05_20_architecture_overhaul_native_godot_tres_data_no_forced_ecs",
       "community": 72,
       "norm_label": "2026-05-20 \u2014 architecture overhaul: native godot, `.tres` data, no forced ecs"
@@ -3372,7 +3381,7 @@
       "label": "2026-05-23 \u2014 Spec reconciliation: Phase 2 conflict resolution",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1346",
+      "source_location": "L1389",
       "id": "docs_decisions_log_2026_05_23_spec_reconciliation_phase_2_conflict_resolution",
       "community": 72,
       "norm_label": "2026-05-23 \u2014 spec reconciliation: phase 2 conflict resolution"
@@ -3381,7 +3390,7 @@
       "label": "2026-05-23 \u2014 Tier 3 spec breakdown plan + GameEventBus cleanup",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1399",
+      "source_location": "L1442",
       "id": "docs_decisions_log_2026_05_23_tier_3_spec_breakdown_plan_gameeventbus_cleanup",
       "community": 72,
       "norm_label": "2026-05-23 \u2014 tier 3 spec breakdown plan + gameeventbus cleanup"
@@ -3390,7 +3399,7 @@
       "label": "2026-05-24 \u2014 Code cleanup: all critical/high issues resolved",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1422",
+      "source_location": "L1465",
       "id": "docs_decisions_log_2026_05_24_code_cleanup_all_critical_high_issues_resolved",
       "community": 72,
       "norm_label": "2026-05-24 \u2014 code cleanup: all critical/high issues resolved"
@@ -3399,7 +3408,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 1: Signal & Type Cleanup",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1522",
+      "source_location": "L1565",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_1_signal_type_cleanup",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 1: signal & type cleanup"
@@ -3408,7 +3417,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 2: ServiceLocator \u2192 Godot Autoloads",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1538",
+      "source_location": "L1581",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_2_servicelocator_godot_autoloads",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 2: servicelocator \u2192 godot autoloads"
@@ -3417,7 +3426,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 3: Fix Scene Instantiation",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1557",
+      "source_location": "L1600",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_3_fix_scene_instantiation",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 3: fix scene instantiation"
@@ -3426,7 +3435,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 4: UI as Scenes",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1575",
+      "source_location": "L1618",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_4_ui_as_scenes",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 4: ui as scenes"
@@ -3435,7 +3444,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 5: _process \u2192 _physics_process",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1592",
+      "source_location": "L1635",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_5_process_physics_process",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 5: _process \u2192 _physics_process"
@@ -3444,7 +3453,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 6: JSON \u2192 Godot Resources (PENDING)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1607",
+      "source_location": "L1650",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_json_godot_resources_pending",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 6: json \u2192 godot resources (pending)"
@@ -3453,7 +3462,7 @@
       "label": "2026-05-25 \u2014 Architecture Overhaul Phase 6: Complete Resource Migration (.tres)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1632",
+      "source_location": "L1675",
       "id": "docs_decisions_log_2026_05_25_architecture_overhaul_phase_6_complete_resource_migration_tres",
       "community": 72,
       "norm_label": "2026-05-25 \u2014 architecture overhaul phase 6: complete resource migration (.tres)"
@@ -3462,7 +3471,7 @@
       "label": "2026-05-30 \u2014 Galaxy map opens into focused orbit on the current system",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1664",
+      "source_location": "L1707",
       "id": "docs_decisions_log_2026_05_30_galaxy_map_opens_into_focused_orbit_on_the_current_system",
       "community": 233,
       "norm_label": "2026-05-30 \u2014 galaxy map opens into focused orbit on the current system"
@@ -3471,7 +3480,7 @@
       "label": "2026-05-30 \u2014 Scene camera via SubViewport; star reworked to corona + wall of fire",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1696",
+      "source_location": "L1739",
       "id": "docs_decisions_log_2026_05_30_scene_camera_via_subviewport_star_reworked_to_corona_wall_of_fire",
       "community": 233,
       "norm_label": "2026-05-30 \u2014 scene camera via subviewport; star reworked to corona + wall of fire"
@@ -3480,7 +3489,7 @@
       "label": "2026-05-30 \u2014 Galaxy map enter transition: fix 180\u00b0 camera swing + moving-target misalignment",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1734",
+      "source_location": "L1777",
       "id": "docs_decisions_log_2026_05_30_galaxy_map_enter_transition_fix_180_camera_swing_moving_target_misalignment",
       "community": 72,
       "norm_label": "2026-05-30 \u2014 galaxy map enter transition: fix 180\u00b0 camera swing + moving-target misalignment"
@@ -3489,7 +3498,7 @@
       "label": "2026-05-31 \u2014 Star visual-effect enhancement: corona, fire wall, embers",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1771",
+      "source_location": "L1814",
       "id": "docs_decisions_log_2026_05_31_star_visual_effect_enhancement_corona_fire_wall_embers",
       "community": 72,
       "norm_label": "2026-05-31 \u2014 star visual-effect enhancement: corona, fire wall, embers"
@@ -3498,7 +3507,7 @@
       "label": "2026-06-01 \u2014 Effects System migration: atoms + compositor replace Combat VFX",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1816",
+      "source_location": "L1859",
       "id": "docs_decisions_log_2026_06_01_effects_system_migration_atoms_compositor_replace_combat_vfx",
       "community": 72,
       "norm_label": "2026-06-01 \u2014 effects system migration: atoms + compositor replace combat vfx"
@@ -3507,7 +3516,7 @@
       "label": "2026-06-01 \u2014 Fix: DamageResolver never in tree (no weapon damage resolved)",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1876",
+      "source_location": "L1919",
       "id": "docs_decisions_log_2026_06_01_fix_damageresolver_never_in_tree_no_weapon_damage_resolved",
       "community": 72,
       "norm_label": "2026-06-01 \u2014 fix: damageresolver never in tree (no weapon damage resolved)"
@@ -3516,7 +3525,7 @@
       "label": "2026-06-01 \u2014 Fix: asteroid destruction had no explosion VFX",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1912",
+      "source_location": "L1955",
       "id": "docs_decisions_log_2026_06_01_fix_asteroid_destruction_had_no_explosion_vfx",
       "community": 72,
       "norm_label": "2026-06-01 \u2014 fix: asteroid destruction had no explosion vfx"
@@ -3525,7 +3534,7 @@
       "label": "2026-06-01 \u2014 Fix: DamageResolver used stale Dictionary weapon API",
       "file_type": "document",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1936",
+      "source_location": "L1979",
       "id": "docs_decisions_log_2026_06_01_fix_damageresolver_used_stale_dictionary_weapon_api",
       "community": 72,
       "norm_label": "2026-06-01 \u2014 fix: damageresolver used stale dictionary weapon api"
@@ -6771,267 +6780,6 @@
       "norm_label": "success criteria"
     },
     {
-      "label": "system-effects.md",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L1",
-      "id": "docs_spec_system_vfx_system_effects_md",
-      "community": 131,
-      "norm_label": "system-effects.md"
-    },
-    {
-      "label": "Effects System",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L1",
-      "id": "system_vfx_system_effects_effects_system",
-      "community": 131,
-      "norm_label": "effects system"
-    },
-    {
-      "label": "1. Overview",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L10",
-      "id": "system_vfx_system_effects_1_overview",
-      "community": 131,
-      "norm_label": "1. overview"
-    },
-    {
-      "label": "2. Architecture",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L49",
-      "id": "system_vfx_system_effects_2_architecture",
-      "community": 131,
-      "norm_label": "2. architecture"
-    },
-    {
-      "label": "code:block1 (GameEventBus)",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L51",
-      "id": "system_vfx_system_effects_codeblock_1",
-      "community": 131,
-      "norm_label": "code:block1 (gameeventbus)"
-    },
-    {
-      "label": "3. The Atom Model",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L96",
-      "id": "system_vfx_system_effects_3_the_atom_model",
-      "community": 131,
-      "norm_label": "3. the atom model"
-    },
-    {
-      "label": "What an atom is",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L98",
-      "id": "system_vfx_system_effects_what_an_atom_is",
-      "community": 131,
-      "norm_label": "what an atom is"
-    },
-    {
-      "label": "Why this boundary",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L119",
-      "id": "system_vfx_system_effects_why_this_boundary",
-      "community": 131,
-      "norm_label": "why this boundary"
-    },
-    {
-      "label": "4. Resource Definitions",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L135",
-      "id": "system_vfx_system_effects_4_resource_definitions",
-      "community": 131,
-      "norm_label": "4. resource definitions"
-    },
-    {
-      "label": "AtomResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L156",
-      "id": "system_vfx_system_effects_atomresource",
-      "community": 131,
-      "norm_label": "atomresource"
-    },
-    {
-      "label": "ParticleAtomResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L173",
-      "id": "system_vfx_system_effects_particleatomresource",
-      "community": 131,
-      "norm_label": "particleatomresource"
-    },
-    {
-      "label": "MeshAtomResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L188",
-      "id": "system_vfx_system_effects_meshatomresource",
-      "community": 131,
-      "norm_label": "meshatomresource"
-    },
-    {
-      "label": "LightAtomResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L207",
-      "id": "system_vfx_system_effects_lightatomresource",
-      "community": 131,
-      "norm_label": "lightatomresource"
-    },
-    {
-      "label": "DecalAtomResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L223",
-      "id": "system_vfx_system_effects_decalatomresource",
-      "community": 131,
-      "norm_label": "decalatomresource"
-    },
-    {
-      "label": "CompositeLayerResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L236",
-      "id": "system_vfx_system_effects_compositelayerresource",
-      "community": 131,
-      "norm_label": "compositelayerresource"
-    },
-    {
-      "label": "EffectResource",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L252",
-      "id": "system_vfx_system_effects_effectresource",
-      "community": 131,
-      "norm_label": "effectresource"
-    },
-    {
-      "label": "Dynamic Parameters",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L271",
-      "id": "system_vfx_system_effects_dynamic_parameters",
-      "community": 131,
-      "norm_label": "dynamic parameters"
-    },
-    {
-      "label": "Additions to existing Resources",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L283",
-      "id": "system_vfx_system_effects_additions_to_existing_resources",
-      "community": 131,
-      "norm_label": "additions to existing resources"
-    },
-    {
-      "label": "5. The Compositor",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L323",
-      "id": "system_vfx_system_effects_5_the_compositor",
-      "community": 131,
-      "norm_label": "5. the compositor"
-    },
-    {
-      "label": "6. Effect Categories (composed from atoms)",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L347",
-      "id": "system_vfx_system_effects_6_effect_categories_composed_from_atoms",
-      "community": 131,
-      "norm_label": "6. effect categories (composed from atoms)"
-    },
-    {
-      "label": "7. Signals",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L379",
-      "id": "system_vfx_system_effects_7_signals",
-      "community": 131,
-      "norm_label": "7. signals"
-    },
-    {
-      "label": "8. The Effects Editor (dev tool)",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L401",
-      "id": "system_vfx_system_effects_8_the_effects_editor_dev_tool",
-      "community": 131,
-      "norm_label": "8. the effects editor (dev tool)"
-    },
-    {
-      "label": "9. Performance Instrumentation",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L432",
-      "id": "system_vfx_system_effects_9_performance_instrumentation",
-      "community": 131,
-      "norm_label": "9. performance instrumentation"
-    },
-    {
-      "label": "10. Files",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L451",
-      "id": "system_vfx_system_effects_10_files",
-      "community": 131,
-      "norm_label": "10. files"
-    },
-    {
-      "label": "code:block2 (/core/)",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L453",
-      "id": "system_vfx_system_effects_codeblock_2",
-      "community": 131,
-      "norm_label": "code:block2 (/core/)"
-    },
-    {
-      "label": "Migration status & follow-ups",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L534",
-      "id": "system_vfx_system_effects_migration_status_follow_ups",
-      "community": 131,
-      "norm_label": "migration status & follow-ups"
-    },
-    {
-      "label": "11. Dependencies",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L556",
-      "id": "system_vfx_system_effects_11_dependencies",
-      "community": 131,
-      "norm_label": "11. dependencies"
-    },
-    {
-      "label": "12. Assumptions",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L577",
-      "id": "system_vfx_system_effects_12_assumptions",
-      "community": 131,
-      "norm_label": "12. assumptions"
-    },
-    {
-      "label": "13. Success Criteria",
-      "file_type": "document",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L596",
-      "id": "system_vfx_system_effects_13_success_criteria",
-      "community": 131,
-      "norm_label": "13. success criteria"
-    },
-    {
       "label": "system-combat_vfx.md",
       "file_type": "document",
       "source_file": "docs/spec/system-vfx/system-combat_vfx.md",
@@ -7318,6 +7066,267 @@
       "id": "system_vfx_system_combat_vfx_11_success_criteria",
       "community": 138,
       "norm_label": "11. success criteria"
+    },
+    {
+      "label": "system-effects.md",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L1",
+      "id": "docs_spec_system_vfx_system_effects_md",
+      "community": 131,
+      "norm_label": "system-effects.md"
+    },
+    {
+      "label": "Effects System",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L1",
+      "id": "system_vfx_system_effects_effects_system",
+      "community": 131,
+      "norm_label": "effects system"
+    },
+    {
+      "label": "1. Overview",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L10",
+      "id": "system_vfx_system_effects_1_overview",
+      "community": 131,
+      "norm_label": "1. overview"
+    },
+    {
+      "label": "2. Architecture",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L49",
+      "id": "system_vfx_system_effects_2_architecture",
+      "community": 131,
+      "norm_label": "2. architecture"
+    },
+    {
+      "label": "code:block1 (GameEventBus)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L51",
+      "id": "system_vfx_system_effects_codeblock_1",
+      "community": 131,
+      "norm_label": "code:block1 (gameeventbus)"
+    },
+    {
+      "label": "3. The Atom Model",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L96",
+      "id": "system_vfx_system_effects_3_the_atom_model",
+      "community": 131,
+      "norm_label": "3. the atom model"
+    },
+    {
+      "label": "What an atom is",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L98",
+      "id": "system_vfx_system_effects_what_an_atom_is",
+      "community": 131,
+      "norm_label": "what an atom is"
+    },
+    {
+      "label": "Why this boundary",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L119",
+      "id": "system_vfx_system_effects_why_this_boundary",
+      "community": 131,
+      "norm_label": "why this boundary"
+    },
+    {
+      "label": "4. Resource Definitions",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L135",
+      "id": "system_vfx_system_effects_4_resource_definitions",
+      "community": 131,
+      "norm_label": "4. resource definitions"
+    },
+    {
+      "label": "AtomResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L156",
+      "id": "system_vfx_system_effects_atomresource",
+      "community": 131,
+      "norm_label": "atomresource"
+    },
+    {
+      "label": "ParticleAtomResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L173",
+      "id": "system_vfx_system_effects_particleatomresource",
+      "community": 131,
+      "norm_label": "particleatomresource"
+    },
+    {
+      "label": "MeshAtomResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L188",
+      "id": "system_vfx_system_effects_meshatomresource",
+      "community": 131,
+      "norm_label": "meshatomresource"
+    },
+    {
+      "label": "LightAtomResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L207",
+      "id": "system_vfx_system_effects_lightatomresource",
+      "community": 131,
+      "norm_label": "lightatomresource"
+    },
+    {
+      "label": "DecalAtomResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L223",
+      "id": "system_vfx_system_effects_decalatomresource",
+      "community": 131,
+      "norm_label": "decalatomresource"
+    },
+    {
+      "label": "CompositeLayerResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L236",
+      "id": "system_vfx_system_effects_compositelayerresource",
+      "community": 131,
+      "norm_label": "compositelayerresource"
+    },
+    {
+      "label": "EffectResource",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L252",
+      "id": "system_vfx_system_effects_effectresource",
+      "community": 131,
+      "norm_label": "effectresource"
+    },
+    {
+      "label": "Dynamic Parameters",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L271",
+      "id": "system_vfx_system_effects_dynamic_parameters",
+      "community": 131,
+      "norm_label": "dynamic parameters"
+    },
+    {
+      "label": "Additions to existing Resources",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L307",
+      "id": "system_vfx_system_effects_additions_to_existing_resources",
+      "community": 131,
+      "norm_label": "additions to existing resources"
+    },
+    {
+      "label": "5. The Compositor",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L354",
+      "id": "system_vfx_system_effects_5_the_compositor",
+      "community": 131,
+      "norm_label": "5. the compositor"
+    },
+    {
+      "label": "6. Effect Categories (composed from atoms)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L378",
+      "id": "system_vfx_system_effects_6_effect_categories_composed_from_atoms",
+      "community": 131,
+      "norm_label": "6. effect categories (composed from atoms)"
+    },
+    {
+      "label": "7. Signals",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L416",
+      "id": "system_vfx_system_effects_7_signals",
+      "community": 131,
+      "norm_label": "7. signals"
+    },
+    {
+      "label": "8. The Effects Editor (dev tool)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L438",
+      "id": "system_vfx_system_effects_8_the_effects_editor_dev_tool",
+      "community": 131,
+      "norm_label": "8. the effects editor (dev tool)"
+    },
+    {
+      "label": "9. Performance Instrumentation",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L469",
+      "id": "system_vfx_system_effects_9_performance_instrumentation",
+      "community": 131,
+      "norm_label": "9. performance instrumentation"
+    },
+    {
+      "label": "10. Files",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L488",
+      "id": "system_vfx_system_effects_10_files",
+      "community": 131,
+      "norm_label": "10. files"
+    },
+    {
+      "label": "code:block2 (/core/)",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L490",
+      "id": "system_vfx_system_effects_codeblock_2",
+      "community": 131,
+      "norm_label": "code:block2 (/core/)"
+    },
+    {
+      "label": "Migration status & follow-ups",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L567",
+      "id": "system_vfx_system_effects_migration_status_follow_ups",
+      "community": 131,
+      "norm_label": "migration status & follow-ups"
+    },
+    {
+      "label": "11. Dependencies",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L594",
+      "id": "system_vfx_system_effects_11_dependencies",
+      "community": 131,
+      "norm_label": "11. dependencies"
+    },
+    {
+      "label": "12. Assumptions",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L615",
+      "id": "system_vfx_system_effects_12_assumptions",
+      "community": 131,
+      "norm_label": "12. assumptions"
+    },
+    {
+      "label": "13. Success Criteria",
+      "file_type": "document",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L634",
+      "id": "system_vfx_system_effects_13_success_criteria",
+      "community": 131,
+      "norm_label": "13. success criteria"
     },
     {
       "label": "system-galaxy_map.md",
@@ -10486,6 +10495,159 @@
       "id": "memory_query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio_source_nodes",
       "community": 117,
       "norm_label": "source nodes"
+    },
+    {
+      "label": "Implementation notes",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L559",
+      "community": 111,
+      "norm_label": "implementation notes",
+      "id": "docs_decisions_log_implementation_notes_559"
+    },
+    {
+      "label": "Spec compliance",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L565",
+      "community": 111,
+      "norm_label": "spec compliance",
+      "id": "docs_decisions_log_spec_compliance_565"
+    },
+    {
+      "label": "New files",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L620",
+      "community": 103,
+      "norm_label": "new files",
+      "id": "docs_decisions_log_new_files_620"
+    },
+    {
+      "label": "Modified files",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L628",
+      "community": 103,
+      "norm_label": "modified files",
+      "id": "docs_decisions_log_modified_files_628"
+    },
+    {
+      "label": "Deviations",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L668",
+      "community": 118,
+      "norm_label": "deviations",
+      "id": "docs_decisions_log_deviations_668"
+    },
+    {
+      "label": "Deviations",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L704",
+      "community": 119,
+      "norm_label": "deviations",
+      "id": "docs_decisions_log_deviations_704"
+    },
+    {
+      "label": "Deviations",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L733",
+      "community": 126,
+      "norm_label": "deviations",
+      "id": "docs_decisions_log_deviations_733"
+    },
+    {
+      "label": "What was built",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L765",
+      "community": 113,
+      "norm_label": "what was built",
+      "id": "docs_decisions_log_what_was_built_765"
+    },
+    {
+      "label": "Deviations",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L810",
+      "community": 113,
+      "norm_label": "deviations",
+      "id": "docs_decisions_log_deviations_810"
+    },
+    {
+      "label": "What was built",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L823",
+      "community": 112,
+      "norm_label": "what was built",
+      "id": "docs_decisions_log_what_was_built_823"
+    },
+    {
+      "label": "Decisions made",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L864",
+      "community": 112,
+      "norm_label": "decisions made",
+      "id": "docs_decisions_log_decisions_made_864"
+    },
+    {
+      "label": "Deviations",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L883",
+      "community": 112,
+      "norm_label": "deviations",
+      "id": "docs_decisions_log_deviations_883"
+    },
+    {
+      "label": "Key decisions",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L997",
+      "community": 115,
+      "norm_label": "key decisions",
+      "id": "docs_decisions_log_key_decisions_997"
+    },
+    {
+      "label": "Files created",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1035",
+      "community": 114,
+      "norm_label": "files created",
+      "id": "docs_decisions_log_files_created_1035"
+    },
+    {
+      "label": "Key decisions",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1045",
+      "community": 114,
+      "norm_label": "key decisions",
+      "id": "docs_decisions_log_key_decisions_1045"
+    },
+    {
+      "label": "Files created",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1258",
+      "community": 104,
+      "norm_label": "files created",
+      "id": "docs_decisions_log_files_created_1258"
+    },
+    {
+      "label": "Files modified",
+      "file_type": "document",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1267",
+      "community": 104,
+      "norm_label": "files modified",
+      "id": "docs_decisions_log_files_modified_1267"
     },
     {
       "label": "Implementation notes",
@@ -13741,7 +13903,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L33",
-      "community": 264,
+      "community": 192,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_standard_parts"
     },
@@ -13750,7 +13912,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L34",
-      "community": 264,
+      "community": 192,
       "norm_label": "hull",
       "id": "corvette_patrol_ship_parts_hull"
     },
@@ -13759,7 +13921,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L35",
-      "community": 264,
+      "community": 192,
       "norm_label": "engine",
       "id": "corvette_patrol_ship_parts_engine"
     },
@@ -13768,7 +13930,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L36",
-      "community": 264,
+      "community": 192,
       "norm_label": "bridge",
       "id": "corvette_patrol_ship_parts_bridge"
     },
@@ -13813,7 +13975,7 @@
       "file_type": "code",
       "source_file": "content/ships/corvette_patrol/ship.json",
       "source_location": "L46",
-      "community": 264,
+      "community": 192,
       "norm_label": "parts",
       "id": "corvette_patrol_ship_corvette_patrol_heavy_parts"
     },
@@ -19654,7 +19816,7 @@
       "file_type": "document",
       "source_file": "docs/spec/feature_spec-fleet_command.md",
       "source_location": "L426",
-      "community": 132,
+      "community": 76,
       "norm_label": "4.6 formation tick",
       "id": "spec_feature_spec_fleet_command_4_6_formation_tick"
     },
@@ -19663,7 +19825,7 @@
       "file_type": "document",
       "source_file": "docs/spec/feature_spec-fleet_command.md",
       "source_location": "L431",
-      "community": 132,
+      "community": 76,
       "norm_label": "code:gdscript (func _formation_tick() -> void:)",
       "id": "spec_feature_spec_fleet_command_codeblock_20"
     },
@@ -19672,7 +19834,7 @@
       "file_type": "document",
       "source_file": "docs/spec/feature_spec-fleet_command.md",
       "source_location": "L458",
-      "community": 132,
+      "community": 76,
       "norm_label": "code:gdscript (signal request_formation_destination(ship_id: int, destinati)",
       "id": "spec_feature_spec_fleet_command_codeblock_21"
     },
@@ -30386,8 +30548,18 @@
       "source_location": "L18",
       "weight": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_06_02_session_pilot_solar_system_bug_fixes_6_issues",
+      "target": "docs_decisions_log_2026_06_03_effects_parameterization_atom_param_contract_variant_composite_collapse",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_all_space_decisions_log",
+      "target": "docs_decisions_log_2026_06_02_session_pilot_solar_system_bug_fixes_6_issues"
     },
     {
       "relation": "contains",
@@ -30925,9 +31097,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1876",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_06_01_fix_damageresolver_never_in_tree_no_weapon_damage_resolved",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_06_01_fix_damageresolver_never_in_tree_no_weapon_damage_resolved"
     },
     {
       "relation": "contains",
@@ -30935,9 +31107,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1912",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_06_01_fix_asteroid_destruction_had_no_explosion_vfx",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_06_01_fix_asteroid_destruction_had_no_explosion_vfx"
     },
     {
       "relation": "contains",
@@ -30945,9 +31117,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1936",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_all_space_decisions_log",
-      "target": "docs_decisions_log_2026_06_01_fix_damageresolver_used_stale_dictionary_weapon_api",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_2026_06_01_fix_damageresolver_used_stale_dictionary_weapon_api"
     },
     {
       "relation": "contains",
@@ -31003,11 +31175,31 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L559",
+      "source_location": "L602",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_19_phase_11_aicontroller_navigationcontroller_integration",
-      "target": "docs_decisions_log_implementation_notes_559",
+      "target": "docs_decisions_log_implementation_notes_602",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L608",
+      "weight": 1.0,
+      "source": "docs_decisions_log_2026_04_19_phase_11_aicontroller_navigationcontroller_integration",
+      "target": "docs_decisions_log_spec_compliance_608",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L559",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_19_phase_11_aicontroller_navigationcontroller_integration",
+      "target": "docs_decisions_log_implementation_notes_559"
     },
     {
       "relation": "contains",
@@ -31015,9 +31207,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L565",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_04_19_phase_11_aicontroller_navigationcontroller_integration",
-      "target": "docs_decisions_log_spec_compliance_565",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_spec_compliance_565"
     },
     {
       "relation": "contains",
@@ -31083,20 +31275,20 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L620",
+      "source_location": "L663",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
-      "target": "docs_decisions_log_new_files_620",
+      "target": "docs_decisions_log_new_files_663",
       "confidence_score": 1.0
     },
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L628",
+      "source_location": "L671",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
-      "target": "docs_decisions_log_modified_files_628",
+      "target": "docs_decisions_log_modified_files_671",
       "confidence_score": 1.0
     },
     {
@@ -31118,6 +31310,26 @@
       "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
       "target": "docs_decisions_log_deviations"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L620",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
+      "target": "docs_decisions_log_new_files_620"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L628",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_20_phase_14_fleet_command_selection_orders_stance_escort_queue",
+      "target": "docs_decisions_log_modified_files_628"
     },
     {
       "relation": "contains",
@@ -31153,11 +31365,21 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L668",
+      "source_location": "L711",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_21_phase_15_chunkstreamer_asteroid_debris",
-      "target": "docs_decisions_log_deviations_668",
+      "target": "docs_decisions_log_deviations_711",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L668",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_21_phase_15_chunkstreamer_asteroid_debris",
+      "target": "docs_decisions_log_deviations_668"
     },
     {
       "relation": "contains",
@@ -31183,11 +31405,21 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L704",
+      "source_location": "L747",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_21_phase_16_gameeventbus_signal_audit",
-      "target": "docs_decisions_log_deviations_704",
+      "target": "docs_decisions_log_deviations_747",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L704",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_21_phase_16_gameeventbus_signal_audit",
+      "target": "docs_decisions_log_deviations_704"
     },
     {
       "relation": "contains",
@@ -31203,11 +31435,21 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L733",
+      "source_location": "L776",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_25_phase_17_session_2_local_effect_players",
-      "target": "docs_decisions_log_deviations_733",
+      "target": "docs_decisions_log_deviations_776",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L733",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_25_phase_17_session_2_local_effect_players",
+      "target": "docs_decisions_log_deviations_733"
     },
     {
       "relation": "contains",
@@ -31223,10 +31465,10 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L765",
+      "source_location": "L808",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_29_ui_session_2_pilot_hud",
-      "target": "docs_decisions_log_what_was_built_765",
+      "target": "docs_decisions_log_what_was_built_808",
       "confidence_score": 1.0
     },
     {
@@ -31243,11 +31485,31 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L810",
+      "source_location": "L853",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_29_ui_session_2_pilot_hud",
-      "target": "docs_decisions_log_deviations_810",
+      "target": "docs_decisions_log_deviations_853",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L765",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_29_ui_session_2_pilot_hud",
+      "target": "docs_decisions_log_what_was_built_765"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L810",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_29_ui_session_2_pilot_hud",
+      "target": "docs_decisions_log_deviations_810"
     },
     {
       "relation": "contains",
@@ -31273,11 +31535,41 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L823",
+      "source_location": "L866",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
-      "target": "docs_decisions_log_what_was_built_823",
+      "target": "docs_decisions_log_what_was_built_866",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L907",
+      "weight": 1.0,
+      "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
+      "target": "docs_decisions_log_decisions_made_907",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L926",
+      "weight": 1.0,
+      "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
+      "target": "docs_decisions_log_deviations_926",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L823",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
+      "target": "docs_decisions_log_what_was_built_823"
     },
     {
       "relation": "contains",
@@ -31285,9 +31577,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L864",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
-      "target": "docs_decisions_log_decisions_made_864",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_decisions_made_864"
     },
     {
       "relation": "contains",
@@ -31295,9 +31587,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L883",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_04_29_ui_session_1_foundation_layer",
-      "target": "docs_decisions_log_deviations_883",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_deviations_883"
     },
     {
       "relation": "contains",
@@ -31433,10 +31725,10 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L997",
+      "source_location": "L1040",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_05_05_starfield_s4_galactic_map_nebula_polish",
-      "target": "docs_decisions_log_key_decisions_997",
+      "target": "docs_decisions_log_key_decisions_1040",
       "confidence_score": 1.0
     },
     {
@@ -31448,6 +31740,16 @@
       "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_05_05_starfield_s4_galactic_map_nebula_polish",
       "target": "docs_decisions_log_success_criteria_status"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L997",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_05_05_starfield_s4_galactic_map_nebula_polish",
+      "target": "docs_decisions_log_key_decisions_997"
     },
     {
       "relation": "contains",
@@ -31473,11 +31775,31 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1035",
+      "source_location": "L1078",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_05_05_solarsystem_session_a_generator_flyable_test_scene",
-      "target": "docs_decisions_log_files_created_1035",
+      "target": "docs_decisions_log_files_created_1078",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1088",
+      "weight": 1.0,
+      "source": "docs_decisions_log_2026_05_05_solarsystem_session_a_generator_flyable_test_scene",
+      "target": "docs_decisions_log_key_decisions_1088",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1035",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_05_05_solarsystem_session_a_generator_flyable_test_scene",
+      "target": "docs_decisions_log_files_created_1035"
     },
     {
       "relation": "contains",
@@ -31485,9 +31807,9 @@
       "source_file": "docs/decisions_log.md",
       "source_location": "L1045",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_05_05_solarsystem_session_a_generator_flyable_test_scene",
-      "target": "docs_decisions_log_key_decisions_1045",
-      "confidence_score": 1.0
+      "target": "docs_decisions_log_key_decisions_1045"
     },
     {
       "relation": "contains",
@@ -31523,20 +31845,20 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1258",
+      "source_location": "L1301",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
-      "target": "docs_decisions_log_files_created_1258",
+      "target": "docs_decisions_log_files_created_1301",
       "confidence_score": 1.0
     },
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "docs/decisions_log.md",
-      "source_location": "L1267",
+      "source_location": "L1310",
       "weight": 1.0,
       "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
-      "target": "docs_decisions_log_files_modified_1267",
+      "target": "docs_decisions_log_files_modified_1310",
       "confidence_score": 1.0
     },
     {
@@ -31548,6 +31870,26 @@
       "confidence_score": 1.0,
       "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
       "target": "docs_decisions_log_success_criteria_verified"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1258",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
+      "target": "docs_decisions_log_files_created_1258"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/decisions_log.md",
+      "source_location": "L1267",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_decisions_log_2026_05_10_main_scene_integration_gameorchestrator_warp_transitions",
+      "target": "docs_decisions_log_files_modified_1267"
     },
     {
       "relation": "contains",
@@ -35262,286 +35604,6 @@
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L1",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "docs_spec_system_vfx_system_effects_md",
-      "target": "system_vfx_system_effects_effects_system"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L10",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_1_overview"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L49",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_2_architecture"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L96",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_3_the_atom_model"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L135",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_4_resource_definitions"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L298",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_5_the_compositor"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L322",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_6_effect_categories_composed_from_atoms"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L354",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_7_signals"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L376",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_8_the_effects_editor_dev_tool"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L407",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_9_performance_instrumentation"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L426",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_10_files"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L511",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_11_dependencies"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L532",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_12_assumptions"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L551",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_effects_system",
-      "target": "system_vfx_system_effects_13_success_criteria"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L51",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_2_architecture",
-      "target": "system_vfx_system_effects_codeblock_1"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L98",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_3_the_atom_model",
-      "target": "system_vfx_system_effects_what_an_atom_is"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L119",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_3_the_atom_model",
-      "target": "system_vfx_system_effects_why_this_boundary"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L143",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_atomresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L160",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_particleatomresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L175",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_meshatomresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L194",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_lightatomresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L210",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_decalatomresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L223",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_compositelayerresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L239",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_effectresource"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L258",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_dynamic_parameters"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L270",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_4_resource_definitions",
-      "target": "system_vfx_system_effects_additions_to_existing_resources"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L428",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_10_files",
-      "target": "system_vfx_system_effects_codeblock_2"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "docs/spec/system-vfx/system-effects.md",
-      "source_location": "L534",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "system_vfx_system_effects_10_files",
-      "target": "system_vfx_system_effects_migration_status_follow_ups"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
       "source_file": "docs/spec/system-vfx/system-combat_vfx.md",
       "source_location": "L1",
       "weight": 1.0,
@@ -35848,6 +35910,286 @@
       "confidence_score": 1.0,
       "source": "system_vfx_system_combat_vfx_8_files",
       "target": "system_vfx_system_combat_vfx_codeblock_2"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "docs_spec_system_vfx_system_effects_md",
+      "target": "system_vfx_system_effects_effects_system"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_1_overview"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L49",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_2_architecture"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L96",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_3_the_atom_model"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L135",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_4_resource_definitions"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L298",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_5_the_compositor"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L322",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_6_effect_categories_composed_from_atoms"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L354",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_7_signals"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L376",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_8_the_effects_editor_dev_tool"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L407",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_9_performance_instrumentation"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L426",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_10_files"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L511",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_11_dependencies"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L532",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_12_assumptions"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L551",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_effects_system",
+      "target": "system_vfx_system_effects_13_success_criteria"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L51",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_2_architecture",
+      "target": "system_vfx_system_effects_codeblock_1"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L98",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_3_the_atom_model",
+      "target": "system_vfx_system_effects_what_an_atom_is"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L119",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_3_the_atom_model",
+      "target": "system_vfx_system_effects_why_this_boundary"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L143",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_atomresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L160",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_particleatomresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L175",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_meshatomresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L194",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_lightatomresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L210",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_decalatomresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L223",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_compositelayerresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L239",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_effectresource"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L258",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_dynamic_parameters"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L270",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_4_resource_definitions",
+      "target": "system_vfx_system_effects_additions_to_existing_resources"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L428",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_10_files",
+      "target": "system_vfx_system_effects_codeblock_2"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "docs/spec/system-vfx/system-effects.md",
+      "source_location": "L534",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "system_vfx_system_effects_10_files",
+      "target": "system_vfx_system_effects_migration_status_follow_ups"
     },
     {
       "relation": "contains",
@@ -57383,5 +57725,5 @@
       "source_file": "graphify-out/GRAPH_REPORT.md"
     }
   ],
-  "built_at_commit": "07e67785927fb54ae6e8cc9231c52eab1924cffd"
+  "built_at_commit": "6971cf9ca8fb36b3c0326f44f72d3f52ce0cd668"
 }

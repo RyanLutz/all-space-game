@@ -348,24 +348,30 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 	# Link hardpoint and weapon
 	hardpoint.set_weapon_model(weapon_model, weapon_component)
 
-	# MuzzleFlashPlayer — always; graceful no-op if effect_id is empty
+	# MuzzleFlashPlayer — always; graceful no-op if effect_id is empty.
+	# Effect slot is a bare id String or a { "id":..., <params> } Dictionary.
 	var effects: Dictionary = weapon_data.effects
+	var muzzle_slot: Array = EffectsUtils.resolve_slot(effects.get("muzzle_flash", ""))
 	var muzzle_player := MuzzleFlashPlayer.new()
 	muzzle_player.name = "MuzzleFlashPlayer"
-	muzzle_player.effect_id = effects.get("muzzle_flash", "")
+	muzzle_player.effect_id = muzzle_slot[0]
+	muzzle_player.effect_params = muzzle_slot[1]
 	weapon_model.add_child(muzzle_player)
 
 	# BeamRenderer — energy_beam and energy_pulse archetypes
 	if weapon_data.archetype in ["energy_beam", "energy_pulse"]:
+		var beam_slot: Array = EffectsUtils.resolve_slot(effects.get("beam", ""))
+		var beam_params: Dictionary = beam_slot[1]
 		var beam_renderer := BeamRenderer.new()
 		beam_renderer.name = "BeamRenderer"
-		beam_renderer.effect_id = effects.get("beam", "")
+		beam_renderer.effect_id = beam_slot[0]
+		# Colour override must be set before add_child() (BeamRenderer builds in _ready).
+		if beam_params.has("color"):
+			beam_renderer.set_color_override(beam_params["color"])
 		weapon_model.add_child(beam_renderer)
-		# Apply weapon-specific visual overrides
-		var visual: Dictionary = weapon_data.visual
-		var alpha: float = float(visual.get("beam_alpha", 1.0))
-		var linger: float = float(visual.get("linger_duration", 0.15))
-		beam_renderer.set_visual_params(alpha, linger)
+		# linger_duration is weapon behaviour (stats); alpha lives in the Color.
+		var linger: float = float(weapon_data.stats.get("linger_duration", 0.15))
+		beam_renderer.set_visual_params(linger)
 
 
 # ─── Name Resolution ────────────────────────────────────────────────────────

@@ -20,8 +20,9 @@ void fragment() {
 	float t = TIME * flicker_hz + u_time_offset;
 	float flicker = 1.0 + sin(t) * flicker_intensity;
 	
-	// Distance fade: tip always fades to zero
-	float fade = smoothstep(1.0, 0.85, v_beam_dist);
+	// Distance fade: range/target end fades to zero (local -Z faces target;
+	// v_beam_dist = 0 at target end, 1 at muzzle end — fade the low end).
+	float fade = smoothstep(0.0, 0.15, v_beam_dist);
 	
 	// Hit intensity flash decays over time
 	float hit_flash = u_hit_intensity * exp(-(TIME - u_time_offset) * 10.0);

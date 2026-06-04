@@ -9,6 +9,10 @@ var _res: ParticleAtomResource = null
 var _sustained: bool = false
 var _age: float = 0.0
 var _active: bool = false
+# Placeholder material refs kept for per-spawn colour override. Null when the
+# resource supplies authored materials (those manage their own appearance).
+var _proc_placeholder: ParticleProcessMaterial = null
+var _draw_placeholder: StandardMaterial3D = null
 
 
 func configure(res: ParticleAtomResource) -> void:
@@ -23,8 +27,11 @@ func configure(res: ParticleAtomResource) -> void:
 	amount = maxi(1, res.particle_count)
 	visibility_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 
-	process_material = res.process_material if res.process_material != null \
-		else _build_placeholder_process(res)
+	if res.process_material != null:
+		process_material = res.process_material
+	else:
+		_proc_placeholder = _build_placeholder_process(res)
+		process_material = _proc_placeholder
 	draw_pass_1 = _build_draw_mesh(res)
 
 	set_process(false)
@@ -36,11 +43,33 @@ func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> v
 	global_transform = t
 	if params.has("intensity"):
 		amount_ratio = clampf(float(params["intensity"]), 0.0, 1.0)
+	_apply_color_override(params)
 	_age = 0.0
 	_active = true
 	emitting = true
 	restart()
 	set_process(true)
+
+
+## Per-spawn colour/alpha override (placeholder materials only). Always reapply
+## so pooled reuse falls back to the resource default when a param is absent.
+func _apply_color_override(params: Dictionary) -> void:
+	var col: Color = params.get("color", _res.color)
+	if params.has("alpha"):
+		col.a *= float(params["alpha"])
+	if _proc_placeholder != null:
+		_proc_placeholder.color = col
+		if _res.use_color_ramp:
+			var end_col: Color = params.get("color_end", _res.color_end)
+			var ramp := Gradient.new()
+			ramp.set_color(0, col)
+			ramp.set_color(1, end_col)
+			var ramp_tex := GradientTexture1D.new()
+			ramp_tex.gradient = ramp
+			_proc_placeholder.color_ramp = ramp_tex
+	if _draw_placeholder != null:
+		_draw_placeholder.albedo_color = col
+		_draw_placeholder.emission = Color(col.r, col.g, col.b)
 
 
 func stop() -> void:
@@ -124,4 +153,5 @@ func _build_draw_mesh(res: ParticleAtomResource) -> Mesh:
 	mat.emission = Color(res.color.r, res.color.g, res.color.b)
 	mat.emission_energy_multiplier = 2.0
 	mesh.material = mat
+	_draw_placeholder = mat
 	return mesh

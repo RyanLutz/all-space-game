@@ -149,7 +149,9 @@ func _fire_layer(layer: CompositeLayerResource, base_xform: Transform3D,
 	var pos := base_xform.origin + base_xform.basis * layer.offset
 	pos.y = 0.0   # world-space effects live on the play plane
 	xform.origin = pos
-	node.play(xform, layer.scale, params)
+	# Master "scale" param multiplies every layer's authored scale, preserving
+	# per-layer art ratios (e.g. one explosion composite drives all size tiers).
+	node.play(xform, layer.scale * float(params.get("scale", 1.0)), params)
 
 	# A sustained atom inside a one-shot composite with stop_at lives briefly.
 	if node.has_method("is_sustained") and node.is_sustained() and layer.stop_at > 0.0:
@@ -179,7 +181,7 @@ func _spawn_sustained(effect: EffectResource, base_xform: Transform3D,
 			var pos := base_xform.origin + base_xform.basis * layer.offset
 			pos.y = 0.0
 			xform.origin = pos
-		node.play(xform, layer.scale, params)
+		node.play(xform, layer.scale * float(params.get("scale", 1.0)), params)
 		handle.nodes.append(node)
 	_sustained.append(handle)
 	return handle
@@ -218,12 +220,13 @@ func _on_shield_hit(_ship: Node3D, _hit_position_local: Vector3) -> void:
 
 func _on_ship_destroyed(ship: Node, position: Vector3, _faction: String) -> void:
 	var id: int = ship.get_instance_id() if ship != null else 0
-	var explosion_id: String = _ship_explosion_cache.get(id, "")
+	var slot: Array = _ship_explosion_cache.get(id, ["", {}])
 	_ship_explosion_cache.erase(id)
 	_ship_warp_handles.erase(id)
+	var explosion_id: String = slot[0]
 	if explosion_id.is_empty():
 		return
-	spawn(explosion_id, Transform3D(Basis(), position))
+	spawn(explosion_id, Transform3D(Basis(), position), slot[1])
 
 
 func _on_missile_detonated(position: Vector3, explosion_id: String) -> void:
@@ -238,10 +241,11 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 	var id := ship.get_instance_id()
 	var warping := new_state == "ACTIVE"
 	if warping and not _ship_warp_handles.has(id):
-		var effect_id := _ship_effect_id(ship, "warp_field")
+		var slot := _ship_effect_slot(ship, "warp_field")
+		var effect_id: String = slot[0]
 		if effect_id.is_empty():
 			return
-		var handle := spawn_attached(effect_id, ship as Node3D)
+		var handle := spawn_attached(effect_id, ship as Node3D, slot[1])
 		if handle != null:
 			_ship_warp_handles[id] = handle
 	elif not warping and _ship_warp_handles.has(id):
@@ -252,9 +256,11 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 
 
 func _on_ship_spawned(ship: Node) -> void:
-	var explosion_id := _ship_effect_id(ship, "explosion")
-	if not explosion_id.is_empty():
-		_ship_explosion_cache[ship.get_instance_id()] = explosion_id
+	# Cache the resolved [id, params] slot now — the ship's class is gone by the
+	# time it's destroyed. params carries e.g. explosion scale per size tier.
+	var slot := _ship_effect_slot(ship, "explosion")
+	if not String(slot[0]).is_empty():
+		_ship_explosion_cache[ship.get_instance_id()] = slot
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -267,16 +273,18 @@ func _resolve(effect_or_id: Variant) -> EffectResource:
 	return null
 
 
-func _ship_effect_id(ship: Node, key: String) -> String:
+## Resolve a ship effect slot to [id, params]. Slot is a bare id String or a
+## { "id":..., <params> } Dictionary (e.g. explosion scale per ship size tier).
+func _ship_effect_slot(ship: Node, key: String) -> Array:
 	if ship == null or not (ship is Ship):
-		return ""
+		return ["", {}]
 	var class_id: String = (ship as Ship).class_id
 	if class_id.is_empty():
-		return ""
+		return ["", {}]
 	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
 	if class_data == null:
-		return ""
-	return class_data.effects.get(key, "")
+		return ["", {}]
+	return EffectsUtils.resolve_slot(class_data.effects.get(key, ""))
 
 
 func _reclaim_transients() -> void:

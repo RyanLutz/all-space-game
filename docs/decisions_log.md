@@ -15,6 +15,49 @@ Spec updated: yes / no / pending
 
 ---
 
+## 2026-06-03 — Effects parameterization: atom param contract + variant-composite collapse
+Agent:    Claude Opus 4.8 (Claude Code)
+System:   Effects (atoms, compositor, EffectsService), WeaponDefinition, ShipFactory, BeamRenderer, MuzzleFlashPlayer
+Spec:     docs/spec/system-vfx/system-effects.md §4 (Dynamic Parameters, Additions), §6, §10
+Problem:  `dynamic_params` was declared in the spec/Resource but never wired — atoms ignored
+          the params dict. Effects that differed only by colour/size shipped as duplicate
+          Resources (`beam_laser_blue`/`red`, `shield_ripple_light`/`heavy`,
+          `explosion_small`/`medium`/`large`). `WeaponDefinition` split appearance across two
+          dicts (`effects` + `visual`). Goal: make per-instance colour/alpha/size caller params
+          and collapse the variant families — build the parameterization system fully, not just
+          for beams.
+Decision:
+  1. Atom param contract — `MeshAtomNode`, `LightAtomNode`, `ParticleAtomNode` now read
+     `color` / `alpha` / `energy` / `color_end` from the params dict each `play()` (placeholder
+     material only; authored ShaderMaterials unaffected). Re-read every play so pooled reuse
+     falls back to the Resource default.
+  2. Master `scale` param — `EffectsService` multiplies each layer's authored scale by
+     `params.scale`, preserving per-layer ratios. Lets one `explosion` composite drive all tiers.
+  3. Collapsed composites/atoms: `beam_laser` (+ `mesh_beam`), `shield_ripple`, `explosion`.
+     Deleted `beam_laser_red`, `mesh_beam_red`, `shield_ripple_heavy`, `explosion_medium`,
+     `explosion_large`. ContentRegistry: 12→11 atoms, 17→13 composites. `dynamic_params`
+     populated on the survivors.
+  4. Effect-slot shape — slot value is a bare id String OR `{id, ...params}` Dictionary,
+     resolved by new `EffectsUtils.resolve_slot()`. Consumers updated: `ShipFactory`
+     (muzzle/beam), `MuzzleFlashPlayer` (new `effect_params`), `BeamRenderer` (new
+     `set_color_override()`), `EffectsService` (`_ship_effect_slot` carries explosion `scale`).
+  5. `WeaponDefinition.visual` removed. `beam_alpha` → `effects.beam.alpha`;
+     `linger_duration` → `stats` (it is beam behaviour, not appearance).
+  6. weapon.tres: beam_laser-small + pulse_laser-small restructured (nested effects, colour);
+     autocannon + torpedo left as bare-string effects (no params needed). ship.tres: corvette
+     explosion → `{id: explosion, scale: 1.5}`; both ships → `shield_ripple` / `explosion`.
+Follow-up: Projectile trails remain unimplemented (declared-but-unconsumed `projectile_trail`
+          keys + `trail_*` composites; no renderer reads them — confirmed in ProjectileManager.cs).
+          Not built this session (separate feature). When trail rendering is added it picks up
+          colour for free via `resolve_slot()`. Matches the existing §10 follow-up note.
+Verification: headless boot clean — ContentRegistry loads 11 atoms + 13 composites, player
+          spawns with beam_laser weapons (BeamRenderer colour-override path runs in `_ready`),
+          no parse/load errors. (Trailing `corrupted size` is the known Jolt headless-teardown
+          crash, post-quit.) In-editor visual verification of beam colour still pending.
+Spec updated: yes — §4, §6, §10 updated in this commit.
+
+---
+
 ## 2026-06-02 — Session: Pilot/solar system bug fixes (6 issues)
 Agent:    Claude Sonnet 4.6 (Claude Code)
 System:   ShipFactory, GameCamera, WarpDrive, Planet, scene_backdrop, factions

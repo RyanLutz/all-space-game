@@ -1,8 +1,0 @@
-[gd_resource type="Resource" script_class="EffectResource" format=3]
-
-[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_dih7a"]
-[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="2_yl3j7"]
-
-[resource]
-script = ExtResource("2_yl3j7")
-effect_id = "shield_ripple_heavy"

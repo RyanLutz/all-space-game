@@ -9,6 +9,7 @@ class_name MuzzleFlashPlayer
 ## See docs/spec/system-vfx/system-effects.md §2, §6.
 
 var effect_id: String = ""
+var effect_params: Dictionary = {}   # spawn params from the weapon's muzzle slot (e.g. color)
 var _muzzle_marker: Node3D = null
 var _effects: Node = null
 
@@ -23,4 +24,4 @@ func play() -> void:
 		return
 	var pos: Vector3 = _muzzle_marker.global_position if _muzzle_marker != null \
 		else global_position
-	_effects.spawn(effect_id, Transform3D(global_transform.basis, pos))
+	_effects.spawn(effect_id, Transform3D(global_transform.basis, pos), effect_params)

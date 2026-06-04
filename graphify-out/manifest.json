@@ -85,8 +85,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
-    "mtime": 1780454609.0337842,
-    "ast_hash": "daf2738199e831ff374ed0a0dd8ff816",
+    "mtime": 1780540453.9197147,
+    "ast_hash": "cef21887d2a44d4edf780d7e10d4ebfc",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/core_spec.md": {
@@ -164,14 +164,14 @@
     "ast_hash": "485262f655cb914e90760331548827ef",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/spec/system-vfx/system-effects.md": {
-    "mtime": 1780368204.4105725,
-    "ast_hash": "783e5bc31f4b57a048197665b2821316",
-    "semantic_hash": ""
-  },
   "/home/ryan/Projects/all-space-game/docs/spec/system-vfx/system-combat_vfx.md": {
     "mtime": 1780368218.5452886,
     "ast_hash": "b3da3e1355bbd8d613f7b02cfb8c7562",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/spec/system-vfx/system-effects.md": {
+    "mtime": 1780540425.676832,
+    "ast_hash": "6287843c9be540401700afdaf7692a17",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-galaxy_map/system-galaxy_map.md": {

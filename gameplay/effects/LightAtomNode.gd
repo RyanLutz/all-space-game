@@ -38,13 +38,17 @@ func configure(res: LightAtomResource) -> void:
 	set_process(false)
 
 
-func play(global_xform: Transform3D, scale_mult: float, _params: Dictionary) -> void:
+func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> void:
 	global_transform = global_xform
 	var r := _base_range * maxf(0.01, scale_mult)
 	if _light is OmniLight3D:
 		(_light as OmniLight3D).omni_range = r
 	elif _light is SpotLight3D:
 		(_light as SpotLight3D).spot_range = r
+	# Per-spawn colour/energy override. Always reapply so pooled reuse falls
+	# back to the resource default when a param is absent.
+	_light.light_color = params.get("color", _res.color)
+	_energy = float(params.get("energy", _res.energy))
 	_age = 0.0
 	_active = true
 	_light.light_energy = _curve.sample_baked(0.0) * _energy

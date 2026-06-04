@@ -34,7 +34,7 @@ func configure(res: MeshAtomResource) -> void:
 	set_process(false)
 
 
-func play(global_xform: Transform3D, scale_mult: float, _params: Dictionary) -> void:
+func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> void:
 	_base_scale = maxf(0.01, scale_mult)
 	var t := global_xform
 	if _res != null and _res.orient_to_z:
@@ -44,8 +44,16 @@ func play(global_xform: Transform3D, scale_mult: float, _params: Dictionary) -> 
 	_age = 0.0
 	_active = true
 	visible = true
+	# Per-spawn colour/alpha override (placeholder material only — authored
+	# ShaderMaterials manage their own appearance). Always reapply so pooled
+	# reuse falls back to the resource default when a param is absent.
 	if _placeholder_mat != null:
-		_placeholder_mat.albedo_color.a = _base_alpha
+		var col: Color = params.get("color", _res.color)
+		if params.has("alpha"):
+			col.a *= float(params["alpha"])
+		_base_alpha = col.a
+		_placeholder_mat.albedo_color = col
+		_placeholder_mat.emission = Color(col.r, col.g, col.b)
 	set_process(true)
 
 
