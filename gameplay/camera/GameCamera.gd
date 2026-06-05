@@ -169,7 +169,10 @@ func _create_celestial_pass() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://gameplay/camera/scene_backdrop.gdshader")
 	mat.set_shader_parameter("backdrop", _celestial_viewport.get_texture())
-	mat.render_priority = -128
+	# Draw AFTER transparent layer-1 objects (galaxy stars, proc field at priority 0)
+	# so planets composite over them. Opaque objects (ships) are unaffected —
+	# they render in the opaque pass before any transparent priority applies.
+	mat.render_priority = 10
 	_backdrop_quad.material_override = mat
 	add_child(_backdrop_quad)
 
@@ -336,35 +339,57 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 
 
 func _enter_tactical() -> void:
-	_tactical_mode = true
 	_saved_pilot_target = _follow_target
 	release()
+	_is_transitioning = true
 
-	# Switch to tactical zoom limits and zoom out
 	set_zoom_limits(tactical_height_min, tactical_height_max)
-	_target_height = clampf(tactical_height, height_min, height_max)
+	_current_height = clampf(tactical_height, height_min, height_max)
+	_target_height  = _current_height
 
-	print("[GameCamera] Entering tactical mode — free pan enabled")
+	var tilt       := _get_tilt_for_height()
+	var target_pos := Vector3(global_position.x, tactical_height, global_position.z)
+	var target_rot := Vector3(-tilt, 0.0, 0.0)
+
+	_start_camera_tween(target_pos, target_rot, _transition_duration)
+	_transition_tween.finished.connect(func():
+		_tactical_mode = true
+		_is_transitioning = false
+		print("[GameCamera] Entering tactical mode — free pan enabled")
+	, CONNECT_ONE_SHOT)
 
 
 func _exit_tactical() -> void:
-	_tactical_mode = false
+	_is_transitioning = true
 
-	# Restore pilot zoom limits
 	set_zoom_limits(_pilot_height_min, _pilot_height_max)
-	_target_height = clampf(_current_height, height_min, height_max)
+	_current_height = clampf(height_default, height_min, height_max)
+	_target_height  = _current_height
 
-	# Re-follow the player ship
 	var target := _saved_pilot_target
 	if target == null or not is_instance_valid(target):
-		# Try PlayerState as fallback
 		if _player_state and _player_state.active_ship:
 			target = _player_state.active_ship
+
+	var target_pos: Vector3
 	if target:
 		follow(target)
-	_saved_pilot_target = null
+		target_pos = _compute_desired_position()
+	else:
+		target_pos = Vector3(global_position.x, height_default, global_position.z)
 
-	print("[GameCamera] Exiting tactical mode — following player")
+	var tilt       := _get_tilt_for_height()
+	var target_rot := Vector3(-tilt, 0.0, 0.0)
+
+	_start_camera_tween(target_pos, target_rot, _transition_duration)
+	_transition_tween.finished.connect(func():
+		_tactical_mode   = false
+		_is_transitioning = false
+		_saved_pilot_target = null
+		if target and is_instance_valid(target):
+			follow(target)
+		print("[GameCamera] Exiting tactical mode — following player")
+	, CONNECT_ONE_SHOT)
 
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────

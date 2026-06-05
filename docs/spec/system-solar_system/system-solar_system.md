@@ -79,7 +79,24 @@ The star has **no solid body mesh**. An earlier design used a `QuadMesh` billboa
 
 2. **A wall of fire** — the gameplay-relevant boundary. See §6.3. The danger the player interacts with is the exclusion boundary at `Y = 0`, so that is where the dramatic visual lives, not on the distant body.
 
-Planets use a standard `SphereMesh`.
+### Planet Representation
+
+Planets and moons are a `SphereMesh` (backdrop, visual Layer 2) driven by a procedural shader chosen by type. There is no baked texture — the look is generated in the fragment stage from object-space noise, so detail is seamless and resolution-independent.
+
+**Shaders** (`gameplay/world/`):
+
+| File | Used by | Produces |
+|---|---|---|
+| `planet_noise.gdshaderinc` | all | Shared 3D gradient noise + FBM + ridged helpers (`#include`d) |
+| `planet_surface.gdshader` | rocky, terrestrial, ice, barren, molten | Continents/oceans, biomes, polar caps, night-side cities, molten lava |
+| `planet_gas_giant.gdshader` | gas giant | Domain-warped latitude bands with differential rotation + a drifting "great spot" storm |
+| `planet_atmosphere.gdshader` | any type with `has_atmosphere` | Fresnel limb-glow shell; warms to a sunset tone at the terminator, forward-scatter crescent toward the star |
+
+**Lighting.** The shaders are `unshaded` and lit manually by a single star through a `sun_direction` uniform (world-space, body → system star, horizontal). `Planet.gd` refreshes it each orbit update. This gives a controllable day/night terminator independent of the scene's actual lights, and lets the night side stay dark enough for city lights to read. The mesh spins slowly (`spin_speed`) so continents scroll through the world-fixed terminator; the spin is applied to the surface mesh only, so child moons and stations do not swing.
+
+**Material/compositing.** Each surface shader writes `ALPHA = 1.0` (and the atmosphere writes a fresnel alpha) so the body composites into the celestial `SubViewport` — the Forward+ opaque pass leaves framebuffer alpha at 0, which `scene_backdrop.gdshader` (`ALPHA = sample.a`) would read as empty. The backdrop composite quad draws at `render_priority = 10` so planets composite over the Layer-1 transparent galaxy field; the atmosphere shell draws at `render_priority = 1` so it adds over its own surface.
+
+**Variety.** Per-type appearance is data: `PlanetVisualProfile` resources collected in a `PlanetVisualLibrary` (`data/planet_visuals.tres`), queried by `type_name`. `Planet.gd` derives a stable seed from the planet's orbit and applies small jitter to colours, noise scale, water level, polar extent, city density, band count, and storm strength, so worlds of the same type differ while a given system regenerates identically. Adding a new planet look is a new profile in the `.tres` — no code change. Colours and feature flags live in data; the noise maths lives in the shaders.
 
 ---
 

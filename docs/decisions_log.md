@@ -15,6 +15,48 @@ Spec updated: yes / no / pending
 
 ---
 
+## 2026-06-04 — Procedural planet visuals + planet/tactical render fixes
+Agent:    Claude Opus 4.8 (Claude Code)
+System:   Solar System (Planet), GameCamera (celestial backdrop, tactical transition)
+Spec:     docs/spec/system-solar_system/system-solar_system.md §3 (Planet Representation)
+Problem:  Planets were invisible, then rendered flat/unlit grey-on-top-of-galaxy; tactical
+          mode snapped. User wants detailed, varied procedural planets (oceans, biomes, night
+          cities, atmospheres, gas-giant storms) that respond to starlight.
+Decision:
+  1. Planet invisibility — root cause was the Forward+ opaque pass leaving framebuffer alpha 0
+     in the celestial SubViewport, which `scene_backdrop.gdshader` (`ALPHA = sample.a`) reads as
+     empty. Planet materials now write `ALPHA = 1.0` (transparent pass). The 2026-06-02
+     `blend_mix` shader change was necessary but not sufficient; SubViewport world_3d wiring was
+     fine (corona proved the pipeline). Closes that session's open follow-up.
+  2. Compositing order — backdrop composite quad `render_priority` flipped −128 → 10 so planets
+     draw over the Layer-1 transparent galaxy field (was under it). Opaque ships unaffected
+     (opaque pass precedes transparent priorities).
+  3. Procedural planets — new `planet_surface`, `planet_gas_giant`, `planet_atmosphere` shaders +
+     shared `planet_noise.gdshaderinc` (3D gradient/FBM/ridged). Unshaded, lit manually via a
+     `sun_direction` uniform (body → system star, horizontal), refreshed per orbit update.
+     Surface mesh spins (surface only — moons/stations don't swing) so continents scroll through
+     a world-fixed terminator. Features: oceans w/ specular sun-glint, elevation/biome land,
+     noisy polar caps, night-side clustered city emission, molten lava glow, gas-giant
+     domain-warped bands w/ differential rotation + drifting great-spot storm, fresnel
+     atmosphere shell warming at the terminator w/ forward-scatter crescent.
+  4. Data-driven variety — `PlanetVisualProfile` (per type) collected in `PlanetVisualLibrary`
+     (`data/planet_visuals.tres`, 5 profiles), queried by `type_name`. `Planet.gd` derives a
+     stable seed from orbit and jitters colours/noise/water/polar/city/band/storm params.
+     `profiles` is an untyped Array to keep the hand-authored .tres parse robust. New look = new
+     profile, no code change.
+  5. Tactical transition — `_enter_tactical`/`_exit_tactical` now tween (reusing
+     `_start_camera_tween` + `_is_transitioning`) instead of snapping, matching the galaxy-map
+     transition. Mode flag flips on tween-finish.
+Verification: headless harness loads `planet_visuals.tres` (5 profiles resolve, correct
+          shader_kind) and all three shaders compile (Godot compiles on load). Planet.gd +
+          resource scripts pass `--check-only` clean. In-editor visual verification pending
+          (user iterating live). Note: stations are still placeholder grey `BoxMesh` (separate
+          deferred Station spec).
+Follow-up: Far/near star LOD, asteroid belts + cluster icons (user's #2/#3) not yet started.
+Spec updated: yes — §3 Planet Representation added in this commit.
+
+---
+
 ## 2026-06-03 — Effects parameterization: atom param contract + variant-composite collapse
 Agent:    Claude Opus 4.8 (Claude Code)
 System:   Effects (atoms, compositor, EffectsService), WeaponDefinition, ShipFactory, BeamRenderer, MuzzleFlashPlayer
