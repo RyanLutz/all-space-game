@@ -22,11 +22,17 @@ assets = {
 }
 effects = {
 "beam": {
-"color": Color(1.0212326, 0.00022351711, 0.86593866, 1),
-"id": "beam_laser"
+"color": Color(1.0139999, 0.46520513, 0.33277473, 1),
+"flicker_hz": 14.0,
+"flicker_intensity": 0.15,
+"id": "beam_laser",
+"width": 1.0
 },
 "muzzle_flash": {
-"color": Color(1, 0.21568628, 0.21568628, 1),
-"id": "muzzle_beam_ignite"
+"color": Color(1.0136157, 0.34439927, 0.34939492, 1),
+"energy": 4.0,
+"id": "muzzle_beam_glow",
+"scale": 1.0,
+"sustained": true
 }
 }

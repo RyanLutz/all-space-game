@@ -6,5 +6,5 @@
 script = ExtResource("1")
 id = "axum"
 name = "Axum Republic"
-color_scheme = {"primary": "#4A90D9", "secondary": "#2C5A8C", "accent": "#87CEEB"}
+color_scheme = {"primary": "#2c3034", "secondary": "#ef291f", "accent": "#ef291f"}
 culture = "bureaucratic"

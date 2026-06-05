@@ -15,7 +15,7 @@ var _effects: Node = null
 
 
 func _ready() -> void:
-	_muzzle_marker = get_parent().find_child("Muzzle", false, false) as Node3D
+	_muzzle_marker = get_parent().find_child("Muzzle", true, false) as Node3D
 	_effects = EffectsService
 
 

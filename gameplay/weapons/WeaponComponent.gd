@@ -35,6 +35,10 @@ const _BALANCE = preload("res://core/resources/default_balance.tres")
 var hardpoint: Node = null
 var _event_bus: Node = null
 var _perf: Node = null
+var muzzle_sustained_effect_id: String = ""
+var muzzle_sustained_effect_params: Dictionary = {}
+var _muzzle_glow_handle: Variant = null
+var _muzzle_node: Node3D = null
 var _muzzle_flash: MuzzleFlashPlayer = null
 var _beam_renderer: BeamRenderer = null
 
@@ -55,6 +59,7 @@ func _discover_vfx_players() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
+	_muzzle_node = parent.find_child("Muzzle", true, false) as Node3D
 	_muzzle_flash = parent.get_node_or_null("MuzzleFlashPlayer") as MuzzleFlashPlayer
 	_beam_renderer = parent.get_node_or_null("BeamRenderer") as BeamRenderer
 
@@ -195,6 +200,7 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		_stop_muzzle_glow()
 		return
 
 	if hardpoint.is_overheated:
@@ -202,6 +208,7 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		_stop_muzzle_glow()
 		return
 
 	# Check power (continuous drain)
@@ -211,6 +218,7 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		_stop_muzzle_glow()
 		return
 
 	# Apply heat (continuous)
@@ -224,8 +232,26 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 		_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 		if _muzzle_flash != null:
 			_muzzle_flash.play()
+		_start_muzzle_glow()
 
 	_is_firing_beam = true
+
+
+func _start_muzzle_glow() -> void:
+	if muzzle_sustained_effect_id.is_empty():
+		return
+	var parent := get_parent() as Node3D
+	if parent == null:
+		return
+	var attach: Node3D = _muzzle_node if _muzzle_node != null else parent
+	_muzzle_glow_handle = EffectsService.spawn_attached(
+		muzzle_sustained_effect_id, attach, muzzle_sustained_effect_params)
+
+
+func _stop_muzzle_glow() -> void:
+	if _muzzle_glow_handle != null:
+		_muzzle_glow_handle.stop()
+		_muzzle_glow_handle = null
 
 
 # ─── Guided Missile Firing ────────────────────────────────────────────────────
@@ -371,7 +397,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 
 # ─── Hitscan Response ────────────────────────────────────────────────────────
 
-func _on_hitscan_resolved(origin: Vector3, end: Vector3, hit: bool,
+func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 						  w_id: String, owner_id: int, hp_id: String) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
@@ -390,17 +416,11 @@ func _on_hitscan_resolved(origin: Vector3, end: Vector3, hit: bool,
 # ─── Helpers ─────────────────────────────────────────────────────────────────
 
 func get_muzzle_pos() -> Vector3:
+	if _muzzle_node != null:
+		return _muzzle_node.global_position
 	var model := get_parent() as Node3D
 	if model == null:
 		return Vector3.ZERO
-
-	var muzzle := model.get_node_or_null("Muzzle") as Node3D
-	if muzzle == null:
-		muzzle = model.get_node_or_null("WeaponModel/Muzzle") as Node3D
-	if muzzle != null:
-		return muzzle.global_position
-
-	# Fallback: use model position + forward offset
 	return model.global_position + (-model.global_transform.basis.z * 0.5)
 
 

@@ -365,13 +365,29 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 		var beam_renderer := BeamRenderer.new()
 		beam_renderer.name = "BeamRenderer"
 		beam_renderer.effect_id = beam_slot[0]
-		# Colour override must be set before add_child() (BeamRenderer builds in _ready).
+		# Color, width, and flicker must be set before add_child() (BeamRenderer builds in _ready).
 		if beam_params.has("color"):
 			beam_renderer.set_color_override(beam_params["color"])
+		if beam_params.has("width"):
+			beam_renderer.set_width_scale(float(beam_params["width"]))
+		if beam_params.has("flicker_hz"):
+			beam_renderer.flicker_hz = float(beam_params["flicker_hz"])
+		if beam_params.has("flicker_intensity"):
+			beam_renderer.flicker_intensity = float(beam_params["flicker_intensity"])
 		weapon_model.add_child(beam_renderer)
 		# linger_duration is weapon behaviour (stats); alpha lives in the Color.
 		var linger: float = float(weapon_data.stats.get("linger_duration", 0.15))
 		beam_renderer.set_visual_params(linger)
+
+	# Sustained muzzle glow — energy_beam only; WeaponComponent starts/stops it.
+	# Triggered by "sustained": true on the muzzle_flash slot (no separate slot needed).
+	if weapon_data.archetype == "energy_beam":
+		var muzzle_params: Dictionary = effects.get("muzzle_flash", {}) as Dictionary
+		if muzzle_params.get("sustained", false):
+			var glow_slot: Array = EffectsUtils.resolve_slot(muzzle_params)
+			weapon_component.muzzle_sustained_effect_id = glow_slot[0]
+			weapon_component.muzzle_sustained_effect_params = glow_slot[1]
+			weapon_component.muzzle_sustained_effect_params.erase("sustained")
 
 
 # ─── Name Resolution ────────────────────────────────────────────────────────

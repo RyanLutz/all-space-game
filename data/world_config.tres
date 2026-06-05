@@ -63,8 +63,8 @@ orchestrator = {
 "weapons": {
 "donut_hp_wing_port": "beam_laser",
 "donut_hp_wing_stbd": "beam_laser",
-"sharps_hp_wing_port": "beam_laser",
-"sharps_hp_wing_stbd": "beam_laser"
+"sharps_hp_wing_port": "pulse_laser",
+"sharps_hp_wing_stbd": "pulse_laser"
 }
 },
 "starting_system_id": "sol_start"

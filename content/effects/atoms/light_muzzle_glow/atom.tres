@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LightAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/LightAtomResource.gd" id="1_mglow"]
+
+[resource]
+script = ExtResource("1_mglow")
+energy = 4.0
+range = 8.0
+color = Color(1, 0.85, 0.6, 1)
+sustained = true
+atom_id = "light_muzzle_glow"

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="WeaponDefinition" format=3 uid="uid://cxehkldxqkbo8"]
 
-[ext_resource type="Script" path="res://core/resources/WeaponDefinition.gd" id="1"]
+[ext_resource type="Script" uid="uid://c47wqtl05os7r" path="res://core/resources/WeaponDefinition.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -8,6 +8,35 @@ weapon_id = "pulse_laser"
 display_name = "Pulse Laser"
 archetype = "energy_pulse"
 description = "Energy weapon firing concentrated photon bursts. Effective against shields."
-stats = {"damage": 15, "damage_per_second": 0, "fire_rate": 4, "muzzle_speed": 1200, "range": 600, "projectile_lifetime": 0.6, "heat_per_shot": 12, "heat_per_second": 0, "power_per_shot": 8, "power_per_second": 0, "component_damage_ratio": 0.1, "linger_duration": 0.08}
-assets = {"model": "pulse_laser-small.glb", "icon": "icon.png"}
-effects = {"muzzle_flash": {"id": "muzzle_pulse_laser", "color": Color(0.55, 0.85, 1, 1)}, "beam": {"id": "beam_laser", "color": Color(0.55, 0.85, 1, 0.8)}}
+stats = {
+"component_damage_ratio": 0.6,
+"damage": 15,
+"damage_per_second": 0,
+"fire_rate": 4,
+"heat_per_second": 0,
+"heat_per_shot": 12,
+"linger_duration": 0.05,
+"muzzle_speed": 1200,
+"power_per_second": 0,
+"power_per_shot": 8,
+"projectile_lifetime": 0.1,
+"range": 200
+}
+assets = {
+"icon": "icon.png",
+"model": "pulse_laser-small.glb"
+}
+effects = {
+"beam": {
+"color": Color(0.54901963, 0.8509804, 1, 0.43529412),
+"flicker_hz": 20.0,
+"flicker_intensity": 0.25,
+"id": "beam_laser",
+"width": 1.0
+},
+"muzzle_flash": {
+"color": Color(0.55, 0.85, 1, 1),
+"id": "muzzle_pulse_laser",
+"scale": 1.0
+}
+}

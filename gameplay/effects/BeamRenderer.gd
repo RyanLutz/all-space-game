@@ -7,15 +7,18 @@ class_name BeamRenderer
 ## it is driven per-frame here rather than through the compositor (the compositor
 ## is fire-and-forget). Colour comes from the weapon's beam effect slot
 ## (`effects.beam.color` in weapon.tres) when set, else falls back to the beam
-## composite's MeshAtom colour; widths/flicker/linger are constants/weapon
-## overrides. See docs/spec/system-vfx/system-effects.md §6.
+## composite's MeshAtom colour; widths/flicker/linger are weapon overrides.
+## See docs/spec/system-vfx/system-effects.md §6.
 
 const SHADER := preload("res://assets/shaders/beam_core.gdshader")
-const WIDTH_CORE := 0.08
-const WIDTH_GLOW := 0.35
-const FLICKER_HZ := 14.0
+const _DEFAULT_WIDTH_CORE := 0.08
+const _DEFAULT_WIDTH_GLOW := 0.35
 
 var effect_id: String = ""
+var flicker_hz: float = 14.0
+var flicker_intensity: float = 0.15
+var _width_core: float = _DEFAULT_WIDTH_CORE
+var _width_glow: float = _DEFAULT_WIDTH_GLOW
 var _color_override: Color = Color.WHITE
 var _use_color_override: bool = false
 var _core: MeshInstance3D = null
@@ -80,10 +83,16 @@ func trigger_hit_flash(duration: float = 0.1) -> void:
 	_set_param("u_hit_intensity", 1.0)
 
 
-## Set by ShipFactory before add_child() so _ready() builds with this colour.
+## Must be called before add_child() — _ready() builds the segments.
 func set_color_override(c: Color) -> void:
 	_color_override = c
 	_use_color_override = true
+
+
+## Must be called before add_child() — _ready() builds the segments.
+func set_width_scale(s: float) -> void:
+	_width_core = _DEFAULT_WIDTH_CORE * maxf(0.1, s)
+	_width_glow = _DEFAULT_WIDTH_GLOW * maxf(0.1, s)
 
 
 func set_visual_params(linger_duration: float) -> void:
@@ -107,9 +116,9 @@ func _resolve_beam_color() -> Color:
 
 
 func _build_beam(color: Color) -> void:
-	_core = _make_segment(WIDTH_CORE, color)
+	_core = _make_segment(_width_core, color)
 	add_child(_core)
-	_glow = _make_segment(WIDTH_GLOW, Color(color.r, color.g, color.b, color.a * 0.4))
+	_glow = _make_segment(_width_glow, Color(color.r, color.g, color.b, color.a * 0.4))
 	add_child(_glow)
 
 
@@ -119,7 +128,8 @@ func _make_segment(width: float, color: Color) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter("beam_color", color)
-	mat.set_shader_parameter("flicker_hz", FLICKER_HZ)
+	mat.set_shader_parameter("flicker_hz", flicker_hz)
+	mat.set_shader_parameter("flicker_intensity", flicker_intensity)
 	mat.set_shader_parameter("u_linger_progress", 0.0)
 	mat.set_shader_parameter("u_hit_intensity", 0.0)
 	mesh.material = mat
@@ -136,8 +146,8 @@ func _material(mi: MeshInstance3D) -> ShaderMaterial:
 	return mi.mesh.material as ShaderMaterial
 
 
-func _set_param(name: String, value: Variant) -> void:
+func _set_param(param_name: String, value: Variant) -> void:
 	for mi in [_core, _glow]:
 		var mat := _material(mi)
 		if mat != null:
-			mat.set_shader_parameter(name, value)
+			mat.set_shader_parameter(param_name, value)

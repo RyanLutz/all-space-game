@@ -51,7 +51,7 @@ func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> v
 	_energy = float(params.get("energy", _res.energy))
 	_age = 0.0
 	_active = true
-	_light.light_energy = _curve.sample_baked(0.0) * _energy
+	_light.light_energy = _energy if _sustained else _curve.sample_baked(0.0) * _energy
 	set_process(true)
 
 

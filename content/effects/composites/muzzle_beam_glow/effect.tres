@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_bglow"]
+[ext_resource type="Resource" path="res://content/effects/atoms/light_muzzle_glow/atom.tres" id="2_bglow"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_bglow"]
+
+[sub_resource type="Resource" id="Resource_bglow"]
+script = ExtResource("1_bglow")
+atom = ExtResource("2_bglow")
+scale = 1.0
+
+[resource]
+script = ExtResource("3_bglow")
+effect_id = "muzzle_beam_glow"
+layers = Array[ExtResource("1_bglow")]([SubResource("Resource_bglow")])
+sustained = true
+dynamic_params = Array[String](["color", "energy"])
