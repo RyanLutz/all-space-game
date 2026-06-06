@@ -251,6 +251,12 @@ func _register_monitors() -> void:
 # ─── LOD population update ─────────────────────────────────────────────────────
 
 func _update_star_populations() -> void:
+	# Close-detail mesh tier exists only in galaxy map mode (camera detached).
+	# While following the camera (pilot/tactical and the entry ascent) there is
+	# nothing to populate, so skip entirely.
+	if _follow_camera:
+		return
+
 	if _perf:
 		_perf.begin("GalaxyMap.population_update")
 
@@ -405,16 +411,15 @@ func clear_selection() -> void:
 
 func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 	if new_mode == "galaxy_map":
-		_follow_camera = false
-		_alphas_reset_for_pilot = false
-		_star_container.visible = true
-		# Reset to config defaults (re-loaded from world_config.tres)
+		# Restore galaxy-map tunables, but DO NOT detach or show close-detail here.
+		# The galaxy stays glued to the camera for the entire entry ascent;
+		# GameCamera calls activate_map_rendering() once the camera reaches galaxy
+		# height. Detaching on this signal would unsync the galaxy at frame one.
 		_load_config()
-		_update_star_populations()
 	elif old_mode == "galaxy_map":
-		# GameCamera drifts the container back to the camera's pilot position and
-		# re-enables _follow_camera at the end of the exit tween (no pop). Do not
-		# flip it here, or _process would snap the container mid-transition.
+		# GameCamera re-attaches the galaxy (_follow_camera = true) at the start of
+		# the exit descent so it stays glued to the camera on the way down. We only
+		# tear down the close-detail tier here; we never touch _follow_camera.
 		_star_container.visible = false
 		_clear_mesh_nodes()
 		spawn_check_interval *= 2.0
@@ -427,4 +432,15 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 
 func _on_system_transition_complete(_system_id: String) -> void:
 	_sync_current_system()
+
+
+## Called by GameCamera at the END of the entry transition, once the camera has
+## ascended to galaxy height. Freezes the galaxy in world space (stops following
+## the camera) and brings up the close-detail star tier for navigation. Until this
+## runs the galaxy stays attached to the camera, so it never unsyncs mid-ascent.
+func activate_map_rendering() -> void:
+	_follow_camera = false
+	_alphas_reset_for_pilot = false
+	_star_container.visible = true
+	_update_star_populations()
 

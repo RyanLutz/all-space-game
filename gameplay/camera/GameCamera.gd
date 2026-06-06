@@ -45,6 +45,13 @@ class_name GameCamera
 ## Zoom height applied when entering tactical mode.
 @export var default_zoom_height_tactical: float = 900.0
 
+# ─── Galaxy Map ───────────────────────────────────────────────────────────────
+@export_group("Galaxy Map")
+## Height the camera ascends to during the galaxy map entry transition.
+@export var galaxy_entry_height: float = 500000.0
+## Total duration of the galaxy map entry and exit transitions in seconds.
+@export var galaxy_transition_duration: float = 2.5
+
 # ─── Runtime State ────────────────────────────────────────────────────────────
 var _follow_target: Node3D = null
 var _spring_velocity: Vector3 = Vector3.ZERO
@@ -58,6 +65,8 @@ var _height_max: float = 0.0             # active zoom ceiling (set by set_zoom_
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 var _galaxy_map_active: bool = false
+var _galaxy_map_entering: bool = false
+var _galaxy_map_exiting: bool = false
 var _galaxy_map_camera_yaw: float = 0.0
 var _galaxy_map_camera_pitch: float = 0.0
 var _rmb_held: bool = false
@@ -95,8 +104,6 @@ var _camera_rotation_speed: float = 0.003
 
 # ─── Transition ────────────────────────────────────────────────────────────────
 var _is_transitioning: bool = false
-var _transition_duration: float = 0.8
-var _transition_bodies_fade_fraction: float = 0.5
 var _transition_tween: Tween = null
 
 var _event_bus: Node = null
@@ -256,8 +263,6 @@ func _load_galaxy_camera_config() -> void:
 	_focus_distance_max = cfg.focus_distance_max
 	_focus_default_distance = cfg.focus_default_distance
 	_camera_rotation_speed = cfg.camera_rotation_speed
-	_transition_duration = cfg.transition_duration
-	_transition_bodies_fade_fraction = cfg.transition_bodies_fade_fraction
 
 
 func _create_procedural_field() -> void:
@@ -332,7 +337,7 @@ func _on_origin_shifted(offset: Vector3) -> void:
 # ─── Mode Switching ──────────────────────────────────────────────────────────
 
 func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
-	if _is_transitioning:
+	if _is_transitioning or _galaxy_map_entering or _galaxy_map_exiting:
 		return
 
 	if old_mode == "galaxy_map" and new_mode == "pilot":
@@ -382,40 +387,17 @@ func _exit_tactical() -> void:
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 
 func _start_enter_galaxy_map() -> void:
-	_is_transitioning = true
+	_galaxy_map_entering = true
 	release()
 
-	# Hide solar system immediately
-	var solar_system := get_tree().get_first_node_in_group("solar_systems")
-	if solar_system:
-		solar_system.visible = false
-
-	# Freeze the galaxy where it is — it stops following the camera but does NOT
-	# move. The current system's star keeps its world position, so the camera can
-	# fly to it without the target sliding underfoot during the transition.
+	# Galaxy stays attached throughout — it follows the camera on the way up so
+	# stars remain fixed in the background, just like during normal scroll zoom.
 	if _galaxy_container != null:
-		_galaxy_container._follow_camera = false
-
-	# Current system is always known at transition time. Without it (or without a
-	# container to resolve world positions) there is nothing to focus, so fall
-	# back to finishing into free flight.
-	var starfield := StarField
-	if starfield == null or starfield.current_system == null or _galaxy_container == null:
-		push_warning("GameCamera: cannot focus current system on galaxy map open — entering free flight")
-		_finish_enter_galaxy_map()
-		return
-
-	# World position of the current system's star (galaxy stays put).
-	var star_world := _galaxy_container.get_star_world_position(starfield.current_system)
-
-	# Orbit placement matches _focus_on_star's defaults so the per-frame focused
-	# update picks up exactly where the transition leaves off (no pop at handoff).
-	var offset := _orbit_offset(0.0, deg_to_rad(FOCUS_DEFAULT_PITCH_DEG), _focus_default_distance)
-	var camera_target := star_world + offset
+		_galaxy_container._follow_camera = true
 
 	var start_pos := global_position
+	var start_height := _current_height
 	var start_quat := global_transform.basis.get_rotation_quaternion()
-	var target_quat := Basis.looking_at(star_world - camera_target, Vector3.UP).get_rotation_quaternion()
 
 	if _transition_tween and _transition_tween.is_valid():
 		_transition_tween.kill()
@@ -423,123 +405,115 @@ func _start_enter_galaxy_map() -> void:
 	_transition_tween = create_tween()
 	_transition_tween.set_trans(Tween.TRANS_QUAD)
 	_transition_tween.set_ease(Tween.EASE_IN_OUT)
-	# Drive position and rotation from one method so they stay in sync, and slerp
-	# the rotation (shortest arc) instead of interpolating Euler angles — the
-	# latter wraps and produces a ~180° camera swing when the target yaw is near
-	# the pilot yaw's antipode.
+	# Vertical zoom-out (Y only); the camera orientation is held fixed at its
+	# starting pose. XZ is held fixed. The galaxy container is re-pinned to the
+	# camera position here in the same callback (not via its own _process, which
+	# lags a frame) so it rides the camera with zero lag — identity basis keeps
+	# the lock position-only, unaffected by the camera's rotation.
 	_transition_tween.tween_method(
 		func(t: float) -> void:
+			var h := lerpf(start_height, galaxy_entry_height, t)
+			_current_height = h
+			_target_height = h
 			global_transform = Transform3D(
-				Basis(start_quat.slerp(target_quat, t)),
-				start_pos.lerp(camera_target, t)),
-		0.0, 1.0, _transition_duration)
+				Basis(start_quat),
+				Vector3(start_pos.x, h, start_pos.z))
+			if _galaxy_container != null:
+				_galaxy_container.global_transform = Transform3D(Basis.IDENTITY, global_position),
+		0.0, 1.0, galaxy_transition_duration)
 	_transition_tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
 
-	print("[GameCamera] Starting galaxy map transition (focus %s)" % starfield.current_system.system_id)
+	# Hide solar system in the last 0.5s of the ascent
+	var fade_delay := maxf(galaxy_transition_duration - 0.5, 0.0)
+	get_tree().create_timer(fade_delay).timeout.connect(func():
+		var solar := get_tree().get_first_node_in_group("solar_systems")
+		if solar:
+			solar.visible = false
+	, CONNECT_ONE_SHOT)
+
+	print("[GameCamera] Galaxy map entry — ascending to %.0f" % galaxy_entry_height)
 
 
 func _finish_enter_galaxy_map() -> void:
-	_is_transitioning = false
+	_galaxy_map_entering = false
 	_galaxy_map_active = true
 
-	# The container stays where it was frozen (galaxy stays put); focus/orbit math
-	# resolves true world positions via GalaxyContainer.get_star_world_position().
-	if _galaxy_container != null:
-		_navigable_stars = _galaxy_container.get_navigable_stars()
+	# Part one: do NOT detach the galaxy. It stays glued to the camera
+	# (_follow_camera stays true) so there is no freeze/pop. The map-rendering
+	# handoff and auto-focus will be reintroduced deliberately in a later pass.
 
-	# Free-flight bounds + rotation seed, used after the player drops out of focus.
 	set_zoom_limits(50.0, 10000.0)
 	_current_height = global_position.y
 	_target_height = _current_height
 	_galaxy_map_camera_yaw = rotation.y
 	_galaxy_map_camera_pitch = rotation.x
 
-	# Enter focused orbit on the current system immediately.
-	var starfield := StarField
-	if starfield != null and starfield.current_system != null:
-		var current_star: SFStarRecord = starfield.current_system
-		var idx := -1
-		for i in _navigable_stars.size():
-			if _navigable_stars[i].id == current_star.id:
-				idx = i
-				break
-		_focus_on_star(current_star, idx)
-
 	if _event_bus:
 		_event_bus.cinematic_active_changed.emit(false)
 
-	print("[GameCamera] Entering galaxy map mode (Y=%.1f)" % _current_height)
+	print("[GameCamera] Galaxy map active (Y=%.1f)" % _current_height)
 
 
 func _start_exit_galaxy_map() -> void:
-	_is_transitioning = true
+	_galaxy_map_exiting = true
 	_galaxy_map_active = false
 	_rmb_held = false
 	_unfocus()
 	_active_selection = null
 	_navigable_stars.clear()
 
-	# Restore pilot zoom limits
-	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
-
-	# Compute target camera position behind the ship
-	var ship = _player_state.get_active_ship() if _player_state else null
-	var start_pos := global_position
-	var target_pos: Vector3
-	if ship:
-		follow(ship)
-		target_pos = _compute_desired_position()
-	else:
-		target_pos = Vector3(start_pos.x, default_zoom_height_pilot, start_pos.z)
-
-	# Set post-transition target height
-	_target_height = clampf(default_zoom_height_pilot, zoom_height_min, zoom_height_max_pilot)
-
-	# Tween camera to pilot position
-	var target_rot_degrees := Vector3(-_get_tilt_for_height(), 0, 0)
-	_start_camera_tween(target_pos, target_rot_degrees, _transition_duration)
-
-	# Drift the galaxy to the camera's final pilot position in parallel, so it
-	# re-attaches as a fixed backdrop with no pop. Following is re-enabled only at
-	# the end of the tween (in _finish_exit_galaxy_map), where the container is
-	# already at target_pos so resuming follow is a no-op.
-	if _galaxy_container != null and _transition_tween != null:
-		_transition_tween.parallel().tween_property(_galaxy_container, "global_position", target_pos, _transition_duration)
-
-	# Show solar system and finish when camera tween completes
-	if _transition_tween != null:
-		_transition_tween.finished.connect(func():
-			var solar_system := get_tree().get_first_node_in_group("solar_systems")
-			if solar_system:
-				solar_system.visible = true
-			_finish_exit_galaxy_map()
-		, CONNECT_ONE_SHOT)
-	else:
-		var timer := get_tree().create_timer(_transition_duration)
-		timer.timeout.connect(func():
-			var solar_system := get_tree().get_first_node_in_group("solar_systems")
-			if solar_system:
-				solar_system.visible = true
-			_finish_exit_galaxy_map()
-		, CONNECT_ONE_SHOT)
-
-	print("[GameCamera] Starting pilot transition")
-
-
-func _finish_exit_galaxy_map() -> void:
-	_is_transitioning = false
-	_current_height = _target_height
-
-	# Resume camera-following now that the container has drifted to the camera's
-	# pilot position — no snap, the galaxy is already aligned as the backdrop.
+	# Galaxy follows the camera on the way down — same as entry and normal scroll.
 	if _galaxy_container != null:
 		_galaxy_container._follow_camera = true
 
+	# Solar system is invisible from galaxy height; show it now so it fades in
+	# naturally as the camera descends.
+	var solar := get_tree().get_first_node_in_group("solar_systems")
+	if solar:
+		solar.visible = true
+
+	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
+
+	# Tween both Y (down to pilot height) and XZ (back above the ship)
+	var ship = _player_state.get_active_ship() if _player_state else null
+	var start_pos := global_position
+	var target_x := start_pos.x
+	var target_z := start_pos.z
+	if ship:
+		target_x = ship.global_position.x
+		target_z = ship.global_position.z
+	var start_height := _current_height
+
+	if _transition_tween and _transition_tween.is_valid():
+		_transition_tween.kill()
+
+	_transition_tween = create_tween()
+	_transition_tween.set_trans(Tween.TRANS_QUAD)
+	_transition_tween.set_ease(Tween.EASE_IN_OUT)
+	_transition_tween.tween_method(
+		func(t: float) -> void:
+			var h := lerpf(start_height, default_zoom_height_pilot, t)
+			_current_height = h
+			_target_height = h
+			global_position = Vector3(
+				lerpf(start_pos.x, target_x, t),
+				h,
+				lerpf(start_pos.z, target_z, t)),
+		0.0, 1.0, galaxy_transition_duration)
+	_transition_tween.finished.connect(_finish_exit_galaxy_map, CONNECT_ONE_SHOT)
+
+	print("[GameCamera] Galaxy map exit — descending to %.0f" % default_zoom_height_pilot)
+
+
+func _finish_exit_galaxy_map() -> void:
+	_galaxy_map_exiting = false
+	_current_height = _target_height
+
 	var ship = _player_state.get_active_ship() if _player_state else null
 	if ship:
 		follow(ship)
 
-	print("[GameCamera] Exiting galaxy map mode (Y=%.1f)" % _current_height)
+	print("[GameCamera] Pilot mode resumed (Y=%.1f)" % _current_height)
 
 
 func _galaxy_map_input(event: InputEvent) -> void:
@@ -946,8 +920,21 @@ func _physics_process(delta: float) -> void:
 		release()
 
 	if _is_transitioning:
-		# Transform is driven by the tween this frame; still mirror the backdrop
-		# so it tracks during the move.
+		_update_celestial_pass()
+		return
+
+	if _galaxy_map_entering:
+		# Full transform (vertical zoom + look-at slerp) is driven by the entry tween;
+		# just keep the dependent passes in sync.
+		_update_procedural_field()
+		_update_celestial_pass()
+		return
+
+	if _galaxy_map_exiting:
+		# Position is driven by the exit tween; update orientation so tilt eases in
+		# as the camera descends back to pilot height.
+		_update_orientation()
+		_update_procedural_field()
 		_update_celestial_pass()
 		return
 

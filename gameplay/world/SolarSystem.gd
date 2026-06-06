@@ -178,6 +178,14 @@ func _count_stations() -> int:
 
 # ── Public API ───────────────────────────────────────────────────────────────
 
+## World-space position of the primary (first) star, or the system origin if no
+## star exists. Used by the camera to aim at the sun during the galaxy-map ascent.
+func get_primary_star_world_position() -> Vector3:
+	if not _stars.is_empty() and is_instance_valid(_stars[0]):
+		return _stars[0].global_position
+	return global_position
+
+
 ## Returns belt density context for a given world-space position.
 ## ChunkStreamer calls this per chunk before generating asteroid content.
 func get_belt_context_at(world_pos: Vector3) -> Dictionary:

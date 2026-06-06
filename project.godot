@@ -28,6 +28,8 @@ DamageResolver="*res://gameplay/weapons/DamageResolver.gd"
 GameBootstrap="*res://core/GameBootstrap.gd"
 UITokens="*res://ui/UITokens.gd"
 StarField="*res://core/starfield/StarField.gd"
+MCPRuntimeBridge="*uid://wk2yhw3winuo"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
@@ -37,6 +39,10 @@ window/size/viewport_height=1080
 [dotnet]
 
 project/assembly_name="All Space"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 
 [input]
 
