@@ -37,12 +37,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 500, 0)
 fov = 60.0
 near = 0.5
 script = ExtResource("2_camera")
+zoom_height_max = 80000.0
+angle_curve = 0.25
 smoothing_speed = 25.0
 cursor_blend_max = 0.25
 cursor_blend_cap = 400.0
-height_max = 500.0
-height_default = 200.0
-tactical_height = 750.0
+pan_speed = 400.0
+default_zoom_height_tactical = 750.0
 
 [node name="GalaxyContainer" type="Node3D" parent="." unique_id=2049451914]
 script = ExtResource("3_galaxycontainer")

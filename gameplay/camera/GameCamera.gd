@@ -6,28 +6,44 @@ class_name GameCamera
 ## Position is driven by a critically damped spring; zoom is height on Y.
 ## Never a child of any ship — always a sibling of the game world.
 
-# ─── Angle & Position ─────────────────────────────────────────────────────────
-@export_group("Angle & Position")
-@export var smoothing_speed: float = 7.0      # spring response; higher = snappier
-@export var cursor_blend_max: float = 0.55    # max lerp fraction toward cursor at top speed
-@export var cursor_blend_cap: float = 900.0   # max world-units the look-point drifts from ship
-
 # ─── Zoom ─────────────────────────────────────────────────────────────────────
 @export_group("Zoom")
-@export var height_min: float = 50.0         # closest zoom (camera Y)
-@export var height_max: float = 2000.0        # farthest zoom (camera Y)
-@export var height_default: float = 500.0     # starting zoom
-@export var zoom_step: float = 50.0           # world units per scroll tick
-@export var zoom_smoothing: float = 10.0      # zoom interpolation speed
+## Floor of the full zoom arc (camera Y). Applies in all modes.
+@export var zoom_height_min: float = 50.0
+## Camera tilt at the closest zoom. Lower values angle toward the horizon; 90 is straight down.
+@export var angle_at_min_height: float = 45.0
+## Ceiling of the full zoom arc (camera Y). Sets the tactical maximum and the tilt-curve endpoint.
+@export var zoom_height_max: float = 120000.0
+## Camera tilt at the farthest zoom. 90 = perfectly top-down.
+@export var angle_at_max_height: float = 90.0
+## Each scroll tick changes height by this fraction of the current height. Higher = faster zoom at all distances.
+@export var zoom_step_fraction: float = 0.15
+## How quickly the camera interpolates toward the target zoom height. Higher = snappier.
+@export var zoom_smoothing: float = 10.0
+## Power curve applied to the tilt interpolation. < 1 = rapid angle change near the ground, gradual at altitude. 1 = linear. > 1 = slow near ground, rapid at altitude.
+@export var angle_curve: float = 1.0
 
-# ─── Tactical Mode ───────────────────────────────────────────────────────────
+# ─── Pilot ────────────────────────────────────────────────────────────────────
+@export_group("Pilot")
+## Spring stiffness for position follow. Higher = camera snaps to ship faster.
+@export var smoothing_speed: float = 7.0
+## Maximum fraction the look-point drifts toward the cursor at full ship speed. 0 = always centred on ship.
+@export var cursor_blend_max: float = 0.55
+## Maximum world-unit distance the look-point can drift from the ship, regardless of speed.
+@export var cursor_blend_cap: float = 900.0
+## Zoom ceiling while in pilot mode. Scroll cannot exceed this height; tactical begins beyond it.
+@export var zoom_height_max_pilot: float = 500.0
+## Starting zoom height when entering or returning to pilot mode.
+@export var default_zoom_height_pilot: float = 200.0
+
+# ─── Tactical ────────────────────────────────────────────────────────────────
 @export_group("Tactical")
-@export var tactical_height: float = 900.0          # zoom-out target on entering tactical
-@export var tactical_height_min: float = 500.0      # zoom floor in tactical mode
-@export var tactical_height_max: float = 120000.0   # zoom ceiling in tactical mode (system scale)
-@export var pan_speed: float = 800.0                # world units/sec for WASD pan
-@export var edge_scroll_margin: float = 20.0        # pixels from screen edge to trigger scroll
-@export var edge_scroll_speed: float = 600.0        # world units/sec for edge scroll
+## WASD and edge-scroll movement speed in world units per second. Scales with current zoom height.
+@export var pan_speed: float = 800.0
+## Pixels from the screen edge that trigger edge scrolling.
+@export var edge_scroll_margin: float = 20.0
+## Zoom height applied when entering tactical mode.
+@export var default_zoom_height_tactical: float = 900.0
 
 # ─── Runtime State ────────────────────────────────────────────────────────────
 var _follow_target: Node3D = null
@@ -37,8 +53,8 @@ var _current_height: float = 0.0
 
 var _tactical_mode: bool = false
 var _saved_pilot_target: Node3D = null    # remembered for re-follow on exit tactical
-var _pilot_height_min: float = 0.0       # stashed pilot zoom limits
-var _pilot_height_max: float = 0.0
+var _height_min: float = 0.0             # active zoom floor (set by set_zoom_limits)
+var _height_max: float = 0.0             # active zoom ceiling (set by set_zoom_limits)
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 var _galaxy_map_active: bool = false
@@ -96,7 +112,8 @@ var _proc_field: MeshInstance3D = null
 const GAMEPLAY_LAYER := 1
 const BACKDROP_LAYER := 2
 @export_group("Scene Backdrop")
-@export var backdrop_far: float = 2.0e6   # scene-camera far plane (orbital scale)
+## Far plane for the backdrop camera (planets, moons, star corona). Must be large enough to cover orbital distances.
+@export var backdrop_far: float = 2.0e6
 
 var _celestial_viewport: SubViewport = null
 var _scene_camera: Camera3D = null
@@ -105,10 +122,10 @@ var _backdrop_quad: MeshInstance3D = null
 
 func _ready() -> void:
 	add_to_group("game_camera")
-	_current_height = height_default
-	_target_height = height_default
-	_pilot_height_min = height_min
-	_pilot_height_max = height_max
+	_height_min = zoom_height_min
+	_height_max = zoom_height_max_pilot
+	_current_height = default_zoom_height_pilot
+	_target_height = default_zoom_height_pilot
 
 	_load_galaxy_scene_config()
 	_load_galaxy_camera_config()
@@ -259,7 +276,7 @@ func _create_procedural_field() -> void:
 	mat.set_shader_parameter("proc_field_cell_size", _proc_field_cell_size)
 	_proc_field.material_override = mat
 	_proc_field.layers = 1
-	_proc_field.visible = true
+	_proc_field.visible = false
 	add_child(_proc_field)
 
 
@@ -287,9 +304,9 @@ func get_follow_target() -> Node3D:
 
 
 func set_zoom_limits(min_h: float, max_h: float) -> void:
-	height_min = min_h
-	height_max = max_h
-	_target_height = clampf(_target_height, height_min, height_max)
+	_height_min = min_h
+	_height_max = max_h
+	_target_height = clampf(_target_height, _height_min, _height_max)
 
 
 func _on_player_ship_changed(ship: Node) -> void:
@@ -341,55 +358,25 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 func _enter_tactical() -> void:
 	_saved_pilot_target = _follow_target
 	release()
-	_is_transitioning = true
-
-	set_zoom_limits(tactical_height_min, tactical_height_max)
-	_current_height = clampf(tactical_height, height_min, height_max)
-	_target_height  = _current_height
-
-	var tilt       := _get_tilt_for_height()
-	var target_pos := Vector3(global_position.x, tactical_height, global_position.z)
-	var target_rot := Vector3(-tilt, 0.0, 0.0)
-
-	_start_camera_tween(target_pos, target_rot, _transition_duration)
-	_transition_tween.finished.connect(func():
-		_tactical_mode = true
-		_is_transitioning = false
-		print("[GameCamera] Entering tactical mode — free pan enabled")
-	, CONNECT_ONE_SHOT)
+	set_zoom_limits(zoom_height_min, zoom_height_max)
+	_target_height = clampf(default_zoom_height_tactical, zoom_height_min, zoom_height_max)
+	_tactical_mode = true
+	print("[GameCamera] Entering tactical mode — free pan enabled")
 
 
 func _exit_tactical() -> void:
-	_is_transitioning = true
-
-	set_zoom_limits(_pilot_height_min, _pilot_height_max)
-	_current_height = clampf(height_default, height_min, height_max)
-	_target_height  = _current_height
+	_tactical_mode = false
+	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
+	_target_height = clampf(default_zoom_height_pilot, zoom_height_min, zoom_height_max_pilot)
 
 	var target := _saved_pilot_target
 	if target == null or not is_instance_valid(target):
 		if _player_state and _player_state.active_ship:
 			target = _player_state.active_ship
-
-	var target_pos: Vector3
 	if target:
 		follow(target)
-		target_pos = _compute_desired_position()
-	else:
-		target_pos = Vector3(global_position.x, height_default, global_position.z)
-
-	var tilt       := _get_tilt_for_height()
-	var target_rot := Vector3(-tilt, 0.0, 0.0)
-
-	_start_camera_tween(target_pos, target_rot, _transition_duration)
-	_transition_tween.finished.connect(func():
-		_tactical_mode   = false
-		_is_transitioning = false
-		_saved_pilot_target = null
-		if target and is_instance_valid(target):
-			follow(target)
-		print("[GameCamera] Exiting tactical mode — following player")
-	, CONNECT_ONE_SHOT)
+	_saved_pilot_target = null
+	print("[GameCamera] Exiting tactical mode — following player")
 
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
@@ -493,7 +480,7 @@ func _start_exit_galaxy_map() -> void:
 	_navigable_stars.clear()
 
 	# Restore pilot zoom limits
-	set_zoom_limits(_pilot_height_min, _pilot_height_max)
+	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
 
 	# Compute target camera position behind the ship
 	var ship = _player_state.get_active_ship() if _player_state else null
@@ -503,10 +490,10 @@ func _start_exit_galaxy_map() -> void:
 		follow(ship)
 		target_pos = _compute_desired_position()
 	else:
-		target_pos = Vector3(start_pos.x, height_default, start_pos.z)
+		target_pos = Vector3(start_pos.x, default_zoom_height_pilot, start_pos.z)
 
 	# Set post-transition target height
-	_target_height = clampf(height_default, height_min, height_max)
+	_target_height = clampf(default_zoom_height_pilot, zoom_height_min, zoom_height_max_pilot)
 
 	# Tween camera to pilot position
 	var target_rot_degrees := Vector3(-_get_tilt_for_height(), 0, 0)
@@ -583,18 +570,16 @@ func _galaxy_map_input(event: InputEvent) -> void:
 			_last_click_pos = pos
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			if _galaxy_focused:
-				_focus_distance = clampf(_focus_distance - zoom_step * 2.0, _focus_distance_min, _focus_distance_max)
+				_focus_distance = clampf(_focus_distance - _focus_distance * zoom_step_fraction * 2.0, _focus_distance_min, _focus_distance_max)
 			else:
-				# Move camera forward along view direction
-				global_position -= transform.basis.z * zoom_step * 2.0
+				global_position -= transform.basis.z * maxf(_current_height, zoom_height_min) * zoom_step_fraction * 2.0
 				_current_height = global_position.y
 				_target_height = _current_height
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
 			if _galaxy_focused:
-				_focus_distance = clampf(_focus_distance + zoom_step * 2.0, _focus_distance_min, _focus_distance_max)
+				_focus_distance = clampf(_focus_distance + _focus_distance * zoom_step_fraction * 2.0, _focus_distance_min, _focus_distance_max)
 			else:
-				# Move camera backward along view direction
-				global_position += transform.basis.z * zoom_step * 2.0
+				global_position += transform.basis.z * maxf(_current_height, zoom_height_min) * zoom_step_fraction * 2.0
 				_current_height = global_position.y
 				_target_height = _current_height
 
@@ -644,10 +629,10 @@ func _process_unfocused(delta: float) -> void:
 	if Input.is_action_pressed("galaxy_pan_up"):   pan_input += 1.0
 	if Input.is_action_pressed("galaxy_pan_down"): pan_input -= 1.0
 	if pan_input != 0.0:
-		var pan_speed := _pan_speed
+		var effective_pan_speed := _pan_speed
 		if Input.is_key_pressed(KEY_SHIFT):
-			pan_speed *= _free_flight_fast_mult
-		_galaxy_map_camera_pitch += pan_input * pan_speed * delta
+			effective_pan_speed *= _free_flight_fast_mult
+		_galaxy_map_camera_pitch += pan_input * effective_pan_speed * delta
 		_galaxy_map_camera_pitch = clampf(_galaxy_map_camera_pitch, deg_to_rad(-80.0), deg_to_rad(80.0))
 		rotation = Vector3(_galaxy_map_camera_pitch, _galaxy_map_camera_yaw, 0.0)
 
@@ -779,7 +764,7 @@ func _try_select_or_focus(screen_pos: Vector2) -> void:
 			_galaxy_container.clear_selection()
 
 
-func _try_warp_select(screen_pos: Vector2) -> void:
+func _try_warp_select(_screen_pos: Vector2) -> void:
 	# Only warp if we have an active selection that's focused and reachable
 	if _active_selection == null or not _galaxy_focused:
 		return
@@ -793,8 +778,8 @@ func _is_reachable(star: SFStarRecord) -> bool:
 	var starfield := StarField
 	if starfield == null or starfield.current_system == null:
 		return false
-	var current: SFStarRecord = starfield.current_system
-	var dist := current.galaxy_position.distance_to(star.galaxy_position)
+	var current_system: SFStarRecord = starfield.current_system
+	var dist := current_system.galaxy_position.distance_to(star.galaxy_position)
 	return dist <= star.warp_range
 
 
@@ -882,9 +867,8 @@ func _smooth_follow(desired: Vector3, delta: float) -> Vector3:
 
 
 func _get_tilt_for_height() -> float:
-	# Map height to tilt angle: 45° at zoom_in (height_min) to 90° at zoom_out (height_max)
-	var t := (_current_height - height_min) / (height_max - height_min)
-	return lerpf(45.0, 90.0, clampf(t, 0.0, 1.0))
+	var t: float = (_current_height - zoom_height_min) / (zoom_height_max - zoom_height_min)
+	return lerpf(angle_at_min_height, angle_at_max_height, pow(clampf(t, 0.0, 1.0), angle_curve))
 
 
 func _update_orientation() -> void:
@@ -925,7 +909,7 @@ func _compute_pan_velocity(delta: float) -> Vector3:
 		pan = pan.normalized()
 
 	# Scale pan speed with height — panning should feel consistent at any zoom
-	var height_scale := _current_height / height_default
+	var height_scale: float = _current_height / default_zoom_height_pilot
 	return pan * pan_speed * height_scale * delta
 
 
@@ -939,9 +923,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				_target_height = clampf(_target_height - zoom_step, height_min, height_max)
+				_target_height = clampf(_target_height - _target_height * zoom_step_fraction, _height_min, _height_max)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_target_height = clampf(_target_height + zoom_step, height_min, height_max)
+				_target_height = clampf(_target_height + _target_height * zoom_step_fraction, _height_min, _height_max)
 
 
 func _update_zoom(delta: float) -> void:

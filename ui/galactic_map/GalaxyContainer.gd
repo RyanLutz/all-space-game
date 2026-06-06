@@ -82,7 +82,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _follow_camera:
-		# In pilot/tactical mode, follow the camera so stars appear fixed on screen
+		# In pilot/tactical mode, follow the camera so stars appear fixed in the background
 		if _camera:
 			global_transform = Transform3D(Basis.IDENTITY, _camera.global_position)
 		# Safety: if we ever enter pilot mode without a clean reset, force alphas back
