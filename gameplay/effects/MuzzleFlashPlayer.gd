@@ -39,7 +39,7 @@ func play() -> void:
 	# Apply size scaling to behavior fields
 	if merged.has("size"):
 		var sz := float(merged["size"])
-		for key in ["start_size", "end_size", "speed", "length"]:
+		for key in ["start_size", "end_size", "speed", "particle_lifetime"]:
 			if merged.has(key):
 				merged[key] = float(merged[key]) * sz
 

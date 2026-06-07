@@ -71,8 +71,8 @@ func _apply_particle_params(params: Dictionary) -> void:
 		pm.initial_velocity_min *= s
 		pm.initial_velocity_max *= s
 
-	if params.has("length"):
-		lifetime = float(params["length"])
+	if params.has("particle_lifetime"):
+		lifetime = float(params["particle_lifetime"])
 
 	if params.has("spread"):
 		pm.spread = float(params["spread"])
