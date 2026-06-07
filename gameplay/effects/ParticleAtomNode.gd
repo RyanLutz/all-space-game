@@ -43,12 +43,55 @@ func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> v
 	global_transform = t
 	if params.has("intensity"):
 		amount_ratio = clampf(float(params["intensity"]), 0.0, 1.0)
+	_apply_particle_params(params)
 	_apply_color_override(params)
 	_age = 0.0
 	_active = true
 	emitting = true
 	restart()
 	set_process(true)
+
+
+## Override placeholder process-material fields from per-spawn params. Duplicates
+## authored materials so pooled reuse is safe; mutates placeholders in-place
+## (each pooled node owns its own placeholder instance).
+func _apply_particle_params(params: Dictionary) -> void:
+	var pm := process_material
+	if pm == null:
+		return
+
+	# Duplicate authored materials so we don't mutate the shared resource.
+	if pm != _proc_placeholder:
+		pm = pm.duplicate()
+		process_material = pm
+
+	if params.has("speed"):
+		var s := float(params["speed"])
+		pm.initial_velocity_min = s
+		pm.initial_velocity_max = s * 1.2
+
+	if params.has("length"):
+		lifetime = float(params["length"])
+
+	if params.has("spread"):
+		pm.spread = float(params["spread"])
+
+	if params.has("start_size"):
+		var ss := float(params["start_size"])
+		pm.scale_min = ss
+		pm.scale_max = ss
+
+	if params.has("end_size"):
+		var es := float(params["end_size"])
+		var start_s := float(params.get("start_size", 1.0))
+		var ratio := es / maxf(start_s, 0.001)
+		var curve := Curve.new()
+		curve.add_point(Vector2(0.0, 1.0))
+		curve.add_point(Vector2(1.0, ratio))
+		curve.bake()
+		var ct := CurveTexture.new()
+		ct.curve = curve
+		pm.scale_curve = ct
 
 
 ## Per-spawn colour/alpha override (placeholder materials only). Always reapply

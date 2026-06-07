@@ -36,7 +36,8 @@ effects = {
 },
 "muzzle_flash": {
 "color": Color(0.55, 0.85, 1, 1),
-"id": "muzzle_pulse_laser",
-"scale": 1.0
+"id": "muzzle_lazer",
+"size": 2.0,
+"sustained": false
 }
 }

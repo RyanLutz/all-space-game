@@ -356,6 +356,8 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 	muzzle_player.name = "MuzzleFlashPlayer"
 	muzzle_player.effect_id = muzzle_slot[0]
 	muzzle_player.effect_params = muzzle_slot[1]
+	if muzzle_slot[1] is Dictionary:
+		muzzle_player.sustained = muzzle_slot[1].get("sustained", false)
 	weapon_model.add_child(muzzle_player)
 
 	# BeamRenderer — energy_beam and energy_pulse archetypes

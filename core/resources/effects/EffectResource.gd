@@ -15,6 +15,10 @@ class_name EffectResource
 ## true  = runs until explicitly stopped (engine burn, warp field, beam).
 ## false = one-shot (explosion, impact, muzzle flash).
 @export var sustained: bool = false
+## Default parameter values for this composite. Merged with per-spawn params
+## (weapon dict overrides these). Use for tunable behavior like start_size,
+## end_size, speed, length, spread — consumed by atoms at play time.
+@export var default_params: Dictionary = {}
 ## Names of runtime parameters this effect accepts (e.g. ["intensity"]). Empty for
 ## fully-authored effects. Atoms that read dynamic input declare which names they
 ## consume; others ignore the params dictionary.
