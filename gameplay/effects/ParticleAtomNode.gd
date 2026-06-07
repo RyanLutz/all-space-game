@@ -66,9 +66,10 @@ func _apply_particle_params(params: Dictionary) -> void:
 		process_material = pm
 
 	if params.has("speed"):
+		# speed is a multiplier on the authored material values, not an absolute.
 		var s := float(params["speed"])
-		pm.initial_velocity_min = s
-		pm.initial_velocity_max = s * 1.2
+		pm.initial_velocity_min *= s
+		pm.initial_velocity_max *= s
 
 	if params.has("length"):
 		lifetime = float(params["length"])

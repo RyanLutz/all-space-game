@@ -21,7 +21,7 @@ layers = Array[ExtResource("1_layer")]([SubResource("Resource_light"), SubResour
 default_params = {
 "direction": Vector3(0, 0, -1),
 "end_size": 0.01,
-"length": 0.12,
+"length": 4.0,
 "local_coords": true,
 "particle_count": 32,
 "speed": 1.0,
