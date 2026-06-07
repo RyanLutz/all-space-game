@@ -20,6 +20,7 @@ script = ExtResource("4_effect")
 effect_id = "muzzle_lazer"
 layers = Array[ExtResource("1_layer")]([SubResource("Resource_light"), SubResource("Resource_particle")])
 default_params = {
+"direction": Vector3(0, 0, -1),
 "end_size": 0.05,
 "length": 0.12,
 "speed": 4.0,

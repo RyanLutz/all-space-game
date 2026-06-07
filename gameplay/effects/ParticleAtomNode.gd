@@ -93,6 +93,9 @@ func _apply_particle_params(params: Dictionary) -> void:
 		ct.curve = curve
 		pm.scale_curve = ct
 
+	if params.has("direction"):
+		pm.direction = params["direction"] as Vector3
+
 
 ## Per-spawn colour/alpha override (placeholder materials only). Always reapply
 ## so pooled reuse falls back to the resource default when a param is absent.
