@@ -60,10 +60,12 @@ func _apply_particle_params(params: Dictionary) -> void:
 	if pm == null:
 		return
 
-	# Duplicate authored materials so we don't mutate the shared resource.
-	if pm != _proc_placeholder:
-		pm = pm.duplicate()
-		process_material = pm
+	# Always duplicate before mutating so Godot detects all property changes
+	# (especially scale_curve) when the material is re-assigned.
+	pm = pm.duplicate()
+	process_material = pm
+	if _proc_placeholder != null:
+		_proc_placeholder = pm
 
 	if params.has("speed"):
 		# speed is a multiplier on the authored material values, not an absolute.
