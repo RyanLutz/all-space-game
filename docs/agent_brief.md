@@ -82,7 +82,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 26 | SolarSystem A–D complete. | Implemented |
 | 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, warp transitions, hand-authored `sol_start` system. | Implemented |
 | 28 | Performance: removed superseded `StarRegistry` autoload, fixed `star_point.gdshader` `INSTANCE_CUSTOM` → `INSTANCE_CUSTOM_DATA`. | Implemented |
-| — | Galaxy Map (3D, camera-attached; opens into focused orbit on current system) | Implemented |
+| — | Galaxy Map — pilot↔map transition rework (`feature_spec-pilot_galaxy_transition.md`): world-pinned pilot offset + per-system tilt, container state machine (PILOT_LOCK/TRANSITION/MAP_FREE), delta-ride ascent + sun↔star crossfade, fixed top-down map camera with player-driven container drag/rotate/zoom + momentum. Focus-orbit nav removed; selection/warp deferred. | Implemented — needs in-editor visual verification |
 | — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification (backdrop blend_mix fix applied 2026-06-02) |
 | — | Star VFX enhancement (layered animated corona, domain-warped fire wall + white-hot core, proximity-gated ember GPUParticles3D) | Implemented — needs in-editor visual verification |
 
@@ -214,7 +214,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
-1. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.
-2. **2026-06-01 — Effects System migration (atoms + compositor) replaces Combat VFX** — Full migration to `system-vfx/system-effects.md`. Retired `VFXManager`, `EffectDefinition`, legacy `content/effects/*/effect.tres`, `gameplay/vfx/`. Boots clean headless. See decisions_log.md.
-3. **2026-05-31 — Star visual-effect enhancement (corona, fire wall, embers)** — Polished star shaders; added `FireEmbers` GPUParticles3D proximity-gated at exclusion radius; new data-driven tunables. Specs updated. Needs in-editor visual verification. See decisions_log.md.
+1. **2026-06-06 — Pilot ↔ Galaxy Map transition (modify-and-extend) implemented** — World-pinned pilot offset + per-system tilt; GalaxyContainer PILOT_LOCK/TRANSITION/MAP_FREE state machine; delta-ride ascent with sun↔galaxy-star crossfade (`StarBody.set_fade_alpha`); fixed top-down map camera with container drag/rotate/zoom + momentum; focus-orbit removed, selection/warp deferred. Two spec refinements (exit interpolates container→pilot pose; ascent slerps orientation). Parses clean in live editor; needs desktop visual run. See decisions_log.md.
+2. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.
+3. **2026-06-01 — Effects System migration (atoms + compositor) replaces Combat VFX** — Full migration to `system-vfx/system-effects.md`. Retired `VFXManager`, `EffectDefinition`, legacy `content/effects/*/effect.tres`, `gameplay/vfx/`. Boots clean headless. See decisions_log.md.
 <!-- RECENT-DECISIONS-END -->

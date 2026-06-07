@@ -24,6 +24,9 @@ func _ready() -> void:
 	mat.shader = preload("res://ui/galactic_map/galaxy_billboard.gdshader")
 	material_override = mat
 
+	# Gameplay layer (1): the billboards are an additive, depth-pinned skybox that
+	# follows the camera, so distance never clips them and additive blend stays
+	# bright. (Routing them through the backdrop subviewport would dim them.)
 	layers = 1
 
 

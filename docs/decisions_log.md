@@ -2043,3 +2043,157 @@ Verified: headless --import + Main.tscn boot clean. Live damage numbers still ne
          desktop combat run.
 Spec updated: yes — phase-damage_resolution.md algorithm step 1 (typed WeaponDefinition,
          null guard, stats Dictionary access).
+
+## 2026-06-06 — Pilot ↔ Galaxy Map transition: implement modify-and-extend model
+
+Agent:   Claude Opus (Claude Code)
+System:  Camera / Galaxy Map (GameCamera, GalaxyContainer, StarBody, GalaxyMapCameraConfig)
+Spec:    docs/spec/feature_spec-pilot_galaxy_transition.md (committed 31e4474; refined this session)
+Scope:   Implemented the full feature spec. Three pieces:
+         1. Pilot-mode container is world-pinned (Option B) so the current system's
+            galaxy star sits over the sun at the offset point (0, pilot_offset_distance, 0),
+            oriented by a deterministic per-system visual tilt (seeded by current_system.id).
+         2. Map mode: camera fixed straight-down; player drags (LMB), yaws (RMB about the
+            screen-centre axis), and scroll-zooms the GalaxyContainer, with exp-decay
+            momentum on translation + rotation. Replaces the dormant focus-orbit/free-flight.
+         3. Transition extends the existing ascent: container rides the camera up by
+            per-step delta (no snap/pop), sun↔galaxy-star crossfade in the first/last
+            crossfade_duration, handoff at the top via activate_map_rendering().
+Design:  - GalaxyContainer state machine PILOT_LOCK / TRANSITION / MAP_FREE replaces the
+           bare _follow_camera bool; GameCamera drives the transform only in TRANSITION.
+         - StarBody.set_fade_alpha() owns the corona/light/fire-wall fade — no other
+           system pokes its shaders. GameCamera fades via the "stars" group (no SolarSystem
+           coupling). Per-system tilt derived from id only (no cross-system reference).
+         - Crossfade folded into the single ascent/descent tween (no extra timers).
+         - CurrentSystemMarker.tscn: emissive ring on layer 1, alpha-driven (0 in pilot).
+         - Reused galactic_map_toggled(open) for the UI; no new signals, no reparenting,
+           no new autoloads. galaxy_entry_height / galaxy_transition_duration reused.
+Deviations from the committed spec (resolved + spec updated this session, Living Spec):
+         A. Exit (§12 step 5): "ride container by camera delta" → interpolate container
+            from its current MAP_FREE pose to get_pilot_lock_transform() over the descent.
+            Reason: after navigation the field can be anywhere; a delta-ride lands off-pose
+            and pops when PILOT_LOCK resumes. interpolate_with() guarantees no-pop reassembly
+            (the spec's own success criterion). Camera tween unchanged; container rides down.
+         B. Ascent orientation (§10): "held, snap straight-down at top" → slerp to
+            straight-down across the ascent. Reason: a ~45° view-rotation snap at altitude
+            violates §1 "continuous, no hard cuts." Position still rises straight up.
+         C. §15 config target is data/galaxy_camera_config.tres (the resource
+            world_config.tres references as galaxy_camera), not world_config.tres itself.
+Config:  New GalaxyMapCameraConfig fields (defaults in galaxy_camera_config.tres):
+         pilot_offset_distance 50, system_tilt_max_degrees 20, crossfade_duration 0.6,
+         container_drag_speed 1.0, container_rotation_speed 0.005, container_zoom_speed 0.1,
+         container_zoom_min 50, container_zoom_max 10000, container_drag_damping 4.0.
+         Old free-flight/focus fields on GalaxyMapCameraConfig left in place (§13) — no
+         longer read by GameCamera, retained to avoid churn / breaking the .tres.
+Deferred: Selection/warp (§13). _try_select_or_focus / _try_warp_select kept but inert
+         (not wired into the new navigation); a follow-up spec must define warp-target
+         picking under the fixed-camera / movable-container model.
+Verified: Live editor (PID 7236) reparsed all changed scripts — find_symbols clean on
+         GameCamera + GalaxyContainer; no editor LSP errors for any modified file (the two
+         editor errors are pre-existing test/ files: StarSystemTest.gd, ShipPhysicsTest.gd,
+         both unrelated). Could NOT run --check-only (hangs on the open editor lock — see
+         memory note). All visual behaviour (parallax feel, tilt, crossfade seam, marker
+         orientation, drag/zoom signs, no-pop on 10× open/close) NEEDS a desktop run.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §3 table, §10 ascent, §12 step 5,
+         §15 file table.
+
+### 2026-06-06 (addendum) — Galaxy field must render on the backdrop layer (layer 2)
+
+Symptom: after the transition rework, pilot mode showed a black background (no star
+billboards); planets + ship rendered fine.
+Root cause: the gameplay camera has far = 4000 (Main.tscn, near = 0.5, no far set).
+The old code centred the billboard field on the camera every frame, so layer 1 +
+far 4000 worked. The new world-pinned pilot field (§6) sits over the sun at world
+origin; the player spawns at (0, 0, 5000), so the field is ~5145 units away — beyond
+the 4000 far plane → clipped to black. Confirmed via game_eval: cam_far 4000,
+dist_cam_to_current_star 5145, scene_cam_far 2e6, 80000 billboards on layer 1.
+Fix: render the galaxy field on layer 2 (the backdrop layer the scene camera draws
+with far 2e6). Changed GalaxyBillboardField, CurrentSystemMarker.tscn, and
+GalaxyStar mesh to layers = 1<<1. Selection still uses the Area3D physics
+collision_layer (1). This is also semantically correct (distant star field = backdrop)
+and aligns the sun↔star crossfade (the sun corona is already layer 2). Verified live
+(set bf.layers=2 via game_eval) and persisted to source. Spec updated: §8, new §15a.
+
+### 2026-06-06 (addendum 2) — World-pin abandoned; pilot = follow-camera + tilt
+
+Symptom: even after moving billboards to layer 2, pilot mode stayed black.
+Investigation (game_eval, ship spawned at (0,0,5000)):
+- Billboard shader pins depth to the far plane, so the far plane was NEVER clipping
+  them (the layer-2 change was based on a wrong assumption).
+- World-pinned field = a compact clump over the sun at the origin; from 5000 units away
+  it projects OFF-SCREEN: 0 of 1600 sampled billboards inside the 1920x1080 viewport.
+- Forcing the field to follow the camera live: nearest star 4407 -> 40 units, stars
+  on-screen. Confirmed the field must follow the camera (it's an infinite skybox).
+Decision (user-confirmed via question): abandon world-pinned Option B. Pilot mode =
+follow-camera skybox + per-system tilt: global_transform = Transform3D(tilt, cam_pos).
+Consequences / changes:
+- GalaxyContainer._pilot_lock_transform() -> Transform3D(tilt, camera.global_position);
+  added pin_to_camera(); removed ride_camera_delta() and _hide_current_star_billboard().
+- Crossfade simplified: set_current_star_crossfade() now fades ONLY the marker (the
+  current star is no longer coincident with the sun); the sun still fades via
+  set_fade_alpha. Current-star billboard stays visible (part of the backdrop).
+- Enter ascent: pin_to_camera() each step (not delta-ride). Exit descent: interpolate
+  c_from -> get_pilot_lock_transform() read live each frame (re-converges on the
+  follow pose, no pop after MAP_FREE navigation).
+- Layers: billboards back to layer 1 (additive + depth-pinned -> bright, never clipped;
+  the backdrop subviewport would dim them). Marker + close-detail GalaxyStar meshes stay
+  layer 2 (non-depth-pinned geometry, must be seen by the far=2e6 scene camera in map
+  mode at Y=500000). pilot_offset_distance config is now vestigial.
+- Tilt bug: the starting system fires system_loaded, not system_transition_complete, so
+  the initial tilt was never recomputed (stayed identity). Connected system_loaded to
+  the same handler. Verified non-identity tilt at runtime.
+Verified (game_eval, live): state PILOT_LOCK, container follows camera, ~650 billboards
+  on-screen, min_dist ~40, tilt non-identity, marker present, billboards on layer 1.
+  Visual polish (tilt magnitude, crossfade feel, map-mode look) still needs eyeballing.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §3, §4, §6, §7, §9, §10, §12, §15a.
+
+### 2026-06-06 (addendum 3) — Anchor field on current system (camera-XZ) + transition tuning in config
+
+User feedback: with pure follow-camera, the map opened on the GALAXY CENTER, not the
+current system (current system sits ~170 local units off-origin; sol_start at local
+(150,4,80)), and the current system's star didn't read at center.
+Decision: anchor the field on the current system's star, fixed to the CAMERA's XZ, a tiny
+distance (pilot_offset_distance) above the play plane along the tilted up-axis:
+  cam_xz = (cam.x, 0, cam.z)
+  container = Transform3D(tilt, cam_xz + tilt*(Vector3(0,pilot_offset,0) - current_star_local))
+Effects (verified via game_eval):
+- Pilot: current galaxy star at the camera's XZ, Y≈50 (just above the play plane), billboard
+  hidden (sun stands in), field still a visible backdrop (~5850 billboards on-screen).
+- Map: straight-up ascent leaves the camera directly above the current system → map opens
+  CENTRED on it (current star 0.25 px from screen centre), billboard + marker shown.
+- Crossfade restored to coincident sun↔galaxy-star: set_current_star_crossfade now fades the
+  current billboard AND the marker; the sun fades via set_fade_alpha. Coincident when near the
+  sun (camera-XZ anchor → approximate when far; world-XZ would be exact but reintroduces the
+  off-screen world-pin failure — rejected).
+- pilot_offset_distance is no longer vestigial; it's the play-plane offset.
+Transition tuning consolidated into GalaxyMapCameraConfig (galaxy_camera_config.tres) per user
+request ("create fields so I can tune the transition speed and that fade"):
+- transition_duration (2.5, ascent/descent speed) — repurposed the dead 0.8 field; removed the
+  dead transition_bodies_fade_fraction. GameCamera now reads _transition_duration from config;
+  removed the GameCamera.galaxy_transition_duration @export (single source of truth).
+- crossfade_duration (0.6) stays in config.
+Open refinement (NOT built, flagged to user): the field stays at the play plane through the
+ascent for crossfade coincidence, so at handoff it parks ~galaxy_entry_height below the camera.
+Depth-pinned billboards still render full-size, but the marker ring / close-detail meshes read
+tiny until the player zooms in. Candidate follow-up: raise the field to a tunable map
+view-distance below the camera after the crossfade window.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §4, §6, §10.
+
+### 2026-06-06 (addendum 4) — Bind the skybox to the camera on all axes (incl. Y)
+
+User feedback: stars drifted when zooming in system mode — binding only the camera XZ left
+the field at a fixed Y, so changing camera height (zoom) parallaxed the backdrop.
+Fix: full camera-bound skybox. _pilot_lock_transform now follows the FULL camera position:
+  anchor = tilt * (current_star_local + Vector3(0, pilot_offset_distance, 0))
+  container = Transform3D(tilt, camera.global_position - anchor)
+The current star is anchored pilot_offset_distance directly BELOW the camera (along the
+tilted up-axis) instead of at a fixed play-plane Y.
+Bonus: this also resolves the addendum-3 "marker tiny at handoff" refinement — the field now
+rides up with the camera, so the current star/marker stay a constant close distance below the
+map camera instead of parking ~galaxy_entry_height below it.
+Tradeoff: the crossfade is now screen-coincident (star below camera projects to centre, same
+as the sun when the camera is above it), not 3D-coincident. Cosmetic fade, reads fine.
+Verified (game_eval): billboard screen position identical at camera Y=200 vs Y=480 (0 px
+drift); current star stays 49.95 below the camera at both heights; map still opens centred
+(0.25 px) with marker close.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §6, §10.

@@ -39,6 +39,11 @@ var _fire_wall: MeshInstance3D
 var _fire_mat: ShaderMaterial
 var _embers: GPUParticles3D
 
+# Crossfade control — owned here so other systems never poke the corona/fire/light
+# uniforms directly (feature_spec-pilot_galaxy_transition.md §10). 1 = fully lit.
+var _fade_alpha: float = 1.0
+var _base_dir_energy: float = 1.5
+
 
 func setup(data: Dictionary) -> void:
 	star_type          = data.get("star_type", "yellow_dwarf")
@@ -79,6 +84,7 @@ func _build_visuals() -> void:
 	_dir_light.name = "StarDirLight"
 	_dir_light.light_energy = 1.5
 	_dir_light.light_color = _resolve_color()
+	_base_dir_energy = _dir_light.light_energy
 	add_child(_dir_light)
 
 	# ── Corona haze billboard — distant landmark (backdrop, Layer 2) ─────────
@@ -293,6 +299,8 @@ func _update_fire_intensity(nearest_dist: float) -> void:
 	if nearest_dist < INF and fire_ignite_distance > 0.0:
 		var beyond := maxf(0.0, nearest_dist - exclusion_radius)
 		intensity = clampf(1.0 - beyond / fire_ignite_distance, 0.0, 1.0)
+	# Crossfade attenuates the wall along with the rest of the star.
+	intensity *= _fade_alpha
 	_fire_mat.set_shader_parameter("intensity", intensity)
 
 	# Embers ride the same proximity curve: silent far away, thickening as the
@@ -300,6 +308,25 @@ func _update_fire_intensity(nearest_dist: float) -> void:
 	if _embers != null:
 		_embers.emitting = intensity > 0.02
 		_embers.amount_ratio = intensity
+
+
+## Crossfade hook for the pilot ↔ galaxy-map transition. Fades the whole star
+## (corona, light, fire wall) in/out as the galaxy-map star takes its place. The
+## star owns its own uniforms here so callers never reach into the shaders.
+## a = 1 fully lit, a = 0 fully faded out.
+func set_fade_alpha(a: float) -> void:
+	_fade_alpha = clampf(a, 0.0, 1.0)
+	if _omni_light:
+		_omni_light.light_energy = light_energy * _fade_alpha
+	if _dir_light:
+		_dir_light.light_energy = _base_dir_energy * _fade_alpha
+	if _corona and _corona.material_override is ShaderMaterial:
+		var base := _resolve_color()
+		(_corona.material_override as ShaderMaterial).set_shader_parameter(
+			"corona_color",
+			Color(base.r * _fade_alpha, base.g * _fade_alpha, base.b * _fade_alpha, base.a))
+	# Fire wall follows _fade_alpha via _update_fire_intensity next physics tick.
+	visible = _fade_alpha > 0.001
 
 
 func _star_color() -> Color:

@@ -32,7 +32,10 @@ func _ready() -> void:
 	mat.albedo_color = _base_color
 	mat.disable_receive_shadows = true
 	_mesh_instance.material_override = mat
-	_mesh_instance.layers = 1
+	# Backdrop layer (2): close-detail stars sit far below the fixed map camera and
+	# are clipped by the gameplay camera's 4000 far plane. The scene camera (far 2e6)
+	# renders them. Selection still uses the Area3D's physics collision_layer (1).
+	_mesh_instance.layers = 1 << 1
 	add_child(_mesh_instance)
 
 	_collision = CollisionShape3D.new()

@@ -14,14 +14,24 @@
     "ast_hash": "74e4944b2dd1ad41d3e3d86534a7080a",
     "semantic_hash": ""
   },
+  "/home/ryan/Projects/all-space-game/addons/godot_dotnet_mcp/plugin/runtime/mcp_protocol_facts.json": {
+    "mtime": 1780756656.5440094,
+    "ast_hash": "9d243dffd125f396fc2ecb211a55651b",
+    "semantic_hash": ""
+  },
   "/home/ryan/Projects/all-space-game/AGENTS.md": {
     "mtime": 1779744469.568915,
     "ast_hash": "e0dc4b6907364141be0896a908ddeb8f",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/CLAUDE.md": {
-    "mtime": 1780369383.9666376,
-    "ast_hash": "761345fc8170b93dc6237bb8e1598632",
+    "mtime": 1780777125.3699217,
+    "ast_hash": "7019ea65f5aa6e78d0efa6f33f723384",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/godot-ai-LICENSE.txt": {
+    "mtime": 1780760395.5529249,
+    "ast_hash": "83c7ff4f0f3a5261b218f7b6cfff7442",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/OFL.txt": {
@@ -79,14 +89,14 @@
     "ast_hash": "3bdeb6fe614b7781771d61cbe6557d10",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
-    "mtime": 1780454585.256193,
-    "ast_hash": "d8547942d2107513d04b064f8a9255b4",
+  "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
+    "mtime": 1780800520.6209817,
+    "ast_hash": "9b848e42aa0e5788838215bc0f2a6035",
     "semantic_hash": ""
   },
-  "/home/ryan/Projects/all-space-game/docs/decisions_log.md": {
-    "mtime": 1780540453.9197147,
-    "ast_hash": "cef21887d2a44d4edf780d7e10d4ebfc",
+  "/home/ryan/Projects/all-space-game/docs/agent_brief.md": {
+    "mtime": 1780781616.2221434,
+    "ast_hash": "1a078e6c9484d8fe06fbd08caea354d3",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/core_spec.md": {
@@ -102,6 +112,11 @@
   "/home/ryan/Projects/all-space-game/docs/spec/CODE_CLEANUP_SPEC.md": {
     "mtime": 1779594697.9831045,
     "ast_hash": "02af3c2cb04089a438b786d5194016c3",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/docs/spec/feature_spec-pilot_galaxy_transition.md": {
+    "mtime": 1780800506.0639594,
+    "ast_hash": "20988116a08c4860e069531370a1ac3b",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-ai/system-ai_behavior.md": {
@@ -180,8 +195,8 @@
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-solar_system/system-solar_system.md": {
-    "mtime": 1780277181.1614416,
-    "ast_hash": "0b0addac0534e6a0517adb0f9d155656",
+    "mtime": 1780629433.1454601,
+    "ast_hash": "6adf57d1e995ac29aa92da9a7386d884",
     "semantic_hash": ""
   },
   "/home/ryan/Projects/all-space-game/docs/spec/system-performance_monitor/system-performance_monitor.md": {
@@ -239,6 +254,21 @@
     "ast_hash": "dd7e32a303447c1807f81b7f5f4b5e53",
     "semantic_hash": ""
   },
+  "/home/ryan/Projects/all-space-game/addons/godot_dotnet_mcp/README.md": {
+    "mtime": 1780756655.1420078,
+    "ast_hash": "c744634ddc583b0ea38ec30323b6bccd",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/addons/godot_dotnet_mcp/README.zh-CN.md": {
+    "mtime": 1780756655.1490078,
+    "ast_hash": "30f33b05cb08b9c259032cb8ab5338a3",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/addons/godot_ai/README.md": {
+    "mtime": 1780760487.1167085,
+    "ast_hash": "888aa1419fe53693d1535d36afd2251f",
+    "semantic_hash": ""
+  },
   "/home/ryan/Projects/all-space-game/graphify-out/memory/query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio.md": {
     "mtime": 1778813909.54158,
     "ast_hash": "aa1afacbb57a6d4d1571e6c88cb893f1",
@@ -267,6 +297,16 @@
   "/home/ryan/Projects/all-space-game/content/ships/axum-fighter-1/model_Fighter Base Color.png": {
     "mtime": 1779334506.615964,
     "ast_hash": "fe151bd1ef7935aa1ea626cefb959f9e",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/debug/Screenshot_20260606_205711.png": {
+    "mtime": 1780797478.2070875,
+    "ast_hash": "ad8db43dd5724c64920640b59dabcfd0",
+    "semantic_hash": ""
+  },
+  "/home/ryan/Projects/all-space-game/debug/zoomed-further-out.png": {
+    "mtime": 1780797673.7318566,
+    "ast_hash": "11efe5064e5121b814129662c9437aad",
     "semantic_hash": ""
   }
 }

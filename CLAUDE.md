@@ -89,7 +89,7 @@ Recommendation: A because <reason>
 ```
 After confirmation: implement, update the spec, append to `docs/decisions_log.md`.
 
-**Living spec protocol:** Any decision affecting a system's behavior, data format, signals, or algorithms requires a spec update in the same session. Code change and spec update are one atomic commit.
+**Living spec protocol:** Any decision affecting a system's behavior, data format, signals, or algorithms that deviates from a spec requires a spec update in the same session BEFORE any development is done. Code change and spec update are one atomic commit.
 
 **Spec-before-code protocol:** If working on a spec and making a decision that changes behavior — update the spec markdown before writing any code.
 
