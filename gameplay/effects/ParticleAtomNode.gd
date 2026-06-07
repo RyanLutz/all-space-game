@@ -101,6 +101,12 @@ func _apply_particle_params(params: Dictionary) -> void:
 		one_shot = not sustained
 		explosiveness = 1.0 if not sustained else 0.0
 
+	if params.has("local_coords"):
+		local_coords = bool(params["local_coords"])
+
+	if params.has("particle_count"):
+		amount = maxi(1, int(params["particle_count"]))
+
 
 ## Per-spawn colour/alpha override (placeholder materials only). Always reapply
 ## so pooled reuse falls back to the resource default when a param is absent.
