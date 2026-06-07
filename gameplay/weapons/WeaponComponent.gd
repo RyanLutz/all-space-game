@@ -35,9 +35,6 @@ const _BALANCE = preload("res://core/resources/default_balance.tres")
 var hardpoint: Node = null
 var _event_bus: Node = null
 var _perf: Node = null
-var muzzle_sustained_effect_id: String = ""
-var muzzle_sustained_effect_params: Dictionary = {}
-var _muzzle_glow_handle: Variant = null
 var _muzzle_node: Node3D = null
 var _muzzle_flash: MuzzleFlashPlayer = null
 var _beam_renderer: BeamRenderer = null
@@ -200,7 +197,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
-		_stop_muzzle_glow()
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	if hardpoint.is_overheated:
@@ -208,7 +206,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
-		_stop_muzzle_glow()
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	# Check power (continuous drain)
@@ -218,7 +217,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
-		_stop_muzzle_glow()
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	# Apply heat (continuous)
@@ -232,26 +232,15 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 		_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 		if _muzzle_flash != null:
 			_muzzle_flash.play()
-		_start_muzzle_glow()
 
 	_is_firing_beam = true
 
 
-func _start_muzzle_glow() -> void:
-	if muzzle_sustained_effect_id.is_empty():
-		return
-	var parent := get_parent() as Node3D
-	if parent == null:
-		return
-	var attach: Node3D = _muzzle_node if _muzzle_node != null else parent
-	_muzzle_glow_handle = EffectsService.spawn_attached(
-		muzzle_sustained_effect_id, attach, muzzle_sustained_effect_params)
-
-
-func _stop_muzzle_glow() -> void:
-	if _muzzle_glow_handle != null:
-		_muzzle_glow_handle.stop()
-		_muzzle_glow_handle = null
+func _exit_tree() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.stop()
+	if _beam_renderer != null:
+		_beam_renderer.stop()
 
 
 # ─── Guided Missile Firing ────────────────────────────────────────────────────

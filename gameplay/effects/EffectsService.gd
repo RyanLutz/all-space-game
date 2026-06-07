@@ -175,7 +175,7 @@ func _spawn_sustained(effect: EffectResource, base_xform: Transform3D,
 			# Local offset under the parent; Y kept at 0 relative to the parent.
 			var off := layer.offset
 			off.y = 0.0
-			xform = Transform3D(Basis(), off)
+			xform = base_xform * Transform3D(Basis(), off)
 		else:
 			xform = base_xform
 			var pos := base_xform.origin + base_xform.basis * layer.offset

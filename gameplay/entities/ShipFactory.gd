@@ -379,15 +379,8 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 		var linger: float = float(weapon_data.stats.get("linger_duration", 0.15))
 		beam_renderer.set_visual_params(linger)
 
-	# Sustained muzzle glow — energy_beam only; WeaponComponent starts/stops it.
-	# Triggered by "sustained": true on the muzzle_flash slot (no separate slot needed).
-	if weapon_data.archetype == "energy_beam":
-		var muzzle_params: Dictionary = effects.get("muzzle_flash", {}) as Dictionary
-		if muzzle_params.get("sustained", false):
-			var glow_slot: Array = EffectsUtils.resolve_slot(muzzle_params)
-			weapon_component.muzzle_sustained_effect_id = glow_slot[0]
-			weapon_component.muzzle_sustained_effect_params = glow_slot[1]
-			weapon_component.muzzle_sustained_effect_params.erase("sustained")
+	# Sustained muzzle glow is handled by MuzzleFlashPlayer (spawn_attached/stop)
+	# when the effect resource is marked sustained — no extra setup needed here.
 
 
 # ─── Name Resolution ────────────────────────────────────────────────────────
