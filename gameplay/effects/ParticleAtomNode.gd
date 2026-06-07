@@ -96,6 +96,11 @@ func _apply_particle_params(params: Dictionary) -> void:
 	if params.has("direction"):
 		pm.direction = params["direction"] as Vector3
 
+	if params.has("sustained"):
+		var sustained := bool(params["sustained"])
+		one_shot = not sustained
+		explosiveness = 1.0 if not sustained else 0.0
+
 
 ## Per-spawn colour/alpha override (placeholder materials only). Always reapply
 ## so pooled reuse falls back to the resource default when a param is absent.
