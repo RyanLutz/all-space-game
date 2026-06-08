@@ -1,31 +1,19 @@
-[gd_resource type="Resource" script_class="EffectResource" format=3 uid="uid://w0codyijrum"]
+[gd_resource type="Resource" script_class="EffectResource" format=3]
 
-[ext_resource type="Script" uid="uid://c4qfg5vlr3s41" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_layer"]
-[ext_resource type="Resource" path="res://content/effects/atoms/light_flash/atom.tres" id="2_light"]
-[ext_resource type="Resource" uid="uid://dyew2b7j4bk1r" path="res://content/effects/atoms/particle_muzzle_flame/atom.tres" id="3_particle"]
-[ext_resource type="Script" uid="uid://d28125ie48m5g" path="res://core/resources/effects/EffectResource.gd" id="4_effect"]
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_layer"]
+[ext_resource type="Resource" path="res://content/effects/atoms/mesh_muzzle_glow/atom.tres" id="2_mesh"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_effect"]
 
-[sub_resource type="Resource" id="Resource_light"]
+[sub_resource type="Resource" id="Resource_mesh"]
 script = ExtResource("1_layer")
-atom = ExtResource("2_light")
-scale = 0.7
-
-[sub_resource type="Resource" id="Resource_particle"]
-script = ExtResource("1_layer")
-atom = ExtResource("3_particle")
+atom = ExtResource("2_mesh")
+scale = 1.0
 
 [resource]
-script = ExtResource("4_effect")
+script = ExtResource("3_effect")
 effect_id = "muzzle_lazer"
-layers = Array[ExtResource("1_layer")]([SubResource("Resource_light"), SubResource("Resource_particle")])
+layers = Array[ExtResource("1_layer")]([SubResource("Resource_mesh")])
 default_params = {
-"direction": Vector3(0, 0, -1),
-"end_size": 0.01,
-"particle_lifetime": 0.12,
-"local_coords": true,
-"particle_count": 32,
-"speed": 20.0,
-"spread": 0.0,
-"start_size": 8.0
+"color": Color(1, 1, 1, 1)
 }
-dynamic_params = Array[String](["color", "sustained", "size", "start_size", "end_size", "speed", "particle_lifetime", "spread", "local_coords", "particle_count"])
+dynamic_params = Array[String](["color", "size", "sustained"])

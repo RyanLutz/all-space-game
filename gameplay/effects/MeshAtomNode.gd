@@ -35,6 +35,9 @@ func configure(res: MeshAtomResource) -> void:
 
 
 func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> void:
+	if params.has("sustained"):
+		_sustained = bool(params["sustained"])
+
 	_base_scale = maxf(0.01, scale_mult)
 	var t := global_xform
 	if _res != null and _res.orient_to_z:
@@ -73,7 +76,17 @@ func is_sustained() -> bool:
 
 func _process(delta: float) -> void:
 	if _sustained:
+		# Subtle energy throb while sustained (e.g. laser muzzle glow)
+		_age += delta
+		var pulse := 1.0 + 0.15 * sin(_age * 30.0)
+		var s := _start_scale() * _base_scale * pulse
+		var xf := global_transform
+		xf.basis = xf.basis.orthonormalized().scaled(Vector3.ONE * s)
+		global_transform = xf
+		if _placeholder_mat != null:
+			_placeholder_mat.albedo_color.a = _base_alpha * pulse
 		return
+
 	_age += delta
 	var t := clampf(_age / _lifetime, 0.0, 1.0)
 	# Expand from start→end scale and fade out (placeholder animation).

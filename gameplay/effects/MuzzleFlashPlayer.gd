@@ -42,6 +42,8 @@ func play() -> void:
 		for key in ["start_size", "end_size", "speed", "particle_lifetime"]:
 			if merged.has(key):
 				merged[key] = float(merged[key]) * sz
+		# Also forward as generic scale so mesh/light atoms are sized
+		merged["scale"] = sz
 
 	# Forward sustained override to atoms that read it (e.g. ParticleAtomNode)
 	merged["sustained"] = sustained
