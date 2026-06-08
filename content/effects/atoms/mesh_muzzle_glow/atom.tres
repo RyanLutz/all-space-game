@@ -1,24 +1,23 @@
-[gd_resource type="Resource" script_class="MeshAtomResource" format=3]
+[gd_resource type="Resource" script_class="MeshAtomResource" format=3 uid="uid://cb3ey5u3erkcs"]
 
-[ext_resource type="Script" path="res://core/resources/effects/MeshAtomResource.gd" id="1_mesh"]
-[ext_resource type="Shader" path="res://assets/shaders/radial_gradient_billboard.gdshader" id="2_shad"]
+[ext_resource type="Script" uid="uid://bfc24vjvk8hru" path="res://core/resources/effects/MeshAtomResource.gd" id="1_mesh"]
+[ext_resource type="Shader" uid="uid://t0vaa67cy50q" path="res://assets/shaders/radial_gradient_billboard.gdshader" id="2_shad"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMat_glow"]
+render_priority = 0
 shader = ExtResource("2_shad")
 shader_parameter/color = Color(1, 1, 1, 0.8)
 shader_parameter/falloff = 1.0
 
 [sub_resource type="QuadMesh" id="QuadMesh_glow"]
-size = Vector2(1, 1)
 
 [resource]
 script = ExtResource("1_mesh")
+pool_size = 8
 mesh = SubResource("QuadMesh_glow")
 material = SubResource("ShaderMat_glow")
-sustained = false
 lifetime = 0.08
+color = Color(1, 1, 1, 0.8)
 start_scale = 0.5
 end_scale = 1.5
-color = Color(1, 1, 1, 0.8)
-pool_size = 8
 atom_id = "mesh_muzzle_glow"

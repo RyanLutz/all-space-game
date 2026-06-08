@@ -54,7 +54,9 @@ func _build_atoms() -> void:
 	_resave(shell)
 
 	# Light atoms (pool 0 → built transiently by the compositor)
-	_light("light_flash", Color(1.0, 0.9, 0.7, 1.0), 10.0, 14.0, 0.18)
+	# Unified light_point replaces light_flash + light_muzzle_glow;
+	# per-composite default_params set energy/range/sustained.
+	_light("light_point", Color(1.0, 0.9, 0.7, 1.0), 6.0, 10.0, 0.18)
 
 
 func _particle(id: String, pool: int, life: float, count: int, smin: float,
@@ -148,13 +150,13 @@ func _build_composites() -> void:
 	_composite("impact_shield", false, [_layer("particle_spark_energy")])
 
 	_composite("explosion_small", false, [
-		_layer("light_flash", 0.0, 0.8), _layer("particle_fireball", 0.03, 1.0),
+		_layer("light_point", 0.0, 0.8), _layer("particle_fireball", 0.03, 1.0),
 		_layer("mesh_shockwave", 0.06, 1.2), _layer("particle_debris", 0.03, 0.7)])
 	_composite("explosion_medium", false, [
-		_layer("light_flash", 0.0, 1.2), _layer("particle_fireball", 0.04, 1.5),
+		_layer("light_point", 0.0, 1.2), _layer("particle_fireball", 0.04, 1.5),
 		_layer("mesh_shockwave", 0.08, 1.8), _layer("particle_debris", 0.04, 1.1)])
 	_composite("explosion_large", false, [
-		_layer("light_flash", 0.0, 1.8), _layer("particle_fireball", 0.05, 2.2),
+		_layer("light_point", 0.0, 1.8), _layer("particle_fireball", 0.05, 2.2),
 		_layer("mesh_shockwave", 0.10, 2.6), _layer("particle_debris", 0.05, 1.6)])
 
 	_composite("muzzle_autocannon", false, [_layer("particle_spark", 0.0, 0.7)])
