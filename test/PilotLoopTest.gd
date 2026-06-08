@@ -46,7 +46,7 @@ var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
 var _escort_queue: EscortQueue = null
 var _formation_controller: FormationController = null
-var _stance_controller: StanceController = null
+var _stance_controller: Node = null
 var _context_menu: TacticalContextMenu = null
 var _escort_panel: EscortPanel = null
 var _chunk_streamer: ChunkStreamer = null
@@ -77,10 +77,6 @@ var _debug_visible: bool = false
 func _ready() -> void:
 	print("[PilotLoopTest] Starting — Step 14 Fleet Command integration.")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator == null:
-		push_error("[PilotLoopTest] ServiceLocator not found. Autoload GameBootstrap required.")
-		return
 
 	_camera = $GameCamera as Camera3D
 	if _camera == null:
@@ -115,12 +111,12 @@ func _ready() -> void:
 	_escort_queue.name = "EscortQueue"
 	add_child(_escort_queue)
 
-	_stance_controller = StanceController.new()
+	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
 	_stance_controller.name = "StanceController"
 	add_child(_stance_controller)
 
 	# Register StanceController so AIController can find it
-	service_locator.Register("StanceController", _stance_controller)
+
 
 	_formation_controller = FormationController.new()
 	_formation_controller.name = "FormationController"
@@ -223,8 +219,7 @@ func _input(event: InputEvent) -> void:
 			if _debug_grid:
 				_debug_grid.visible = _debug_visible
 			# Emit signal to all systems that need to toggle debug visuals
-			var service_locator := Engine.get_singleton("ServiceLocator")
-			var event_bus: Node = service_locator.GetService("GameEventBus")
+			var event_bus := GameEventBus
 			if event_bus:
 				event_bus.debug_toggled.emit(_debug_visible)
 

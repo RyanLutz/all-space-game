@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/ModuleDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Standard Engine"
+type = "engine"
+size = "medium"
+stats = {"max_speed": 50, "thruster_force": 2000, "power_capacity": 0, "mass": 80}
+assets = {"icon": "icon.png"}

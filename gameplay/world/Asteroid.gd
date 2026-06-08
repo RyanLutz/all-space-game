@@ -34,19 +34,14 @@ func _ready() -> void:
 	add_to_group("asteroids")
 	add_to_group("physics_bodies")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 
 func _physics_process(_delta: float) -> void:
 	enforce_play_plane()
 
 
-func apply_damage(amount: float, _damage_type: String = "",
-				  _hit_pos: Vector3 = Vector3.ZERO,
-				  _component_ratio: float = 0.0,
-				  _attacker_id: int = 0) -> void:
+func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	hull_hp = maxf(0.0, hull_hp - amount)
 	if hull_hp <= 0.0:
 		_destroy()
@@ -99,10 +94,22 @@ func _destroy() -> void:
 		get_parent().add_child(debris)
 
 	if _event_bus:
+		# Dedicated VFX request — EffectsService spawns the tier-matched explosion
+		# composite. Mirrors how missiles emit missile_detonated for their VFX.
+		_event_bus.effect_requested.emit(
+			_explosion_effect_by_tier(), global_position, {})
+		# Generic broadcast for future audio / physics-impulse consumers.
 		_event_bus.explosion_triggered.emit(
 			global_position, _explosion_radius_by_tier(), 0.6)
 
 	queue_free()
+
+
+func _explosion_effect_by_tier() -> String:
+	match size_tier:
+		"small", "medium", "large":
+			return "explosion_%s" % size_tier
+	return "explosion_medium"
 
 
 func _explosion_radius_by_tier() -> float:

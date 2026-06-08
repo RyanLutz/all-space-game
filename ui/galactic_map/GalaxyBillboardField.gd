@@ -24,6 +24,9 @@ func _ready() -> void:
 	mat.shader = preload("res://ui/galactic_map/galaxy_billboard.gdshader")
 	material_override = mat
 
+	# Gameplay layer (1): the billboards are an additive, depth-pinned skybox that
+	# follows the camera, so distance never clips them and additive blend stays
+	# bright. (Routing them through the backdrop subviewport would dim them.)
 	layers = 1
 
 
@@ -33,6 +36,9 @@ func set_galaxy_scale(scale: float) -> void:
 
 func set_billboard_pixel_size(size: float) -> void:
 	_billboard_pixel_size = size
+	if _multimesh and _multimesh.mesh is QuadMesh:
+		var quad: QuadMesh = _multimesh.mesh
+		quad.size = Vector2(size, size)
 
 
 func set_scale_params(dist_ref: float, scale_min: float, scale_max: float, scale_factor: float) -> void:
@@ -64,8 +70,9 @@ func populate(stars: Array, _camera_pos: Vector3) -> void:
 			Transform3D(Basis(), pos))
 		_multimesh.set_instance_color(i,
 			Color(star.color.r, star.color.g, star.color.b, star.brightness))
+		# Custom data: .r = alpha multiplier, .g = 1.0 (all stars are visitable)
 		_multimesh.set_instance_custom_data(i,
-			Color(1.0, float(star.is_destination), 0.0, 0.0))
+			Color(1.0, 1.0, 0.0, 0.0))
 
 		_instance_map[star.id] = i
 

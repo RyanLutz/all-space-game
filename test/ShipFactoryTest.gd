@@ -14,21 +14,17 @@ var _event_bus: Node
 func _ready() -> void:
 	print("[ShipFactoryTest] Starting test...")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator == null:
-		push_error("[ShipFactoryTest] ServiceLocator not found!")
-		return
 
 	_ship_factory = ShipFactory.new()
 	_ship_factory.name = "ShipFactory"
 	add_child(_ship_factory)
 
-	_player_state = service_locator.GetService("PlayerState")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_player_state = PlayerState
+	_event_bus = GameEventBus
 
 	if _event_bus:
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
-		_event_bus.connect("player_ship_changed", _on_player_ship_changed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
+		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 
 	# Spawn player ship — axum interceptor
 	print("[ShipFactoryTest] Spawning player ship (axum_fighter_interceptor)...")

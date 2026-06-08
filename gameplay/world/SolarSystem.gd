@@ -29,10 +29,8 @@ var _event_bus: Node = null
 func _ready() -> void:
 	add_to_group("solar_systems")
 
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf      = sl.GetService("PerformanceMonitor")
-		_event_bus = sl.GetService("GameEventBus")
+	_perf = PerformanceMonitor
+	_event_bus = GameEventBus
 
 	_solar_system_root = Node3D.new()
 	_solar_system_root.name = "SolarSystemRoot"
@@ -107,18 +105,18 @@ func _build_stars() -> void:
 		c.queue_free()
 	_stars.clear()
 
+	const _STAR_SCENE := preload("res://gameplay/world/Star.tscn")
 	var star_datas: Array = _manifest.get("stars", [])
 	for i in star_datas.size():
 		var data: Dictionary = star_datas[i]
-		var star := Node3D.new()
-		star.set_script(load("res://gameplay/world/Star.gd"))
+		var star := _STAR_SCENE.instantiate() as StarBody
 		star.name = "Star_%d" % i
 		_star_group.add_child(star)
 
 		var off: Array = data.get("position_offset", [0.0, 0.0, 0.0])
 		star.position = Vector3(float(off[0]), float(off[1]), float(off[2]))
 
-		(star as StarBody).setup(data)
+		star.setup(data)
 		_stars.append(star)
 
 
@@ -152,20 +150,20 @@ func _build_planets() -> void:
 		station_group.name = "StationGroup"
 		planet.add_child(station_group)
 
+		const _STATION_SCENE := preload("res://gameplay/world/Station.tscn")
 		var stations: Array = data.get("stations", [])
 		for k in stations.size():
-			var station := Node3D.new()
-			station.set_script(load("res://gameplay/world/Station.gd"))
+			var station := _STATION_SCENE.instantiate() as StationPlacement
 			station.name = "Station_%d" % k
 			station_group.add_child(station)
-			(station as StationPlacement).setup(stations[k])
+			station.setup(stations[k])
 
 
 func _spawn_planet(data: Dictionary, parent: Node3D, is_moon: bool) -> Node3D:
-	var planet := Node3D.new()
-	planet.set_script(load("res://gameplay/world/Planet.gd"))
+	const _PLANET_SCENE := preload("res://gameplay/world/Planet.tscn")
+	var planet := _PLANET_SCENE.instantiate() as PlanetBody
 	parent.add_child(planet)
-	(planet as PlanetBody).setup(data, is_moon)
+	planet.setup(data, is_moon)
 	return planet
 
 
@@ -180,11 +178,19 @@ func _count_stations() -> int:
 
 # ── Public API ───────────────────────────────────────────────────────────────
 
+## World-space position of the primary (first) star, or the system origin if no
+## star exists. Used by the camera to aim at the sun during the galaxy-map ascent.
+func get_primary_star_world_position() -> Vector3:
+	if not _stars.is_empty() and is_instance_valid(_stars[0]):
+		return _stars[0].global_position
+	return global_position
+
+
 ## Returns belt density context for a given world-space position.
 ## ChunkStreamer calls this per chunk before generating asteroid content.
 func get_belt_context_at(world_pos: Vector3) -> Dictionary:
 	var abs_pos   := world_pos + _world_origin
-	var flat_dist := Vector2(abs_pos.x, abs_pos.z).length()
+	var flat_dist := Vector3(abs_pos.x, 0.0, abs_pos.z).length()
 
 	for belt: Dictionary in _belt_regions:
 		if flat_dist >= float(belt.get("inner_radius", 0.0)) \

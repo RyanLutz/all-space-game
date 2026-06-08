@@ -1,5 +1,4 @@
 extends Node
-class_name StanceController
 
 ## Per-ship stance for non-escort fleet ships. Ships in the escort queue get
 ## their stance from EscortQueue (cached here via signals to avoid direct refs).
@@ -25,23 +24,22 @@ var _perf: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	if _event_bus:
 		# Per-ship stance changes
-		_event_bus.connect("request_tactical_set_stance", _on_request_set_stance)
+		_event_bus.request_tactical_set_stance.connect(_on_request_set_stance)
 
 		# Cache escort membership and stance
-		_event_bus.connect("escort_queue_changed", _on_escort_queue_changed)
-		_event_bus.connect("escort_stance_changed", _on_escort_stance_changed)
+		_event_bus.escort_queue_changed.connect(_on_escort_queue_changed)
+		_event_bus.escort_stance_changed.connect(_on_escort_stance_changed)
 
 		# Defensive fan-out
-		_event_bus.connect("ship_damaged", _on_ship_damaged)
+		_event_bus.ship_damaged.connect(_on_ship_damaged)
 
 		# Cleanup
-		_event_bus.connect("ship_destroyed", _on_ship_destroyed)
+		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
 
 
 # ─── Public API (single call site for AIController) ───────────────────────

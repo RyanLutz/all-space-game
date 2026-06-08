@@ -1,59 +1,80 @@
-[gd_scene load_steps=8 format=3 uid="uid://b_main_scene"]
+[gd_scene format=3 uid="uid://c86kecy0pgdi"]
 
-[ext_resource type="Script" path="res://gameplay/world/GameOrchestrator.gd" id="1_orchestrator"]
-[ext_resource type="Script" path="res://gameplay/camera/GameCamera.gd" id="2_camera"]
-[ext_resource type="Script" path="res://ui/galactic_map/GalaxyContainer.gd" id="3_galaxycontainer"]
+[ext_resource type="Script" uid="uid://c77q0nsdt3m0" path="res://gameplay/world/GameOrchestrator.gd" id="1_orchestrator"]
+[ext_resource type="Script" uid="uid://jkdrnv1bl10d" path="res://gameplay/camera/GameCamera.gd" id="2_camera"]
+[ext_resource type="Script" uid="uid://br53bbsj2k3ro" path="res://ui/galactic_map/GalaxyContainer.gd" id="3_galaxycontainer"]
 [ext_resource type="PackedScene" path="res://ui/PilotHUD.tscn" id="3_pilothud"]
 [ext_resource type="PackedScene" path="res://ui/ModeSwitch.tscn" id="4_modeswitch"]
-[ext_resource type="Script" path="res://gameplay/world/ChunkStreamer.gd" id="6_chunkstreamer"]
-[ext_resource type="PackedScene" path="res://ui/debug/PerformanceOverlay.tscn" id="7_perfoverlay"]
+[ext_resource type="Script" uid="uid://cbpoj3wk0drbx" path="res://gameplay/world/ChunkStreamer.gd" id="6_chunkstreamer"]
+[ext_resource type="PackedScene" uid="uid://c8yvxg3ulq3a" path="res://ui/debug/PerformanceOverlay.tscn" id="7_perfoverlay"]
 
 [sub_resource type="Environment" id="Environment_blackspace"]
 background_mode = 1
-background_color = Color(0, 0, 0, 1)
-ambient_light_color = Color(0, 0, 0, 1)
+background_energy_multiplier = 0.0
+ambient_light_source = 2
+ambient_light_color = Color(0.4, 0.45, 0.6, 1)
+ambient_light_energy = 0.25
+glow_enabled = true
+glow_intensity = 1.0
+glow_bloom = 0.1
+glow_blend_mode = 0
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=2132926841]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=843475505]
 environment = SubResource("Environment_blackspace")
 
-[node name="GameOrchestrator" type="Node" parent="."]
+[node name="GameOrchestrator" type="Node" parent="." unique_id=507194615]
 script = ExtResource("1_orchestrator")
 
-[node name="World" type="Node3D" parent="."]
+[node name="World" type="Node3D" parent="." unique_id=1957132972]
 
-[node name="ChunkStreamer" type="Node3D" parent="World"]
+[node name="ChunkStreamer" type="Node3D" parent="World" unique_id=1085817178]
 script = ExtResource("6_chunkstreamer")
 
-[node name="GameCamera" type="Camera3D" parent="."]
+[node name="GameCamera" type="Camera3D" parent="." unique_id=1486633015]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 500, 0)
+fov = 60.0
+near = 0.5
 script = ExtResource("2_camera")
+zoom_height_max = 80000.0
+angle_curve = 0.25
+smoothing_speed = 25.0
+cursor_blend_max = 0.25
+cursor_blend_cap = 400.0
+pan_speed = 400.0
+default_zoom_height_tactical = 750.0
 
-[node name="GalaxyContainer" type="Node3D" parent="."]
+[node name="GalaxyContainer" type="Node3D" parent="." unique_id=2049451914]
 script = ExtResource("3_galaxycontainer")
 
-[node name="UILayer" type="CanvasLayer" parent="."]
-layer = 1
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=744436921]
 
-[node name="PilotHUD" parent="UILayer" instance=ExtResource("3_pilothud")]
+[node name="PilotHUD" parent="UILayer" unique_id=203426979 instance=ExtResource("3_pilothud")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="ModeSwitch" parent="UILayer" instance=ExtResource("4_modeswitch")]
+[node name="ModeSwitch" parent="UILayer" unique_id=916395846 instance=ExtResource("4_modeswitch")]
+layout_mode = 3
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="GalacticMapLayer" type="CanvasLayer" parent="UILayer"]
+[node name="GalacticMapLayer" type="CanvasLayer" parent="UILayer" unique_id=833133692]
 layer = 10
 
-
-[node name="TransitionLayer" type="CanvasLayer" parent="."]
+[node name="TransitionLayer" type="CanvasLayer" parent="." unique_id=2146917366]
 layer = 100
 
-[node name="FadeRect" type="ColorRect" parent="TransitionLayer"]
+[node name="FadeRect" type="ColorRect" parent="TransitionLayer" unique_id=346043283]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0)
 mouse_filter = 2
+color = Color(0, 0, 0, 0)
 
-[node name="PerformanceOverlay" parent="." instance=ExtResource("7_perfoverlay")]
+[node name="PerformanceOverlay" parent="." unique_id=1913185820 instance=ExtResource("7_perfoverlay")]

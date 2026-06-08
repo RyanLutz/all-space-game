@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dwvo64g1c8o5k"]
+
+[ext_resource type="Script" path="res://gameplay/world/Station.gd" id="1_ghi789"]
+
+[node name="Station" type="Node3D"]
+script = ExtResource("1_ghi789")

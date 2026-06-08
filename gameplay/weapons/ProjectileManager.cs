@@ -9,8 +9,8 @@ namespace AllSpace;
 /// immediate hitscan resolution (beams, pulses).
 ///
 /// C# only — this is the sole C# gameplay system per architecture rules.
-/// Communicates with GDScript systems via GameEventBus signals and
-/// ServiceLocator lookups.
+	/// Communicates with GDScript systems via GameEventBus signals and
+	/// direct autoload node references.
 /// </summary>
 public partial class ProjectileManager : Node3D
 {
@@ -28,6 +28,7 @@ public partial class ProjectileManager : Node3D
 		public float Damage;
 		public float ComponentDamageRatio;
 		public string DamageType;
+		public string WeaponId;
 		public ulong OwnerEntityId;
 		public bool Active;
 	}
@@ -78,9 +79,9 @@ public partial class ProjectileManager : Node3D
 
 	public override void _Ready()
 	{
-		_perf = global::AllSpace.ServiceLocator.Get("PerformanceMonitor");
-		_eventBus = global::AllSpace.ServiceLocator.Get("GameEventBus");
-		_contentRegistry = global::AllSpace.ServiceLocator.Get("ContentRegistry");
+		_perf = GetNode("/root/PerformanceMonitor");
+		_eventBus = GetNode("/root/GameEventBus");
+		_contentRegistry = GetNode("/root/ContentRegistry");
 
 		_dumbPool = new DumbProjectile[DumbPoolCapacity];
 
@@ -252,8 +253,8 @@ public partial class ProjectileManager : Node3D
 			hitPos = new Vector3(hitPos.X, 0f, hitPos.Z);
 
 			var normal = result.ContainsKey("normal") ? result["normal"].AsVector3() : Vector3.Up;
-			ApplyDamage(collider, proj.Damage, proj.DamageType, hitPos, normal,
-				proj.ComponentDamageRatio, proj.OwnerEntityId);
+				ApplyDamage(collider, proj.WeaponId, proj.Damage, proj.DamageType, hitPos, normal,
+					proj.ComponentDamageRatio, proj.OwnerEntityId);
 
 			proj.Active = false;
 			_activeDumbCount--;
@@ -299,7 +300,7 @@ public partial class ProjectileManager : Node3D
 				beamEnd = hitPos;
 				hitNormal = result.ContainsKey("normal") ? result["normal"].AsVector3() : Vector3.Up;
 
-				ApplyDamage(collider, req.Damage, req.DamageType, hitPos, hitNormal,
+				ApplyDamage(collider, req.WeaponId, req.Damage, req.DamageType, hitPos, hitNormal,
 					req.ComponentDamageRatio, req.OwnerEntityId);
 			}
 			else
@@ -330,25 +331,17 @@ public partial class ProjectileManager : Node3D
 		return "hull";
 	}
 
-	private void ApplyDamage(Node target, float damage, string damageType,
+	private void ApplyDamage(Node target, string weaponId, float damage, string damageType,
 		Vector3 hitPos, Vector3 normal, float componentRatio, ulong ownerId = 0)
 	{
 		if (target == null)
 			return;
 
-		if (target.HasMethod("apply_damage"))
-		{
-			target.Call("apply_damage", (double)damage, damageType, hitPos,
-				(double)componentRatio, (long)ownerId);
-		}
+		// Emit projectile_impact for DamageResolver to handle all damage math
+		_eventBus.EmitSignal("projectile_impact", hitPos, weaponId, (long)ownerId, target);
 
 		string surfaceType = GetSurfaceType(target);
 		_eventBus.EmitSignal("projectile_hit", hitPos, normal, surfaceType);
-
-		if (surfaceType == "shield" && target is Node3D target3d)
-		{
-			_eventBus.EmitSignal("shield_hit", target3d, target3d.ToLocal(hitPos));
-		}
 	}
 
 	// ── Signal handlers ─────────────────────────────────────────────────
@@ -371,6 +364,7 @@ public partial class ProjectileManager : Node3D
 			proj.Damage = weaponData.Damage;
 			proj.ComponentDamageRatio = weaponData.ComponentDamageRatio;
 			proj.DamageType = weaponData.DamageType;
+			proj.WeaponId = weaponId;
 			proj.OwnerEntityId = (ulong)ownerId;
 			proj.Active = true;
 			_activeDumbCount++;

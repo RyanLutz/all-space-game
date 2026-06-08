@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_edjb8"]
+[ext_resource type="Resource" path="res://content/effects/atoms/mesh_warp_shell/atom.tres" id="2_n0uso"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_7fi2i"]
+
+[sub_resource type="Resource" id="Resource_k7yai"]
+script = ExtResource("1_edjb8")
+atom = ExtResource("2_n0uso")
+
+[resource]
+script = ExtResource("3_7fi2i")
+effect_id = "warp_field"
+layers = Array[ExtResource("1_edjb8")]([SubResource("Resource_k7yai")])
+sustained = true

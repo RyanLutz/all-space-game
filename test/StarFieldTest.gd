@@ -4,14 +4,13 @@ extends Node3D
 ##
 ## Renders the full star catalog as colored points via MultiMeshInstance3D
 ## viewed from a top-down Camera3D. Verify galaxy shape, spiral arms, core
-## density, color gradient, Y-thickness, and destination distribution.
+## density, color gradient, Y-thickness, and star distribution.
 ##
 ## Controls:
 ##   WASD / Arrow keys  — pan camera
 ##   Mouse wheel        — zoom (camera height)
 ##   Shift              — fast pan
 ##   Right-click drag   — orbit (yaw + pitch)
-##   T                  — toggle destination-only view
 ##   1                  — top-down view (default)
 ##   2                  — 45-degree perspective view
 ##   3                  — edge-on view (see disc thickness)
@@ -27,21 +26,17 @@ var _perf: Node = null
 var _cam_target := Vector3.ZERO
 var _cam_height := 150000.0
 var _pan_speed := 3000.0
-var _show_destinations_only := false
 var _orbiting := false
 var _orbit_yaw := 0.0
 var _orbit_pitch := -PI / 2.0
 
 
 const POINT_MESH_SIZE := 120.0
-const DEST_MESH_SIZE := 400.0
 const NEBULA_MESH_ALPHA := 0.12
 
 
 func _ready() -> void:
-	var sl = Engine.get_singleton("ServiceLocator")
-	if sl:
-		_perf = sl.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	# StarField is an autoload registered in project.godot.
 	# Fall back to manual instantiation so the test works standalone.
@@ -57,7 +52,7 @@ func _ready() -> void:
 
 func _get_or_create_starfield() -> Node:
 	# Try the autoload first
-	var sf = get_node_or_null("/root/StarField")
+	var sf = StarField
 	if sf:
 		return sf
 
@@ -91,9 +86,6 @@ func _input(event: InputEvent) -> void:
 		_update_camera()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
-			KEY_T:
-				_show_destinations_only = not _show_destinations_only
-				_rebuild_preview()
 			KEY_1:
 				_orbit_pitch = -PI / 2.0
 				_orbit_yaw = 0.0
@@ -146,11 +138,7 @@ func _update_camera() -> void:
 # ---------------------------------------------------------------------------
 
 func _rebuild_preview() -> void:
-	var catalog: Array[SFStarRecord]
-	if _show_destinations_only:
-		catalog = _starfield.get_destinations()
-	else:
-		catalog = _starfield.get_catalog()
+	var catalog: Array[SFStarRecord] = _starfield.get_catalog()
 
 	if catalog.is_empty():
 		return
@@ -172,17 +160,10 @@ func _rebuild_preview() -> void:
 
 		# Billboard the quad to face up (XZ plane top-down view)
 		xf.basis = Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.DOWN)
-
-		var size: float = DEST_MESH_SIZE if star.is_destination else POINT_MESH_SIZE
-		var s: float = size / POINT_MESH_SIZE
-		xf.basis = xf.basis.scaled(Vector3(s, s, s))
-
 		mm.set_instance_transform(i, xf)
 
 		var c := star.color
 		c.a = clampf(star.brightness, 0.3, 1.0)
-		if star.is_destination:
-			c.a = 1.0
 		mm.set_instance_color(i, c)
 
 	multi_mesh_instance.multimesh = mm
@@ -249,27 +230,22 @@ func _update_overlay() -> void:
 	var fps: int = int(Engine.get_frames_per_second())
 
 	var gen_ms := 0.0
-	var backdrop_count := 0
-	var destination_count := 0
+	var system_count := 0
 	if _perf:
-		gen_ms         = float(_perf.get_avg_ms("StarField.generate"))
-		backdrop_count = int(_perf.get_count("StarField.backdrop_count"))
-		destination_count = int(_perf.get_count("StarField.destination_count"))
+		gen_ms       = float(_perf.get_avg_ms("StarField.generate"))
+		system_count = int(_perf.get_count("StarField.system_count"))
 
 	var nebulae_count := nebulae.size()
-	var view_mode := "destinations only" if _show_destinations_only else "all stars"
 	var seed_val: int = _starfield.get_galaxy_seed()
 
-	var sys_pos := _current_system_pos
-
 	stats_label.text = (
-		"FPS: %d  |  seed: %d  |  view: %s\n" % [fps, seed_val, view_mode]
-		+ "catalog: %d  |  backdrops: %d  |  destinations: %d  |  nebulae: %d\n" % [
-			catalog.size(), backdrop_count, destination_count, nebulae_count]
+		"FPS: %d  |  seed: %d\n" % [fps, seed_val]
+		+ "catalog: %d  |  systems: %d  |  nebulae: %d\n" % [
+			catalog.size(), system_count, nebulae_count]
 		+ "StarField.generate: %.2f ms\n" % gen_ms
 		+ "cam height: %.0f  |  target: (%.0f, %.0f)\n" % [
 			_cam_height, _cam_target.x, _cam_target.z]
 		+ "---\n"
 		+ "WASD=pan  Wheel=zoom  RMB-drag=orbit  Shift=fast pan\n"
-		+ "T=toggle dests  1=top  2=45deg  3=edge-on"
+		+ "1=top  2=45deg  3=edge-on"
 	)

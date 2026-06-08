@@ -40,6 +40,10 @@ var _base_damp: float = 0.0
 var _queued_destination: Vector3 = Vector3.ZERO
 var _has_queued_move: bool = false
 
+# Warp destination queued while DECELERATING — fires when state reaches IDLE.
+var _queued_warp_destination: Vector3 = Vector3.ZERO
+var _has_queued_warp: bool = false
+
 # ─── Cached references ───────────────────────────────────────────────────────
 var _ship: Ship = null
 var _ai: AIController = null
@@ -51,9 +55,7 @@ func _ready() -> void:
 	if _ship:
 		_ai = _ship.get_node_or_null("AIController") as AIController
 
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_event_bus = sl.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	if _event_bus:
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
@@ -131,11 +133,21 @@ func _on_warp_key_released() -> void:
 
 
 func _on_destination_plotted(destination: Vector3) -> void:
-	if _state != State.IDLE:
+	if not _ship or not _ship.is_player:
 		return
-	_plotted_destination = destination
-	_mode = Mode.PLOTTED
-	_enter_charging()
+	var dist := Vector3(destination.x - _ship.global_position.x,
+						0.0,
+						destination.z - _ship.global_position.z).length()
+	if dist < min_distance:
+		return
+	if _state == State.IDLE:
+		_plotted_destination = destination
+		_mode = Mode.PLOTTED
+		_enter_charging()
+	elif _state == State.DECELERATING:
+		# Queue it — we'll start charging the moment deceleration completes.
+		_queued_warp_destination = destination
+		_has_queued_warp = true
 
 
 func _on_ship_damaged(victim: Node, _attacker: Node, amount: float) -> void:
@@ -236,6 +248,15 @@ func _enter_idle() -> void:
 			_event_bus.request_tactical_move.emit(
 				[_ship.get_instance_id()], _queued_destination, "replace")
 
+	# Start a new plotted warp that was requested while decelerating
+	if _has_queued_warp:
+		_has_queued_warp = false
+		var dest := _queued_warp_destination
+		_queued_warp_destination = Vector3.ZERO
+		_plotted_destination = dest
+		_mode = Mode.PLOTTED
+		_enter_charging()
+
 
 func _enter_charging() -> void:
 	_charge = 0.0
@@ -302,8 +323,9 @@ func _check_exclusion_proximity() -> bool:
 		var star_body: StarBody = star as StarBody
 		if star_body == null:
 			continue
-		var flat_dist := Vector2(
+		var flat_dist := Vector3(
 			_ship.global_position.x - star.global_position.x,
+			0.0,
 			_ship.global_position.z - star.global_position.z).length()
 		if flat_dist < star_body.exclusion_radius + exclusion_margin:
 			return true
@@ -321,16 +343,10 @@ func _state_to_string(s: State) -> String:
 
 
 func _load_archetype_defaults() -> void:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if not file:
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
 		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		file.close()
-		return
-	file.close()
-	var data: Dictionary = json.data
-	var w: Dictionary = data.get("warp", {})
+	var w: Dictionary = archetype_res.warp
 	charge_time        = float(w.get("charge_time",        charge_time))
 	thrust_multiplier  = float(w.get("thrust_multiplier",  thrust_multiplier))
 	damp_override      = float(w.get("damp_override",      damp_override))

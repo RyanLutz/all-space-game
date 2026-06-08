@@ -29,10 +29,6 @@ var _ship_factory: ShipFactory
 func _ready() -> void:
 	print("[CameraTest] Starting — check Output for success criteria checklist.")
 
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator == null:
-		push_error("[CameraTest] ServiceLocator not found. Is GameBootstrap in the scene?")
-		return
 
 	_camera = $GameCamera
 

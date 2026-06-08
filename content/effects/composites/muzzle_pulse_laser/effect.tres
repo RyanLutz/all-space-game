@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3 uid="uid://ddhk4f7ejuy11"]
+
+[ext_resource type="Script" uid="uid://c4qfg5vlr3s41" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_nyf5a"]
+[ext_resource type="Resource" path="res://content/effects/atoms/light_point/atom.tres" id="2_lflash"]
+[ext_resource type="Resource" path="res://content/effects/atoms/mesh_sphere_flash/atom.tres" id="3_msph"]
+[ext_resource type="Script" uid="uid://d28125ie48m5g" path="res://core/resources/effects/EffectResource.gd" id="4_eres"]
+
+[sub_resource type="Resource" id="Resource_flash"]
+script = ExtResource("1_nyf5a")
+atom = ExtResource("2_lflash")
+scale = 0.7
+
+[sub_resource type="Resource" id="Resource_sphere"]
+script = ExtResource("1_nyf5a")
+atom = ExtResource("3_msph")
+scale = 0.35
+
+[resource]
+script = ExtResource("4_eres")
+effect_id = "muzzle_pulse_laser"
+layers = Array[ExtResource("1_nyf5a")]([SubResource("Resource_flash"), SubResource("Resource_sphere")])
+default_params = {
+"energy": 10.0,
+"range": 14.0
+}
+dynamic_params = Array[String](["color", "energy", "range"])

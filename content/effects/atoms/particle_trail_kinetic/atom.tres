@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ParticleAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/ParticleAtomResource.gd" id="1_htokc"]
+
+[resource]
+script = ExtResource("1_htokc")
+pool_size = 0
+lifetime = 0.3
+particle_count = 4
+speed_min = 0.0
+speed_max = 2.0
+emit_shape = "normal"
+spread_degrees = 20.0
+color = Color(1, 0.7, 0.3, 0.8)
+particle_size = 0.4
+atom_id = "particle_trail_kinetic"

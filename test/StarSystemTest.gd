@@ -30,10 +30,8 @@ var _star_registry: Node = null
 var _perf: Node = null
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_star_registry = sl.GetService("StarRegistry")
-		_perf = sl.GetService("PerformanceMonitor")
+	_star_registry = null  # StarRegistry removed — see agent_brief
+	_perf = PerformanceMonitor
 
 	camera.rotation = Vector3(_pitch, _yaw, 0.0)
 

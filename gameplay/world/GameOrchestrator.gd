@@ -5,7 +5,7 @@ class_name GameOrchestrator
 ## Loads systems, spawns player and enemies, executes warp transitions,
 ## and wires all fleet-command subsystems.
 
-# ─── Config (loaded from world_config.json) ─────────────────────────────────
+# ─── Config (loaded from world_config.tres) ─────────────────────────────────
 var _config: Dictionary = {}
 var _solar_cfg: Dictionary = {}
 
@@ -25,18 +25,10 @@ var _in_galaxy_map: bool = false
 var _event_bus: Node = null
 var _starfield: Node = null
 var _perf: Node = null
-var _service_locator: Node = null
-
-
 func _ready() -> void:
-	_service_locator = Engine.get_singleton("ServiceLocator")
-	if _service_locator == null:
-		push_error("[GameOrchestrator] ServiceLocator not found.")
-		return
-
-	_event_bus = _service_locator.GetService("GameEventBus")
-	_perf = _service_locator.GetService("PerformanceMonitor")
-	_starfield = get_node_or_null("/root/StarField")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
+	_starfield = StarField
 
 	_load_config()
 	_resolve_sibling_references()
@@ -55,20 +47,14 @@ func _ready() -> void:
 # ─── Configuration ──────────────────────────────────────────────────────────
 
 func _load_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if file == null:
-		push_error("[GameOrchestrator] Cannot open world_config.json")
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
+		push_error("[GameOrchestrator] Cannot load world_config.tres")
 		return
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("[GameOrchestrator] JSON parse error in world_config.json")
-		return
-
-	var data: Dictionary = json.data
-	_config = data.get("orchestrator", {})
-	_solar_cfg = data.get("solar_system", {})
+	_config = world_cfg.orchestrator
+	_solar_cfg = world_cfg.solar_system
+	# Initialize player identity from config (no save file yet — future: load_save() instead)
+	PlayerState.new_game(_config)
 
 
 # ─── Scene references ───────────────────────────────────────────────────────
@@ -85,70 +71,12 @@ func _resolve_sibling_references() -> void:
 # ─── Fleet Command wiring ───────────────────────────────────────────────────
 
 func _setup_fleet_command() -> void:
-	# InputManager
-	var input_mgr := InputManager.new()
-	input_mgr.name = "InputManager"
+	const FCL := preload("res://gameplay/fleet_command/FleetCommandLayer.tscn")
+	var fcl := FCL.instantiate()
+	add_child(fcl)
+	_ship_factory = fcl.get_node("ShipFactory") as ShipFactory
 	if _game_camera:
-		input_mgr.set_camera(_game_camera)
-	add_child(input_mgr)
-
-	# SelectionState
-	var selection_state := SelectionState.new()
-	selection_state.name = "SelectionState"
-	add_child(selection_state)
-
-	# TacticalInputHandler
-	var tactical_input := TacticalInputHandler.new()
-	tactical_input.name = "TacticalInputHandler"
-	tactical_input.set_selection_state(selection_state)
-	add_child(tactical_input)
-
-	# EscortQueue
-	var escort_queue := EscortQueue.new()
-	escort_queue.name = "EscortQueue"
-	add_child(escort_queue)
-
-	# StanceController
-	var stance_controller := StanceController.new()
-	stance_controller.name = "StanceController"
-	add_child(stance_controller)
-	_service_locator.Register("StanceController", stance_controller)
-
-	# FormationController
-	var formation_controller := FormationController.new()
-	formation_controller.name = "FormationController"
-	formation_controller.set_escort_queue(escort_queue)
-	add_child(formation_controller)
-
-	# ShipFactory
-	_ship_factory = ShipFactory.new()
-	_ship_factory.name = "ShipFactory"
-	add_child(_ship_factory)
-
-	# Tactical UI layer (CanvasLayer)
-	var tactical_ui := CanvasLayer.new()
-	tactical_ui.name = "TacticalUI"
-	tactical_ui.layer = 5
-	get_parent().add_child.call_deferred(tactical_ui)
-
-	# ContextMenu
-	var context_menu := TacticalContextMenu.new()
-	context_menu.name = "ContextMenu"
-	context_menu.set_escort_queue(escort_queue)
-	tactical_ui.add_child(context_menu)
-
-	# EscortPanel
-	var escort_panel := EscortPanel.new()
-	escort_panel.name = "EscortPanel"
-	escort_panel.anchor_left = 1.0
-	escort_panel.anchor_right = 1.0
-	escort_panel.anchor_top = 0.0
-	escort_panel.anchor_bottom = 0.0
-	escort_panel.offset_left = -220
-	escort_panel.offset_right = -10
-	escort_panel.offset_top = 10
-	escort_panel.offset_bottom = 200
-	tactical_ui.add_child(escort_panel)
+		fcl.get_node("InputManager").set_camera(_game_camera)
 
 
 # ─── Input ──────────────────────────────────────────────────────────────────
@@ -222,17 +150,11 @@ func _load_system(system_id: String, galaxy_seed: int, is_initial: bool = false)
 
 
 func _load_archetype_config() -> Dictionary:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if file == null:
-		push_error("[GameOrchestrator] Cannot open solar_system_archetypes.json")
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
+		push_error("[GameOrchestrator] Cannot load solar_system_archetypes.tres")
 		return {}
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("[GameOrchestrator] JSON parse error in solar_system_archetypes.json")
-		return {}
-	return json.data
+	return archetype_res.archetypes
 
 
 func _extract_galaxy_position(manifest: Dictionary) -> Vector3:
@@ -252,7 +174,6 @@ func _find_or_create_star_record(system_id: String, galaxy_pos: Vector3) -> SFSt
 	var record := SFStarRecord.new()
 	record.system_id = StringName(system_id)
 	record.galaxy_position = galaxy_pos
-	record.is_destination = true
 	record.star_type = StringName("yellow_dwarf")
 	record.color = Color(1.0, 0.9, 0.5)
 	record.brightness = 0.7
@@ -264,16 +185,13 @@ func _find_or_create_star_record(system_id: String, galaxy_pos: Vector3) -> SFSt
 # ─── Player Spawn ───────────────────────────────────────────────────────────
 
 func _spawn_player(pos: Vector3) -> void:
-	var class_id: String = _config.get("player_ship_class", "axum-fighter-1")
-	var variant_id: String = _config.get("player_ship_variant", "axum_fighter_patrol")
-	var faction: String = _config.get("player_faction", "militia")
-
 	_player_ship = _ship_factory.spawn_ship(
-		class_id,
-		variant_id,
+		PlayerState.ship_class,
+		PlayerState.ship_variant,
 		Vector3(pos.x, 0.0, pos.z),
-		faction,
-		true
+		PlayerState.faction,
+		true,
+		PlayerState.loadout
 	) as RigidBody3D
 
 	if _player_ship == null:
@@ -434,12 +352,19 @@ func _execute_transition(new_system_id: String) -> void:
 	# 15. Set rotation to face approach_dir
 	_player_ship.rotation.y = atan2(-approach_dir.x, -approach_dir.z)
 
-	# 16. Zero velocity (freeze briefly during black screen)
+	# 16. Cancel momentum via impulses instead of direct velocity writes (physics-contract compliant)
 	_player_ship.freeze = true
-	_player_ship.linear_velocity = Vector3.ZERO
-	_player_ship.angular_velocity = Vector3.ZERO
 	_player_ship.freeze = false
 	_player_ship.reset_physics_interpolation()
+
+	# Apply counter-impulses to zero existing momentum
+	var mass: float = _player_ship.mass
+	var linear_momentum: Vector3 = _player_ship.linear_velocity * mass
+	_player_ship.apply_central_impulse(-linear_momentum)
+
+	var inertia: Vector3 = _player_ship.inertia
+	var angular_momentum: Vector3 = _player_ship.angular_velocity * inertia
+	_player_ship.apply_torque_impulse(-angular_momentum)
 
 	# 17. Update StarField already done in _load_system
 	# 18. Spawn enemies already done in _load_system

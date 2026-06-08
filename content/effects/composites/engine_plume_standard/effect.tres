@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_3yf8e"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_engine_plume/atom.tres" id="2_k70lv"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_ktvv8"]
+
+[sub_resource type="Resource" id="Resource_pfkjh"]
+script = ExtResource("1_3yf8e")
+atom = ExtResource("2_k70lv")
+
+[resource]
+script = ExtResource("3_ktvv8")
+effect_id = "engine_plume_standard"
+layers = Array[ExtResource("1_3yf8e")]([SubResource("Resource_pfkjh")])
+sustained = true

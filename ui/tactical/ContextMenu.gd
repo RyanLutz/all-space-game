@@ -20,9 +20,8 @@ var _player_state: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_player_state = service_locator.GetService("PlayerState")
+	_event_bus = GameEventBus
+	_player_state = PlayerState
 
 	# Build Stance submenu
 	_stance_menu = PopupMenu.new()
@@ -45,7 +44,7 @@ func _ready() -> void:
 	add_submenu_item("Escort", "EscortMenu")
 
 	if _event_bus:
-		_event_bus.connect("context_menu_requested", _on_context_menu_requested)
+		_event_bus.context_menu_requested.connect(_on_context_menu_requested)
 
 
 func set_escort_queue(eq: EscortQueue) -> void:

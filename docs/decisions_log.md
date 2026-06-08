@@ -15,6 +15,115 @@ Spec updated: yes / no / pending
 
 ---
 
+## 2026-06-04 — Procedural planet visuals + planet/tactical render fixes
+Agent:    Claude Opus 4.8 (Claude Code)
+System:   Solar System (Planet), GameCamera (celestial backdrop, tactical transition)
+Spec:     docs/spec/system-solar_system/system-solar_system.md §3 (Planet Representation)
+Problem:  Planets were invisible, then rendered flat/unlit grey-on-top-of-galaxy; tactical
+          mode snapped. User wants detailed, varied procedural planets (oceans, biomes, night
+          cities, atmospheres, gas-giant storms) that respond to starlight.
+Decision:
+  1. Planet invisibility — root cause was the Forward+ opaque pass leaving framebuffer alpha 0
+     in the celestial SubViewport, which `scene_backdrop.gdshader` (`ALPHA = sample.a`) reads as
+     empty. Planet materials now write `ALPHA = 1.0` (transparent pass). The 2026-06-02
+     `blend_mix` shader change was necessary but not sufficient; SubViewport world_3d wiring was
+     fine (corona proved the pipeline). Closes that session's open follow-up.
+  2. Compositing order — backdrop composite quad `render_priority` flipped −128 → 10 so planets
+     draw over the Layer-1 transparent galaxy field (was under it). Opaque ships unaffected
+     (opaque pass precedes transparent priorities).
+  3. Procedural planets — new `planet_surface`, `planet_gas_giant`, `planet_atmosphere` shaders +
+     shared `planet_noise.gdshaderinc` (3D gradient/FBM/ridged). Unshaded, lit manually via a
+     `sun_direction` uniform (body → system star, horizontal), refreshed per orbit update.
+     Surface mesh spins (surface only — moons/stations don't swing) so continents scroll through
+     a world-fixed terminator. Features: oceans w/ specular sun-glint, elevation/biome land,
+     noisy polar caps, night-side clustered city emission, molten lava glow, gas-giant
+     domain-warped bands w/ differential rotation + drifting great-spot storm, fresnel
+     atmosphere shell warming at the terminator w/ forward-scatter crescent.
+  4. Data-driven variety — `PlanetVisualProfile` (per type) collected in `PlanetVisualLibrary`
+     (`data/planet_visuals.tres`, 5 profiles), queried by `type_name`. `Planet.gd` derives a
+     stable seed from orbit and jitters colours/noise/water/polar/city/band/storm params.
+     `profiles` is an untyped Array to keep the hand-authored .tres parse robust. New look = new
+     profile, no code change.
+  5. Tactical transition — `_enter_tactical`/`_exit_tactical` now tween (reusing
+     `_start_camera_tween` + `_is_transitioning`) instead of snapping, matching the galaxy-map
+     transition. Mode flag flips on tween-finish.
+Verification: headless harness loads `planet_visuals.tres` (5 profiles resolve, correct
+          shader_kind) and all three shaders compile (Godot compiles on load). Planet.gd +
+          resource scripts pass `--check-only` clean. In-editor visual verification pending
+          (user iterating live). Note: stations are still placeholder grey `BoxMesh` (separate
+          deferred Station spec).
+Follow-up: Far/near star LOD, asteroid belts + cluster icons (user's #2/#3) not yet started.
+Spec updated: yes — §3 Planet Representation added in this commit.
+
+---
+
+## 2026-06-03 — Effects parameterization: atom param contract + variant-composite collapse
+Agent:    Claude Opus 4.8 (Claude Code)
+System:   Effects (atoms, compositor, EffectsService), WeaponDefinition, ShipFactory, BeamRenderer, MuzzleFlashPlayer
+Spec:     docs/spec/system-vfx/system-effects.md §4 (Dynamic Parameters, Additions), §6, §10
+Problem:  `dynamic_params` was declared in the spec/Resource but never wired — atoms ignored
+          the params dict. Effects that differed only by colour/size shipped as duplicate
+          Resources (`beam_laser_blue`/`red`, `shield_ripple_light`/`heavy`,
+          `explosion_small`/`medium`/`large`). `WeaponDefinition` split appearance across two
+          dicts (`effects` + `visual`). Goal: make per-instance colour/alpha/size caller params
+          and collapse the variant families — build the parameterization system fully, not just
+          for beams.
+Decision:
+  1. Atom param contract — `MeshAtomNode`, `LightAtomNode`, `ParticleAtomNode` now read
+     `color` / `alpha` / `energy` / `color_end` from the params dict each `play()` (placeholder
+     material only; authored ShaderMaterials unaffected). Re-read every play so pooled reuse
+     falls back to the Resource default.
+  2. Master `scale` param — `EffectsService` multiplies each layer's authored scale by
+     `params.scale`, preserving per-layer ratios. Lets one `explosion` composite drive all tiers.
+  3. Collapsed composites/atoms: `beam_laser` (+ `mesh_beam`), `shield_ripple`, `explosion`.
+     Deleted `beam_laser_red`, `mesh_beam_red`, `shield_ripple_heavy`, `explosion_medium`,
+     `explosion_large`. ContentRegistry: 12→11 atoms, 17→13 composites. `dynamic_params`
+     populated on the survivors.
+  4. Effect-slot shape — slot value is a bare id String OR `{id, ...params}` Dictionary,
+     resolved by new `EffectsUtils.resolve_slot()`. Consumers updated: `ShipFactory`
+     (muzzle/beam), `MuzzleFlashPlayer` (new `effect_params`), `BeamRenderer` (new
+     `set_color_override()`), `EffectsService` (`_ship_effect_slot` carries explosion `scale`).
+  5. `WeaponDefinition.visual` removed. `beam_alpha` → `effects.beam.alpha`;
+     `linger_duration` → `stats` (it is beam behaviour, not appearance).
+  6. weapon.tres: beam_laser-small + pulse_laser-small restructured (nested effects, colour);
+     autocannon + torpedo left as bare-string effects (no params needed). ship.tres: corvette
+     explosion → `{id: explosion, scale: 1.5}`; both ships → `shield_ripple` / `explosion`.
+Follow-up: Projectile trails remain unimplemented (declared-but-unconsumed `projectile_trail`
+          keys + `trail_*` composites; no renderer reads them — confirmed in ProjectileManager.cs).
+          Not built this session (separate feature). When trail rendering is added it picks up
+          colour for free via `resolve_slot()`. Matches the existing §10 follow-up note.
+Verification: headless boot clean — ContentRegistry loads 11 atoms + 13 composites, player
+          spawns with beam_laser weapons (BeamRenderer colour-override path runs in `_ready`),
+          no parse/load errors. (Trailing `corrupted size` is the known Jolt headless-teardown
+          crash, post-quit.) In-editor visual verification of beam colour still pending.
+Spec updated: yes — §4, §6, §10 updated in this commit.
+
+---
+
+## 2026-06-02 — Session: Pilot/solar system bug fixes (6 issues)
+Agent:    Claude Sonnet 4.6 (Claude Code)
+System:   ShipFactory, GameCamera, WarpDrive, Planet, scene_backdrop, factions
+Result:   Implemented
+Notes:
+  1. ShieldMesh sphere — `ShipFactory._apply_material_recursive` now skips `ShieldMesh`
+     nodes so the colorize shader no longer overwrites the shield ripple shader.
+  2. Camera bounce on origin shift — `GameCamera` subscribes to `origin_shifted`,
+     shifts `global_position` by the same offset and zeroes spring velocity.
+  3. Faction colors grey — Created `data/factions/militia.tres` (green/gold).
+     Orchestrator was using `"militia"` faction but no .tres existed; grey fallback applied.
+  4. Camera wobble + cursor blend — `smoothing_speed` lowered 10→7; `_compute_desired_position`
+     blends look-point toward cursor based on speed ratio (capped by `cursor_blend_cap` = 900 units).
+     New export vars: `cursor_blend_max`, `cursor_blend_cap`.
+  5. Warp requires full stop — `WarpDrive._on_destination_plotted` now queues destination
+     while DECELERATING; `_enter_idle` auto-starts charging if a queued warp exists.
+  6. Planet visibility — Added `blend_mix` to `scene_backdrop.gdshader` (was opaque, empty
+     sky showed as solid black hiding backdrop); scene camera `far` now synced every frame;
+     `Planet.setup()` calls `update_orbit(0.0)` so initial position is correct on frame one.
+     If planets still invisible after this, SubViewport world_3d wiring may need investigation.
+Spec updated: no (all fixes internal to existing systems; no behavior contracts changed)
+
+---
+
 ## 2026-05-02 — Star System Phase 4: ExclusionArea + star_exclusion_entered signal
 
 Agent:   Claude Sonnet (Cursor)
@@ -1297,3 +1406,794 @@ Decision: Code was authoritative in all cases. Specs updated to match:
           - lod_billboard_distance: removed from shader and config (concept eliminated)
           - core/stars/: deleted (superseded, no active references)
 Spec updated: yes
+
+---
+
+## 2026-05-20 — Architecture overhaul: native Godot, `.tres` data, no forced ECS
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  All systems (architecture-wide)
+Spec:    docs/spec/core_spec.md §4, docs/agent_brief.md
+Problem: Forcing an ECS architecture on Godot introduced unnecessary friction. Custom ECS frameworks require fighting the engine (entity managers, system registries, component storage) that Godot already provides through its scene tree, signals, and built-in lifecycle. The project needs faster development velocity and fewer abstractions.
+Decision: Abandoned forced ECS in favor of native Godot patterns:
+          - `.tres` Resource files are now the default data format for all tunable content
+          - JSON requires a stated justification (external tooling, batch pipelines)
+          - All new content uses `@export` properties with type hints, ranges, and editor groups
+          - Composition over inheritance via scene nesting (existing pattern, now explicit)
+          - Cross-system communication continues via `GameEventBus` (autoload signal bus)
+          - Existing managers (ProjectileManager, VFXManager, etc.) remain as-is
+          - `docs/agent_brief.md` updated with Hard Constraints, Spec-Before-Code Protocol, and Clean Code Protocol
+          - `AGENTS.md` simplified to redirect to agent brief; `CLAUDE.md` deleted
+Spec updated: yes — docs/agent_brief.md fully rewritten; core_spec.md already authoritative
+
+---
+
+## 2026-05-23 — Spec reconciliation: Phase 2 conflict resolution
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  GameEventBus, Fleet Command, AI, Ship System
+Spec:    docs/spec/system-game_event_bus/system-game_event_bus.md,
+         docs/spec/system-tactical_mode/system-fleet_command.md,
+         docs/spec/system-ai/system-ai_behavior.md,
+         docs/spec/system-ai/system-ai_pilot.md,
+         docs/spec/system-ship/system-ship.md
+Problem: Comprehensive spec audit and code review revealed multiple conflicts between
+         system specs, the GameEventBus signal catalog, and actual implementation.
+         Stance enum values, warp state names, signal names, and metric names were
+         inconsistent across specs and code.
+Decision: Reconciled all specs to match authoritative code:
+
+  1. GameEventBus spec stance values:
+     - Fixed from `0=AGGRESSIVE, 1=DEFENSIVE, 2=EVASIVE` to `0=HOLD_FIRE, 1=DEFENSIVE, 2=AGGRESSIVE`
+     - Matches actual `StanceController.gd` and `EscortQueue.gd` enum definitions
+
+  2. GameEventBus spec warp state values:
+     - Fixed from `IDLE, SPOOLING, ACTIVE, DECELERATING` to `IDLE, CHARGING, READY, ACTIVE, DECELERATING`
+     - Matches actual `WarpDrive.gd` state machine
+
+  3. Signal name alignment:
+     - Fleet Command spec: `tactical_order_completed` → `navigation_order_completed`
+     - Matches actual `GameEventBus.gd` signal and AIController emission
+     - AI Pilot spec already used `navigation_order_completed` (no change needed)
+
+  4. Missing signals added to GameEventBus spec and code:
+     - `hardpoint_destroyed(ship: Node, hardpoint_id: String)` — referenced by weapons spec
+     - `beam_fired(origin: Vector3, end: Vector3, weapon_id: String)` — referenced by weapons/VFX specs
+     - `projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node)` — referenced by weapons spec
+     - `shield_hit` and `warp_destination_plotted` already existed in code; added to spec tables
+
+  5. Metric name alignment:
+     - AI specs: `AIBehavior.state_updates` / `AIBehavior.active_count` → `AIController.state_updates` / `AIController.active_count`
+     - Matches actual PerformanceMonitor instrumentation in `AIController.gd`
+
+  6. ShipClassResource additions:
+     - Added `default_stance` (int) — required by Fleet Command spec
+     - Added `explosion_effect` (String) — required by VFX spec
+     - Added `shield_hit_effect` (String) — required by VFX spec
+
+  7. Link fixes across all specs (Phase 1):
+     - Updated `core_spec.md` project structure and system spec table to match actual `docs/spec/system-*/` folder layout
+     - Updated `SYSTEMS.md` all spec links from old flat `feature_spec-*.md` names to current paths
+     - Fixed `ServiceLocator.gd` → `ServiceLocator.cs` references
+     - Removed references to non-existent files: `VFXUtils.gd`, `ui/TacticalHUD.*`, `ui/TacticalOverlay.*`, `features/galaxy_map/`
+     - Updated galaxy map file paths to actual `ui/galactic_map/` locations
+Spec updated: yes — all affected specs updated; GameEventBus.gd code updated with new signal definitions
+
+---
+
+## 2026-05-23 — Tier 3 spec breakdown plan + GameEventBus cleanup
+
+Agent:   Kimi K2.6 (OpenCode)
+System:  Spec architecture
+Spec:    docs/spec/TIER3_BREAKDOWN_PLAN.md, docs/spec/system-game_event_bus/system-game_event_bus.md
+Problem: Comprehensive code review revealed that many tier 2 specs contain
+         implementation-level detail (exact Resource field tables, step-by-step
+         algorithms, verbatim code blocks) that should live in tier 3 feature specs.
+Decision: Created `docs/spec/TIER3_BREAKDOWN_PLAN.md` — a prioritized plan for
+          extracting implementation detail from 10 overly-technical tier 2 specs
+          into focused tier 3 phase/feature specs.
+
+          Priority 1 (execute next): damage resolution, heat/power framerate fix, signal catalog
+          Priority 2: stance system, formation controller, ship spawn pipeline
+          Priority 3: galaxy map, solar system, VFX, chunk streamer refinements
+
+          Extracted GDScript signal definitions block from GameEventBus tier 2 spec
+          into `docs/spec/system-game_event_bus/SIGNAL_CATALOG.md`. The tier 2 spec
+          now references the catalog instead of embedding code.
+Spec updated: yes — new files created; GameEventBus tier 2 spec cleaned
+
+---
+
+## 2026-05-24 — Code cleanup: all critical/high issues resolved
+
+Agent:   Kimi K2.6 (OpenCode) with sub-agents
+System:  All systems (Weapons, Physics, VFX, Fleet Command, AI, UI, World)
+Spec:    docs/spec/CODE_CLEANUP_SPEC.md
+Problem: Comprehensive code review identified 9 critical/high issues and multiple
+         Godot anti-patterns. This session executed the cleanup spec via parallel
+         agents, verified by running the game.
+
+Decision:
+
+**Issue 1 — Damage pipeline (CRITICAL):**
+Created `gameplay/weapons/DamageResolver.gd` (autoload) that subscribes to
+`GameEventBus.projectile_impact`. It implements the full resolution pipeline:
+damage type multipliers (energy 1.5x shields / 0.8x hull, ballistic 0.6x shields / 1.2x hull,
+missiles 1.1x hull), shield absorption with clamp, hull/hardpoint split via
+`component_ratio`, and emits `shield_hit`, `shield_depleted`, `ship_damaged`,
+`hardpoint_destroyed`, `ship_destroyed`.
+
+Modified `ProjectileManager.cs`: removed `target.HasMethod("apply_damage")` / `target.Call(...)`
+string dispatch; now emits `_eventBus.EmitSignal("projectile_impact", ...)` for
+DamageResolver to handle.
+
+Modified `GuidedProjectilePool.gd`: removed both `target.call("apply_damage", ...)` and
+area-damage `collider.call("apply_damage", ...)`; replaced with
+`_event_bus.projectile_impact.emit(...)`.
+
+Simplified `Ship.gd apply_damage()` to a plain "subtract hull HP" hook.
+Simplified `Asteroid.gd` and `SpaceBody.gd` signatures to match.
+Added `HardpointComponent.get_hp_current()`.
+
+**Issue 2 — Framerate-dependent weapons (CRITICAL):**
+Moved all gameplay-affecting timing from `_process` to `_physics_process` in
+`WeaponComponent.gd` and `HardpointComponent.gd`:
+- Fire cooldown, heat accumulation, cooling decay, power drain, beam hitscan ticks
+- Kept purely visual updates (beam renderer, muzzle flash) in `_process`
+
+**Issue 3 — Vector2 in world-space (HIGH):**
+Replaced all world-space `Vector2` math with `Vector3` (Y=0) in:
+- `WarpDrive.gd` (exclusion zone distance check)
+- `Star.gd` (exclusion zone ship tracking)
+- `SolarSystem.gd` (belt context distance)
+- `OriginShifter.gd` (player position check)
+- `TacticalInputHandler.gd` (warp plot distance)
+- `PilotHUD.gd` (speed display)
+
+Preserved all UI/screen `Vector2` usages as they are correct.
+
+**Issue 4 — Physics state writes (CRITICAL):**
+Removed direct `linear_velocity =` / `angular_velocity =` writes from
+`GameOrchestrator.gd`. The warp transition now preserves momentum via
+`apply_central_impulse(-momentum)` and `apply_torque_impulse(-angular_momentum)`
+instead of zeroing and restoring velocity.
+
+Verified `OriginShifter.gd` only modifies `global_position` (Jolt preserves
+velocity across position changes); no velocity writes present.
+
+**Issue 5 — VFX spawns above Y=0 (HIGH):**
+Changed `VFXManager.gd` spawn from `position.y = 0.5` to `position.y = 0.0`.
+Searched all `gameplay/vfx/*.gd` — no other Y-offset spawns found.
+
+**Issue 6 — Cross-system node traversal (HIGH):**
+- `VFXManager.gd`: removed `ship.find_child("ShieldEffectPlayer")`. Now a no-op;
+  `ShieldEffectPlayer.gd` subscribes directly to `GameEventBus.shield_hit` and
+  filters by `ship == get_parent().get_parent()`.
+- `InputManager.gd`: removed direct `AIController` access. Now relies on
+  `game_mode_changed` signal; `AIController.gd` listens and calls
+  `cancel_flight_override()` when mode changes to "pilot".
+- `TacticalInputHandler.gd`: removed `player_ship.get_node_or_null("WarpDrive")`;
+  now emits `warp_destination_plotted` directly. `WarpDrive.gd` enhanced with
+  distance validation (`min_distance`) and player-ship guard.
+- `PilotHUD.gd`: removed `get_node_or_null("WarpDrive")`; now uses typed
+  `ship.warp_state` and `ship.warp_charge` properties.
+- `AIController.gd`: removed `get_parent().get_node_or_null("WarpDrive")`; now
+  uses typed `ship.is_warp_active()` and `ship.queue_warp_move()`.
+
+**Issue 9 — String dispatch (MEDIUM):**
+All `call("apply_damage")` / `Call("apply_damage")` string dispatch removed from
+gameplay code. Replaced with typed signal emission (`projectile_impact`) and
+DamageResolver pipeline.
+
+**Verification:**
+- Grep confirms zero `call("apply_damage")` in gameplay/
+- Grep confirms zero direct velocity assignments in gameplay/
+- Grep confirms zero `Vector2(x, z)` world-space patterns in gameplay/
+- Cross-system `find_child` / `get_node_or_null("WarpDrive")` eliminated outside
+  intra-system usage (ShipFactory, MuzzleFlashPlayer, Ship._ready self-discovery)
+- Game runs headless for 15s with no errors: all services initialized, player ship
+  spawned, 8 pirate ships spawned, ProjectileManager and VFXManager ready.
+
+**Not yet addressed (medium priority, deferred):**
+- Issue 7: PilotHUD still polls ship state every frame in `_process`
+- Issue 8: Hardcoded tunable values (magic numbers) still present in some scripts
+- Section 3 anti-patterns: some `preload()` at file scope could move to top-level
+  constants; minor `get_node()` chains remain in complex UI builders
+Spec updated: yes — CODE_CLEANUP_SPEC.md created as temporary build guide; all
+code changes are the permanent record.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 1: Signal & Type Cleanup
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  All GDScript systems
+Spec:    docs/architecture-overhaul-prompt.md §Phase 1
+Problem: Godot 3-style emit_signal("string") and string-based connect() remain
+         throughout codebase. Duck-typing guards used where type is known.
+Decision: Replaced all ~30 emit_signal("name") with typed .emit() calls.
+         Replaced ~30 string-based .connect() with typed .connect().
+         Fixed duck-typing in AIController.gd and VFXManager.gd where Ship
+         type is known. Replaced absolute path get_node_or_null("/root/StarField")
+         with direct autoload access.
+Spec updated: no — pure Godot 4 idiom correction, no behavioral changes.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 2: ServiceLocator → Godot Autoloads
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  Bootstrap, all service consumers, ProjectileManager (C#)
+Spec:    docs/architecture-overhaul-prompt.md §Phase 2
+Problem: ServiceLocator.cs adds a C# bridge hop for every service lookup and
+         loses type information. Godot autoloads do the same thing natively.
+Decision: Registered all GDScript services as autoloads in project.godot:
+         PerformanceMonitor, GameEventBus, ContentRegistry, PlayerState,
+         VFXManager, StanceController, ProjectileManager. Removed ServiceLocator.cs.
+         Replaced ~100 GetService call sites across 40+ files with direct
+         autoload references. Updated ProjectileManager.cs to use GetNode.
+         Removed class_name from autoload scripts (Godot limitation: class_name
+         conflicts with autoload singleton name).
+Spec updated: yes — docs/agent_brief.md Tech Stack table updated; project.godot
+         autoload list is the canonical registry.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 3: Fix Scene Instantiation
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  SolarSystem, ShipFactory
+Spec:    docs/architecture-overhaul-prompt.md §Phase 3
+Problem: SolarSystem.gd used Node3D.new() + set_script() for Star, Planet, Station.
+         ShipFactory used .new() for AIController, WarpDrive, and procedural
+         shield mesh creation.
+Decision: Created Star.tscn, Planet.tscn, Station.tscn, WarpDrive.tscn,
+         AIController.tscn, ShieldMesh.gd + ShieldMesh.tscn. Replaced all
+         set_script and .new() anti-patterns with preload + instantiate.
+         ShipFactory now parents spawned ships to the World node (group "world")
+         instead of get_root().
+Spec updated: yes — docs/spec/core_spec.md §8 Project Structure should be updated
+         (pending agent follow-up).
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 4: UI as Scenes
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  GameOrchestrator, Fleet Command UI
+Spec:    docs/architecture-overhaul-prompt.md §Phase 4
+Problem: GameOrchestrator._setup_fleet_command() constructed an entire UI layer
+         in GDScript with hardcoded pixel anchors and offsets.
+Decision: Created FleetCommandLayer.tscn + FleetCommandLayer.gd. Moved all
+         fleet subsystem nodes (InputManager, SelectionState, TacticalInputHandler,
+         EscortQueue, FormationController, ShipFactory, TacticalUI with ContextMenu
+         and EscortPanel) into the scene. Set EscortPanel anchors in scene file.
+         Simplified GameOrchestrator._setup_fleet_command() to ~6 lines.
+Spec updated: yes — docs/spec/core_spec.md §8 Project Structure should be updated
+         (pending agent follow-up).
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 5: _process → _physics_process
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  WeaponComponent, HardpointComponent
+Spec:    docs/architecture-overhaul-prompt.md §Phase 5
+Problem: WeaponComponent and HardpointComponent ran on _process (display framerate),
+         causing timing desync with Ship._physics_process.
+Decision: Merged WeaponComponent._process() beam visual updates into
+         _physics_process(). HardpointComponent already used _physics_process.
+         Default Godot physics tick (60Hz) matches display rate, so beam visuals
+         remain smooth.
+Spec updated: no — implementation detail with no external behavior change.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 6: JSON → Godot Resources (PENDING)
+
+Agent:   Claude Sonnet (Kimi k2.6 / Opencode)
+System:  ContentRegistry, all data consumers
+Spec:    docs/architecture-overhaul-prompt.md §Phase 6, docs/spec/core_spec.md §5 §7 §11
+Problem:  Spec mandates JSON for all tunable data. JSON requires per-system
+          parsing boilerplate, loses type safety, and is invisible to the editor.
+          .tres files satisfy all stated requirements (no recompile, text format,
+          version-controlled) while adding type safety and editor integration.
+Options:
+  A. Full migration to .tres — delete all JSON, create Resource classes for
+     all data types. ContentRegistry scans for .tres instead of .json.
+     Loses external moddability (mods need Godot editor).
+  B. Hybrid — internal/config data (.tres): world_config, ai_profiles, factions,
+     archetypes, damage_types. Content data (JSON): ships, weapons, modules, effects.
+     ContentRegistry parses JSON into typed Resources at startup. Mods still work.
+  C. No change — JSON stays everywhere.
+Recommendation: B because it eliminates boilerplate for config while preserving
+                the modding story for player-facing content, which is the actual
+                motivation for JSON.
+Status: Awaiting user confirmation before implementing.
+Spec updated: pending — will update once option is confirmed.
+
+---
+
+## 2026-05-25 — Architecture Overhaul Phase 6: Complete Resource Migration (.tres)
+
+Agent:   OpenCode (Kimi)
+System:  ContentRegistry + all data/content consumers
+Spec:    docs/architecture-overhaul-prompt.md § "Phase 6 — Migrate ContentRegistry to typed .tres Resources"
+Problem: Option A (full .tres migration) was confirmed. All JSON content and config
+         files needed conversion to typed Godot Resources, with all callers updated.
+Decision: Migrated all data to .tres:
+         - Created 11 Resource class files in core/resources/ (ShipDefinition,
+           WeaponDefinition, ModuleDefinition, EffectDefinition, AIProfile,
+           FactionData, DamageTypeData, WorldConfig, FormationData, SystemData,
+           SolarSystemArchetype)
+         - Converted all content/ and data/ JSON files to .tres via Python script
+         - Updated ContentRegistry.gd to scan .tres and return typed Resources
+         - Replaced all Dictionary parameter types with typed Resources in
+           ShipFactory, WeaponComponent, AIController, VFX classes, FormationController,
+           and all test files
+         - Migrated all direct JSON loaders (GameCamera, ChunkStreamer,
+           GameOrchestrator, OriginShifter, WarpDrive, StarField, GalaxyContainer,
+           GalaxyStar, SolarSystemGenerator, FormationController, test files) to
+           ResourceLoader.load("res://.../*.tres")
+         - Fixed FleetCommandLayer.tscn node types (PopupMenu, PanelContainer)
+         - Deleted all 35 JSON source files from content/ and data/
+         - Added missing properties (warp, generation, belt, color) to Resource
+           classes where conversion script had dropped them
+         Verified: WeaponTest.tscn and Main.tscn both run headless with zero errors.
+         All 11 new Resource classes registered as global classes.
+Spec updated: yes — architecture-overhaul-prompt.md Phase 6 marked complete.
+
+
+---
+
+## 2026-05-30 — Galaxy map opens into focused orbit on the current system
+
+Agent:   Claude Opus (Claude Code)
+System:  Galaxy Map (GameCamera / GalaxyContainer)
+Spec:    docs/spec/system-galaxy_map/system-galaxy_map.md §4, §10
+Problem: Opening the galaxy map from pilot mode dropped the player into a free-flight
+         "cluster zoom-out" view. The focused-orbit mode (spec §10) already existed for
+         star selection but was never the entry state, and the recent "galaxy stays put"
+         transition left GalaxyContainer at the camera's pilot position — so focused
+         orbit (which assumes container-local == world space) would have orbited empty
+         space.
+Decision: Map entry now enters focused orbit on StarField.current_system immediately.
+         - _start_enter_galaxy_map() tweens GalaxyContainer to the world origin and
+           tweens the camera to focus_default_distance from the current system's star
+           (focus_pos = current_system.galaxy_position / galaxy_scale), oriented to look
+           at it. Falls back to free flight only if current_system is null.
+         - _finish_enter_galaxy_map() pins the container to origin and calls
+           _focus_on_star(current_system) so the per-frame focused update takes over.
+         - Added shared _orbit_offset(yaw, pitch, distance) helper used by both the
+           entry transition and _process_focused so camera placement is identical at
+           handoff (no pop). Factored the default focus pitch into the
+           FOCUS_DEFAULT_PITCH_DEG constant.
+         - GalaxyContainer._sync_mesh_nodes now applies the selection highlight when a
+           mesh node spawns for the already-selected star (the focused current system).
+         Esc still drops to free flight; exit transition unchanged (camera tweens back
+         to pilot, solar system re-shows, container follows camera). Star selection by
+         raycast against GalaxyStar collision was already functional and is retained.
+         Changes confined to GameCamera.gd and GalaxyContainer.gd. Verified: Main.tscn
+         boots headless with no GDScript parse/script errors.
+Spec updated: yes — §4 gained a "Map entry state" note; §10 documents the entry
+         focus, the look-at-every-frame invariant, and the shared offset computation.
+
+### 2026-05-30 — Scene camera via SubViewport; star reworked to corona + wall of fire
+
+**Context.** The solar-system spec §4 described the planet/backdrop render pass as two
+cameras on one rig in one viewport, with the gameplay camera in a "depth-clear-only"
+mode that resets depth but preserves the scene camera's color. Godot 4 has no such
+`Camera3D` mode, and a `Viewport` renders only one current camera — so the mechanism as
+written is not buildable. Separately, the spec §3 star used a `QuadMesh` + analytic SDF
+sphere shader (`solar_star_sdf.gdshader`) that never rendered reliably for the user.
+
+**[DEVIATION] Compositing.** Spec: `system-solar_system.md` §4. The depth-clear-only
+single-viewport pass cannot be implemented in Godot. Resolved (user chose SubViewport):
+the backdrop renders into a dedicated `SubViewport` (the *celestial viewport*) that
+shares the main `World3D`; its *scene camera* mirrors the gameplay camera's transform/FOV
+each frame; the SubViewport texture is composited behind the gameplay render with the
+main viewport background transparent. Cull masks: gameplay camera Layer 1, scene camera
+Layer 2. Ownership of the pass moved to the Camera system spec.
+
+**Decision — star representation.** The SDF/sphere star body is abandoned. The in-system
+star is now (1) an `OmniLight3D` + a camera-facing **additive corona-haze billboard**
+(baked radial-gradient texture, no analytic shader) far below the plane on Layer 2, as a
+landmark; and (2) a **wall of fire** at the exclusion radius on Layer 1 as the danger
+boundary. The fire wall replaces the flat red ring disc. It is visual-only/non-colliding;
+exclusion damage and entry/exit signals stay on the existing flat-distance check in
+`Star._physics_process`, whose per-ship distance also drives the wall's proximity-based
+ignite intensity. New shader: `gameplay/world/star_fire_wall.gdshader`. Fire colors,
+scroll speed, wall height, and ignite distance are `StarTypeResource` tunables.
+
+**Files (planned).** `gameplay/camera/GameCamera.gd`, `Main.tscn`, `gameplay/world/Star.gd`,
+`gameplay/world/Planet.gd`, `gameplay/world/star_fire_wall.gdshader`.
+
+**Spec updated:** yes — `system-solar_system.md` §3, §4, §5, §6.3, §10, §12 and
+`system-camera.md` (new Scene / Backdrop Camera section, §10). Code implementation in
+progress this session.
+
+---
+
+---
+
+## 2026-05-30 — Galaxy map enter transition: fix 180° camera swing + moving-target misalignment
+
+Agent:   Claude Opus (Claude Code)
+System:  Galaxy Map (GameCamera / GalaxyContainer)
+Spec:    docs/spec/system-galaxy_map/system-galaxy_map.md §4, §10
+Problem: Zooming out into the galaxy map swung the camera wildly ~180° and the
+         current system looked misaligned. Two causes, same root: (1) the enter
+         transition tweened rotation_degrees (Euler) from the pilot orientation
+         (yaw 0) to the focused-orbit orientation, whose yaw is ~180° because the
+         orbit offset is built from Vector3.FORWARD (−Z) — linear Euler interp
+         across that gap is the swing; (2) it simultaneously tweened
+         GalaxyContainer to the world origin, so the star's world position moved
+         during the flight while the camera aimed at its final position.
+Decision: "Galaxy stays put" model. The container freezes where it detaches (no
+         longer pinned to origin); focus/orbit resolve true world positions.
+         - GalaxyContainer.get_star_world_position() now returns to_global(scaled)
+           instead of the raw local scaled position.
+         - _update_star_populations() queries with to_local(camera) so free flight
+           works with the container parked off-origin.
+         - _start_enter_galaxy_map() no longer tweens the container; it freezes it,
+           computes the star's fixed world position, and drives the camera with a
+           single tween_method that lerps position and slerps the rotation
+           quaternion (shortest arc) toward a fixed look-at target. No Euler wrap.
+         - _finish_enter_galaxy_map() no longer snaps the container to origin.
+         - Exit now drifts the container to the camera's final pilot position in
+           parallel with the camera tween; _follow_camera is re-enabled in
+           _finish_exit_galaxy_map (container already aligned → no snap). The
+           immediate _follow_camera=true was removed from GalaxyContainer's exit
+           handler so _process can't snap mid-transition. _unfocus() skips its
+           camera reposition while _is_transitioning.
+         Changes confined to GameCamera.gd and GalaxyContainer.gd. Verified:
+         Main.tscn boots headless with no GDScript parse/script errors.
+Spec updated: yes — §4 entry-state note rewritten (galaxy stays put, quaternion
+         slerp rationale, exit drift); §10 unchanged in intent.
+
+---
+
+## 2026-05-31 — Star visual-effect enhancement: corona, fire wall, embers
+
+Agent:   Claude Opus (Claude Code)
+System:  Solar System — Star visual (Star.gd, star_corona.gdshader, star_fire_wall.gdshader)
+Spec:    docs/spec/system-solar_system/system-solar_system.md §2, §3, §5, §6.3, §10, §12
+Problem: The star rework (corona haze + proximity wall of fire, SDF removed) was
+         implemented but visually plain and unverified. The corona was a single
+         flat radial falloff; the fire wall was straight scrolling noise; and the
+         ember GPUParticles3D that §4's Layer-1 table already reserves had never
+         been built.
+Decision: Enhanced the three star visual effects, staying within the existing
+         data-driven, "robust by construction" approach (no analytic geometry):
+         - star_corona.gdshader: layered tight bright core + broad soft halo,
+           with the halo rim modulated by an animated seamless-noise field
+           (polar-sampled swirling flares) and a gentle brightness pulse. New
+           uniforms: corona_noise, core/halo falloff + strength, flare_amount,
+           swirl_speed, pulse_speed/depth.
+         - star_fire_wall.gdshader: domain-warped dual-octave flame field, a
+           white-hot base core (new color_core uniform), and a subtle noise
+           flicker. Unchanged proximity `intensity` contract.
+         - Star.gd: added a FireEmbers GPUParticles3D — ring emission at the
+           exclusion radius (Y=0, Layer 1), local_coords so it rides origin
+           shifts, rising + fading via a hot→cool color_ramp, soft procedurally
+           generated additive spark sprite. Emission is gated by the same
+           per-ship proximity value that drives the wall: emitting toggles above
+           a small threshold and amount_ratio thins the ring with distance.
+           Refactored _make_fire_noise into shared _make_fbm_noise(frequency)
+           (now fBm, 4 octaves) and added _make_spark_texture().
+         New data-driven tunables (read from the star manifest dict with
+         defaults, consistent with the existing fire-wall tunables; documented on
+         StarTypeResource): ember_count, ember_lifetime, ember_rise, ember_size.
+         Also corrected the stale §2 scene tree (it still showed the removed SDF
+         billboard, ExclusionRingMesh disc, and ExclusionArea — the exclusion
+         zone is a flat-distance check, not an Area3D). All star visual effects
+         remain visual-only and non-colliding.
+         Verification note: headless `--check-only` could not complete (it hangs
+         while an editor instance holds the import lock); relied on the IDE's
+         live GDScript diagnostics, which were clean after all edits. Still needs
+         in-editor visual verification, same as the prior star-rework entry.
+Spec updated: yes — §2 (Star scene tree), §3 (corona description), §5 (ember
+         tunables on StarTypeResource), §6.3 (embers + warped wall), §10 (Star.gd
+         description), §12 (ember success criteria).
+
+---
+
+## 2026-06-01 — Effects System migration: atoms + compositor replace Combat VFX
+
+Agent:   Claude Opus (Claude Code)
+System:  Effects (EffectsService, atom/composite Resources) — supersedes Combat VFX
+Spec:    docs/spec/system-vfx/system-effects.md (full)
+Problem: The new system-effects.md spec supersedes the rigid type-keyed Combat VFX
+         subsystem (EffectDefinition + VFXManager branching on `type` + ad-hoc
+         explosion `layers` sequencer + GPUParticles3D-only EffectPool). User
+         directed a full migration this session with placeholder materials.
+Decision: Implemented the full atom + compositor architecture.
+         - New Resource layer core/resources/effects/: AtomResource (base;
+           make_node() + `sustained`), ParticleAtomResource, MeshAtomResource,
+           LightAtomResource, DecalAtomResource (reserved — make_node()→null),
+           CompositeLayerResource, EffectResource.
+         - New runtime gameplay/effects/: EffectsService (autoload; compositor +
+           pools + bus subscriber), generalized EffectPool (ring buffer over atom
+           nodes), ParticleAtomNode/MeshAtomNode/LightAtomNode sharing a duck-typed
+           play(xform,scale,params)/stop()/is_alive()/is_sustained() interface so
+           the compositor never branches on atom type, EffectsUtils (Y→Z mesh
+           correction), rewritten MuzzleFlashPlayer (thin adapter → EffectsService),
+           BeamRenderer (per-frame local; reads beam color from the composite's
+           MeshAtom), ShieldEffectPlayer (drives shield_ripple shader), new
+           EnginePlumePlayer (sustained).
+         - Compositor: one-shot fire-and-forget; sustained returns a handle;
+           per-layer delay/scale/offset with Y=0 enforced; pooled atoms by atom_id,
+           inline/unpooled atoms via transient nodes reclaimed periodically.
+         - Content regenerated by tools/generate_effects_content.gd (headless
+           ResourceSaver): 12 atoms + 17 composites, placeholder materials. Folder
+           layout content/effects/{atoms/<id>/atom.tres, composites/<id>/effect.tres}.
+         - Wiring: project.godot autoload VFXManager→EffectsService; GameBootstrap
+           metrics → EffectsService.{pool_build,pool_reclaim,composite_spawn,
+           active_atoms,active_sustained}; ContentRegistry scans atoms/+composites/
+           with get_atom()/get_composite(); GameEventBus gains effect_requested;
+           ShieldMesh.tscn script path → gameplay/effects/. ShipFactory/WeaponComponent
+           unchanged (players keep class_name + call contract).
+         - Retired: VFXManager.gd, EffectPool.gd(old), the three old players,
+           EffectDefinition.gd, all legacy content/effects/*/effect.tres, gameplay/vfx/.
+         Deviations/adaptations (documented in spec): (1) effect references are
+         string ids resolved via ContentRegistry, not embedded EffectResource
+         sub-resources — matches the existing effects/assets Dictionary convention;
+         (2) appearance is placeholder StandardMaterial3D/.gdshader pending a
+         VisualShader art pass (§12); (3) DecalAtom reserved, not built. Follow-ups
+         shipped-but-inert (parity-preserving, flagged): engine plume (no EngineEmpty
+         markers / ThrusterComponent caller), projectile trails (disabled atoms; need
+         ProjectileManager attachment), warp field (no ship opts in). CameraEffects
+         screen-space companion out of scope (camera spec notes the contract).
+         Also fixed a latent bug in star_corona.gdshader (redefined the built-in
+         shader constant TAU → SHADER ERROR) surfaced by the boot test.
+         Verified: headless --import rebuilt the global class cache (old gameplay/vfx
+         paths were stale after the file moves); content generator run + Main.tscn
+         headless boot are clean — ContentRegistry loads 12 atoms + 17 composites,
+         EffectsService builds 5 pools, no script/parse/shader errors; dead-reference
+         grep for VFXManager/EffectDefinition/gameplay/vfx is empty. Still needs an
+         in-editor visual pass (WeaponTest/CombatTest/PilotLoopTest).
+Spec updated: yes — system-effects.md (§4 string-id note + filenames/placeholder
+         note, §10 migration-status & follow-ups), system-combat_vfx.md (superseded
+         header), system-camera.md (CameraEffects contract note), SIGNAL_CATALOG.md
+         + system-game_event_bus.md (effect_requested + listener updates to
+         EffectsService/ShieldEffectPlayer), SYSTEMS.md (step 17 row), agent_brief.md.
+
+## 2026-06-01 — Fix: DamageResolver never in tree (no weapon damage resolved)
+
+Agent:   Claude Opus (Claude Code)
+System:  Weapons / Damage Resolution
+Spec:    docs/spec/system-weapons/phase-damage_resolution.md
+Problem: User reported asteroids not taking damage. Audit of every GameEventBus
+         signal (emitter ↔ subscriber map) found the root cause: `DamageResolver`
+         is the ONLY subscriber to `projectile_impact`, but it was never
+         instantiated — not an autoload, not in any .tscn, never `.new()`'d. So
+         the projectile/hitscan/guided pipeline emitted `projectile_impact` into
+         the void and `apply_damage()` was never called for ANY target (ships,
+         asteroids, hardpoints, shields). Asteroids surfaced it because their only
+         damage path is this pipeline (ships also receive star-proximity damage via
+         Star.gd, masking the bug). Asteroid.apply_damage() and the C# raycast hit
+         detection were both already correct — purely a wiring gap.
+Fix:     Registered DamageResolver as an autoload in project.godot, after
+         ContentRegistry (dependency) and ProjectileManager (producer). The spec
+         already sanctioned "autoload or child node under a World manager"; chose
+         autoload since it is global, stateless, and depends only on autoloads.
+Audit notes (not bugs, left as-is):
+         - `weapon_fired` has no bus subscriber by design — VFX spec routes muzzle
+           flashes via direct local calls, not the bus.
+         - Announcement-only signals with no current consumer (ai_state_changed,
+           ai_target_acquired/lost, hull_critical, hardpoint_state_changed/destroyed,
+           warp_interrupted, galactic_map_toggled, tactical_selection_changed,
+           exclusion_zone_entered/exited, chunk_unloaded, shield_depleted,
+           power_depleted) — fire-and-forget / future-HUD hooks, not invented here.
+         - `explosion_triggered` (asteroid death + guided blast) has no subscriber,
+           so destroyed asteroids show no blast VFX. Deferred: the content/effects/*
+           set is deleted on this branch (VFX mid-rewrite), so wiring an explosion
+           effect id has nothing to resolve yet. Flagged for the effects pass.
+Verified: pending in-editor run (CombatTest / PilotLoopTest) — see below.
+Spec updated: yes — phase-damage_resolution.md (autoload decision + sole-subscriber
+         warning); CLAUDE.md autoload list (added DamageResolver, corrected stale
+         VFXManager → EffectsService).
+
+## 2026-06-01 — Fix: asteroid destruction had no explosion VFX
+
+Agent:   Claude Opus (Claude Code)
+System:  World (Asteroid) / Effects
+Spec:    docs/spec/system-game_event_bus/system-game_event_bus.md (explosion_triggered note)
+Problem: `Asteroid._destroy()` emitted only `explosion_triggered`, which has no VFX
+         consumer, so destroyed asteroids produced no blast visual. (The prior log
+         entry deferred this assuming effects were deleted — incorrect: the new
+         atom/composite system has explosion_small/medium/large composites under
+         content/effects/composites/.)
+Decision: Did NOT make EffectsService consume `explosion_triggered` directly —
+         GuidedProjectilePool emits both `explosion_triggered` and `missile_detonated`,
+         so a VFX consumer on the broadcast would double-spawn for missiles. Instead,
+         asteroid now emits a dedicated VFX request `effect_requested("explosion_<tier>",
+         pos, {})` (consumed by EffectsService), mirroring how missiles use
+         `missile_detonated`. `explosion_triggered` stays a pure broadcast for future
+         audio / physics-impulse consumers. size_tier (small/medium/large) maps 1:1 to
+         the explosion composites; unknown tiers fall back to explosion_medium.
+Verified: headless --import clean; Main.tscn boot loads 17 composites, EffectsService
+         builds pools, no errors. Live blast spawn still needs a desktop combat run
+         (destroy an asteroid) — can't fire weapons headless.
+Spec updated: yes — system-game_event_bus.md (explosion_triggered: VFX decoupled note +
+         emitter/consumer table). effect_requested contract already covered "Any system".
+
+## 2026-06-01 — Fix: DamageResolver used stale Dictionary weapon API
+
+Agent:   Claude Opus (Claude Code)
+System:  Weapons / Damage Resolution
+Spec:    docs/spec/system-weapons/phase-damage_resolution.md
+Problem: After wiring DamageResolver into the tree, projectile_impact fired but the
+         handler used the pre-overhaul API: `var weapon_data: Dictionary =
+         ContentRegistry.get_weapon(weapon_id)`. The JSON→Resource migration changed
+         get_weapon() to return a typed WeaponDefinition resource (or null), so the
+         assignment to a Dictionary-typed var was a type mismatch. Latent because
+         DamageResolver was never in the tree to execute.
+Fix:     Typed `weapon_data` as WeaponDefinition, added a null guard, and read
+         `stats`/`archetype` as resource properties (stats remains a Dictionary).
+Note:    ProjectileManager.cs still calls get_weapon().AsGodotDictionary() (now empty),
+         but its proj.Damage is vestigial — DamageResolver recomputes all damage from
+         weapon_id, so C# damage of 0 is harmless. Dead C# weapon-cache code flagged
+         for a later cleanup, out of scope here.
+Unrelated: A `rendering_light_culler.cpp @ prepare_camera()` ("!res") engine error was
+         observed stamped with the DamageResolver stack frame. That is a rendering-side
+         error (likely the new SubViewport scene camera), misattributed to whatever
+         GDScript frame was active; it is not produced by the damage code.
+Verified: headless --import + Main.tscn boot clean. Live damage numbers still need a
+         desktop combat run.
+Spec updated: yes — phase-damage_resolution.md algorithm step 1 (typed WeaponDefinition,
+         null guard, stats Dictionary access).
+
+## 2026-06-06 — Pilot ↔ Galaxy Map transition: implement modify-and-extend model
+
+Agent:   Claude Opus (Claude Code)
+System:  Camera / Galaxy Map (GameCamera, GalaxyContainer, StarBody, GalaxyMapCameraConfig)
+Spec:    docs/spec/feature_spec-pilot_galaxy_transition.md (committed 31e4474; refined this session)
+Scope:   Implemented the full feature spec. Three pieces:
+         1. Pilot-mode container is world-pinned (Option B) so the current system's
+            galaxy star sits over the sun at the offset point (0, pilot_offset_distance, 0),
+            oriented by a deterministic per-system visual tilt (seeded by current_system.id).
+         2. Map mode: camera fixed straight-down; player drags (LMB), yaws (RMB about the
+            screen-centre axis), and scroll-zooms the GalaxyContainer, with exp-decay
+            momentum on translation + rotation. Replaces the dormant focus-orbit/free-flight.
+         3. Transition extends the existing ascent: container rides the camera up by
+            per-step delta (no snap/pop), sun↔galaxy-star crossfade in the first/last
+            crossfade_duration, handoff at the top via activate_map_rendering().
+Design:  - GalaxyContainer state machine PILOT_LOCK / TRANSITION / MAP_FREE replaces the
+           bare _follow_camera bool; GameCamera drives the transform only in TRANSITION.
+         - StarBody.set_fade_alpha() owns the corona/light/fire-wall fade — no other
+           system pokes its shaders. GameCamera fades via the "stars" group (no SolarSystem
+           coupling). Per-system tilt derived from id only (no cross-system reference).
+         - Crossfade folded into the single ascent/descent tween (no extra timers).
+         - CurrentSystemMarker.tscn: emissive ring on layer 1, alpha-driven (0 in pilot).
+         - Reused galactic_map_toggled(open) for the UI; no new signals, no reparenting,
+           no new autoloads. galaxy_entry_height / galaxy_transition_duration reused.
+Deviations from the committed spec (resolved + spec updated this session, Living Spec):
+         A. Exit (§12 step 5): "ride container by camera delta" → interpolate container
+            from its current MAP_FREE pose to get_pilot_lock_transform() over the descent.
+            Reason: after navigation the field can be anywhere; a delta-ride lands off-pose
+            and pops when PILOT_LOCK resumes. interpolate_with() guarantees no-pop reassembly
+            (the spec's own success criterion). Camera tween unchanged; container rides down.
+         B. Ascent orientation (§10): "held, snap straight-down at top" → slerp to
+            straight-down across the ascent. Reason: a ~45° view-rotation snap at altitude
+            violates §1 "continuous, no hard cuts." Position still rises straight up.
+         C. §15 config target is data/galaxy_camera_config.tres (the resource
+            world_config.tres references as galaxy_camera), not world_config.tres itself.
+Config:  New GalaxyMapCameraConfig fields (defaults in galaxy_camera_config.tres):
+         pilot_offset_distance 50, system_tilt_max_degrees 20, crossfade_duration 0.6,
+         container_drag_speed 1.0, container_rotation_speed 0.005, container_zoom_speed 0.1,
+         container_zoom_min 50, container_zoom_max 10000, container_drag_damping 4.0.
+         Old free-flight/focus fields on GalaxyMapCameraConfig left in place (§13) — no
+         longer read by GameCamera, retained to avoid churn / breaking the .tres.
+Deferred: Selection/warp (§13). _try_select_or_focus / _try_warp_select kept but inert
+         (not wired into the new navigation); a follow-up spec must define warp-target
+         picking under the fixed-camera / movable-container model.
+Verified: Live editor (PID 7236) reparsed all changed scripts — find_symbols clean on
+         GameCamera + GalaxyContainer; no editor LSP errors for any modified file (the two
+         editor errors are pre-existing test/ files: StarSystemTest.gd, ShipPhysicsTest.gd,
+         both unrelated). Could NOT run --check-only (hangs on the open editor lock — see
+         memory note). All visual behaviour (parallax feel, tilt, crossfade seam, marker
+         orientation, drag/zoom signs, no-pop on 10× open/close) NEEDS a desktop run.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §3 table, §10 ascent, §12 step 5,
+         §15 file table.
+
+### 2026-06-06 (addendum) — Galaxy field must render on the backdrop layer (layer 2)
+
+Symptom: after the transition rework, pilot mode showed a black background (no star
+billboards); planets + ship rendered fine.
+Root cause: the gameplay camera has far = 4000 (Main.tscn, near = 0.5, no far set).
+The old code centred the billboard field on the camera every frame, so layer 1 +
+far 4000 worked. The new world-pinned pilot field (§6) sits over the sun at world
+origin; the player spawns at (0, 0, 5000), so the field is ~5145 units away — beyond
+the 4000 far plane → clipped to black. Confirmed via game_eval: cam_far 4000,
+dist_cam_to_current_star 5145, scene_cam_far 2e6, 80000 billboards on layer 1.
+Fix: render the galaxy field on layer 2 (the backdrop layer the scene camera draws
+with far 2e6). Changed GalaxyBillboardField, CurrentSystemMarker.tscn, and
+GalaxyStar mesh to layers = 1<<1. Selection still uses the Area3D physics
+collision_layer (1). This is also semantically correct (distant star field = backdrop)
+and aligns the sun↔star crossfade (the sun corona is already layer 2). Verified live
+(set bf.layers=2 via game_eval) and persisted to source. Spec updated: §8, new §15a.
+
+### 2026-06-06 (addendum 2) — World-pin abandoned; pilot = follow-camera + tilt
+
+Symptom: even after moving billboards to layer 2, pilot mode stayed black.
+Investigation (game_eval, ship spawned at (0,0,5000)):
+- Billboard shader pins depth to the far plane, so the far plane was NEVER clipping
+  them (the layer-2 change was based on a wrong assumption).
+- World-pinned field = a compact clump over the sun at the origin; from 5000 units away
+  it projects OFF-SCREEN: 0 of 1600 sampled billboards inside the 1920x1080 viewport.
+- Forcing the field to follow the camera live: nearest star 4407 -> 40 units, stars
+  on-screen. Confirmed the field must follow the camera (it's an infinite skybox).
+Decision (user-confirmed via question): abandon world-pinned Option B. Pilot mode =
+follow-camera skybox + per-system tilt: global_transform = Transform3D(tilt, cam_pos).
+Consequences / changes:
+- GalaxyContainer._pilot_lock_transform() -> Transform3D(tilt, camera.global_position);
+  added pin_to_camera(); removed ride_camera_delta() and _hide_current_star_billboard().
+- Crossfade simplified: set_current_star_crossfade() now fades ONLY the marker (the
+  current star is no longer coincident with the sun); the sun still fades via
+  set_fade_alpha. Current-star billboard stays visible (part of the backdrop).
+- Enter ascent: pin_to_camera() each step (not delta-ride). Exit descent: interpolate
+  c_from -> get_pilot_lock_transform() read live each frame (re-converges on the
+  follow pose, no pop after MAP_FREE navigation).
+- Layers: billboards back to layer 1 (additive + depth-pinned -> bright, never clipped;
+  the backdrop subviewport would dim them). Marker + close-detail GalaxyStar meshes stay
+  layer 2 (non-depth-pinned geometry, must be seen by the far=2e6 scene camera in map
+  mode at Y=500000). pilot_offset_distance config is now vestigial.
+- Tilt bug: the starting system fires system_loaded, not system_transition_complete, so
+  the initial tilt was never recomputed (stayed identity). Connected system_loaded to
+  the same handler. Verified non-identity tilt at runtime.
+Verified (game_eval, live): state PILOT_LOCK, container follows camera, ~650 billboards
+  on-screen, min_dist ~40, tilt non-identity, marker present, billboards on layer 1.
+  Visual polish (tilt magnitude, crossfade feel, map-mode look) still needs eyeballing.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §3, §4, §6, §7, §9, §10, §12, §15a.
+
+### 2026-06-06 (addendum 3) — Anchor field on current system (camera-XZ) + transition tuning in config
+
+User feedback: with pure follow-camera, the map opened on the GALAXY CENTER, not the
+current system (current system sits ~170 local units off-origin; sol_start at local
+(150,4,80)), and the current system's star didn't read at center.
+Decision: anchor the field on the current system's star, fixed to the CAMERA's XZ, a tiny
+distance (pilot_offset_distance) above the play plane along the tilted up-axis:
+  cam_xz = (cam.x, 0, cam.z)
+  container = Transform3D(tilt, cam_xz + tilt*(Vector3(0,pilot_offset,0) - current_star_local))
+Effects (verified via game_eval):
+- Pilot: current galaxy star at the camera's XZ, Y≈50 (just above the play plane), billboard
+  hidden (sun stands in), field still a visible backdrop (~5850 billboards on-screen).
+- Map: straight-up ascent leaves the camera directly above the current system → map opens
+  CENTRED on it (current star 0.25 px from screen centre), billboard + marker shown.
+- Crossfade restored to coincident sun↔galaxy-star: set_current_star_crossfade now fades the
+  current billboard AND the marker; the sun fades via set_fade_alpha. Coincident when near the
+  sun (camera-XZ anchor → approximate when far; world-XZ would be exact but reintroduces the
+  off-screen world-pin failure — rejected).
+- pilot_offset_distance is no longer vestigial; it's the play-plane offset.
+Transition tuning consolidated into GalaxyMapCameraConfig (galaxy_camera_config.tres) per user
+request ("create fields so I can tune the transition speed and that fade"):
+- transition_duration (2.5, ascent/descent speed) — repurposed the dead 0.8 field; removed the
+  dead transition_bodies_fade_fraction. GameCamera now reads _transition_duration from config;
+  removed the GameCamera.galaxy_transition_duration @export (single source of truth).
+- crossfade_duration (0.6) stays in config.
+Open refinement (NOT built, flagged to user): the field stays at the play plane through the
+ascent for crossfade coincidence, so at handoff it parks ~galaxy_entry_height below the camera.
+Depth-pinned billboards still render full-size, but the marker ring / close-detail meshes read
+tiny until the player zooms in. Candidate follow-up: raise the field to a tunable map
+view-distance below the camera after the crossfade window.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §4, §6, §10.
+
+### 2026-06-06 (addendum 4) — Bind the skybox to the camera on all axes (incl. Y)
+
+User feedback: stars drifted when zooming in system mode — binding only the camera XZ left
+the field at a fixed Y, so changing camera height (zoom) parallaxed the backdrop.
+Fix: full camera-bound skybox. _pilot_lock_transform now follows the FULL camera position:
+  anchor = tilt * (current_star_local + Vector3(0, pilot_offset_distance, 0))
+  container = Transform3D(tilt, camera.global_position - anchor)
+The current star is anchored pilot_offset_distance directly BELOW the camera (along the
+tilted up-axis) instead of at a fixed play-plane Y.
+Bonus: this also resolves the addendum-3 "marker tiny at handoff" refinement — the field now
+rides up with the camera, so the current star/marker stay a constant close distance below the
+map camera instead of parking ~galaxy_entry_height below it.
+Tradeoff: the crossfade is now screen-coincident (star below camera projects to centre, same
+as the sun when the camera is above it), not 3D-coincident. Cosmetic fade, reads fine.
+Verified (game_eval): billboard screen position identical at camera Y=200 vs Y=480 (0 px
+drift); current star stays 49.95 below the camera at both heights; map still opens centred
+(0.25 px) with marker close.
+Spec updated: yes — feature_spec-pilot_galaxy_transition.md §6, §10.

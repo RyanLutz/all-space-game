@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/SystemData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+system_id = ""
+display_name = ""
+archetype = "anomaly"
+galaxy_position = [0, 0, 0]
+stars = [{"star_type": "neutron", "star_center_depth": 1800, "visual_radius": 800, "exclusion_radius": 3000, "damage_per_second": 300, "light_energy": 2.5, "light_range": 80000, "position_offset": [0, 0, 0]}]
+planets = [{"planet_type": "molten", "orbit_radius": 18000, "orbit_angle": 0.5, "orbit_speed": 0.012, "planet_depth": 900, "visual_radius": 700, "moons": [], "stations": []}, {"planet_type": "ice", "orbit_radius": 42000, "orbit_angle": 2.1, "orbit_speed": 0.004, "planet_depth": 1400, "visual_radius": 1100, "moons": [{"planet_type": "barren", "orbit_radius": 3200, "orbit_angle": 0, "orbit_speed": 0.025, "planet_depth": 300, "visual_radius": 200}], "stations": []}]
+belts = [{"inner_radius": 24000, "outer_radius": 36000, "density_multiplier": 3.5, "asteroid_type_weights": {"small": 0.5, "medium": 0.4, "large": 0.1}}]
+spawn_zones = []

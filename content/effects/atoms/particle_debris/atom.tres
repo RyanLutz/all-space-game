@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ParticleAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/ParticleAtomResource.gd" id="1_pvwqr"]
+
+[resource]
+script = ExtResource("1_pvwqr")
+pool_size = 6
+lifetime = 0.8
+particle_count = 24
+speed_min = 40.0
+speed_max = 120.0
+spread_degrees = 0.0
+color = Color(0.45, 0.45, 0.45, 1)
+particle_size = 0.25
+atom_id = "particle_debris"

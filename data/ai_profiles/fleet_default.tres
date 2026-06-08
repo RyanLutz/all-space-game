@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/AIProfile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fleet_default"
+display_name = "Fleet Default"
+detection_range = 600
+leash_range = 99999
+engage_distance = 400
+preferred_engage_distance = 300
+arrival_distance = 25
+brake_safety_margin = 1.25
+wander_radius = 50
+wander_thrust_fraction = 0.2
+wander_arrival_distance = 20
+wander_pause_min = 2
+wander_pause_max = 5
+pursue_thrust_fraction = 0.8
+autopilot_thrust_fraction = 0.85
+formation_thrust_fraction = 0.85
+engage_thrust_fraction = 0.7
+strafe_thrust_fraction = 0.3
+fire_angle_threshold = 15
+aim_accuracy = 0.7
+flee_enabled = false
+flee_hp_threshold = 0
+faction = "player_fleet"
+personality = "obedient"

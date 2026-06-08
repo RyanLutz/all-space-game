@@ -29,10 +29,13 @@ var _is_firing_beam: bool = false
 var _pulse_beam_timer: float = 0.0
 var _pulse_beam_duration: float = 0.08
 
+const _BALANCE = preload("res://core/resources/default_balance.tres")
+
 # ─── References ──────────────────────────────────────────────────────────────
 var hardpoint: Node = null
 var _event_bus: Node = null
 var _perf: Node = null
+var _muzzle_node: Node3D = null
 var _muzzle_flash: MuzzleFlashPlayer = null
 var _beam_renderer: BeamRenderer = null
 
@@ -42,9 +45,9 @@ var _last_beam_endpoint: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
+	_pulse_beam_duration = _BALANCE.pulse_beam_duration
 	_event_bus.hitscan_resolved.connect(_on_hitscan_resolved)
 	call_deferred("_discover_vfx_players")
 
@@ -53,11 +56,12 @@ func _discover_vfx_players() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
+	_muzzle_node = parent.find_child("Muzzle", true, false) as Node3D
 	_muzzle_flash = parent.get_node_or_null("MuzzleFlashPlayer") as MuzzleFlashPlayer
 	_beam_renderer = parent.get_node_or_null("BeamRenderer") as BeamRenderer
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
 
@@ -82,6 +86,19 @@ func _process(delta: float) -> void:
 		if _pulse_beam_timer <= 0.0 and _beam_renderer != null:
 			_beam_renderer.stop()
 			_has_beam_endpoint = false
+
+	# Update continuous beam visual
+	if _is_firing_beam and _beam_renderer != null:
+		var from := get_muzzle_pos()
+		var to: Vector3
+		if _has_beam_endpoint:
+			to = _last_beam_endpoint
+		else:
+			var aim_dir: Vector3 = hardpoint.get_aim_direction()
+			aim_dir.y = 0.0
+			aim_dir = aim_dir.normalized()
+			to = from + aim_dir * range_val
+		_beam_renderer.update(from, to)
 
 	# Check if we should be firing
 	var should_fire: bool = hardpoint.should_fire(hardpoint.owner_ship.input_fire)
@@ -126,7 +143,7 @@ func _fire_discrete(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Pulse Firing (Energy Pulse) ────────────────────────────────────────────
@@ -169,7 +186,7 @@ func _fire_pulse(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Beam Firing (Energy Beam - Continuous) ───────────────────────────────────
@@ -180,6 +197,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	if hardpoint.is_overheated:
@@ -187,6 +206,8 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	# Check power (continuous drain)
@@ -196,34 +217,30 @@ func _fire_beam(should_fire: bool, delta: float) -> void:
 			_beam_renderer.stop()
 		_is_firing_beam = false
 		_has_beam_endpoint = false
+		if _muzzle_flash != null:
+			_muzzle_flash.stop()
 		return
 
 	# Apply heat (continuous)
 	hardpoint.apply_heat(heat_per_second * delta)
 
-	# Fire hitscan every frame
+	# Fire hitscan every physics tick
 	_fire_hitscan_beam(delta)
-
-	# Update beam visual using actual hitscan endpoint (via hitscan_resolved signal)
-	if _beam_renderer != null:
-		var from := get_muzzle_pos()
-		var to: Vector3
-		if _has_beam_endpoint:
-			to = _last_beam_endpoint
-		else:
-			var aim_dir: Vector3 = hardpoint.get_aim_direction()
-			aim_dir.y = 0.0
-			aim_dir = aim_dir.normalized()
-			to = from + aim_dir * range_val
-		_beam_renderer.update(from, to)
 
 	if not _is_firing_beam:
 		# Just started firing
-		_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+		_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 		if _muzzle_flash != null:
 			_muzzle_flash.play()
 
 	_is_firing_beam = true
+
+
+func _exit_tree() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.stop()
+	if _beam_renderer != null:
+		_beam_renderer.stop()
 
 
 # ─── Guided Missile Firing ────────────────────────────────────────────────────
@@ -250,7 +267,7 @@ func _fire_guided(should_fire: bool) -> void:
 	var cooldown: float = 1.0 / (fire_rate * hardpoint.get_fire_rate_multiplier())
 	_fire_cooldown = cooldown
 
-	_event_bus.emit_signal("weapon_fired", hardpoint.owner_ship, weapon_id, get_muzzle_pos())
+	_event_bus.weapon_fired.emit(hardpoint.owner_ship, weapon_id, get_muzzle_pos())
 
 
 # ─── Projectile Spawning ─────────────────────────────────────────────────────
@@ -268,7 +285,7 @@ func _spawn_dumb_projectile() -> void:
 
 	var velocity: Vector3 = aim_dir * muzzle_speed + inherited_vel
 
-	_event_bus.emit_signal("request_spawn_dumb",
+	_event_bus.request_spawn_dumb.emit(
 		muzzle_pos,
 		velocity,
 		projectile_lifetime,
@@ -300,7 +317,7 @@ func _spawn_guided_projectile() -> void:
 		"stats": stats
 	}
 
-	_event_bus.emit_signal("request_spawn_guided",
+	_event_bus.request_spawn_guided.emit(
 		muzzle_pos,
 		velocity,
 		guidance_mode,
@@ -320,11 +337,11 @@ func _get_weapon_stats() -> Dictionary:
 		"power_per_shot": power_per_shot,
 		"projectile_lifetime": projectile_lifetime,
 		"component_damage_ratio": component_damage_ratio,
-		"turn_rate": 90.0,  # Default guided missile turn rate
-		"fuel": 4.0,         # Default guided missile fuel
+		"turn_rate": _BALANCE.default_missile_turn_rate,
+		"fuel": _BALANCE.default_missile_fuel,
 		"guidance": "auto_lock",
-		"lock_cone_degrees": 60.0,
-		"blast_radius": 80.0
+		"lock_cone_degrees": _BALANCE.default_missile_lock_cone_degrees,
+		"blast_radius": _BALANCE.default_missile_blast_radius
 	}
 
 
@@ -338,7 +355,7 @@ func _fire_hitscan() -> void:
 	aim_dir.y = 0.0
 	aim_dir = aim_dir.normalized()
 
-	_event_bus.emit_signal("request_fire_hitscan",
+	_event_bus.request_fire_hitscan.emit(
 		muzzle_pos,
 		aim_dir,
 		range_val,
@@ -357,7 +374,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 	aim_dir = aim_dir.normalized()
 
 	# Beam applies damage per second - the hitscan damage is per second value
-	_event_bus.emit_signal("request_fire_hitscan",
+	_event_bus.request_fire_hitscan.emit(
 		muzzle_pos,
 		aim_dir,
 		range_val,
@@ -369,7 +386,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 
 # ─── Hitscan Response ────────────────────────────────────────────────────────
 
-func _on_hitscan_resolved(origin: Vector3, end: Vector3, hit: bool,
+func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 						  w_id: String, owner_id: int, hp_id: String) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
@@ -388,26 +405,20 @@ func _on_hitscan_resolved(origin: Vector3, end: Vector3, hit: bool,
 # ─── Helpers ─────────────────────────────────────────────────────────────────
 
 func get_muzzle_pos() -> Vector3:
+	if _muzzle_node != null:
+		return _muzzle_node.global_position
 	var model := get_parent() as Node3D
 	if model == null:
 		return Vector3.ZERO
-
-	var muzzle := model.get_node_or_null("Muzzle") as Node3D
-	if muzzle == null:
-		muzzle = model.get_node_or_null("WeaponModel/Muzzle") as Node3D
-	if muzzle != null:
-		return muzzle.global_position
-
-	# Fallback: use model position + forward offset
 	return model.global_position + (-model.global_transform.basis.z * 0.5)
 
 
 # ─── Assembly Initialization ─────────────────────────────────────────────────
 
-func initialize_from_data(weapon_data: Dictionary) -> void:
-	archetype = weapon_data.get("archetype", "")
+func initialize_from_data(weapon_data: WeaponDefinition) -> void:
+	archetype = weapon_data.archetype
 
-	var stats: Dictionary = weapon_data.get("stats", {}) as Dictionary
+	var stats: Dictionary = weapon_data.stats as Dictionary
 	damage = stats.get("damage", 0.0)
 	damage_per_second = stats.get("damage_per_second", 0.0)
 	fire_rate = stats.get("fire_rate", 1.0)
@@ -417,5 +428,5 @@ func initialize_from_data(weapon_data: Dictionary) -> void:
 	heat_per_second = stats.get("heat_per_second", 0.0)
 	power_per_shot = stats.get("power_per_shot", 0.0)
 	power_per_second = stats.get("power_per_second", 0.0)
-	projectile_lifetime = stats.get("projectile_lifetime", 2.0)
-	component_damage_ratio = stats.get("component_damage_ratio", 0.1)
+	projectile_lifetime = stats.get("projectile_lifetime", _BALANCE.default_projectile_lifetime)
+	component_damage_ratio = stats.get("component_damage_ratio", _BALANCE.default_component_damage_ratio)

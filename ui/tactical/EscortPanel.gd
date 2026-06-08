@@ -16,15 +16,14 @@ var _event_bus: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	visible = false
 	_build_ui()
 
 	if _event_bus:
-		_event_bus.connect("escort_queue_changed", _on_escort_queue_changed)
-		_event_bus.connect("escort_stance_changed", _on_escort_stance_changed)
+		_event_bus.escort_queue_changed.connect(_on_escort_queue_changed)
+		_event_bus.escort_stance_changed.connect(_on_escort_stance_changed)
 
 
 func _build_ui() -> void:

@@ -20,14 +20,13 @@ var _player_state: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_player_state = service_locator.GetService("PlayerState")
+	_event_bus = GameEventBus
+	_player_state = PlayerState
 
 	if _event_bus:
-		_event_bus.connect("player_ship_changed", _on_player_ship_changed)
-		_event_bus.connect("cinematic_active_changed", _on_cinematic_active_changed)
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
+		_event_bus.cinematic_active_changed.connect(_on_cinematic_active_changed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	# Pick up existing player ship if already spawned
 	if _player_state and _player_state.active_ship:
@@ -57,12 +56,6 @@ func _input(event: InputEvent) -> void:
 			_player_ship.input_fire[0] = false
 			_player_ship.input_fire[1] = false
 			_player_ship.input_fire[2] = false
-
-		# Entering pilot mode cancels any autopilot — player takes manual control.
-		if _current_mode == "pilot" and _player_ship and is_instance_valid(_player_ship):
-			var ai: AIController = _player_ship.get_node_or_null("AIController") as AIController
-			if ai != null:
-				ai.cancel_flight_override()
 
 		print("[InputManager] Mode: %s → %s" % [old_mode, _current_mode])
 

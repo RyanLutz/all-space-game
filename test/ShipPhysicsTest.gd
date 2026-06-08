@@ -65,8 +65,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CONFINED
 	_apply_preset(_current_preset)
 
-	var sl := Engine.get_singleton("ServiceLocator")
-	_event_bus = sl.GetService("GameEventBus") if sl else null
+	_event_bus = GameEventBus
 
 	# Tag the ship so AIController treats it as autopilot-only (no combat init).
 	_ship.is_player = true

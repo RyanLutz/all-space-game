@@ -9,10 +9,10 @@ var _follow_target: Node3D = null
 var _last_center_chunk: Vector2i = Vector2i(999999, 999999)
 var _loaded_chunks: Dictionary = {}
 
-# Config — loaded from world_config.json
+# Config — loaded from world_config.tres
 var _chunk_size: float = 2000.0
 var _load_radius: int = 2
-var _config: Dictionary = {}
+var _config: WorldConfig = null
 
 var _event_bus: Node
 var _perf: Node
@@ -25,10 +25,8 @@ var _system_streaming_gate: bool = true
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
-		_perf = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	if _event_bus:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
@@ -78,22 +76,13 @@ func _on_origin_shifted(_offset: Vector3) -> void:
 
 
 func _load_config() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if file == null:
-		push_error("[ChunkStreamer] Failed to open data/world_config.json")
+	var cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if cfg == null:
+		push_error("[ChunkStreamer] Failed to load data/world_config.tres")
 		return
-
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-	if err != OK:
-		push_error("[ChunkStreamer] JSON parse error in world_config.json: %s" % json.get_error_message())
-		return
-
-	var data: Dictionary = json.data
-	_chunk_size = data.get("chunk_size", 2000.0)
-	_load_radius = int(data.get("load_radius", 2))
-	_config = data
+	_chunk_size = cfg.chunk_size
+	_load_radius = cfg.load_radius
+	_config = cfg
 
 
 func _physics_process(_delta: float) -> void:
@@ -188,7 +177,7 @@ func _unload_chunk(coord: Vector2i) -> void:
 
 func _populate_asteroids(chunk_node: Node3D, rng: RandomNumberGenerator,
 		chunk_origin: Vector3 = Vector3.ZERO) -> void:
-	var fields_cfg: Dictionary = _config.get("asteroid_fields", {})
+	var fields_cfg: Dictionary = _config.asteroid_fields
 	var base_max_fields: int = int(fields_cfg.get("max_fields_per_chunk", 3))
 
 	var belt_ctx := {}
@@ -241,14 +230,14 @@ func _spawn_asteroid(chunk_node: Node3D, local_pos: Vector3, tier: String) -> vo
 	asteroid.position = local_pos
 
 	# HP from config
-	var hp_cfg: Dictionary = _config.get("asteroid_hp", {})
+	var hp_cfg: Dictionary = _config.asteroid_hp
 	var hp: float = hp_cfg.get(tier, 100.0)
 	asteroid.hull_hp = hp
 	asteroid.hull_max = hp
 	asteroid.size_tier = tier
 
 	# Debris config
-	var debris_cfg: Dictionary = _config.get("debris", {})
+	var debris_cfg: Dictionary = _config.debris
 	asteroid._debris_count_min = int(debris_cfg.get("count_min", 2))
 	asteroid._debris_count_max = int(debris_cfg.get("count_max", 5))
 	asteroid._debris_speed_min = debris_cfg.get("speed_min", 40.0)
@@ -256,7 +245,7 @@ func _spawn_asteroid(chunk_node: Node3D, local_pos: Vector3, tier: String) -> vo
 	asteroid._debris_lifetime = debris_cfg.get("lifetime", 3.5)
 
 	# Scale from config
-	var scale_cfg: Dictionary = _config.get("asteroid_scale", {})
+	var scale_cfg: Dictionary = _config.asteroid_scale
 	var scale_factor: float = scale_cfg.get(tier, 1.0)
 
 	chunk_node.add_child(asteroid)
@@ -266,7 +255,7 @@ func _spawn_asteroid(chunk_node: Node3D, local_pos: Vector3, tier: String) -> vo
 # ─── AI spawn point population ────────────────────────────────────────────────
 
 func _populate_spawn_points(chunk_node: Node3D, rng: RandomNumberGenerator) -> void:
-	var spawn_cfg: Dictionary = _config.get("ai_spawn_points", {})
+	var spawn_cfg: Dictionary = _config.ai_spawn_points
 	var max_count: int = int(spawn_cfg.get("max_per_chunk", 2))
 	var min_dist: float = spawn_cfg.get("min_distance_from_center", 400.0)
 	var count: int = rng.randi_range(0, max_count)

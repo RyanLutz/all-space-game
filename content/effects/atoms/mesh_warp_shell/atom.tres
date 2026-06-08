@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MeshAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/MeshAtomResource.gd" id="1_0yjqn"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_uutsq"]
+radius = 1.0
+height = 2.0
+
+[resource]
+script = ExtResource("1_0yjqn")
+pool_size = 0
+mesh = SubResource("SphereMesh_uutsq")
+color = Color(0.5, 0.6, 1, 0.3)
+atom_id = "mesh_warp_shell"
+sustained = true

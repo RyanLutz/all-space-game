@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ParticleAtomResource" format=3 uid="uid://dyew2b7j4bk1r"]
+
+[ext_resource type="Script" uid="uid://bmxp8mpunmnhh" path="res://core/resources/effects/ParticleAtomResource.gd" id="1_part"]
+[ext_resource type="Shader" uid="uid://b4ea5hyeqehhw" path="res://assets/shaders/fuzzy_circle_particle.gdshader" id="2_shad"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMat_draw"]
+render_priority = 0
+shader = ExtResource("2_shad")
+shader_parameter/color = Color(1, 0.9, 0.7, 0.8)
+shader_parameter/glow_softness = 0.3
+
+[resource]
+script = ExtResource("1_part")
+lifetime = 0.12
+draw_material = SubResource("ShaderMat_draw")
+particle_count = 32
+speed_min = 4.0
+speed_max = 4.8
+emit_shape = "normal"
+spread_degrees = 15.0
+color = Color(1, 0.55, 0.15, 0.8)
+color_end = Color(1, 0.3, 0.05, 0)
+use_color_ramp = true
+particle_size = 0.35
+atom_id = "particle_muzzle_flame"

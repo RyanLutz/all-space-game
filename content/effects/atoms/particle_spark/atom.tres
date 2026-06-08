@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ParticleAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/ParticleAtomResource.gd" id="1_1xg24"]
+
+[resource]
+script = ExtResource("1_1xg24")
+pool_size = 16
+lifetime = 0.35
+particle_count = 20
+speed_min = 30.0
+speed_max = 100.0
+emit_shape = "normal"
+spread_degrees = 35.0
+color = Color(1, 0.6, 0.15, 1)
+atom_id = "particle_spark"

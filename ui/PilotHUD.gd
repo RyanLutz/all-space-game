@@ -76,9 +76,8 @@ var _weapon_grid: GridContainer = null
 # ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf      = service_locator.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf      = PerformanceMonitor
 
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -97,9 +96,12 @@ func _ready() -> void:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
+		_event_bus.ship_hull_changed.connect(_on_ship_hull_changed)
+		_event_bus.ship_shield_changed.connect(_on_ship_shield_changed)
+		_event_bus.ship_power_changed.connect(_on_ship_power_changed)
 
 	# Bind to the player ship if it already exists (HUD added after spawn)
-	var player_state: PlayerState = service_locator.GetService("PlayerState") as PlayerState
+	var player_state: Node = PlayerState
 	if player_state and player_state.active_ship:
 		_on_player_ship_changed(player_state.active_ship)
 
@@ -110,7 +112,6 @@ func _process(delta: float) -> void:
 	_decay_hit_flash(delta)
 
 	if _player_ship != null and is_instance_valid(_player_ship):
-		_update_vessel_status()
 		_update_weapon_slots()
 		_update_coords()
 		_update_warp_panel()
@@ -369,7 +370,7 @@ func _update_coords() -> void:
 	if _coord_label == null:
 		return
 	var pos   := _player_ship.global_position
-	var speed := Vector2(_player_ship.linear_velocity.x, _player_ship.linear_velocity.z).length()
+	var speed := Vector3(_player_ship.linear_velocity.x, 0.0, _player_ship.linear_velocity.z).length()
 	_coord_label.text = "X:%.0f  Z:%.0f  |  %.1f m/s" % [pos.x, pos.z, speed]
 
 
@@ -378,6 +379,7 @@ func _update_coords() -> void:
 func _on_player_ship_changed(ship: Node) -> void:
 	_player_ship = ship as Ship
 	_hardpoints.clear()
+	_last_warp_state = ""
 
 	if _player_ship == null:
 		_vessel_name_label.text = "---"
@@ -445,6 +447,29 @@ func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
 func _on_ship_damaged(victim: Node, _attacker: Node, _amount: float) -> void:
 	if victim == _player_ship:
 		_trigger_hit_flash()
+
+
+func _on_ship_hull_changed(_ship: Node, hull_hp: float, hull_max: float) -> void:
+	if _ship != _player_ship:
+		return
+	var hull_ratio := hull_hp / maxf(hull_max, 0.001)
+	_hull_bar.set_ratio(hull_ratio)
+	_hull_bar.mark_critical(hull_ratio < 0.20)
+
+
+func _on_ship_shield_changed(_ship: Node, shield_hp: float, shield_max: float) -> void:
+	if _ship != _player_ship:
+		return
+	if shield_max > 0.0:
+		_shield_bar.set_ratio(shield_hp / shield_max)
+	else:
+		_shield_bar.set_ratio(0.0)
+
+
+func _on_ship_power_changed(_ship: Node, power_current: float, power_capacity: float) -> void:
+	if _ship != _player_ship:
+		return
+	_power_bar.set_ratio(power_current / maxf(power_capacity, 0.001))
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -547,6 +572,7 @@ var _warp_state_label: Label
 var _warp_charge_bar: ColorRect
 var _warp_charge_track: Control
 var _warp_info_label: Label
+var _last_warp_state: String = ""
 
 func _build_warp_panel() -> void:
 	_warp_panel = _make_panel(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -591,33 +617,34 @@ func _build_warp_panel() -> void:
 func _update_warp_panel() -> void:
 	if _player_ship == null:
 		_warp_panel.visible = false
+		_last_warp_state = ""
 		return
 
-	var warp := _player_ship.get_node_or_null("WarpDrive") as WarpDrive
-	if warp == null:
-		_warp_panel.visible = false
-		return
-
-	var state := warp.get_state_name()
+	var state := _player_ship.warp_state
 	if state == "IDLE":
 		_warp_panel.visible = false
+		_last_warp_state = ""
 		return
 
 	_warp_panel.visible = true
-	_warp_state_label.text = "WARP: %s" % state
+	if state != _last_warp_state:
+		_last_warp_state = state
+		_warp_state_label.text = "WARP: %s" % state
+		match state:
+			"CHARGING":
+				_warp_info_label.text = "Charging..."
+			"READY":
+				_warp_info_label.text = "Press Y to engage"
+			"ACTIVE":
+				_warp_info_label.text = "Warp active"
+			"DECELERATING":
+				_warp_info_label.text = "Braking..."
+			_:
+				_warp_info_label.text = ""
 
-	var charge_ratio := warp.get_charge_ratio()
+	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
 		_warp_charge_bar.size.x = _warp_charge_track.size.x * charge_ratio
 
-	match state:
-		"CHARGING":
-			_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
-		"READY":
-			_warp_info_label.text = "Press Y to engage"
-		"ACTIVE":
-			_warp_info_label.text = "Warp active"
-		"DECELERATING":
-			_warp_info_label.text = "Braking..."
-		_:
-			_warp_info_label.text = ""
+	if state == "CHARGING":
+		_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)

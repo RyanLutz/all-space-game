@@ -24,9 +24,24 @@ Full design intent: `docs/spec/core_spec.md`
 | Physics | Jolt (Godot 4.6 default) — `RigidBody3D` |
 | Play plane | XZ (Y = 0) — all ships, projectiles, gameplay |
 | Camera | `Camera3D`, perspective, top-down |
-| Data / tuning | JSON under `/data/` and `/content/` |
+| Data / tuning | `.tres` Resource files under `/content/` and `/data/` (JSON only with stated justification — see `core_spec.md` §4) |
 | Cross-system comms | `GameEventBus.gd` signals only |
 | Service registry | `ServiceLocator` (C# autoload) |
+
+---
+
+## Hard Constraints
+
+Non-negotiable rules for every system, every session:
+
+- No 2D nodes (`Node2D`, `CharacterBody2D`, `RigidBody2D`, `Area2D`, `Camera2D`, etc.) — banned entirely
+- No `Vector2` for world-space — banned. `Vector2i` OK only for chunk grid (integer indices)
+- Y = 0 always — every entity position and velocity. Enforce explicitly after every physics update
+- No hardcoded values — all tunables in `.tres` Resource files under `/content/` or `/data/` (JSON only with stated justification per `core_spec.md` §4)
+- Cross-system comms via `GameEventBus` signals only — no direct cross-system calls or `get_node()` across boundaries
+- `Ship.gd` never writes velocity/position for motion — forces to Jolt only; only exception: zero `position.y` backstop
+- C# only for `ProjectileManager` and `ServiceLocator` — everything else is GDScript
+- `PerformanceMonitor` `begin()`/`end()` required on every system that does significant work
 
 ---
 
@@ -52,7 +67,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 14 | Fleet Command — selection, orders, stance, escort queue | Implemented |
 | 15 | ChunkStreamer + Asteroid + Debris | Implemented |
 | 16 | GameEventBus signal audit | Implemented |
-| 17 | Combat VFX System (Session 1: VFX core + pools; Session 2: local players) | In progress |
+| 17 | Effects System (atoms + compositor; supersedes Combat VFX — EffectsService, atom/composite Resources, generated content, VFXManager retired) | Implemented — needs in-editor visual verification |
 | 18 | UI Foundation (UITokens, UITheme, StatBar, SegBar, HeatBar, WeaponSlot, RosterRow, ModeSwitch) | Implemented |
 | 19 | Pilot HUD (PilotHUD, Radar — five panels, hit flash, event subscriptions) | Implemented |
 | 20 | Star System — Phase 1 (StarRecord, StarRegistry skeleton, catalog generation, LOD 0 MultiMesh point shader, `world_config.galaxy` block) | Implemented |
@@ -67,7 +82,9 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 26 | SolarSystem A–D complete. | Implemented |
 | 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, warp transitions, hand-authored `sol_start` system. | Implemented |
 | 28 | Performance: removed superseded `StarRegistry` autoload, fixed `star_point.gdshader` `INSTANCE_CUSTOM` → `INSTANCE_CUSTOM_DATA`. | Implemented |
-| — | Galaxy Map (3D, camera-attached) | Implemented |
+| — | Galaxy Map — pilot↔map transition rework (`feature_spec-pilot_galaxy_transition.md`): world-pinned pilot offset + per-system tilt, container state machine (PILOT_LOCK/TRANSITION/MAP_FREE), delta-ride ascent + sun↔star crossfade, fixed top-down map camera with player-driven container drag/rotate/zoom + momentum. Focus-orbit nav removed; selection/warp deferred. | Implemented — needs in-editor visual verification |
+| — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification (backdrop blend_mix fix applied 2026-06-02) |
+| — | Star VFX enhancement (layered animated corona, domain-warped fire wall + white-hot core, proximity-gated ember GPUParticles3D) | Implemented — needs in-editor visual verification |
 
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 
@@ -93,12 +110,22 @@ This is AST-only — no API cost. It keeps the graph current for the next agent.
 
 The spec update and the code change are one atomic unit — commit them together.
 
-- If you change how a signal is emitted or what parameters it carries → update `feature_spec-game_event_bus_signals.md`
-- If you change a JSON schema → update the owning spec (see `docs/SYSTEMS.md` JSON ownership column)
-- If you change physics behavior → update `feature_spec-physics_and_movement.md`
-- If you add or remove a PerformanceMonitor metric → update both `feature_spec-performance_monitor.md` and `docs/SYSTEMS.md`
+- If you change how a signal is emitted or what parameters it carries → update `docs/spec/system-game_event_bus/system-game_event_bus.md`
+- If you change a Resource (`.tres`) or JSON schema → update the owning spec (see `docs/SYSTEMS.md` data ownership column)
+- If you change physics behavior → update `docs/spec/system-physics/system-physics_and_movement.md`
+- If you add or remove a PerformanceMonitor metric → update both `docs/spec/system-performance_monitor/system-performance_monitor.md` and `docs/SYSTEMS.md`
 
 `Spec updated: no` in `decisions_log.md` is acceptable only for implementation details that are genuinely internal and invisible to other systems. When in doubt, update the spec.
+
+---
+
+## Spec-Before-Code Protocol
+
+If you are working on a spec and make a decision that changes behavior, data format, signals, or algorithms — **update the spec BEFORE writing code.**
+
+- A spec change is not "done" until the markdown is updated and saved
+- Development on that feature cannot continue until the spec reflects the new reality
+- If a session ends mid-spec-update, note `Spec updated: pending` in decisions_log.md and complete it at the start of the next session
 
 ---
 
@@ -125,6 +152,17 @@ Do not implement until the user confirms an option. Once confirmed:
 2. Update the spec to reflect the decision
 3. Append an entry to `docs/decisions_log.md`
 4. Update the build status table above
+
+---
+
+## Clean Code Protocol
+
+Unused legacy code wastes tokens and causes confusion. Every session:
+
+- Before reading code, check if the file is actively referenced (imported, instantiated, or autoloaded)
+- If you encounter dead code (unreferenced files, commented-out legacy, superseded implementations), note it in the session summary — do not leave it silently
+- If you delete a file as part of cleanup, remove all references to it (imports, autoloads, scene dependencies) in the same commit
+- Superseded specs (e.g., `feature_spec-star_system.md`) may remain in `docs/spec/` with a header note but should never be treated as authoritative
 
 ---
 
@@ -161,10 +199,10 @@ If a task feels architectural — it changes how systems relate, introduces a ne
 | `docs/spec/core_spec.md` | Philosophy, architecture, cross-cutting rules |
 | `docs/agent_brief.md` | This file — build status, protocols, deviation handling |
 | `docs/decisions_log.md` | Full history of decisions and spec deviations |
-| `docs/spec/feature_spec-*.md` | Per-system specifications (authoritative) |
+| `docs/spec/system-*/system-*.md` | Per-system specifications (authoritative) |
 | `docs/SYSTEMS.md` | Systems lookup — build step → spec, JSON ownership, PerformanceMonitor metrics |
-| `data/` | Global config JSON (damage types, AI profiles, world config, factions) |
-| `content/` | Per-item content folders (ships, weapons, modules, effects) |
+| `data/` | Global config `.tres` files (damage types, AI profiles, world config, factions) |
+| `content/` | Per-item content folders (ships, weapons, modules, effects) — `.tres` files with `@export` properties, inspector-editable |
 | `core/` | Bootstrap, GameEventBus, ServiceLocator, StarField |
 | `gameplay/` | All game systems |
 
@@ -176,7 +214,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
-1. **2026-05-14 — Spec corrections from codebase audit** — Code authoritative in all cases: `projectile_hit` updated to VFX-notification signature, `ship_damaged` gained `amount` param, `ship_spawned`/`missile_detonated` documented, `lod_billboard_distance` removed from shader, `core/stars/` deleted. See decisions_log.md.
-2. **2026-05-06 — SolarSystem Session D: Tuning + SolarPlayTest scene** — `interrupt_damage` key fix, `origin_shift_threshold` 1000→10000, hand-authored `content/systems/test_authored/system.json`, new `test/SolarPlayTest.tscn` for ongoing solar play testing. See decisions_log.md.
-3. **2026-05-06 — SolarSystem Session C: OriginShifter + ChunkStreamer belt integration** — `OriginShifter.gd` created, `SolarSystem` emits `system_loaded`/`system_unloaded`, `ChunkStreamer` gates streaming on `system_loaded` and queries belt context per chunk. See decisions_log.md.
+1. **2026-06-06 — Pilot ↔ Galaxy Map transition (modify-and-extend) implemented** — World-pinned pilot offset + per-system tilt; GalaxyContainer PILOT_LOCK/TRANSITION/MAP_FREE state machine; delta-ride ascent with sun↔galaxy-star crossfade (`StarBody.set_fade_alpha`); fixed top-down map camera with container drag/rotate/zoom + momentum; focus-orbit removed, selection/warp deferred. Two spec refinements (exit interpolates container→pilot pose; ascent slerps orientation). Parses clean in live editor; needs desktop visual run. See decisions_log.md.
+2. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.
+3. **2026-06-01 — Effects System migration (atoms + compositor) replaces Combat VFX** — Full migration to `system-vfx/system-effects.md`. Retired `VFXManager`, `EffectDefinition`, legacy `content/effects/*/effect.tres`, `gameplay/vfx/`. Boots clean headless. See decisions_log.md.
 <!-- RECENT-DECISIONS-END -->

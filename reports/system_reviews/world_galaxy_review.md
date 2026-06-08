@@ -2,7 +2,7 @@
 
 **Review Date:** 2026-05-16
 **Reviewer:** Code Review Agent
-**Scope:** ChunkStreamer, SolarSystem/Generator, Asteroid/Debris, Star/Planet/Station, OriginShifter, GameOrchestrator, WarpDrive, StarField/StarRecord/NebulaVolume, plus their associated specs and JSON data files.
+**Scope:** ChunkStreamer, SolarSystem/Generator, Asteroid/Debris, Star/Planet/Station, OriginShifter, GameOrchestrator, WarpDrive, StarField/StarRecord/NebulaVolume, plus their associated specs and data files.
 
 ---
 
@@ -30,7 +30,12 @@ System coordinator. Loads the starting system, spawns player and enemy ships fro
 Ship component implementing a dual-mode warp state machine (`IDLE → CHARGING → READY/ACTIVE → DECELERATING → IDLE`). Supports plotted (destination + autopilot) and manual (hold key) modes. Overrides ship thruster force and linear damp while active.
 
 ### StarField + StarRecord + NebulaVolume (`core/starfield/StarField.gd`, `StarRecord.gd`, `NebulaVolume.gd`)
-`StarField` is an autoload that generates the full galaxy catalog on startup: ~80,000 backdrop stars plus 400 navigable destination systems, placed via four-zone weighted rejection sampling (core, outer core, spiral arms, disc). `StarRecord` and `NebulaVolume` are plain data classes (`RefCounted`).
+`StarField` is an autoload that generates the full galaxy catalog on startup. Every star is a visitable system — there are no backdrop-only stars. Stars are placed via four-zone weighted rejection sampling (core, outer core, spiral arms, disc). `StarRecord` and `NebulaVolume` are plain data classes (`RefCounted`).
+
+**Config structure (post-refactor):**
+- `GalaxyDataConfig` — what the galaxy *is* (seed, system count, zones, star types, nebulae, warp ranges)
+- `GalaxySceneConfig` — how it is *presented* in 3D (scale, billboards, LOD, procedural backdrop)
+- `GalaxyMapCameraConfig` — camera behavior and interaction in map mode only
 
 ---
 
@@ -132,15 +137,15 @@ Ship component implementing a dual-mode warp state machine (`IDLE → CHARGING �
    - **Fix:** Log warnings when expected config blocks (`asteroid_fields`, `debris`, etc.) are missing.
 
 10. **Station.gd Y-offset violation** (`Station.gd:21`)
-    - `_mesh_instance.position = Vector3(800.0, 50.0, 0.0)` places the station 50 units above `Y = 0`. The project hard constraint says "enforce `position.y = 0` after every physics update."
-    - **Fix:** Use `Y = 0` for the station mesh offset (or negative for visual depth below the play plane if intended).
+     - `_mesh_instance.position = Vector3(800.0, 50.0, 0.0)` places the station 50 units above `Y = 0`. The project hard constraint says "enforce `position.y = 0` after every physics update."
+     - **Fix:** Use `Y = 0` for the station mesh offset (or negative for visual depth below the play plane if intended).
 
 11. **SolarSystem `_build_stars` sets script at runtime** (`SolarSystem.gd:113–114`)
-    - `star.set_script(load("res://gameplay/world/Star.gd"))` bypasses the scene system. It works for simple nodes but prevents exported variables and `@onready` from functioning correctly if `Star.gd` ever adds them.
-    - **Fix:** Create a `Star.tscn` packed scene and instantiate it instead.
+     - `star.set_script(load("res://gameplay/world/Star.gd"))` bypasses the scene system. It works for simple nodes but prevents exported variables and `@onready` from functioning correctly if `Star.gd` ever adds them.
+     - **Fix:** Create a `Star.tscn` packed scene and instantiate it instead.
 
 12. **No `is_instance_valid` on `_event_bus` before some emits** (`ChunkStreamer.gd:173–174`, `177–178`)
-    - The code does check `_event_bus`, so this is actually fine. But `ChunkStreamer` and `Asteroid` both fetch the event bus independently. If `ServiceLocator` lookup fails, signals are silently dropped. A null-safe wrapper or assertion on startup would be cleaner.
+     - The code does check `_event_bus`, so this is actually fine. But `ChunkStreamer` and `Asteroid` both fetch the event bus independently. If `ServiceLocator` lookup fails, signals are silently dropped. A null-safe wrapper or assertion on startup would be cleaner.
 
 ---
 
@@ -156,7 +161,7 @@ Ship component implementing a dual-mode warp state machine (`IDLE → CHARGING �
 | Star type diversity in generation | `feature_spec-solar_system.md` §3 / §4.1 | **Missing** | Always `yellow_dwarf` or binary placeholders. |
 | Station docking / trading logic | `feature_spec-solar_system.md` §3 | **Deferred** | Station.gd is an acknowledged stub. |
 | Chunk persistence (asteroid damage on revisit) | `feature_spec-chunk_streamer.md` §Assumptions | **Deferred** | Explicitly post-MVP. |
-| Nebula sky shader / volume rendering | `data/world_config.json` `nebula_sky_shader` block | **Not reviewed** | Config exists; no shader file reviewed. |
+| Nebula sky shader / volume rendering | `data/world_config.tres` starfield block | **Removed** | `nebula_sky_shader` sub-block was dead config (no shader consumed it). Removed during config cleanup. |
 | AI spawner reacting to `chunk_loaded` | `feature_spec-chunk_streamer.md` §SpawnPoint Marker | **Not reviewed** | Spawn points are placed, but no AI spawner file was in scope. |
 | `StarRecord.faction_id` economy integration | `StarRecord.gd` comment | **Deferred** | Field exists but is unused. |
 
@@ -181,12 +186,12 @@ Ship component implementing a dual-mode warp state machine (`IDLE → CHARGING �
 | `gameplay/world/OriginShifter.gd` | ⚠️ Partial | Core logic present; **sign inversion breaks belt context after shift**. |
 | `gameplay/world/GameOrchestrator.gd` | ✅ Implemented | System loading, spawning, warp transitions all present; `_in_galaxy_map` dead code. |
 | `gameplay/world/WarpDrive.gd` | ⚠️ Partial | State machine complete; missing `min_distance` and active-state energy checks. |
-| `core/starfield/StarField.gd` | ✅ Implemented | Galaxy catalog generation robust; four-zone rejection sampling present. |
-| `core/starfield/StarRecord.gd` | ✅ Implemented | Data class correct; `sky_direction` and `faction_id` currently unused. |
+| `core/starfield/StarField.gd` | ✅ Implemented | Galaxy catalog generation robust; four-zone rejection sampling present; all stars are visitable systems. |
+| `core/starfield/StarRecord.gd` | ✅ Implemented | Data class correct; `is_destination` removed (all stars are destinations); `sky_direction` and `faction_id` currently unused. |
 | `core/starfield/NebulaVolume.gd` | ✅ Implemented | Minimal data class; used by StarField. |
 | `content/systems/sol_start/system.json` | ✅ Implemented | Hand-authored starting system; well-formed. |
 | `content/systems/test_authored/system.json` | ✅ Implemented | Override-path verification content; well-formed. |
-| `data/world_config.json` | ✅ Implemented | Contains all expected blocks: chunk, debris, starfield, galaxy_map, solar_system, orchestrator. |
+| `data/world_config.tres` | ✅ Implemented | Typed resource config: GalaxyDataConfig, GalaxySceneConfig, GalaxyMapCameraConfig. |
 | `data/solar_system_archetypes.json` | ✅ Implemented | Archetypes, generation ranges, visual tuning, warp stats all present. |
 | `core/GameEventBus.gd` | ✅ Implemented | Signals comprehensive; `star_exclusion_entered` dead. |
 | `gameplay/physics/SpaceBody.gd` | ✅ Implemented | Base class correct; `apply_damage` signature needs `attacker_id` to match subclass. |

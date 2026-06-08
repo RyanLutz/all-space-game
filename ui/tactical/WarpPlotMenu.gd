@@ -13,9 +13,7 @@ var _event_bus: Node = null
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	if service_locator:
-		_event_bus = service_locator.GetService("GameEventBus")
+	_event_bus = GameEventBus
 
 	add_item("Plot Warp Course", 0)
 	add_item("Cancel", 1)

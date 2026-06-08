@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="LightAtomResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/LightAtomResource.gd" id="1_su3pj"]
+
+[resource]
+script = ExtResource("1_su3pj")
+energy = 10.0
+range = 14.0
+atom_id = "light_flash"

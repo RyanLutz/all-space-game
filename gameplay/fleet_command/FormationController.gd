@@ -11,12 +11,14 @@ class_name FormationController
 ## The formation definition is loaded from JSON at startup.
 
 # ─── Formation data ────────────────────────────────────────────────────────
-var _formation_def: Dictionary = {}
+var _formation_def: FormationData = null
 var _slots: Array = []
 
 # ─── Timer ─────────────────────────────────────────────────────────────────
 var _tick_timer: Timer
-const TICK_INTERVAL: float = 0.25
+var _tick_interval: float = 0.25
+
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 # ─── State ─────────────────────────────────────────────────────────────────
 var _active: bool = true    # active in pilot mode, halted in tactical
@@ -31,19 +33,19 @@ var _player_state: Node
 
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_event_bus = service_locator.GetService("GameEventBus")
-	_perf = service_locator.GetService("PerformanceMonitor")
-	_player_state = service_locator.GetService("PlayerState")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
+	_player_state = PlayerState
+	_tick_interval = _BALANCE.formation_tick_interval
 
 	if _event_bus:
-		_event_bus.connect("game_mode_changed", _on_game_mode_changed)
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
 	_load_default_formation()
 
 	# Set up tick timer
 	_tick_timer = Timer.new()
-	_tick_timer.wait_time = TICK_INTERVAL
+	_tick_timer.wait_time = _tick_interval
 	_tick_timer.autostart = true
 	_tick_timer.timeout.connect(_formation_tick)
 	add_child(_tick_timer)
@@ -56,28 +58,24 @@ func set_escort_queue(eq: EscortQueue) -> void:
 # ─── Formation Loading ────────────────────────────────────────────────────
 
 func _load_default_formation() -> void:
-	var path := "res://content/formations/v_wing/formation.json"
+	var path := "res://content/formations/v_wing/formation.tres"
 	if not FileAccess.file_exists(path):
 		push_error("[FormationController] Default formation not found: %s" % path)
 		return
 
-	var file := FileAccess.open(path, FileAccess.READ)
-	var json := JSON.new()
-	var err := json.parse(file.get_as_text())
-	file.close()
-
-	if err != OK:
-		push_error("[FormationController] Failed to parse formation JSON: %s" % json.get_error_message())
+	var formation_res: FormationData = ResourceLoader.load(path)
+	if formation_res == null:
+		push_error("[FormationController] Failed to load formation: %s" % path)
 		return
 
-	_formation_def = json.data
-	_slots = _formation_def.get("slots", [])
+	_formation_def = formation_res
+	_slots = _formation_def.slots
 
 	if _slots.is_empty():
 		push_warning("[FormationController] Formation has no slots")
 	else:
 		print("[FormationController] Loaded formation '%s' with %d slots" % [
-			_formation_def.get("display_name", "Unknown"), _slots.size()])
+			_formation_def.display_name, _slots.size()])
 
 
 # ─── Mode Handling ────────────────────────────────────────────────────────

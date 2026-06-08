@@ -1,40 +1,44 @@
 extends Node
-class_name ContentRegistry
 
-## Scans /content/ at startup and indexes ships, weapons, and modules by folder name.
-## Weapons are also indexed by `weapon_id` from weapon.json when present (loadout keys).
-## All content is JSON-driven — adding a new ship requires only a new folder.
+## Scans /content/ at startup and indexes ships, weapons, modules, and effects
+## by folder name. All content is Resource-driven (`.tres`) — adding a new ship
+## requires only a new folder with a `.tres` file.
 
-var ships: Dictionary = {}
-var weapons: Dictionary = {}
-var modules: Dictionary = {}
-var effects: Dictionary = {}
-var _factions: Dictionary = {}
-var _ai_profiles: Dictionary = {}
+var ships: Dictionary = {}       # id -> ShipDefinition
+var weapons: Dictionary = {}     # id -> WeaponDefinition
+var modules: Dictionary = {}     # id -> ModuleDefinition
+var effect_atoms: Dictionary = {}      # id -> AtomResource subclass
+var effect_composites: Dictionary = {} # id -> EffectResource
+var _factions: Dictionary = {}   # id -> FactionData
+var _ai_profiles: Dictionary = {} # id -> AIProfile
+var _damage_types: Dictionary = {} # archetype -> DamageTypeData
 
 var _perf: Node
 
 func _ready() -> void:
-	var service_locator := Engine.get_singleton("ServiceLocator")
-	_perf = service_locator.GetService("PerformanceMonitor")
+	_perf = PerformanceMonitor
 
 	_perf.begin("ContentRegistry.load")
 
-	_scan_directory("res://content/ships", ships, "ship.json")
-	_scan_directory("res://content/weapons", weapons, "weapon.json")
-	_scan_directory("res://content/modules", modules, "module.json")
-	_scan_directory("res://content/effects", effects, "effect.json")
-	_load_factions("res://data/factions.json")
-	_load_ai_profiles("res://data/ai_profiles.json")
+	_scan_content_directory("res://content/ships", ships, "ship.tres")
+	_scan_content_directory("res://content/weapons", weapons, "weapon.tres")
+	_scan_content_directory("res://content/modules", modules, "module.tres")
+	_scan_content_directory("res://content/effects/atoms", effect_atoms, "atom.tres")
+	_scan_content_directory("res://content/effects/composites", effect_composites, "effect.tres")
+	_scan_data_directory("res://data/factions", _factions)
+	_scan_data_directory("res://data/ai_profiles", _ai_profiles)
+	_scan_data_directory("res://data/damage_types", _damage_types)
 
 	_perf.end("ContentRegistry.load")
 
-	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effects, %d factions, %d AI profiles" % [
-		ships.size(), weapons.size(), modules.size(), effects.size(), _factions.size(), _ai_profiles.size()
+	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effect atoms, %d effect composites, %d factions, %d AI profiles, %d damage types" % [
+		ships.size(), weapons.size(), modules.size(),
+		effect_atoms.size(), effect_composites.size(),
+		_factions.size(), _ai_profiles.size(), _damage_types.size()
 	])
 
 
-func _scan_directory(base_path: String, target: Dictionary, filename: String) -> void:
+func _scan_content_directory(base_path: String, target: Dictionary, filename: String) -> void:
 	var dir := DirAccess.open(base_path)
 	if dir == null:
 		push_warning("ContentRegistry: cannot open %s" % base_path)
@@ -44,68 +48,69 @@ func _scan_directory(base_path: String, target: Dictionary, filename: String) ->
 	var folder := dir.get_next()
 	while folder != "":
 		if dir.current_is_dir() and not folder.begins_with("."):
-			var json_path := "%s/%s/%s" % [base_path, folder, filename]
-			if FileAccess.file_exists(json_path):
-				var data := _load_json(json_path)
-				if data != null:
-					data["_id"] = folder
-					data["_base_path"] = "%s/%s" % [base_path, folder]
-					target[folder] = data
-					if target == weapons:
-						var weapon_key: String = data.get("weapon_id", "")
+			var tres_path := "%s/%s/%s" % [base_path, folder, filename]
+			if FileAccess.file_exists(tres_path):
+				var res: Resource = ResourceLoader.load(tres_path)
+				if res != null:
+					# Set internal metadata for asset path resolution
+					if res.has_method("set"):
+						res.set("_id", folder)
+						res.set("_base_path", "%s/%s" % [base_path, folder])
+					target[folder] = res
+					# Weapons may have an additional weapon_id key
+					if res is WeaponDefinition:
+						var weapon_key: String = res.weapon_id
 						if not weapon_key.is_empty() and weapon_key != folder:
-							target[weapon_key] = data
+							target[weapon_key] = res
+				else:
+					push_error("ContentRegistry: failed to load %s" % tres_path)
 		folder = dir.get_next()
 
 
-func _load_json(path: String) -> Dictionary:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		push_error("ContentRegistry: cannot read %s" % path)
-		return {}
+func _scan_data_directory(base_path: String, target: Dictionary) -> void:
+	var dir := DirAccess.open(base_path)
+	if dir == null:
+		push_warning("ContentRegistry: cannot open %s" % base_path)
+		return
 
-	var json_str := file.get_as_text()
-	file.close()
-
-	var json := JSON.new()
-	var err := json.parse(json_str)
-	if err != OK:
-		push_error("ContentRegistry: JSON parse error in %s: %s" % [path, json.get_error_message()])
-		return {}
-
-	return json.data
-
-
-func _load_factions(path: String) -> void:
-	var data := _load_json(path)
-	if data.has("factions"):
-		for faction in data["factions"]:
-			_factions[faction["id"]] = faction
-
-
-func _load_ai_profiles(path: String) -> void:
-	var data := _load_json(path)
-	if data.has("ai_profiles"):
-		for profile in data["ai_profiles"]:
-			_ai_profiles[profile["id"]] = profile
+	dir.list_dir_begin()
+	var file := dir.get_next()
+	while file != "":
+		if not dir.current_is_dir() and file.ends_with(".tres"):
+			var tres_path := "%s/%s" % [base_path, file]
+			var res: Resource = ResourceLoader.load(tres_path)
+			if res != null:
+				var id := file.get_basename()
+				if res is FactionData:
+					id = res.id if not res.id.is_empty() else id
+				elif res is AIProfile:
+					id = res.id if not res.id.is_empty() else id
+				target[id] = res
+			else:
+				push_error("ContentRegistry: failed to load %s or wrong type" % tres_path)
+		file = dir.get_next()
 
 
 # ─── Public API ─────────────────────────────────────────────────────────────
 
-func get_ship(id: String) -> Dictionary:
-	return ships.get(id, {})
+func get_ship(id: String) -> ShipDefinition:
+	return ships.get(id, null)
 
 
-func get_weapon(id: String) -> Dictionary:
-	return weapons.get(id, {})
+func get_weapon(id: String) -> WeaponDefinition:
+	return weapons.get(id, null)
 
 
-func get_module(id: String) -> Dictionary:
-	return modules.get(id, {})
+func get_module(id: String) -> ModuleDefinition:
+	return modules.get(id, null)
 
 
-func get_effect(id: String) -> Dictionary:
-	return effects.get(id, {})
+func get_composite(id: String) -> EffectResource:
+	return effect_composites.get(id, null)
+
+
+func get_atom(id: String) -> AtomResource:
+	return effect_atoms.get(id, null)
 
 
 func get_all_ids(category: String) -> Array:
@@ -113,33 +118,59 @@ func get_all_ids(category: String) -> Array:
 		"ships": return ships.keys()
 		"weapons": return weapons.keys()
 		"modules": return modules.keys()
-		"effects": return effects.keys()
+		"effect_atoms": return effect_atoms.keys()
+		"effect_composites": return effect_composites.keys()
 		_:
 			return []
 
 
-func get_faction(id: String) -> Dictionary:
-	return _factions.get(id, {})
+func get_faction(id: String) -> FactionData:
+	return _factions.get(id, null)
 
 
-func get_ai_profile(id: String) -> Dictionary:
-	return _ai_profiles.get(id, {})
+func get_ai_profile(id: String) -> AIProfile:
+	return _ai_profiles.get(id, null)
 
 
-func get_asset_path(content_data: Dictionary, asset_key: String) -> String:
-	var filename: String = content_data.get("assets", {}).get(asset_key, "")
-	if filename.is_empty():
+func get_damage_type(archetype: String) -> DamageTypeData:
+	return _damage_types.get(archetype, null)
+
+
+func get_asset_path(content_data: Resource, asset_key: String) -> String:
+	var base_path: String = ""
+	if content_data.has_method("get_base_path"):
+		base_path = content_data.get("_base_path")
+	elif content_data is ShipDefinition:
+		base_path = content_data._base_path
+	elif content_data is WeaponDefinition:
+		base_path = content_data._base_path
+	elif content_data is ModuleDefinition:
+		base_path = content_data._base_path
+
+	var assets: Dictionary = {}
+	if content_data is ShipDefinition:
+		assets = content_data.assets
+	elif content_data is WeaponDefinition:
+		assets = content_data.assets
+	elif content_data is ModuleDefinition:
+		assets = content_data.assets
+
+	var filename: String = assets.get(asset_key, "")
+	if filename.is_empty() or base_path.is_empty():
 		return ""
-	return "%s/%s" % [content_data["_base_path"], filename]
+	return "%s/%s" % [base_path, filename]
 
 
 func get_variant(class_id: String, variant_id: String) -> Dictionary:
 	var class_data := get_ship(class_id)
-	return class_data.get("variants", {}).get(variant_id, {})
+	if class_data == null:
+		return {}
+	return class_data.variants.get(variant_id, {})
 
 
 func get_class_for_variant(variant_id: String) -> String:
 	for class_id in ships:
-		if ships[class_id].get("variants", {}).has(variant_id):
+		var ship_def: ShipDefinition = ships[class_id]
+		if ship_def.variants.has(variant_id):
 			return class_id
 	return ""

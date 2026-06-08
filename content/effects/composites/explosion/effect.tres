@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="EffectResource" format=3]
+
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_oh1wj"]
+[ext_resource type="Resource" path="res://content/effects/atoms/light_point/atom.tres" id="2_xiqkw"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_fireball/atom.tres" id="3_gpsve"]
+[ext_resource type="Resource" path="res://content/effects/atoms/mesh_shockwave/atom.tres" id="4_rwt6d"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_debris/atom.tres" id="5_f65nw"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="6_fi07v"]
+
+[sub_resource type="Resource" id="Resource_m2x5s"]
+script = ExtResource("1_oh1wj")
+atom = ExtResource("2_xiqkw")
+scale = 0.8
+
+[sub_resource type="Resource" id="Resource_i4r8l"]
+script = ExtResource("1_oh1wj")
+atom = ExtResource("3_gpsve")
+delay = 0.03
+
+[sub_resource type="Resource" id="Resource_byx0n"]
+script = ExtResource("1_oh1wj")
+atom = ExtResource("4_rwt6d")
+delay = 0.06
+scale = 1.2
+
+[sub_resource type="Resource" id="Resource_xw532"]
+script = ExtResource("1_oh1wj")
+atom = ExtResource("5_f65nw")
+delay = 0.03
+scale = 0.7
+
+[resource]
+script = ExtResource("6_fi07v")
+effect_id = "explosion"
+layers = Array[ExtResource("1_oh1wj")]([SubResource("Resource_m2x5s"), SubResource("Resource_i4r8l"), SubResource("Resource_byx0n"), SubResource("Resource_xw532")])
+default_params = {
+"energy": 10.0,
+"range": 14.0
+}
+dynamic_params = Array[String](["scale", "color", "energy", "range"])

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dwvo64g4sqlnk"]
+
+[ext_resource type="Script" path="res://gameplay/world/WarpDrive.gd" id="1_jkl012"]
+
+[node name="WarpDrive" type="Node3D"]
+script = ExtResource("1_jkl012")

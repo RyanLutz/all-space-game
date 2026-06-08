@@ -1,15 +1,8 @@
-@CLAUDE.md
+# All Space — Agent Instructions
 
-## Autoloads (registered in project.godot / GameBootstrap.gd)
+All agent context lives in `docs/agent_brief.md`. Read it before any session work.
 
-- `ServiceLocator` — C# singleton registry
-- `GameEventBus` — cross-system signal bus
-- `ContentRegistry` — JSON content loader
-- `ProjectileManager` — C# projectile pool
-- `VFXManager` — combat visual effects
-- `StarField` — galaxy catalog + skybox autoload
-
-Full system ownership: `docs/SYSTEMS.md`
+For opencode-specific configuration, see `~/.config/opencode/AGENTS.md`.
 
 ## graphify
 

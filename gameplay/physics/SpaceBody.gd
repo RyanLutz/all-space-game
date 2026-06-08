@@ -48,8 +48,7 @@ func get_heading_error(target_world: Vector3) -> float:
 # ─── SpaceBody contract — damage interface ────────────────────────────────────
 
 ## Override in subclass. Base implementation just applies impulse.
-func apply_damage(amount: float, _damage_type: String,
-				  _hit_pos: Vector3, _component_ratio: float) -> void:
+func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	push_warning("SpaceBody.apply_damage() called on base class — override in subclass")
 
 

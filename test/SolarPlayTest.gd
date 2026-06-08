@@ -55,10 +55,6 @@ var _tactical_input: TacticalInputHandler = null
 
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl == null:
-		push_error("[SolarPlayTest] ServiceLocator not found.")
-		return
 
 	_camera = $GameCamera as Camera3D
 	if _camera == null:
@@ -95,10 +91,10 @@ func _ready() -> void:
 	escort_queue.name = "EscortQueue"
 	add_child(escort_queue)
 
-	var stance_controller := StanceController.new()
+	var stance_controller := preload("res://gameplay/fleet_command/StanceController.gd").new()
 	stance_controller.name = "StanceController"
 	add_child(stance_controller)
-	sl.Register("StanceController", stance_controller)
+
 
 	var formation_controller := FormationController.new()
 	formation_controller.name = "FormationController"
@@ -156,12 +152,7 @@ func _ready() -> void:
 
 
 func _load_archetypes() -> Dictionary:
-	var file := FileAccess.open("res://data/solar_system_archetypes.json", FileAccess.READ)
-	if not file:
+	var archetype_res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if archetype_res == null:
 		return {}
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		file.close()
-		return {}
-	file.close()
-	return json.data
+	return archetype_res.archetypes

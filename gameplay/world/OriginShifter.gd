@@ -14,10 +14,8 @@ var _perf: Node = null
 
 
 func _ready() -> void:
-	var sl := Engine.get_singleton("ServiceLocator")
-	if sl:
-		_event_bus = sl.GetService("GameEventBus")
-		_perf      = sl.GetService("PerformanceMonitor")
+	_event_bus = GameEventBus
+	_perf = PerformanceMonitor
 
 	_solar_system = get_parent() as SolarSystem
 
@@ -36,7 +34,7 @@ func _on_chunk_loaded(_coord: Vector2i) -> void:
 	if not is_instance_valid(_player) or not _player.is_inside_tree():
 		return
 
-	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
+	var player_xz := Vector3(_player.global_position.x, 0.0, _player.global_position.z)
 	if player_xz.length() < shift_threshold:
 		return
 
@@ -61,14 +59,7 @@ func _on_chunk_loaded(_coord: Vector2i) -> void:
 
 
 func _load_threshold() -> void:
-	var file := FileAccess.open("res://data/world_config.json", FileAccess.READ)
-	if not file:
+	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	if world_cfg == null:
 		return
-	var json := JSON.new()
-	if json.parse(file.get_as_text()) != OK:
-		file.close()
-		return
-	file.close()
-	var data: Dictionary = json.data
-	var ss: Dictionary = data.get("solar_system", {})
-	shift_threshold = float(ss.get("origin_shift_threshold", shift_threshold))
+	shift_threshold = float(world_cfg.solar_system.get("origin_shift_threshold", shift_threshold))

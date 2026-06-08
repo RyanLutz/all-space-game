@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+; Current-system indicator for the galaxy map (feature_spec-pilot_galaxy_transition.md §8).
+; A flat emissive ring on render layer 1 (galaxy layer). GalaxyContainer parents it
+; to the current star's local position and drives its opacity for the crossfade via
+; material_override.albedo_color.a. Orientation/scale are cosmetic — verify in-editor.
+
+[sub_resource type="TorusMesh" id="TorusMesh_marker"]
+inner_radius = 1.5
+outer_radius = 2.0
+rings = 48
+ring_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.25, 0.82, 1, 1)
+
+[node name="CurrentSystemMarker" type="MeshInstance3D"]
+layers = 2
+cast_shadow = 0
+mesh = SubResource("TorusMesh_marker")
+material_override = SubResource("StandardMaterial3D_marker")

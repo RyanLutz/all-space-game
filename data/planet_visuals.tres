@@ -1,0 +1,124 @@
+[gd_resource type="Resource" script_class="PlanetVisualLibrary" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://core/resources/PlanetVisualLibrary.gd" id="lib"]
+[ext_resource type="Script" path="res://core/resources/PlanetVisualProfile.gd" id="prof"]
+
+[sub_resource type="Resource" id="terrestrial"]
+script = ExtResource("prof")
+type_name = "terrestrial"
+shader_kind = 0
+surface_mode = 0
+color_low = Color(0.16, 0.30, 0.12, 1.0)
+color_high = Color(0.45, 0.38, 0.28, 1.0)
+color_accent = Color(0.55, 0.48, 0.26, 1.0)
+color_polar = Color(0.92, 0.95, 1.0, 1.0)
+has_water = true
+water_level = 0.52
+color_water_deep = Color(0.02, 0.06, 0.20, 1.0)
+color_water_shallow = Color(0.06, 0.35, 0.55, 1.0)
+water_specular = 0.92
+polar_extent = 0.30
+has_cities = true
+city_color = Color(1.0, 0.82, 0.45, 1.0)
+city_intensity = 3.0
+city_density = 0.5
+noise_scale = 2.6
+spin_speed = 0.012
+ambient = 0.04
+has_atmosphere = true
+atmo_day_color = Color(0.35, 0.6, 1.0, 1.0)
+atmo_twilight_color = Color(1.0, 0.45, 0.2, 1.0)
+atmo_density = 1.0
+atmo_height = 0.05
+atmo_rim_power = 3.0
+
+[sub_resource type="Resource" id="gas_giant"]
+script = ExtResource("prof")
+type_name = "gas_giant"
+shader_kind = 1
+surface_mode = 0
+noise_scale = 2.0
+ambient = 0.05
+has_atmosphere = true
+atmo_day_color = Color(0.80, 0.70, 0.55, 1.0)
+atmo_twilight_color = Color(1.0, 0.6, 0.3, 1.0)
+atmo_density = 0.6
+atmo_height = 0.03
+atmo_rim_power = 4.0
+band_color_a = Color(0.80, 0.66, 0.46, 1.0)
+band_color_b = Color(0.52, 0.36, 0.24, 1.0)
+band_color_c = Color(0.95, 0.90, 0.80, 1.0)
+band_count = 11.0
+band_turbulence = 0.4
+flow_speed = 0.014
+storm_color = Color(0.90, 0.45, 0.32, 1.0)
+storm_strength = 1.0
+
+[sub_resource type="Resource" id="ice"]
+script = ExtResource("prof")
+type_name = "ice"
+shader_kind = 0
+surface_mode = 1
+color_low = Color(0.55, 0.62, 0.72, 1.0)
+color_high = Color(0.80, 0.86, 0.95, 1.0)
+color_accent = Color(0.65, 0.78, 0.88, 1.0)
+color_polar = Color(0.95, 0.98, 1.0, 1.0)
+has_water = true
+water_level = 0.48
+color_water_deep = Color(0.10, 0.22, 0.38, 1.0)
+color_water_shallow = Color(0.30, 0.55, 0.70, 1.0)
+water_specular = 0.7
+polar_extent = 0.5
+has_cities = false
+noise_scale = 2.4
+spin_speed = 0.01
+ambient = 0.05
+has_atmosphere = true
+atmo_day_color = Color(0.6, 0.8, 1.0, 1.0)
+atmo_twilight_color = Color(0.8, 0.7, 0.9, 1.0)
+atmo_density = 0.7
+atmo_height = 0.04
+atmo_rim_power = 3.5
+
+[sub_resource type="Resource" id="barren"]
+script = ExtResource("prof")
+type_name = "barren"
+shader_kind = 0
+surface_mode = 0
+color_low = Color(0.28, 0.25, 0.22, 1.0)
+color_high = Color(0.50, 0.46, 0.42, 1.0)
+color_accent = Color(0.38, 0.34, 0.30, 1.0)
+color_polar = Color(0.70, 0.70, 0.72, 1.0)
+has_water = false
+polar_extent = 0.05
+has_cities = false
+noise_scale = 3.0
+spin_speed = 0.008
+ambient = 0.03
+has_atmosphere = false
+
+[sub_resource type="Resource" id="molten"]
+script = ExtResource("prof")
+type_name = "molten"
+shader_kind = 0
+surface_mode = 2
+color_low = Color(0.12, 0.07, 0.05, 1.0)
+color_high = Color(0.22, 0.14, 0.10, 1.0)
+has_water = false
+water_level = 0.5
+has_cities = false
+lava_color = Color(1.0, 0.35, 0.05, 1.0)
+rock_color = Color(0.10, 0.06, 0.05, 1.0)
+noise_scale = 2.8
+spin_speed = 0.02
+ambient = 0.06
+has_atmosphere = true
+atmo_day_color = Color(1.0, 0.40, 0.15, 1.0)
+atmo_twilight_color = Color(1.0, 0.30, 0.10, 1.0)
+atmo_density = 0.8
+atmo_height = 0.04
+atmo_rim_power = 3.0
+
+[resource]
+script = ExtResource("lib")
+profiles = [SubResource("terrestrial"), SubResource("gas_giant"), SubResource("ice"), SubResource("barren"), SubResource("molten")]
