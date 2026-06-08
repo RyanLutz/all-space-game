@@ -537,6 +537,12 @@ func _finish_exit_galaxy_map() -> void:
 	_galaxy_map_exiting = false
 	_current_height = _target_height
 
+	# Hand the container back to PILOT_LOCK so its _process re-pins to the camera
+	# each frame. Without this it stays in TRANSITION (where _process is a no-op)
+	# and freezes wherever the descent tween left it — detached from the camera.
+	if _galaxy_container != null:
+		_galaxy_container.set_state_pilot_lock()
+
 	var ship = _player_state.get_active_ship() if _player_state else null
 	if ship:
 		follow(ship)
