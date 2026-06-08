@@ -1,8 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://d0s0fwli2o3j4"]
 
-[ext_resource type="Script" path="res://scenes/tools/ui/ControlPanel.gd" id="1_ctrlpanel"]
+[ext_resource type="Script" uid="uid://dyetgogkrsh64" path="res://scenes/tools/ui/ControlPanel.gd" id="1_ctrlpanel"]
 
-[node name="ControlPanel" type="Control"]
+[node name="ControlPanel" type="Control" unique_id=837540956]
 layout_mode = 3
 anchors_preset = 11
 anchor_left = 1.0
@@ -13,7 +13,7 @@ grow_horizontal = 0
 grow_vertical = 2
 script = ExtResource("1_ctrlpanel")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1388861127]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -26,74 +26,71 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 6
 
-[node name="BaseLabel" type="Label" parent="VBoxContainer"]
+[node name="BaseLabel" type="Label" parent="VBoxContainer" unique_id=761256686]
 layout_mode = 2
 text = "Base Hull"
 
-[node name="BaseColorPicker" type="ColorPickerButton" parent="VBoxContainer"]
+[node name="BaseColorPicker" type="ColorPickerButton" parent="VBoxContainer" unique_id=577468131]
 layout_mode = 2
 text = "Base Hull"
 edit_alpha = false
 
-[node name="AccentLabel" type="Label" parent="VBoxContainer"]
+[node name="AccentLabel" type="Label" parent="VBoxContainer" unique_id=1731077124]
 layout_mode = 2
 text = "Accent"
 
-[node name="AccentColorPicker" type="ColorPickerButton" parent="VBoxContainer"]
+[node name="AccentColorPicker" type="ColorPickerButton" parent="VBoxContainer" unique_id=1175268098]
 layout_mode = 2
 text = "Accent"
 edit_alpha = false
 
-[node name="GlowLabel" type="Label" parent="VBoxContainer"]
+[node name="GlowLabel" type="Label" parent="VBoxContainer" unique_id=483701912]
 layout_mode = 2
 text = "Glow"
 
-[node name="GlowColorPicker" type="ColorPickerButton" parent="VBoxContainer"]
+[node name="GlowColorPicker" type="ColorPickerButton" parent="VBoxContainer" unique_id=1023271753]
 layout_mode = 2
 text = "Glow"
 edit_alpha = false
 
-[node name="WindowLabel" type="Label" parent="VBoxContainer"]
+[node name="WindowLabel" type="Label" parent="VBoxContainer" unique_id=535920747]
 layout_mode = 2
 text = "Window"
 
-[node name="WindowColorPicker" type="ColorPickerButton" parent="VBoxContainer"]
+[node name="WindowColorPicker" type="ColorPickerButton" parent="VBoxContainer" unique_id=1974715547]
 layout_mode = 2
 text = "Window"
 edit_alpha = false
 
-[node name="DamageLabel" type="Label" parent="VBoxContainer"]
+[node name="DamageLabel" type="Label" parent="VBoxContainer" unique_id=1317041973]
 layout_mode = 2
 text = "Damage"
 
-[node name="DamageSlider" type="HSlider" parent="VBoxContainer"]
+[node name="DamageSlider" type="HSlider" parent="VBoxContainer" unique_id=975760607]
 layout_mode = 2
 max_value = 1.0
 step = 0.01
 
-[node name="RotLabel" type="Label" parent="VBoxContainer"]
+[node name="RotLabel" type="Label" parent="VBoxContainer" unique_id=298504008]
 layout_mode = 2
 text = "Rotation"
 
-[node name="RotXSlider" type="HSlider" parent="VBoxContainer"]
+[node name="RotXSlider" type="HSlider" parent="VBoxContainer" unique_id=1670532232]
 layout_mode = 2
 min_value = -180.0
 max_value = 180.0
-step = 1.0
 
-[node name="RotYSlider" type="HSlider" parent="VBoxContainer"]
+[node name="RotYSlider" type="HSlider" parent="VBoxContainer" unique_id=1819586709]
 layout_mode = 2
 min_value = -180.0
 max_value = 180.0
-step = 1.0
 
-[node name="RotZSlider" type="HSlider" parent="VBoxContainer"]
+[node name="RotZSlider" type="HSlider" parent="VBoxContainer" unique_id=1454552545]
 layout_mode = 2
 min_value = -180.0
 max_value = 180.0
-step = 1.0
 
-[node name="FireButton" type="Button" parent="VBoxContainer"]
+[node name="FireButton" type="Button" parent="VBoxContainer" unique_id=222400551]
 layout_mode = 2
-text = "Fire Weapons"
 disabled = true
+text = "Fire Weapons"

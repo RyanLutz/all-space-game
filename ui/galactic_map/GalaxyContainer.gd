@@ -300,13 +300,14 @@ func _update_star_populations() -> void:
 	# (it stays put when the map opens), hence to_local() rather than the raw
 	# global position.
 	var cam_pos := Vector3.ZERO
-	var check_pos := Vector3.ZERO
 	if _camera:
 		cam_pos = to_local(_camera.global_position)
-		check_pos = cam_pos
+	# Project to XZ plane so the camera's Y offset (50 local units above the star
+	# plane) does not inflate 3D distances and exclude nearby stars from the LOD zone.
+	var cam_xz := Vector3(cam_pos.x, 0.0, cam_pos.z)
 
-	# Skip if camera hasn't moved enough since last update
-	if _last_cam_pos.distance_to(check_pos) < _cam_move_threshold:
+	# Skip if camera hasn't moved enough since last update (XZ-only threshold)
+	if _last_cam_pos.distance_to(cam_xz) < _cam_move_threshold:
 		if _perf:
 			_perf.end("GalaxyMap.population_update")
 			_perf.set_count("GalaxyMap.mesh_star_nodes", _mesh_star_nodes.size())
@@ -319,24 +320,25 @@ func _update_star_populations() -> void:
 		if _perf:
 			_perf.end("GalaxyMap.crossfade_update")
 		return
-	_last_cam_pos = check_pos
+	_last_cam_pos = cam_xz
 
 	var mesh_stars: Array = []
 	# Crossfade data: star_id -> mesh_alpha (only for stars near boundaries)
 	var crossfade_data: Dictionary = {}
 
-	# Use spatial grid to only check stars near camera
+	# Use spatial grid to only check stars near camera (XZ-only centre + radius)
 	var query_radius := lod_distance + lod_fade_range
-	var nearby_stars := _get_nearby_stars(cam_pos, query_radius)
+	var nearby_stars := _get_nearby_stars(cam_xz, query_radius)
 
 	for star: SFStarRecord in nearby_stars:
 		var pos := _scaled_pos(star)
-		var dist := cam_pos.distance_to(pos)
-		var in_mesh_zone := dist < lod_distance + lod_fade_range
+		# XZ-only distance — stars live on Y=0 in local space; camera floats above.
+		var dist_xz := cam_xz.distance_to(Vector3(pos.x, 0.0, pos.z))
+		var in_mesh_zone := dist_xz < lod_distance + lod_fade_range
 
 		if in_mesh_zone and lod_distance > 0.0:
 			mesh_stars.append(star)
-			crossfade_data[star.id] = _compute_blend(dist)
+			crossfade_data[star.id] = _compute_blend(dist_xz)
 
 	_sync_mesh_nodes(mesh_stars)
 
@@ -401,7 +403,10 @@ func _apply_crossfades(crossfade_data: Dictionary) -> void:
 		var mesh_alpha: float = crossfade_data[star_id]
 		if _mesh_star_nodes.has(star_id):
 			_mesh_star_nodes[star_id].set_blend_alpha(mesh_alpha)
-		_billboard_field.set_instance_alpha(star_id, 1.0 - mesh_alpha)
+		# Billboard alpha NOT suppressed here — billboards handle all star rendering.
+		# GalaxyStar nodes provide only collision + selection/hover rings; there is no
+		# SphereMesh to crossfade against. Suppressing the billboard would make nearby
+		# stars invisible.
 
 
 func _compute_blend(dist: float) -> float:
@@ -533,19 +538,32 @@ func _current_star_local() -> Vector3:
 
 # ─── Per-system tilt (§5) ──────────────────────────────────────────────────────
 
+## True if the container is in MAP_FREE state (player-driven navigation).
+func is_map_free() -> bool:
+	return _state == State.MAP_FREE
+
+
+## Deterministic tilt basis for any star id. Seeded from the id so the same
+## system always produces the same visual tilt — visual only, never gameplay.
+static func compute_tilt_basis(star_id: int, tilt_max_degrees: float) -> Basis:
+	if tilt_max_degrees <= 0.0:
+		return Basis.IDENTITY
+	var rng := RandomNumberGenerator.new()
+	rng.seed = star_id
+	var ang := rng.randf_range(0.0, TAU)
+	var axis := Vector3(cos(ang), 0.0, sin(ang))   # horizontal axis tilts the disc
+	var tilt := rng.randf_range(0.0, deg_to_rad(tilt_max_degrees))
+	return Basis(axis, tilt)
+
+
 ## Deterministic visual tilt derived purely from the current system's id. Visual
 ## only — it rotates the container backdrop, never any gameplay node (Y = 0 stays).
 func _recompute_system_tilt() -> void:
 	var sf := StarField
-	if sf == null or sf.current_system == null or system_tilt_max_degrees <= 0.0:
+	if sf == null or sf.current_system == null:
 		_system_tilt_basis = Basis.IDENTITY
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = sf.current_system.id
-	var ang := rng.randf_range(0.0, TAU)
-	var axis := Vector3(cos(ang), 0.0, sin(ang))   # horizontal axis tilts the disc
-	var tilt := rng.randf_range(0.0, deg_to_rad(system_tilt_max_degrees))
-	_system_tilt_basis = Basis(axis, tilt)
+	_system_tilt_basis = GalaxyContainer.compute_tilt_basis(sf.current_system.id, system_tilt_max_degrees)
 
 
 # ─── Current-system marker (§8) + crossfade (§10) ──────────────────────────────

@@ -10,5 +10,5 @@ billboard_scale_max = 2.0
 billboard_core_size = 0.012
 billboard_core_intensity = 2.0
 billboard_halo_strength = 0.001
-lod_distance = 1.0
-lod_fade_range = 4.0
+lod_distance = 80.0
+lod_fade_range = 20.0

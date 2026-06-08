@@ -32,7 +32,7 @@ effects = {
 "color": Color(1.0136157, 0.34439927, 0.34939492, 1),
 "energy": 4.0,
 "id": "muzzle_lazer",
-"size": 2.0,
+"size": 5.0,
 "sustained": true
 }
 }

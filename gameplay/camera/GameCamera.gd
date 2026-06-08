@@ -77,6 +77,11 @@ var _pending_yaw: float = 0.0                  # accumulated rotate drag this fr
 var _map_drag_vel: Vector3 = Vector3.ZERO      # world-XZ translation momentum
 var _map_yaw_vel: float = 0.0                  # yaw momentum
 
+# Hover + click-select tracking
+var _hovered_star: GalaxyStar = null
+var _lmb_drag_accum: float = 0.0              # pixel distance dragged since LMB down
+var _last_hover_pos: Vector2 = Vector2(-1.0, -1.0)  # tracks mouse for process-based hover
+
 # Galaxy scene config (presentation — used in all modes for procedural field)
 var _galaxy_scale: float = 100.0
 var _proc_field_cell_size: float = 800.0
@@ -464,6 +469,10 @@ func _start_exit_galaxy_map() -> void:
 	_pending_drag = Vector3.ZERO
 	_pending_yaw = 0.0
 	_active_selection = null
+	if _hovered_star != null and is_instance_valid(_hovered_star):
+		_hovered_star.set_hovered(false)
+	_hovered_star = null
+	_last_hover_pos = Vector2(-1.0, -1.0)
 
 	# GameCamera owns the container transform for the descent (§12).
 	if _galaxy_container != null:
@@ -546,6 +555,13 @@ func _galaxy_map_input(event: InputEvent) -> void:
 		match e.button_index:
 			MOUSE_BUTTON_LEFT:
 				_lmb_held = e.pressed
+				if e.pressed:
+					_lmb_drag_accum = 0.0
+				elif _lmb_drag_accum < 20.0 and _galaxy_map_active \
+						and _galaxy_container != null and _galaxy_container.is_map_free():
+					# Use release position: container didn't move (below drag threshold)
+					# so the star is still under the cursor.
+					_try_select_or_focus(e.position)
 			MOUSE_BUTTON_RIGHT:
 				_rmb_held = e.pressed
 			MOUSE_BUTTON_WHEEL_UP:
@@ -559,8 +575,12 @@ func _galaxy_map_input(event: InputEvent) -> void:
 		var m := event as InputEventMouseMotion
 		if _lmb_held:
 			_pending_drag += Vector3(m.relative.x, 0.0, m.relative.y)
+			_lmb_drag_accum += m.relative.length()
 		if _rmb_held:
 			_pending_yaw += m.relative.x
+		# Hover: only raycast in MAP_FREE (stars exist; transitions in progress are excluded)
+		if _galaxy_map_active and _galaxy_container != null and _galaxy_container.is_map_free():
+			_update_galaxy_hover(m.position)
 
 
 # ─── Container navigation (MAP_FREE) — §11 ─────────────────────────────────────
@@ -571,12 +591,15 @@ func _galaxy_map_process(delta: float) -> void:
 	if _galaxy_container == null:
 		return
 
-	# Translation: drag while LMB held, else coast on momentum.
+	# Translation: drag while LMB held AND past the click dead-zone (20 px).
+	# Below the threshold the input is treated as a click, not a drag, so the
+	# container must stay still for the release-position raycast to work.
 	if _lmb_held:
-		var move := Vector3(_pending_drag.x, 0.0, _pending_drag.z) * _container_drag_speed
-		_galaxy_container.global_transform.origin += move
-		_map_drag_vel = move / maxf(delta, 0.0001)
-		_pending_drag = Vector3.ZERO
+		if _lmb_drag_accum >= 20.0:
+			var move := Vector3(_pending_drag.x, 0.0, _pending_drag.z) * _container_drag_speed
+			_galaxy_container.global_transform.origin += move
+			_map_drag_vel = move / maxf(delta, 0.0001)
+		_pending_drag = Vector3.ZERO  # always clear so motion doesn't buffer up
 	else:
 		_galaxy_container.global_transform.origin += _map_drag_vel * delta
 		_map_drag_vel *= exp(-_container_drag_damping * delta)
@@ -647,6 +670,27 @@ func _try_select_or_focus(screen_pos: Vector2) -> void:
 	_active_selection = null
 	if _galaxy_container:
 		_galaxy_container.clear_selection()
+
+
+func _update_galaxy_hover(screen_pos: Vector2) -> void:
+	var space := get_world_3d().direct_space_state
+	var origin := project_ray_origin(screen_pos)
+	var end := origin + project_ray_normal(screen_pos) * 10000.0
+	var query := PhysicsRayQueryParameters3D.create(origin, end)
+	query.collide_with_areas = true
+	var hit := space.intersect_ray(query)
+
+	var new_hover: GalaxyStar = null
+	if hit and hit.collider is GalaxyStar:
+		new_hover = hit.collider as GalaxyStar
+
+	if new_hover == _hovered_star:
+		return
+	if _hovered_star != null and is_instance_valid(_hovered_star):
+		_hovered_star.set_hovered(false)
+	_hovered_star = new_hover
+	if _hovered_star != null:
+		_hovered_star.set_hovered(true)
 
 
 func _try_warp_select(_screen_pos: Vector2) -> void:
@@ -854,6 +898,13 @@ func _physics_process(delta: float) -> void:
 
 	if _galaxy_map_active:
 		_galaxy_map_process(delta)
+		# Poll mouse position for hover — more reliable than relying on _unhandled_input
+		# alone, which can be blocked by UI nodes consuming the InputEventMouseMotion.
+		if _galaxy_container != null and _galaxy_container.is_map_free():
+			var mouse_pos := get_viewport().get_mouse_position()
+			if mouse_pos != _last_hover_pos:
+				_last_hover_pos = mouse_pos
+				_update_galaxy_hover(mouse_pos)
 	elif _tactical_mode:
 		# Free-pan: move position directly, no spring follow
 		var pan_delta := _compute_pan_velocity(delta)
