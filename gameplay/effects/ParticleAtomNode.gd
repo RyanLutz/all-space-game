@@ -110,9 +110,12 @@ func _apply_particle_params(params: Dictionary) -> void:
 	if params.has("particle_count"):
 		amount = maxi(1, int(params["particle_count"]))
 
+	if params.has("explosiveness"):
+		explosiveness = clampf(float(params["explosiveness"]), 0.0, 1.0)
 
-## Per-spawn colour/alpha override (placeholder materials only). Always reapply
-## so pooled reuse falls back to the resource default when a param is absent.
+
+## Per-spawn colour/alpha override. Always reapply so pooled reuse falls back
+## to the resource default when a param is absent.
 func _apply_color_override(params: Dictionary) -> void:
 	var col: Color = params.get("color", _res.color)
 	if params.has("alpha"):
@@ -130,6 +133,9 @@ func _apply_color_override(params: Dictionary) -> void:
 	if _draw_placeholder != null:
 		_draw_placeholder.albedo_color = col
 		_draw_placeholder.emission = Color(col.r, col.g, col.b)
+	# Authored ShaderMaterial on draw mesh — override the color uniform
+	if draw_pass_1 != null and draw_pass_1.material is ShaderMaterial:
+		(draw_pass_1.material as ShaderMaterial).set_shader_parameter("color", col)
 
 
 func stop() -> void:

@@ -159,7 +159,7 @@ func _build_composites() -> void:
 		_layer("light_point", 0.0, 1.8), _layer("particle_fireball", 0.05, 2.2),
 		_layer("mesh_shockwave", 0.10, 2.6), _layer("particle_debris", 0.05, 1.6)])
 
-	_composite("muzzle_autocannon", false, [_layer("particle_spark", 0.0, 0.7)])
+	_composite("muzzle_autocannon", false, [_layer("particle_muzzle_puff", 0.0, 1.0)])
 	_composite("muzzle_pulse_laser", false, [_layer("particle_spark_energy", 0.0, 0.7)])
 	_composite("muzzle_beam_ignite", false, [_layer("particle_spark_energy", 0.0, 0.6)])
 	_composite("muzzle_missile_launch", false, [_layer("particle_spark", 0.0, 1.0)])

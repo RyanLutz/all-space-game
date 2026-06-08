@@ -1,15 +1,28 @@
 [gd_resource type="Resource" script_class="EffectResource" format=3]
 
-[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_r8o1y"]
-[ext_resource type="Resource" path="res://content/effects/atoms/particle_spark/atom.tres" id="2_it1g2"]
-[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_gl1mf"]
+[ext_resource type="Script" path="res://core/resources/effects/CompositeLayerResource.gd" id="1_layer"]
+[ext_resource type="Resource" path="res://content/effects/atoms/particle_muzzle_puff/atom.tres" id="2_puff"]
+[ext_resource type="Script" path="res://core/resources/effects/EffectResource.gd" id="3_effect"]
 
-[sub_resource type="Resource" id="Resource_48u4k"]
-script = ExtResource("1_r8o1y")
-atom = ExtResource("2_it1g2")
-scale = 0.7
+[sub_resource type="Resource" id="Resource_puff"]
+script = ExtResource("1_layer")
+atom = ExtResource("2_puff")
+scale = 1.0
 
 [resource]
-script = ExtResource("3_gl1mf")
+script = ExtResource("3_effect")
 effect_id = "muzzle_autocannon"
-layers = Array[ExtResource("1_r8o1y")]([SubResource("Resource_48u4k")])
+layers = Array[ExtResource("1_layer")]([SubResource("Resource_puff")])
+default_params = {
+"color": Color(1, 0.85, 0.6, 0.9),
+"direction": Vector3(0, 0, -1),
+"end_size": 2.5,
+"explosiveness": 1.0,
+"local_coords": true,
+"particle_count": 5,
+"particle_lifetime": 0.12,
+"speed": 1.0,
+"spread": 15.0,
+"start_size": 0.5
+}
+dynamic_params = Array[String](["color", "size", "particle_count", "speed", "spread", "start_size", "end_size", "particle_lifetime", "explosiveness", "local_coords", "direction"])
