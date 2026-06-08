@@ -47,16 +47,17 @@ func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> v
 	_age = 0.0
 	_active = true
 	visible = true
-	# Per-spawn colour/alpha override (placeholder material only — authored
-	# ShaderMaterials manage their own appearance). Always reapply so pooled
-	# reuse falls back to the resource default when a param is absent.
+	# Per-spawn colour/alpha override. Always reapply so pooled reuse falls
+	# back to the resource default when a param is absent.
+	var col: Color = params.get("color", _res.color)
+	if params.has("alpha"):
+		col.a *= float(params["alpha"])
+	_base_alpha = col.a
 	if _placeholder_mat != null:
-		var col: Color = params.get("color", _res.color)
-		if params.has("alpha"):
-			col.a *= float(params["alpha"])
-		_base_alpha = col.a
 		_placeholder_mat.albedo_color = col
 		_placeholder_mat.emission = Color(col.r, col.g, col.b)
+	elif material_override is ShaderMaterial:
+		(material_override as ShaderMaterial).set_shader_parameter("color", col)
 	set_process(true)
 
 

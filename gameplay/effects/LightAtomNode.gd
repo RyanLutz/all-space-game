@@ -39,6 +39,9 @@ func configure(res: LightAtomResource) -> void:
 
 
 func play(global_xform: Transform3D, scale_mult: float, params: Dictionary) -> void:
+	if params.has("sustained"):
+		_sustained = bool(params["sustained"])
+
 	global_transform = global_xform
 	var r := _base_range * maxf(0.01, scale_mult)
 	if _light is OmniLight3D:
