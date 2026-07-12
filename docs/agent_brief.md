@@ -5,7 +5,7 @@
 
 ## What This Project Is
 
-A top-down 3D space combat game built in Godot 4.6 / GDScript (C# for ProjectileManager
+A top-down 3D space combat game built in Godot 4.7 / GDScript (C# for ProjectileManager
 and ServiceLocator only). Ships, projectiles, and debris are full 3D physics objects
 constrained to the XZ plane (Y = 0). The camera is top-down perspective. There is no
 2D physics layer anywhere.
@@ -18,7 +18,7 @@ Full design intent: `docs/spec/core_spec.md`
 
 | Concern | Choice |
 |---|---|
-| Engine | Godot 4.6 |
+| Engine | Godot 4.7 |
 | Primary language | GDScript |
 | Performance-critical | C# — ProjectileManager only |
 | Physics | Jolt (Godot 4.6 default) — `RigidBody3D` |
