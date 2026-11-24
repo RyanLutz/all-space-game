@@ -1,5 +1,5 @@
 @tool
-extends RefCounted
+extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
 
@@ -82,7 +82,7 @@ func set_anchor_preset(params: Dictionary) -> Dictionary:
 
 	var margin: int = int(params.get("margin", 0))
 
-	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path")
+	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path", "", true)
 	if _resolved.has("error"):
 		return _resolved
 	var node: Node = _resolved.node
@@ -153,7 +153,7 @@ func set_text(params: Dictionary) -> Dictionary:
 	if typeof(text_value) != TYPE_STRING:
 		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "text must be a string")
 
-	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path")
+	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path", "", true)
 	if _resolved.has("error"):
 		return _resolved
 	var node: Node = _resolved.node
@@ -205,6 +205,62 @@ func set_text(params: Dictionary) -> Dictionary:
 
 
 # ============================================================================
+# set_richtext — RichTextLabel text (BBcode-aware)
+# ============================================================================
+
+## Set a RichTextLabel's text in one undo action. `bbcode` (default true)
+## toggles BBcode parsing before the text is written, so "[color=red]HP[/color]"
+## renders as markup rather than literal characters.
+func set_richtext(params: Dictionary) -> Dictionary:
+	var node_path: String = params.get("path", "")
+	if node_path.is_empty():
+		return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Missing required param: path")
+
+	if not params.has("text"):
+		return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Missing required param: text")
+	var text_value: Variant = params["text"]
+	if typeof(text_value) != TYPE_STRING:
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "text must be a string")
+
+	var resolved := McpNodeValidator.resolve_or_error(node_path, "node_path", "", true)
+	if resolved.has("error"):
+		return resolved
+	var node: Node = resolved.node
+	if not node is RichTextLabel:
+		return ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"Node %s is not a RichTextLabel (got %s)" % [node_path, node.get_class()]
+		)
+	var label := node as RichTextLabel
+
+	if params.has("bbcode") and typeof(params["bbcode"]) != TYPE_BOOL:
+		## Strict: a stringified "false" would coerce to true and silently
+		## render markup as literal text (or the reverse).
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "bbcode must be a boolean")
+	var bbcode: bool = params.get("bbcode", true)
+	var old_text: String = label.text
+	var old_bbcode: bool = label.bbcode_enabled
+
+	_undo_redo.create_action("MCP: Set rich text on %s" % node.name)
+	## bbcode_enabled first: RichTextLabel parses `text` as BBcode only when
+	## the flag is already set.
+	_undo_redo.add_do_property(node, "bbcode_enabled", bbcode)
+	_undo_redo.add_do_property(node, "text", text_value)
+	_undo_redo.add_undo_property(node, "text", old_text)
+	_undo_redo.add_undo_property(node, "bbcode_enabled", old_bbcode)
+	_undo_redo.commit_action()
+
+	return {
+		"data": {
+			"path": McpScenePath.from_node(node, resolved.scene_root),
+			"bbcode": bbcode,
+			"length": (text_value as String).length(),
+			"undoable": true,
+		}
+	}
+
+
+# ============================================================================
 # build_layout — declarative nested-dict → Control tree in one undo action
 # ============================================================================
 
@@ -213,7 +269,7 @@ func set_text(params: Dictionary) -> Dictionary:
 ## Params:
 ##   tree         - Dictionary describing the root node. Required fields: "type".
 ##                  Optional: "name", "properties" (dict), "anchor_preset",
-##                  "anchor_margin", "theme" (res:// path), "children" (array).
+##                  "anchor_margin", "theme" (res://, uid:// or user:// path), "children" (array).
 ##   parent_path  - Parent scene path. Empty or "/" = scene root.
 ##
 ## Validation is done before any scene mutation: class names, property
@@ -239,6 +295,10 @@ func build_layout(params: Dictionary) -> Dictionary:
 			return ErrorCodes.make(ErrorCodes.NODE_NOT_FOUND, McpScenePath.format_parent_error(parent_path, scene_root))
 
 	# Validate + build in memory first; if anything fails, free and bail.
+	var write_error := McpNodeValidator.writable_error(parent, scene_root)
+	if not write_error.is_empty():
+		return write_error
+
 	var built := _build_subtree(tree)
 	if built.has("error"):
 		return built
@@ -295,13 +355,14 @@ func _build_subtree(spec: Dictionary) -> Dictionary:
 				node.free()
 				return apply_err
 
-	# Theme (res:// path -> Resource).
+	# Theme (res:// / uid:// / user:// path -> Resource).
 	if spec.has("theme"):
 		var theme_path: String = str(spec.get("theme", ""))
 		if not theme_path.is_empty():
-			if not theme_path.begins_with("res://"):
+			var theme_path_err = McpPathValidator.loadable_error(theme_path, "theme")
+			if theme_path_err != null:
 				node.free()
-				return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "theme must be a res:// path")
+				return theme_path_err
 			if not ResourceLoader.exists(theme_path):
 				node.free()
 				return ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Theme not found: %s" % theme_path)
@@ -398,9 +459,12 @@ func _apply_property(node: Node, prop: String, value: Variant) -> Variant:
 			var info: Dictionary = _THEME_OVERRIDE_MAP[prefix]
 			var coerce_type: int = info.coerce_type
 
-			# For stylebox overrides, load from a res:// path.
+			# For stylebox overrides, load from a res:// / uid:// / user:// path.
 			if coerce_type == TYPE_OBJECT:
-				if value is String and value.begins_with("res://"):
+				if value is String and (value.begins_with("res://") or value.begins_with("uid://") or value.begins_with("user://")):
+					var style_path_err = McpPathValidator.loadable_error(value, "stylebox")
+					if style_path_err != null:
+						return style_path_err
 					var res := ResourceLoader.load(value)
 					if res == null or not res is StyleBox:
 						return ErrorCodes.make(
@@ -411,7 +475,7 @@ func _apply_property(node: Node, prop: String, value: Variant) -> Variant:
 				else:
 					return ErrorCodes.make(
 						ErrorCodes.INVALID_PARAMS,
-						"theme_override_styles/ expects a res:// path to a StyleBox"
+						"theme_override_styles/ expects a res:// / uid:// / user:// path to a StyleBox"
 					)
 			else:
 				var coercion := _coerce_for_type(value, coerce_type)
@@ -455,27 +519,19 @@ func _apply_property(node: Node, prop: String, value: Variant) -> Variant:
 static func _coerce_for_type(value: Variant, prop_type: int) -> Dictionary:
 	match prop_type:
 		TYPE_COLOR:
-			if value is Color:
-				return {"ok": true, "value": value}
-			if value is String:
-				var a := Color.from_string(value, Color(0, 0, 0, 0))
-				var b := Color.from_string(value, Color(1, 1, 1, 1))
-				if a == b:
-					return {"ok": true, "value": a}
-				return {"ok": false}
-			if value is Dictionary and value.has("r") and value.has("g") and value.has("b"):
-				return {
-					"ok": true,
-					"value": Color(float(value.r), float(value.g), float(value.b), float(value.get("a", 1.0))),
-				}
+			## Canonical parser (#714): adds [r,g,b(,a)] array support and
+			## strict key/component checking, same shapes everywhere.
+			var parsed_color = McpJsonValues.parse_color(value)
+			if parsed_color != null:
+				return {"ok": true, "value": parsed_color}
 			return {"ok": false}
 		TYPE_VECTOR2:
-			if value is Vector2:
-				return {"ok": true, "value": value}
-			if value is Dictionary and value.has("x") and value.has("y"):
-				return {"ok": true, "value": Vector2(float(value.x), float(value.y))}
-			if value is Array and value.size() == 2:
-				return {"ok": true, "value": Vector2(float(value[0]), float(value[1]))}
+			## Same canonical parser as TYPE_COLOR (CodeRabbit review):
+			## keeping the inline copy here would re-introduce exactly the
+			## permissive-vs-strict drift this PR removes elsewhere.
+			var parsed_v2 = McpJsonValues.parse_vector2(value)
+			if parsed_v2 != null:
+				return {"ok": true, "value": parsed_v2}
 			return {"ok": false}
 		TYPE_VECTOR2I:
 			if value is Vector2i:

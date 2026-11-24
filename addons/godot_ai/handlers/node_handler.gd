@@ -1,17 +1,85 @@
 @tool
-extends RefCounted
+extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
+const VariantSerializer := preload("res://addons/godot_ai/utils/variant_serializer.gd")
 
 ## Handles node creation and manipulation with undo/redo support.
 
 const ResourceHandler := preload("res://addons/godot_ai/handlers/resource_handler.gd")
+const MAX_PACKED_BYTE_ARRAY_SIZE := 65536
 
 var _undo_redo: EditorUndoRedoManager
 
 
 func _init(undo_redo: EditorUndoRedoManager) -> void:
 	_undo_redo = undo_redo
+
+
+func set_editable_children(params: Dictionary) -> Dictionary:
+	if not params.has("editable"):
+		return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Missing required param: editable")
+	if not params.editable is bool:
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "editable must be a boolean")
+	var resolved := McpNodeValidator.resolve_or_error(params.get("path", ""), "path", params.get("scene_file", ""), true)
+	if resolved.has("error"):
+		return resolved
+	var node: Node = resolved.node
+	var root: Node = resolved.scene_root
+	if node == root or node.scene_file_path.is_empty():
+		return ErrorCodes.make(ErrorCodes.INVALID_PARAMS, "Editable Children requires an instanced scene root beneath the active scene root: %s" % resolved.path)
+	var previous := root.is_editable_instance(node)
+	var editable: bool = params.editable
+	var changed := previous != editable
+	if changed and not editable:
+		var disable_error := _editable_children_disable_error(node, root)
+		if not disable_error.is_empty():
+			return disable_error
+	if changed:
+		_undo_redo.create_action("MCP: Set Editable Children on %s" % node.name)
+		_undo_redo.add_do_method(root, "set_editable_instance", node, editable)
+		_undo_redo.add_undo_method(root, "set_editable_instance", node, previous)
+		_undo_redo.commit_action()
+	return {"data": {"path": resolved.path, "editable": root.is_editable_instance(node), "previous_editable": previous, "changed": changed, "undoable": changed}}
+
+
+## Disabling makes PackedScene skip source-owned children and their subtrees.
+## Inspect the saved overrides without temporarily changing the live flag.
+static func _editable_children_disable_error(instance: Node, root: Node) -> Dictionary:
+	var packed := PackedScene.new()
+	var err := packed.pack(root)
+	if err != OK:
+		return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Cannot inspect scene overrides before disabling Editable Children: %s" % error_string(err))
+	var state := packed.get_state()
+	for i in state.get_node_count():
+		var node := root.get_node_or_null(state.get_node_path(i))
+		if _depends_on_editable_instance(node, instance):
+			return _editable_children_has_edits(node, root)
+	for i in state.get_connection_count():
+		var source := root.get_node_or_null(state.get_connection_source(i))
+		if _depends_on_editable_instance(source, instance):
+			return _editable_children_has_edits(source, root)
+	var pending: Array[Node] = [instance]
+	while not pending.is_empty():
+		var parent: Node = pending.pop_back()
+		for child in parent.get_children():
+			if root.is_editable_instance(child) and _depends_on_editable_instance(child, instance):
+				return _editable_children_has_edits(child, root)
+			pending.append(child)
+	return {}
+
+
+static func _depends_on_editable_instance(node: Node, instance: Node) -> bool:
+	var current := node
+	while current != null and current != instance:
+		if current.owner == instance:
+			return true
+		current = current.get_parent()
+	return false
+
+
+static func _editable_children_has_edits(node: Node, root: Node) -> Dictionary:
+	return ErrorCodes.make(ErrorCodes.INVALID_PARAMS, "Cannot disable Editable Children: %s has saved child overrides, attachments, signals, or nested Editable Children that would be lost. Revert those edits or disable nested instances first; this operation never discards them." % McpScenePath.from_node(node, root))
 
 
 func create_node(params: Dictionary) -> Dictionary:
@@ -31,6 +99,10 @@ func create_node(params: Dictionary) -> Dictionary:
 		if parent == null:
 			return ErrorCodes.make(ErrorCodes.NODE_NOT_FOUND, McpScenePath.format_parent_error(parent_path, scene_root))
 
+	var write_error := McpNodeValidator.writable_error(parent, scene_root)
+	if not write_error.is_empty():
+		return write_error
+
 	var new_node: Node
 
 	if not scene_path.is_empty():
@@ -39,8 +111,9 @@ func create_node(params: Dictionary) -> Dictionary:
 		# scene instance (foldout icon, the .tscn stores a reference instead of
 		# an exploded subtree). Descendants remain owned by their sub-scene;
 		# setting their owner to our scene_root would break the instance link.
-		if not scene_path.begins_with("res://"):
-			return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "scene_path must start with res://")
+		var scene_path_err = McpPathValidator.loadable_error(scene_path, "scene_path")
+		if scene_path_err != null:
+			return scene_path_err
 		if not ResourceLoader.exists(scene_path):
 			return ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Scene not found: %s" % scene_path)
 		var packed_scene = ResourceLoader.load(scene_path)
@@ -84,12 +157,15 @@ func create_node(params: Dictionary) -> Dictionary:
 
 
 func delete_node(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
 	var node_path: String = resolved.path
 	var scene_root: Node = resolved.scene_root
+	var structure_error := McpNodeValidator.structure_error(node, scene_root)
+	if not structure_error.is_empty():
+		return structure_error
 
 	var root_err := _reject_if_scene_root(node, scene_root, "delete")
 	if root_err != null:
@@ -115,12 +191,15 @@ func delete_node(params: Dictionary) -> Dictionary:
 
 
 func reparent_node(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
 	var node_path: String = resolved.path
 	var scene_root: Node = resolved.scene_root
+	var structure_error := McpNodeValidator.structure_error(node, scene_root)
+	if not structure_error.is_empty():
+		return structure_error
 
 	var new_parent_path: String = params.get("new_parent", "")
 	if new_parent_path.is_empty():
@@ -134,6 +213,10 @@ func reparent_node(params: Dictionary) -> Dictionary:
 	if root_err != null:
 		return root_err
 
+	var write_error := McpNodeValidator.writable_error(new_parent, scene_root)
+	if not write_error.is_empty():
+		return write_error
+
 	# Prevent reparenting a node to itself or to one of its own descendants.
 	# Godot's `A.is_ancestor_of(B)` returns true iff B is a descendant of A, so
 	# the direction here matters: we want `node.is_ancestor_of(new_parent)` to
@@ -146,21 +229,41 @@ func reparent_node(params: Dictionary) -> Dictionary:
 
 	var old_parent := node.get_parent()
 	var old_idx := node.get_index()
+	## Ported from upstream PR #927 at
+	## 1a95bcca51d81d29de925c2f636814eaa037c1c2 (issue #904). Snapshot
+	## descendants before commit: remove_child clears owner on any child whose
+	## owner sits outside the pruned subtree, so both do and undo must restore
+	## those owners as part of the recorded action.
+	var descendants := _collect_descendants(node)
 
 	_undo_redo.create_action("MCP: Reparent %s" % node.name)
 	_undo_redo.add_do_method(old_parent, "remove_child", node)
 	_undo_redo.add_do_method(new_parent, "add_child", node, true)
 	_undo_redo.add_do_method(node, "set_owner", scene_root)
+	for child in descendants:
+		## Preserve intentional null owners and owners that live inside the
+		## moved subtree. `remove_child` clears owners outside the subtree, so
+		## only those need to be re-normalized to scene_root. The subtree is
+		## still intact here because the recorded do-methods have not run yet.
+		##
+		## Re-owning an instance's internal nodes with scene_root flattened the
+		## sub-scene on save and dropped its overrides (#1118).
+		var prior_owner: Node = child.owner
+		if prior_owner == null or prior_owner == node or node.is_ancestor_of(prior_owner):
+			continue
+		_undo_redo.add_do_method(child, "set_owner", scene_root)
 	_undo_redo.add_do_reference(node)
 	_undo_redo.add_undo_method(new_parent, "remove_child", node)
 	_undo_redo.add_undo_method(old_parent, "add_child", node, true)
 	_undo_redo.add_undo_method(old_parent, "move_child", node, old_idx)
 	_undo_redo.add_undo_method(node, "set_owner", scene_root)
+	for child in descendants:
+		## Keep a null owner as null. Substituting scene_root would make an
+		## intentionally unowned descendant scene-owned on undo (#904).
+		var prior_owner: Node = child.owner
+		_undo_redo.add_undo_method(child, "set_owner", prior_owner)
 	_undo_redo.add_undo_reference(node)
 	_undo_redo.commit_action()
-
-	# Re-set owner for all descendants (reparent can break ownership chain)
-	_set_owner_recursive(node, scene_root)
 
 	return {
 		"data": {
@@ -173,7 +276,7 @@ func reparent_node(params: Dictionary) -> Dictionary:
 
 
 func set_property(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
@@ -183,6 +286,10 @@ func set_property(params: Dictionary) -> Dictionary:
 	var property: String = params.get("property", "")
 	if property.is_empty():
 		return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Missing required param: property")
+	if property == "name":
+		var structure_error := McpNodeValidator.structure_error(node, scene_root)
+		if not structure_error.is_empty():
+			return structure_error
 
 	if not "value" in params:
 		return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Missing required param: value")
@@ -191,10 +298,14 @@ func set_property(params: Dictionary) -> Dictionary:
 
 	var found := false
 	var prop_type: int = TYPE_NIL
+	var prop_hint: int = PROPERTY_HINT_NONE
+	var prop_hint_string: String = ""
 	for prop in node.get_property_list():
 		if prop.name == property:
 			found = true
 			prop_type = prop.get("type", TYPE_NIL)
+			prop_hint = prop.get("hint", PROPERTY_HINT_NONE)
+			prop_hint_string = prop.get("hint_string", "")
 			break
 	if not found:
 		return ErrorCodes.make(ErrorCodes.PROPERTY_NOT_ON_CLASS, McpPropertyErrors.build_message(node, property))
@@ -218,10 +329,37 @@ func set_property(params: Dictionary) -> Dictionary:
 
 	var nil_resource_string: bool = target_type == TYPE_NIL and (value == "" or (value is String and value.begins_with("res://")))
 	var resource_string_value: bool = value is String and (target_type == TYPE_OBJECT or nil_resource_string)
-	if resource_string_value:
+	## Node-typed exports (`@export var target: Control`) are TYPE_OBJECT with
+	## PROPERTY_HINT_NODE_TYPE, so a string here is a node path, not a
+	## resource path (#1144): a leading "/" is a clean scene path like `path`;
+	## anything else is relative to the node, which is how the Inspector
+	## stores the reference. "" still clears through the branch below.
+	var node_typed_path: bool = (
+		target_type == TYPE_OBJECT
+		and prop_hint == PROPERTY_HINT_NODE_TYPE
+		and value is String
+		and not (value as String).is_empty()
+	)
+	if node_typed_path:
+		var resolved_target: Variant = _resolve_node_reference(value, node, scene_root, node_path, "value")
+		if resolved_target is Dictionary:
+			return resolved_target
+		var target: Node = resolved_target
+		if not _node_matches_hint(target, prop_hint_string):
+			return ErrorCodes.make(
+				ErrorCodes.WRONG_TYPE,
+				"value: %s is a %s, which is not a %s" % [
+					value, _object_type_label(target.get_class(), target.get_script()), prop_hint_string,
+				],
+			)
+		value = target
+	elif resource_string_value:
 		if value == "":
 			value = null
 		else:
+			var value_path_err = McpPathValidator.loadable_error(value, "value")
+			if value_path_err != null:
+				return value_path_err
 			if not ResourceLoader.exists(value):
 				return ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Resource not found: %s" % value)
 			var loaded := ResourceLoader.load(value)
@@ -234,16 +372,10 @@ func set_property(params: Dictionary) -> Dictionary:
 		# properties. Mirrors resource_create's inline-assign path but
 		# avoids a separate tool call for the common case.
 		var type_str: String = value.get("__class__", "")
-		var class_err := ResourceHandler._validate_resource_class(type_str)
-		if class_err != null:
-			return class_err
-		var instance := ClassDB.instantiate(type_str)
-		if instance == null or not (instance is Resource):
-			return ErrorCodes.make(
-				ErrorCodes.INTERNAL_ERROR,
-				"Failed to instantiate %s as a Resource" % type_str
-			)
-		var res: Resource = instance
+		var made := ResourceHandler._instantiate_resource(type_str)
+		if made is Dictionary:
+			return made
+		var res: Resource = made
 		var remaining: Dictionary = (value as Dictionary).duplicate()
 		remaining.erase("__class__")
 		if not remaining.is_empty():
@@ -252,6 +384,30 @@ func set_property(params: Dictionary) -> Dictionary:
 				return apply_err
 		value = res
 		instantiated_resource = true
+	elif target_type == TYPE_ARRAY and old_value is Array and (old_value as Array).is_typed():
+		## Typed Array[T] slot (#612): the generic TYPE_ARRAY passthrough
+		## hands an untyped Array to Godot's typed setter, which rejects it
+		## wholesale and leaves the slot at its default — with success still
+		## reported. Route through the element-aware coercer instead; errors
+		## name the offending element index.
+		var typed_out: Variant = _coerce_typed_array(value, old_value, "", node, scene_root, node_path)
+		if typed_out is Dictionary:
+			return typed_out
+		value = typed_out
+	elif (
+		target_type == TYPE_DICTIONARY
+		and old_value is Dictionary
+		and (old_value as Dictionary).is_typed()
+	):
+		## Typed Dictionary[K, V] slot (#612 stage 3) — same silent-drop
+		## family as typed arrays. A successful result is always a TYPED
+		## Dictionary (a cleared duplicate of the slot), while the error
+		## envelope is an untyped {"error": ...} — that's the discriminator
+		## (a legit payload could contain an "error" key; typedness can't lie).
+		var typed_dict_out: Dictionary = _coerce_typed_dictionary(value, old_value)
+		if not typed_dict_out.is_typed():
+			return typed_dict_out
+		value = typed_dict_out
 	else:
 		value = _coerce_value(value, target_type)
 		## Refuse any value that didn't land as the target compound Variant
@@ -272,20 +428,100 @@ func set_property(params: Dictionary) -> Dictionary:
 		"data": {
 			"path": node_path,
 			"property": property,
-			"value": _serialize_value(node.get(property)),
-			"old_value": _serialize_value(old_value),
+			"value": _serialize_slot(node.get(property), scene_root),
+			"old_value": _serialize_slot(old_value, scene_root),
 			"undoable": true,
 		}
 	}
 
 
+## Resolve the string value of a Node-typed property (#1144): a leading "/"
+## is a clean scene path with the same forms `path` accepts; anything else
+## is a NodePath relative to `node`.
+static func _resolve_node_value(value: String, node: Node, scene_root: Node) -> Node:
+	if value.begins_with("/"):
+		return McpScenePath.resolve(value, scene_root)
+	return node.get_node_or_null(NodePath(value))
+
+
+## Resolve a node path aimed at a Node-typed slot — a Node export (#1144) or
+## an element of a typed Array[Node] export (#1175) — and refuse targets the
+## edited scene does not own. Returns the Node, or a make(...)-shaped error
+## Dictionary whose message starts with `label` ("value", "element 1").
+static func _resolve_node_reference(
+	value: String, node: Node, scene_root: Node, node_path: String, label: String
+) -> Variant:
+	var target: Node = _resolve_node_value(value, node, scene_root)
+	if target == null:
+		return ErrorCodes.make(
+			ErrorCodes.NODE_NOT_FOUND,
+			"%s: no node at %s. Paths starting with \"/\" are scene paths (e.g. \"/%s/Player\"); others are relative to %s (e.g. \"../Player\")." % [
+				label, value, scene_root.name, node_path,
+			],
+		)
+	## An absolute editor-tree path ("/root", "/root/@EditorNode@/...") or
+	## a relative path climbing past the root resolves to a node outside
+	## the edited scene; it would commit but can never be saved with it.
+	if target != scene_root and not scene_root.is_ancestor_of(target):
+		return ErrorCodes.make(
+			ErrorCodes.INVALID_PARAMS,
+			"%s: %s resolves to a node outside the edited scene; the target must be \"/%s\" or one of its descendants" % [
+				label, value, scene_root.name,
+			],
+		)
+	return target
+
+
+## Does `target` satisfy a PROPERTY_HINT_NODE_TYPE hint string? The hint is
+## the exported type's name — a ClassDB class ("Control") or a script
+## class_name ("Player") — and may list several, comma-separated. An empty
+## hint (a plain `Node` export on some engine versions) accepts any node.
+static func _node_matches_hint(target: Node, hint_string: String) -> bool:
+	var any_named := false
+	for hint in hint_string.split(","):
+		var wanted := hint.strip_edges()
+		if wanted.is_empty():
+			continue
+		any_named = true
+		if ClassDB.class_exists(wanted):
+			if target.is_class(wanted):
+				return true
+			continue
+		var script: Variant = target.get_script()
+		while script is Script:
+			if String((script as Script).get_global_name()) == wanted:
+				return true
+			script = (script as Script).get_base_script()
+	return not any_named
+
+
+## set_property's response value: a Node lands as its clean scene path so the
+## agent sees "/Main/Player", not Godot's object repr (#1144), including the
+## elements of an Array[Node] slot (#1175); everything else serializes as
+## before.
+static func _serialize_slot(value: Variant, scene_root: Node) -> Variant:
+	if value is Node:
+		var clean := McpScenePath.from_node(value, scene_root)
+		if not clean.is_empty():
+			return clean
+	if value is Array:
+		var out: Array = []
+		for item in value:
+			out.append(_serialize_slot(item, scene_root))
+		return out
+	return _serialize_value(value)
+
+
 func rename_node(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
 	var node_path: String = resolved.path
 	var scene_root: Node = resolved.scene_root
+	var structure_error := McpNodeValidator.structure_error(node, scene_root)
+	if not structure_error.is_empty():
+		return structure_error
 
 	var new_name: String = params.get("new_name", "")
 	if new_name.is_empty():
@@ -349,6 +585,10 @@ func duplicate_node(params: Dictionary) -> Dictionary:
 		return root_err
 
 	var parent := node.get_parent()
+	var write_error := McpNodeValidator.writable_error(parent, scene_root)
+	if not write_error.is_empty():
+		return write_error
+
 	var dup: Node = node.duplicate()
 	if dup == null:
 		return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Failed to duplicate node")
@@ -358,15 +598,20 @@ func duplicate_node(params: Dictionary) -> Dictionary:
 	if not new_name.is_empty():
 		dup.name = new_name
 
+	## Ported from upstream PR #927 (issue #904). Record descendant owners
+	## inside the action so redo restores them. Undo is just remove_child of
+	## the copy; descendants live on `dup` via add_do_reference and do not need
+	## their own undo set_owner.
+	var descendants := _collect_descendants(dup)
+
 	_undo_redo.create_action("MCP: Duplicate %s" % node.name)
 	_undo_redo.add_do_method(parent, "add_child", dup, true)
 	_undo_redo.add_do_method(dup, "set_owner", scene_root)
+	for child in descendants:
+		_undo_redo.add_do_method(child, "set_owner", scene_root)
 	_undo_redo.add_do_reference(dup)
 	_undo_redo.add_undo_method(parent, "remove_child", dup)
 	_undo_redo.commit_action()
-
-	# Set owner for all descendants of the duplicate
-	_set_owner_recursive(dup, scene_root)
 
 	return {
 		"data": {
@@ -380,12 +625,15 @@ func duplicate_node(params: Dictionary) -> Dictionary:
 
 
 func move_node(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
 	var node_path: String = resolved.path
 	var scene_root: Node = resolved.scene_root
+	var structure_error := McpNodeValidator.structure_error(node, scene_root)
+	if not structure_error.is_empty():
+		return structure_error
 
 	var root_err := _reject_if_scene_root(node, scene_root, "reorder")
 	if root_err != null:
@@ -418,7 +666,7 @@ func move_node(params: Dictionary) -> Dictionary:
 
 
 func add_to_group(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
@@ -450,7 +698,7 @@ func add_to_group(params: Dictionary) -> Dictionary:
 
 
 func remove_from_group(params: Dictionary) -> Dictionary:
-	var resolved := _resolve_node(params)
+	var resolved := _resolve_node(params, true)
 	if resolved.has("error"):
 		return resolved
 	var node: Node = resolved.node
@@ -513,16 +761,22 @@ func set_selection(params: Dictionary) -> Dictionary:
 	}
 
 
-func _set_owner_recursive(node: Node, owner: Node) -> void:
+## All descendants of `node` (not including `node` itself), depth-first.
+## Used to record per-child set_owner inside an undo action without targeting
+## the handler as an UndoRedo receiver (upstream PR #927 / issue #904).
+static func _collect_descendants(node: Node) -> Array[Node]:
+	var out: Array[Node] = []
 	for child in node.get_children():
-		child.set_owner(owner)
-		_set_owner_recursive(child, owner)
+		out.append(child)
+		out.append_array(_collect_descendants(child))
+	return out
 
 
 ## Canonical dict-key sets for dict→Variant coercion. Alpha on `COLOR_KEYS`
 ## is optional — the coercer defaults it to 1.0 when absent.
 const VECTOR2_KEYS: Array[String] = ["x", "y"]
 const VECTOR3_KEYS: Array[String] = ["x", "y", "z"]
+const VECTOR4_KEYS: Array[String] = ["x", "y", "z", "w"]
 const COLOR_KEYS: Array[String] = ["r", "g", "b"]
 
 
@@ -547,10 +801,17 @@ static func _check_coerced(value: Variant, target_type: int, prefix: String = ""
 			ok = value is Vector3
 		TYPE_COLOR:
 			ok = value is Color
+		TYPE_PACKED_BYTE_ARRAY:
+			var byte_err := _packed_byte_array_error(value)
+			if byte_err != null:
+				return ErrorCodes.prefix_message(byte_err, prefix)
+			ok = value is PackedByteArray
 		TYPE_PACKED_VECTOR2_ARRAY:
 			ok = value is PackedVector2Array
 		TYPE_PACKED_VECTOR3_ARRAY:
 			ok = value is PackedVector3Array
+		TYPE_PACKED_VECTOR4_ARRAY:
+			ok = value is PackedVector4Array
 		TYPE_PACKED_COLOR_ARRAY:
 			ok = value is PackedColorArray
 		TYPE_PACKED_INT32_ARRAY:
@@ -563,8 +824,31 @@ static func _check_coerced(value: Variant, target_type: int, prefix: String = ""
 			ok = value is PackedFloat64Array
 		TYPE_PACKED_STRING_ARRAY:
 			ok = value is PackedStringArray
+		TYPE_VECTOR2I: ok = value is Vector2i
+		TYPE_VECTOR3I: ok = value is Vector3i
+		TYPE_VECTOR4: ok = value is Vector4
+		TYPE_VECTOR4I: ok = value is Vector4i
+		TYPE_QUATERNION: ok = value is Quaternion
+		TYPE_RECT2: ok = value is Rect2
+		TYPE_RECT2I: ok = value is Rect2i
+		TYPE_AABB: ok = value is AABB
+		TYPE_PLANE: ok = value is Plane
+		TYPE_BASIS: ok = value is Basis
+		TYPE_TRANSFORM2D: ok = value is Transform2D
+		TYPE_TRANSFORM3D: ok = value is Transform3D
+		TYPE_PROJECTION: ok = value is Projection
 		_:
-			return null
+			# null / untyped-TYPE_NIL / already-correct-type are handled by
+			# Godot's setter; anything else would silently no-op, so error.
+			if value == null or target_type == TYPE_NIL or typeof(value) == target_type:
+				return null
+			var unsupported := ErrorCodes.make(
+				ErrorCodes.WRONG_TYPE,
+				"Cannot write %s to a %s property; godot-ai has no coercion for that type" % [
+					type_string(typeof(value)), type_string(target_type),
+				],
+			)
+			return ErrorCodes.prefix_message(unsupported, prefix)
 	if ok:
 		return null
 	var dict_err := _check_dict_coerce_failed(value, target_type)
@@ -588,10 +872,14 @@ static func _check_coerced(value: Variant, target_type: int, prefix: String = ""
 ## targets short-circuit to a literal list-shaped hint.
 static func _shape_hint(target_type: int) -> String:
 	match target_type:
+		TYPE_PACKED_BYTE_ARRAY:
+			return "a list of whole numbers 0..255 (at most %d bytes)" % MAX_PACKED_BYTE_ARRAY_SIZE
 		TYPE_PACKED_VECTOR2_ARRAY:
 			return "[{\"x\":0,\"y\":0}, ...]"
 		TYPE_PACKED_VECTOR3_ARRAY:
 			return "[{\"x\":0,\"y\":0,\"z\":0}, ...]"
+		TYPE_PACKED_VECTOR4_ARRAY:
+			return "[{\"x\":0,\"y\":0,\"z\":0,\"w\":0}, ...]"
 		TYPE_PACKED_COLOR_ARRAY:
 			return "[{\"r\":0,\"g\":0,\"b\":0,\"a\":1}, ...]"
 		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
@@ -600,6 +888,24 @@ static func _shape_hint(target_type: int) -> String:
 			return "[float, ...]"
 		TYPE_PACKED_STRING_ARRAY:
 			return "[\"...\", ...]"
+		TYPE_VECTOR2I:
+			return "{\"x\":0,\"y\":0}"
+		TYPE_VECTOR3I:
+			return "{\"x\":0,\"y\":0,\"z\":0}"
+		TYPE_VECTOR4, TYPE_VECTOR4I, TYPE_QUATERNION:
+			return "{\"x\":0,\"y\":0,\"z\":0,\"w\":0}"
+		TYPE_RECT2, TYPE_RECT2I, TYPE_AABB:
+			return "{\"position\":{...},\"size\":{...}}"
+		TYPE_PLANE:
+			return "{\"normal\":{...},\"d\":0}"
+		TYPE_BASIS:
+			return "{\"x\":{...},\"y\":{...},\"z\":{...}}"
+		TYPE_TRANSFORM2D:
+			return "{\"x\":{...},\"y\":{...},\"origin\":{...}}"
+		TYPE_TRANSFORM3D:
+			return "{\"basis\":{...},\"origin\":{...}}"
+		TYPE_PROJECTION:
+			return "{\"x\":{...},\"y\":{...},\"z\":{...},\"w\":{...}}"
 	var keys: Array[String] = []
 	match target_type:
 		TYPE_VECTOR2: keys = VECTOR2_KEYS
@@ -651,17 +957,26 @@ static func _check_dict_coerce_failed(value: Variant, target_type: int) -> Varia
 ## `dict.get(key, 0)` defaults silently zero-filled missing axes.
 static func _coerce_value(value: Variant, target_type: int) -> Variant:
 	match target_type:
+		TYPE_PACKED_BYTE_ARRAY:
+			if value is Array and _packed_byte_array_error(value) == null:
+				return PackedByteArray(value)
+		## Vector2/Vector3/Color route through the canonical strict parser
+		## (#714): same dict/array/string shapes as every other handler, and
+		## non-numeric components fall through (returning the original
+		## value) so _check_coerced flags them instead of crashing a typed
+		## constructor or silently writing black/zeros.
 		TYPE_VECTOR2:
-			if value is Dictionary and value.has_all(VECTOR2_KEYS):
-				return Vector2(value["x"], value["y"])
+			var v2 = McpJsonValues.parse_vector2(value)
+			if v2 != null:
+				return v2
 		TYPE_VECTOR3:
-			if value is Dictionary and value.has_all(VECTOR3_KEYS):
-				return Vector3(value["x"], value["y"], value["z"])
+			var v3 = McpJsonValues.parse_vector3(value)
+			if v3 != null:
+				return v3
 		TYPE_COLOR:
-			if value is Dictionary and value.has_all(COLOR_KEYS):
-				return Color(value["r"], value["g"], value["b"], value.get("a", 1.0))
-			if value is String:
-				return Color(value)
+			var col = McpJsonValues.parse_color(value)
+			if col != null:
+				return col
 		TYPE_BOOL:
 			if value is float or value is int:
 				return bool(value)
@@ -671,6 +986,14 @@ static func _coerce_value(value: Variant, target_type: int) -> Variant:
 		TYPE_FLOAT:
 			if value is int:
 				return float(value)
+			if value is String:
+				## #964: some MCP clients stringify float arguments ("4.0").
+				## Accept strictly-numeric strings; unparseable ones flow
+				## through unchanged so _check_coerced raises the typed
+				## WRONG_TYPE error instead of a silent zero/null write.
+				var parsed: Variant = McpJsonValues.parse_float(value)
+				if parsed != null:
+					return parsed
 		TYPE_STRING_NAME:
 			if value is String:
 				return StringName(value)
@@ -709,6 +1032,17 @@ static func _coerce_value(value: Variant, target_type: int) -> Variant:
 						out.append(item)
 					elif item is Dictionary and item.has_all(VECTOR3_KEYS):
 						out.append(Vector3(item["x"], item["y"], item["z"]))
+					else:
+						return value
+				return out
+		TYPE_PACKED_VECTOR4_ARRAY:
+			if value is Array:
+				var out := PackedVector4Array()
+				for item in value:
+					if item is Vector4:
+						out.append(item)
+					elif item is Dictionary and item.has_all(VECTOR4_KEYS):
+						out.append(Vector4(item["x"], item["y"], item["z"], item["w"]))
 					else:
 						return value
 				return out
@@ -752,9 +1086,446 @@ static func _coerce_value(value: Variant, target_type: int) -> Variant:
 					else:
 						return value
 				return out
-		# PackedByteArray intentionally unhandled — needs design decision
-		# (base64 string vs. raw int list); JSON has no native byte type.
+		TYPE_VECTOR2I:
+			if value is Dictionary and value.has_all(VECTOR2_KEYS):
+				return Vector2i(int(value["x"]), int(value["y"]))
+		TYPE_VECTOR3I:
+			if value is Dictionary and value.has_all(VECTOR3_KEYS):
+				return Vector3i(int(value["x"]), int(value["y"]), int(value["z"]))
+		TYPE_VECTOR4:
+			if value is Dictionary and value.has_all(VECTOR4_KEYS):
+				return Vector4(value["x"], value["y"], value["z"], value["w"])
+		TYPE_VECTOR4I:
+			if value is Dictionary and value.has_all(VECTOR4_KEYS):
+				return Vector4i(int(value["x"]), int(value["y"]), int(value["z"]), int(value["w"]))
+		TYPE_QUATERNION:
+			if value is Dictionary and value.has_all(VECTOR4_KEYS):
+				return Quaternion(value["x"], value["y"], value["z"], value["w"])
+		TYPE_RECT2:
+			if value is Dictionary and value.has("position") and value.has("size"):
+				var p: Variant = _coerce_value(value["position"], TYPE_VECTOR2)
+				var s: Variant = _coerce_value(value["size"], TYPE_VECTOR2)
+				if p is Vector2 and s is Vector2:
+					return Rect2(p, s)
+		TYPE_RECT2I:
+			if value is Dictionary and value.has("position") and value.has("size"):
+				var p: Variant = _coerce_value(value["position"], TYPE_VECTOR2I)
+				var s: Variant = _coerce_value(value["size"], TYPE_VECTOR2I)
+				if p is Vector2i and s is Vector2i:
+					return Rect2i(p, s)
+		TYPE_AABB:
+			if value is Dictionary and value.has("position") and value.has("size"):
+				var p: Variant = _coerce_value(value["position"], TYPE_VECTOR3)
+				var s: Variant = _coerce_value(value["size"], TYPE_VECTOR3)
+				if p is Vector3 and s is Vector3:
+					return AABB(p, s)
+		TYPE_PLANE:
+			if value is Dictionary and value.has("normal") and value.has("d"):
+				var n: Variant = _coerce_value(value["normal"], TYPE_VECTOR3)
+				if n is Vector3:
+					return Plane(n, float(value["d"]))
+		TYPE_BASIS:
+			if value is Dictionary and value.has_all(["x", "y", "z"]):
+				var bx: Variant = _coerce_value(value["x"], TYPE_VECTOR3)
+				var by: Variant = _coerce_value(value["y"], TYPE_VECTOR3)
+				var bz: Variant = _coerce_value(value["z"], TYPE_VECTOR3)
+				if bx is Vector3 and by is Vector3 and bz is Vector3:
+					return Basis(bx, by, bz)
+		TYPE_TRANSFORM2D:
+			if value is Dictionary and value.has_all(["x", "y", "origin"]):
+				var tx: Variant = _coerce_value(value["x"], TYPE_VECTOR2)
+				var ty: Variant = _coerce_value(value["y"], TYPE_VECTOR2)
+				var to_: Variant = _coerce_value(value["origin"], TYPE_VECTOR2)
+				if tx is Vector2 and ty is Vector2 and to_ is Vector2:
+					return Transform2D(tx, ty, to_)
+		TYPE_TRANSFORM3D:
+			if value is Dictionary and value.has("basis") and value.has("origin"):
+				var b: Variant = _coerce_value(value["basis"], TYPE_BASIS)
+				var o: Variant = _coerce_value(value["origin"], TYPE_VECTOR3)
+				if b is Basis and o is Vector3:
+					return Transform3D(b, o)
+		TYPE_PROJECTION:
+			if value is Dictionary and value.has_all(VECTOR4_KEYS):
+				var px: Variant = _coerce_value(value["x"], TYPE_VECTOR4)
+				var py: Variant = _coerce_value(value["y"], TYPE_VECTOR4)
+				var pz: Variant = _coerce_value(value["z"], TYPE_VECTOR4)
+				var pw: Variant = _coerce_value(value["w"], TYPE_VECTOR4)
+				if px is Vector4 and py is Vector4 and pz is Vector4 and pw is Vector4:
+					return Projection(px, py, pz, pw)
 	return value
+
+
+static func _packed_byte_array_error(value: Variant) -> Variant:
+	if not (value is Array or value is PackedByteArray):
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "PackedByteArray requires %s; got %s" % [_shape_hint(TYPE_PACKED_BYTE_ARRAY), type_string(typeof(value))])
+	if value.size() > MAX_PACKED_BYTE_ARRAY_SIZE:
+		return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "PackedByteArray exceeds the %d-byte limit (got %d)" % [MAX_PACKED_BYTE_ARRAY_SIZE, value.size()])
+	if value is Array:
+		for i in value.size():
+			var item: Variant = value[i]
+			if not (item is int or item is float):
+				return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "PackedByteArray element %d must be a whole number 0..255; got %s" % [i, type_string(typeof(item))])
+			if not is_finite(float(item)) or item < 0 or item > 255 or float(item) != floorf(float(item)):
+				return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "PackedByteArray element %d must be a whole number 0..255; got %s" % [i, str(item)])
+	return null
+
+
+## Fill a typed `Array[T]` slot from a JSON list (#612 stage 1: value-element
+## types). `slot_value` is the property's current typed Array — Godot's getter
+## returns the (possibly empty) typed container, which carries the element
+## type, so no PROPERTY_HINT_TYPE_STRING parsing is needed. Elements coerce
+## one at a time through the existing `_coerce_value` / `_check_coerced`
+## pair, then bulk-move via `Array.assign()` with a post-assign size check,
+## so a wrong element can never silently drop the write: it errors naming
+## the element index. Returns the filled typed Array on success, or a
+## `make(...)`-shaped error Dictionary (callers discriminate on
+## `result is Dictionary` — a successful result is always an Array).
+##
+## Object elements (Array[Texture2D], Array[MyResource], ...) coerce per
+## element through `_coerce_object_element` (#612 stage 2), mirroring the
+## single-slot TYPE_OBJECT paths: res:// strings load, {"__class__": ...}
+## instantiates, and each landed element is conformance-checked against the
+## slot's element class/script so a wrong-class Resource errors naming the
+## index instead of being rejected wholesale by `assign`.
+##
+## Node elements (Array[Node3D], Array[MyNodeClass], ...) take node paths
+## instead (#1175), resolved per element with the #1144 rules when the
+## caller passes the owning `node` (set_property does; resource writes
+## don't, since a Resource can't hold scene node references).
+static func _coerce_typed_array(
+	value: Variant,
+	slot_value: Array,
+	prefix: String = "",
+	node: Node = null,
+	scene_root: Node = null,
+	node_path: String = "",
+	depth: int = 0,
+) -> Variant:
+	var elem_label := _typed_array_element_label(slot_value)
+	if not (value is Array):
+		var err := ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"Cannot write %s to a typed Array[%s] property; expected a list" % [
+				type_string(typeof(value)), elem_label,
+			],
+		)
+		return ErrorCodes.prefix_message(err, prefix)
+	var elem_type := slot_value.get_typed_builtin()
+	var node_elements := node != null and scene_root != null and _typed_array_holds_nodes(slot_value)
+	var staging: Array = []
+	var in_list: Array = value
+	for i in in_list.size():
+		var elem_prefix := ("element %d" % i) if prefix.is_empty() else "%s element %d" % [prefix, i]
+		var coerced: Variant
+		if elem_type == TYPE_OBJECT:
+			var elem: Variant = in_list[i]
+			if node_elements and elem is String and not (elem as String).is_empty():
+				coerced = _resolve_node_reference(elem, node, scene_root, node_path, elem_prefix)
+			else:
+				coerced = _coerce_object_element(elem, elem_prefix, depth)
+			if coerced is Dictionary:
+				## Object elements are never legit Dictionaries (a dict input
+				## is either {"__class__"} — consumed above — or an error), so
+				## a Dictionary return is unambiguously the error envelope.
+				return coerced
+			if coerced != null and not _object_element_conforms(coerced, slot_value):
+				var conform_err := ErrorCodes.make(
+					ErrorCodes.WRONG_TYPE,
+					"element is %s, which is not a %s" % [
+						(coerced as Object).get_class(), elem_label,
+					],
+				)
+				return ErrorCodes.prefix_message(conform_err, elem_prefix)
+		else:
+			coerced = _coerce_value(in_list[i], elem_type)
+			var elem_err := _check_coerced(coerced, elem_type, elem_prefix)
+			if elem_err != null:
+				return elem_err
+			if coerced == null:
+				## Prefix with `elem_prefix` (which already folds in `prefix`),
+				## not `prefix` again — the latter double-stamped the property
+				## context (PR #682 review). Object arrays allow null entries
+				## (Godot typed object arrays store null); value-type arrays
+				## don't.
+				var null_err := ErrorCodes.make(
+					ErrorCodes.WRONG_TYPE,
+					"cannot store null in Array[%s]" % elem_label,
+				)
+				return ErrorCodes.prefix_message(null_err, elem_prefix)
+		staging.append(coerced)
+	var out := slot_value.duplicate()
+	out.clear()
+	out.assign(staging)
+	if out.size() != staging.size():
+		## Backstop for element shapes `_check_coerced` waves through but the
+		## typed container still rejects — `assign` loud-rejects and leaves a
+		## short array, which without this check would be a partial write.
+		var assign_err := ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"Array[%s] element conversion failed during assign (%d of %d elements landed)" % [
+				elem_label, out.size(), staging.size(),
+			],
+		)
+		return ErrorCodes.prefix_message(assign_err, prefix)
+	return out
+
+
+## "int" / "Vector3" / "Texture2D" / "MyItemData" — element-type name of a
+## typed Array slot, for error messages.
+static func _typed_array_element_label(slot_value: Array) -> String:
+	if slot_value.get_typed_builtin() == TYPE_OBJECT:
+		return _object_type_label(slot_value.get_typed_class_name(), slot_value.get_typed_script())
+	return type_string(slot_value.get_typed_builtin())
+
+
+## True when an object-typed Array slot holds Nodes (Array[Node3D], or a
+## script class extending Node), so its string elements are node paths
+## (#1175) rather than resource paths.
+static func _typed_array_holds_nodes(slot_value: Array) -> bool:
+	if slot_value.get_typed_builtin() != TYPE_OBJECT:
+		return false
+	var cls := String(slot_value.get_typed_class_name())
+	var script: Variant = slot_value.get_typed_script()
+	if script is Script:
+		cls = String((script as Script).get_instance_base_type())
+	return not cls.is_empty() and ClassDB.is_parent_class(cls, "Node")
+
+
+## Coerce one element of an object-typed Array (#612 stage 2). Mirrors the
+## single-slot TYPE_OBJECT paths in set_property: a res:// path string loads
+## the Resource; {"__class__": "X", ...} (including the #206 stringified
+## form) instantiates via ResourceHandler and applies the remaining keys;
+## "" / null store a null entry (typed object arrays allow them). Returns
+## the Object (or null), or a make(...)-shaped error Dictionary with
+## `elem_prefix` already folded in.
+static func _coerce_object_element(elem: Variant, elem_prefix: String, depth: int = 0) -> Variant:
+	if elem == null:
+		return null
+	if elem is Object:
+		return elem
+	if elem is String and (elem as String).begins_with("{"):
+		var json := JSON.new()
+		if json.parse(elem) == OK and json.data is Dictionary and (json.data as Dictionary).has("__class__"):
+			elem = json.data
+	if elem is String:
+		if String(elem).is_empty():
+			return null
+		var path_err = McpPathValidator.loadable_error(elem, "value")
+		if path_err != null:
+			return ErrorCodes.prefix_message(path_err, elem_prefix)
+		if not ResourceLoader.exists(elem):
+			return ErrorCodes.prefix_message(
+				ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Resource not found: %s" % elem),
+				elem_prefix,
+			)
+		var loaded := ResourceLoader.load(elem)
+		if loaded == null:
+			return ErrorCodes.prefix_message(
+				ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Resource not found: %s" % elem),
+				elem_prefix,
+			)
+		return loaded
+	if elem is Dictionary and (elem as Dictionary).has("__class__"):
+		var type_str: String = (elem as Dictionary).get("__class__", "")
+		var made := ResourceHandler._instantiate_resource(type_str)
+		if made is Dictionary:
+			return ErrorCodes.prefix_message(made, elem_prefix)
+		var res: Resource = made
+		var remaining: Dictionary = (elem as Dictionary).duplicate()
+		remaining.erase("__class__")
+		if not remaining.is_empty():
+			var apply_err: Variant = ResourceHandler._apply_resource_properties(res, remaining, depth + 1)
+			if apply_err != null:
+				return ErrorCodes.prefix_message(apply_err, elem_prefix)
+		return res
+	return ErrorCodes.prefix_message(
+		ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			'cannot convert %s to an Object element; pass a res:// path or {"__class__": ...}'
+			% type_string(typeof(elem)),
+		),
+		elem_prefix,
+	)
+
+
+## True when `elem` satisfies the object-typed slot's element constraint —
+## script type when the slot is Array[MyScriptClass], native class
+## otherwise. Checked per element so a wrong-class Resource errors naming
+## the index instead of being rejected wholesale by `Array.assign()`.
+static func _object_element_conforms(elem: Object, slot_value: Array) -> bool:
+	return _object_conforms(elem, slot_value.get_typed_class_name(), slot_value.get_typed_script())
+
+
+## Shared class/script conformance predicate for typed Array elements and
+## typed Dictionary values (#612 stages 2–3).
+static func _object_conforms(elem: Object, cls_name: StringName, script: Variant) -> bool:
+	if script is Script:
+		return is_instance_of(elem, script)
+	var cls := String(cls_name)
+	return cls.is_empty() or elem.is_class(cls)
+
+
+## Fill a typed `Dictionary[K, V]` slot from a JSON object (#612 stage 3).
+## `slot_value` is the property's current typed Dictionary — the getter
+## returns the (possibly empty) typed container carrying both constraint
+## sides. Keys coerce via `_coerce_typed_dict_key` (JSON object keys are
+## always Strings, so int/float/StringName key slots parse the string and
+## fail closed on anything inexact); values mirror the typed-array element
+## rules — object values through `_coerce_object_element` + conformance,
+## everything else through `_coerce_value`/`_check_coerced`. Never partial:
+## any bad key or value errors naming the key and nothing is written.
+##
+## Returns the filled TYPED Dictionary on success or an UNTYPED
+## `make(...)`-shaped error Dictionary — callers discriminate on
+## `is_typed()`, since a success result is always a duplicate of the typed
+## slot and error envelopes are plain dicts.
+static func _coerce_typed_dictionary(
+	value: Variant, slot_value: Dictionary, prefix: String = "", depth: int = 0,
+) -> Dictionary:
+	var label := _typed_dictionary_label(slot_value)
+	if not (value is Dictionary):
+		var err := ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"Cannot write %s to a typed %s property; expected an object" % [
+				type_string(typeof(value)), label,
+			],
+		)
+		return ErrorCodes.prefix_message(err, prefix)
+	var key_type := slot_value.get_typed_key_builtin() if slot_value.is_typed_key() else TYPE_NIL
+	var value_type := (
+		slot_value.get_typed_value_builtin() if slot_value.is_typed_value() else TYPE_NIL
+	)
+	var out := slot_value.duplicate()
+	out.clear()
+	var in_dict: Dictionary = value
+	for raw_key in in_dict.keys():
+		var key_prefix := (
+			'key "%s"' % str(raw_key) if prefix.is_empty()
+			else '%s key "%s"' % [prefix, str(raw_key)]
+		)
+		var key: Variant = _coerce_typed_dict_key(raw_key, key_type, label, key_prefix)
+		if key is Dictionary:
+			## Scalar-only key coercion never returns a legit Dictionary key,
+			## so a Dictionary here is unambiguously the error envelope.
+			return key
+		var raw_value: Variant = in_dict[raw_key]
+		var coerced: Variant
+		if value_type == TYPE_NIL:
+			## Untyped value side (e.g. Dictionary[String, Variant]).
+			coerced = raw_value
+		elif value_type == TYPE_OBJECT:
+			coerced = _coerce_object_element(raw_value, key_prefix, depth)
+			if coerced is Dictionary:
+				return coerced
+			if coerced != null and not _object_conforms(
+				coerced,
+				slot_value.get_typed_value_class_name(),
+				slot_value.get_typed_value_script(),
+			):
+				var conform_err := ErrorCodes.make(
+					ErrorCodes.WRONG_TYPE,
+					"value is %s, which is not a %s" % [
+						(coerced as Object).get_class(),
+						_object_type_label(
+							slot_value.get_typed_value_class_name(),
+							slot_value.get_typed_value_script(),
+						),
+					],
+				)
+				return ErrorCodes.prefix_message(conform_err, key_prefix)
+		else:
+			coerced = _coerce_value(raw_value, value_type)
+			var value_err := _check_coerced(coerced, value_type, key_prefix)
+			if value_err != null:
+				return value_err
+			if coerced == null:
+				var null_err := ErrorCodes.make(
+					ErrorCodes.WRONG_TYPE,
+					"cannot store null as a %s value in %s" % [type_string(value_type), label],
+				)
+				return ErrorCodes.prefix_message(null_err, key_prefix)
+		out[key] = coerced
+	if out.size() != in_dict.size():
+		## Two input keys collapsing onto one coerced key ("1" and "01" both
+		## parse to int 1) would silently lose an entry — refuse instead.
+		var collide_err := ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"%s keys collide after coercion (%d of %d entries landed)" % [
+				label, out.size(), in_dict.size(),
+			],
+		)
+		return ErrorCodes.prefix_message(collide_err, prefix)
+	return out
+
+
+## Coerce one JSON-object key onto a typed Dictionary's key slot. JSON keys
+## are always Strings, so int/float/StringName key types accept exactly the
+## strings that parse cleanly; everything else fails closed naming the key.
+## Object/compound key types are unreachable from JSON and refuse loudly.
+static func _coerce_typed_dict_key(
+	raw_key: Variant, key_type: int, label: String, key_prefix: String
+) -> Variant:
+	if key_type == TYPE_NIL or typeof(raw_key) == key_type:
+		return raw_key
+	if raw_key is String:
+		var key_str := raw_key as String
+		match key_type:
+			TYPE_STRING_NAME:
+				return StringName(key_str)
+			TYPE_INT:
+				if key_str.is_valid_int():
+					return int(key_str)
+			TYPE_FLOAT:
+				if key_str.is_valid_float():
+					return float(key_str)
+		## String key that didn't parse: JSON object keys are ALWAYS strings,
+		## so blaming the String-ness would imply the caller could somehow
+		## send a non-string key — name the expected key type instead.
+		var parse_err := ErrorCodes.make(
+			ErrorCodes.WRONG_TYPE,
+			"key does not parse as %s (the %s key type)" % [type_string(key_type), label],
+		)
+		return ErrorCodes.prefix_message(parse_err, key_prefix)
+	if raw_key is float and key_type == TYPE_INT and is_equal_approx(raw_key, roundf(raw_key)):
+		## Whole JSON numbers arrive as floats through some non-JSON callers.
+		return int(raw_key)
+	var err := ErrorCodes.make(
+		ErrorCodes.WRONG_TYPE,
+		"cannot use %s as a %s key" % [type_string(typeof(raw_key)), label],
+	)
+	return ErrorCodes.prefix_message(err, key_prefix)
+
+
+## "Dictionary[String, int]" / "Dictionary[int, Texture2D]" — for error
+## messages. Untyped sides read as Variant.
+static func _typed_dictionary_label(slot_value: Dictionary) -> String:
+	var key_label := "Variant"
+	if slot_value.is_typed_key():
+		key_label = (
+			_object_type_label(
+				slot_value.get_typed_key_class_name(), slot_value.get_typed_key_script()
+			)
+			if slot_value.get_typed_key_builtin() == TYPE_OBJECT
+			else type_string(slot_value.get_typed_key_builtin())
+		)
+	var value_label := "Variant"
+	if slot_value.is_typed_value():
+		value_label = (
+			_object_type_label(
+				slot_value.get_typed_value_class_name(), slot_value.get_typed_value_script()
+			)
+			if slot_value.get_typed_value_builtin() == TYPE_OBJECT
+			else type_string(slot_value.get_typed_value_builtin())
+		)
+	return "Dictionary[%s, %s]" % [key_label, value_label]
+
+
+## Class/script display name for an object-typed constraint side.
+static func _object_type_label(cls_name: StringName, script: Variant) -> String:
+	var cls := String(cls_name)
+	if script is Script and not String((script as Script).get_global_name()).is_empty():
+		cls = String((script as Script).get_global_name())
+	return cls if not cls.is_empty() else "Object"
 
 
 func get_node_properties(params: Dictionary) -> Dictionary:
@@ -765,27 +1536,77 @@ func get_node_properties(params: Dictionary) -> Dictionary:
 	var node_path: String = resolved.path
 	var scene_root: Node = resolved.scene_root
 
+	# Optional token-reducing filter: `fields` restricts the response to a
+	# named subset. Defaults off (empty), so existing callers see the full
+	# dump unchanged. The MCP tool types this as a list, but batch_execute and
+	# raw callers bypass that, so validate the shape here before iterating.
+	var fields_param: Variant = params.get("fields", [])
+	if fields_param == null:
+		fields_param = []
+	if not (fields_param is Array):
+		return ErrorCodes.make(
+			ErrorCodes.INVALID_PARAMS,
+			"'fields' must be an array of property names, got %s (%s)" % [
+				type_string(typeof(fields_param)), str(fields_param),
+			],
+		)
+	var field_filter := {}
+	for f in fields_param:
+		## Property names are strings on the wire; anything else is a
+		## malformed filter (e.g. [123] or [["fov"]]) — reject rather than
+		## silently stringify into a filter that matches nothing (#123/#126:
+		## strict within the accepted shape). StringName is allowed for
+		## editor-side callers.
+		if not (f is String or f is StringName):
+			return ErrorCodes.make(
+				ErrorCodes.INVALID_PARAMS,
+				"'fields' elements must be property-name strings, got %s in %s" % [
+					type_string(typeof(f)), str(fields_param),
+				],
+			)
+		field_filter[str(f)] = true
+	var use_field_filter := not field_filter.is_empty()
+
 	var properties: Array[Dictionary] = []
+	var editor_property_count := 0
+	var matched_fields := {}
 	for prop in node.get_property_list():
 		var usage: int = prop.get("usage", 0)
 		if not (usage & PROPERTY_USAGE_EDITOR):
 			continue
-		# Safe read: custom script getters can error; skip bad properties
-		# rather than letting one bad read timeout the entire request.
-		var value = node.get(prop.name)
-		if value == null and prop.type != TYPE_NIL:
-			continue
+		editor_property_count += 1
+		if use_field_filter:
+			if not field_filter.has(prop.name):
+				continue
+			matched_fields[prop.name] = true
+		# Null reads are values, not omissions: `script` on an unscripted node
+		# and unset Resource slots (mesh, material, …) read back null and must
+		# appear as "value": null with their declared type, so callers can tell
+		# "Object-typed, currently unset" from "doesn't exist" (#771).
 		properties.append({
 			"name": prop.name,
 			"type": type_string(prop.type),
-			"value": _serialize_value(value),
+			"value": _serialize_slot(node.get(prop.name), scene_root),
 		})
+	# Requested names that matched no editor-visible property — distinguishes
+	# "you asked for something that doesn't exist" from "exists and is null".
+	var unknown_fields: Array[String] = []
+	for f in field_filter:
+		if not matched_fields.has(f):
+			unknown_fields.append(f)
 	return {
 		"data": {
 			"path": node_path,
 			"node_type": node.get_class(),
 			"properties": properties,
 			"count": properties.size(),
+			# Total editor-visible properties before field filtering, so a
+			# caller that passed `fields` knows how many were withheld.
+			# Invariant: an unfiltered call returns every editor-visible
+			# property, so count == total_count; only the `fields` filter
+			# can make count < total_count.
+			"total_count": editor_property_count,
+			"unknown_fields": unknown_fields,
 		}
 	}
 
@@ -839,9 +1660,9 @@ func get_groups(params: Dictionary) -> Dictionary:
 ## Validate path param, resolve to node. Returns dict with node/path/scene_root
 ## on success, or an error dict (has "error" key) on failure. Thin wrapper
 ## around the shared `McpNodeValidator.resolve_or_error` helper (audit-v2 #20).
-func _resolve_node(params: Dictionary) -> Dictionary:
+func _resolve_node(params: Dictionary, for_write: bool = false) -> Dictionary:
 	return McpNodeValidator.resolve_or_error(
-		params.get("path", ""), "path", params.get("scene_file", ""),
+		params.get("path", ""), "path", params.get("scene_file", ""), for_write,
 	)
 
 
@@ -858,67 +1679,4 @@ static func _reject_if_scene_root(node: Node, scene_root: Node, op: String) -> V
 ## dicts/arrays so agents can inspect fields instead of parsing Godot's
 ## debug repr — see issue #214.
 static func _serialize_value(value: Variant) -> Variant:
-	if value == null:
-		return null
-	match typeof(value):
-		TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING:
-			return value
-		TYPE_STRING_NAME:
-			return str(value)
-		TYPE_VECTOR2, TYPE_VECTOR2I:
-			return {"x": value.x, "y": value.y}
-		TYPE_VECTOR3, TYPE_VECTOR3I:
-			return {"x": value.x, "y": value.y, "z": value.z}
-		TYPE_VECTOR4, TYPE_VECTOR4I, TYPE_QUATERNION:
-			return {"x": value.x, "y": value.y, "z": value.z, "w": value.w}
-		TYPE_COLOR:
-			return {"r": value.r, "g": value.g, "b": value.b, "a": value.a}
-		TYPE_RECT2, TYPE_RECT2I, TYPE_AABB:
-			return {
-				"position": _serialize_value(value.position),
-				"size": _serialize_value(value.size),
-			}
-		TYPE_PLANE:
-			return {"normal": _serialize_value(value.normal), "d": value.d}
-		TYPE_BASIS:
-			return {
-				"x": _serialize_value(value.x),
-				"y": _serialize_value(value.y),
-				"z": _serialize_value(value.z),
-			}
-		TYPE_TRANSFORM2D:
-			return {
-				"x": _serialize_value(value.x),
-				"y": _serialize_value(value.y),
-				"origin": _serialize_value(value.origin),
-			}
-		TYPE_TRANSFORM3D:
-			return {
-				"basis": _serialize_value(value.basis),
-				"origin": _serialize_value(value.origin),
-			}
-		TYPE_PROJECTION:
-			return {
-				"x": _serialize_value(value.x),
-				"y": _serialize_value(value.y),
-				"z": _serialize_value(value.z),
-				"w": _serialize_value(value.w),
-			}
-		TYPE_NODE_PATH:
-			return str(value)
-		TYPE_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_COLOR_ARRAY:
-			var arr: Array = []
-			for item in value:
-				arr.append(_serialize_value(item))
-			return arr
-		TYPE_DICTIONARY:
-			var out := {}
-			for k in value:
-				out[str(k)] = _serialize_value(value[k])
-			return out
-		TYPE_OBJECT:
-			if value is Resource and value.resource_path:
-				return value.resource_path
-			return str(value)
-		_:
-			return str(value)
+	return VariantSerializer.serialize(value)

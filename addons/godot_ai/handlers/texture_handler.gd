@@ -1,5 +1,5 @@
 @tool
-extends RefCounted
+extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
 
@@ -149,12 +149,12 @@ func _finalize(tex: Resource, sub_resources: Array, params: Dictionary, label: S
 	var overwrite: bool = params.get("overwrite", false)
 
 	if not resource_path.is_empty():
-		return McpResourceIO.save_to_disk(tex, resource_path, overwrite, label, extra, _connection)
+		return McpResourceIO.save_to_disk(tex, resource_path, overwrite, label, extra, _connection, true)
 	return _assign_texture(tex, sub_resources, node_path, property, label, extra)
 
 
 func _assign_texture(tex: Resource, sub_resources: Array, node_path: String, property: String, label: String, extra: Dictionary) -> Dictionary:
-	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path")
+	var _resolved := McpNodeValidator.resolve_or_error(node_path, "node_path", "", true)
 	if _resolved.has("error"):
 		return _resolved
 	var node: Node = _resolved.node
@@ -170,7 +170,7 @@ func _assign_texture(tex: Resource, sub_resources: Array, node_path: String, pro
 	if not found:
 		return ErrorCodes.make(
 			ErrorCodes.PROPERTY_NOT_ON_CLASS,
-			"Property '%s' not found on %s" % [property, node.get_class()]
+			McpPropertyErrors.build_message(node, property)
 		)
 	if prop_type != TYPE_NIL and prop_type != TYPE_OBJECT:
 		return ErrorCodes.make(
@@ -195,5 +195,4 @@ func _assign_texture(tex: Resource, sub_resources: Array, node_path: String, pro
 	}
 	data.merge(extra)
 	return {"data": data}
-
 

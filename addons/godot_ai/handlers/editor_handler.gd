@@ -1,30 +1,40 @@
 @tool
-extends RefCounted
+extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
 const Telemetry := preload("res://addons/godot_ai/telemetry.gd")
+const PluginReload := preload("res://addons/godot_ai/utils/plugin_reload.gd")
+const VisionRoutingScript := preload("res://addons/godot_ai/vision_routing.gd")
+const MAX_CINEMATIC_DIMENSION := 4096
 
 ## Handles editor state, selection, log, screenshot, and performance commands.
-
-const UpdateMixedState := preload("res://addons/godot_ai/utils/update_mixed_state.gd")
 
 var _log_buffer: McpLogBuffer
 var _connection: McpConnection
 var _debugger_plugin: McpDebuggerPlugin
 var _game_log_buffer: McpGameLogBuffer
 var _editor_log_buffer: McpEditorLogBuffer
+var _debugger_errors_root: Node
+var _surfaced_error_tracker
+var _vision_routing: VisionRoutingScript = null
 
 
-func _init(log_buffer: McpLogBuffer, connection: McpConnection = null, debugger_plugin: McpDebuggerPlugin = null, game_log_buffer: McpGameLogBuffer = null, editor_log_buffer: McpEditorLogBuffer = null) -> void:
+func _init(log_buffer: McpLogBuffer, connection: McpConnection = null, debugger_plugin: McpDebuggerPlugin = null, game_log_buffer: McpGameLogBuffer = null, editor_log_buffer: McpEditorLogBuffer = null, debugger_errors_root: Node = null, surfaced_error_tracker = null, vision_routing: VisionRoutingScript = null) -> void:
 	_log_buffer = log_buffer
 	_connection = connection
 	_debugger_plugin = debugger_plugin
 	_game_log_buffer = game_log_buffer
 	_editor_log_buffer = editor_log_buffer
+	_debugger_errors_root = debugger_errors_root
+	_surfaced_error_tracker = surfaced_error_tracker
+	_vision_routing = vision_routing
+	if _surfaced_error_tracker == null:
+		_surfaced_error_tracker = McpSurfacedErrorTracker.new(_editor_log_buffer, _game_log_buffer, _debugger_errors_root)
 
 
 func get_editor_state(_params: Dictionary) -> Dictionary:
 	var scene_root := EditorInterface.get_edited_scene_root()
+	var game_status := _current_game_status()
 	var data := {
 		"godot_version": Engine.get_version_info().get("string", "unknown"),
 		"project_name": ProjectSettings.get_setting("application/config/name", ""),
@@ -35,15 +45,10 @@ func get_editor_state(_params: Dictionary) -> Dictionary:
 		## false between Play→Stop cycles. Lets capture-source=game callers
 		## poll for a real ready signal instead of guessing with sleep().
 		"game_capture_ready": _debugger_plugin != null and _debugger_plugin.is_game_capture_ready(),
+		"game_status": game_status,
+		"helper_live": bool(game_status.get("helper_live", false)),
+		"session_active": bool(game_status.get("session_active", false)),
 	}
-	## Half-installed addon tree from a failed self-update rollback. When
-	## non-empty, the agent / dock paint the operator-facing recovery copy
-	## from `update_mixed_state.gd::diagnose`. Field omitted when the
-	## addons tree is clean so editor_state's normal payload stays small.
-	## See issue #354 / audit-v2 #10.
-	var mixed_state := UpdateMixedState.diagnose()
-	if not mixed_state.is_empty():
-		data["mixed_state"] = mixed_state
 	return {"data": data}
 
 
@@ -58,6 +63,13 @@ func get_selection(_params: Dictionary) -> Dictionary:
 
 const VALID_LOG_SOURCES := ["plugin", "game", "editor", "all"]
 
+## Deferred budget for the `input_sequence` game op. Unlike the one-shot game
+## ops (covered by game_command's 15s entry), it drives the game forward one
+## frame per step, so the reply legitimately takes seconds. The game side caps
+## the sequence length (GameHelper.MAX_SEQUENCE_FRAMES) well inside this; the
+## budget is the backstop for a frozen game loop, mirroring take_screenshot.
+const INPUT_SEQUENCE_TIMEOUT_SEC := 30.0
+
 
 func get_logs(params: Dictionary) -> Dictionary:
 	## Coerce defensively — MCP clients can send JSON numbers as floats or
@@ -66,6 +78,10 @@ func get_logs(params: Dictionary) -> Dictionary:
 	var count: int = maxi(0, int(params.get("count", 50)))
 	var offset: int = maxi(0, int(params.get("offset", 0)))
 	var source: String = str(params.get("source", "plugin"))
+	var include_details: bool = bool(params.get("include_details", false))
+	var has_since_cursor := params.has("since_cursor") and params.get("since_cursor") != null
+	var since_cursor: int = maxi(0, int(params.get("since_cursor", 0)))
+	var since_run_id := "" if params.get("since_run_id", null) == null else str(params.get("since_run_id", ""))
 	if not source in VALID_LOG_SOURCES:
 		return ErrorCodes.make(
 			ErrorCodes.VALUE_OUT_OF_RANGE,
@@ -76,12 +92,23 @@ func get_logs(params: Dictionary) -> Dictionary:
 		"plugin":
 			return _get_plugin_logs(count, offset)
 		"game":
-			return _get_game_logs(count, offset)
+			return _get_game_logs(count, offset, include_details, since_run_id)
 		"editor":
-			return _get_editor_logs(count, offset)
+			return _get_editor_logs(count, offset, include_details, has_since_cursor, since_cursor)
 		"all":
-			return _get_all_logs(count, offset)
+			return _get_all_logs(count, offset, include_details)
 	return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Unreachable")
+
+
+func _current_game_status() -> Dictionary:
+	if _debugger_plugin == null:
+		return McpDebuggerPlugin.with_liveness_flags({
+			"status": "stopped",
+			"active": false,
+			"ready": false,
+			"helper_expected": true,
+		})
+	return _debugger_plugin.get_game_status()
 
 
 func _get_plugin_logs(count: int, offset: int) -> Dictionary:
@@ -101,7 +128,10 @@ func _get_plugin_logs(count: int, offset: int) -> Dictionary:
 	}
 
 
-func _get_game_logs(count: int, offset: int) -> Dictionary:
+func _get_game_logs(count: int, offset: int, include_details: bool, since_run_id: String = "") -> Dictionary:
+	var game_status := _current_game_status()
+	var helper_live := bool(game_status.get("helper_live", false))
+	var session_active := bool(game_status.get("session_active", false))
 	if _game_log_buffer == null:
 		return {
 			"data": {
@@ -111,56 +141,141 @@ func _get_game_logs(count: int, offset: int) -> Dictionary:
 				"returned_count": 0,
 				"offset": offset,
 				"run_id": "",
-				"is_running": false,
+				"current_run_id": "",
+				"is_running": session_active,
+				"helper_live": helper_live,
+				"session_active": session_active,
+				"game_status": game_status,
 				"dropped_count": 0,
+				"stale_run_id": false,
 			}
 		}
-	var page := _game_log_buffer.get_range(offset, count)
-	return {
-		"data": {
-			"source": "game",
-			"lines": page,
-			"total_count": _game_log_buffer.total_count(),
-			"returned_count": page.size(),
-			"offset": offset,
-			"run_id": _game_log_buffer.run_id(),
-			"is_running": EditorInterface.is_playing_scene(),
-			"dropped_count": _game_log_buffer.dropped_count(),
-		}
+	var current_run_id := _game_log_buffer.run_id()
+	var target_run_id := since_run_id if not since_run_id.is_empty() else current_run_id
+	var stale_run_id := not since_run_id.is_empty() and since_run_id != current_run_id
+	var run_page := _game_log_buffer.get_run_page(target_run_id, offset, count)
+	var page := _entries_for_response(run_page.get("entries", []), include_details)
+	var data := {
+		"source": "game",
+		"lines": page,
+		"total_count": int(run_page.get("total_count", 0)),
+		"returned_count": page.size(),
+		"offset": offset,
+		"run_id": target_run_id,
+		"current_run_id": current_run_id,
+		"is_running": session_active,
+		"helper_live": helper_live,
+		"session_active": session_active,
+		"game_status": game_status,
+		"dropped_count": _game_log_buffer.dropped_count(),
+		"stale_run_id": stale_run_id,
 	}
+	_merge_editor_errors_hint(data, game_status)
+	return {"data": data}
 
 
-func _get_editor_logs(count: int, offset: int) -> Dictionary:
+## #641: boot-time parse errors happen while autoload scripts compile — before
+## the game helper's logger attaches via OS.add_logger — so they can NEVER
+## appear in the game buffer. They surface only through the editor scope
+## (Errors-tab rows + editor logger). Cross-reference them here so an
+## empty/clean game log is not mistaken for a clean launch.
+func _merge_editor_errors_hint(data: Dictionary, game_status: Dictionary) -> void:
+	if _debugger_plugin == null:
+		return
+	## A since_run_id read of a prior run must not carry the CURRENT run's
+	## editor errors — the hint interprets the run being read.
+	if bool(data.get("stale_run_id", false)):
+		return
+	## run_token == 0 means no tracked run ever started this session; the
+	## run-start cursor would be 0 and every retained editor error would be
+	## misattributed to "this run".
+	if int(game_status.get("run_token", 0)) <= 0:
+		return
+	## One-shot read — force the scan so rows that landed after the last
+	## gated scan (and before the deferred timers fire) make the FIRST
+	## logs_read(source='game') response, not just a later one.
+	var errors_info: Dictionary = _debugger_plugin.recent_editor_errors_since(
+		int(game_status.get("editor_log_cursor", 0)), true)
+	if str(errors_info.get("scope", "none")) != "run":
+		return
+	var errors: Array = errors_info.get("errors", [])
+	if errors.is_empty():
+		return
+	data["editor_errors_count"] = errors.size()
+	data["editor_errors_hint"] = (
+		"%d editor-side error%s from this run (first: %s) missing from the game log — boot-time parse/load errors occur before the game helper's logger attaches. Read logs_read(source='editor', include_details=true)."
+		% [errors.size(), "s" if errors.size() != 1 else "", _format_editor_error_summary(errors[0])]
+	)
+
+
+func _format_editor_error_summary(entry: Dictionary) -> String:
+	return McpSurfacedErrorTracker.format_editor_error_summary(entry)
+
+
+func _get_editor_logs(count: int, offset: int, include_details: bool, has_since_cursor: bool = false, since_cursor: int = 0) -> Dictionary:
 	## Editor-process script errors (parse errors, @tool runtime errors,
 	## EditorPlugin errors, push_error/push_warning). Captured by
-	## editor_logger.gd via OS.add_logger and gated on Godot 4.5+; on older
-	## engines or before plugin enable the buffer is null/empty and we
-	## return an empty page so callers can poll unconditionally.
-	if _editor_log_buffer == null:
-		return {
-			"data": {
-				"source": "editor",
-				"lines": [],
-				"total_count": 0,
-				"returned_count": 0,
-				"offset": offset,
-				"dropped_count": 0,
-			}
-		}
-	var page := _editor_log_buffer.get_range(offset, count)
+	## editor_logger.gd via OS.add_logger on every v4-supported engine. During
+	## partial initialization the buffer can still be null. Godot also sends GDScript reload
+	## warnings/errors straight to the Debugger dock's Errors tab; those do
+	## not flow through OS.add_logger, so merge the visible tree rows here.
+	if has_since_cursor:
+		return _get_editor_logs_since(count, since_cursor, include_details)
+	var all_entries := _collect_editor_log_entries()
+	var page := _entries_for_response(_slice_entries(all_entries, offset, count), include_details)
+	var appended_total := _editor_log_buffer.appended_total() if _editor_log_buffer != null else 0
 	return {
 		"data": {
 			"source": "editor",
 			"lines": page,
-			"total_count": _editor_log_buffer.total_count(),
+			"total_count": all_entries.size(),
 			"returned_count": page.size(),
 			"offset": offset,
-			"dropped_count": _editor_log_buffer.dropped_count(),
+			"dropped_count": _editor_log_buffer.dropped_count() if _editor_log_buffer != null else 0,
+			"next_cursor": appended_total,
+			"appended_total": appended_total,
 		}
 	}
 
 
-func _get_all_logs(count: int, offset: int) -> Dictionary:
+func _get_editor_logs_since(count: int, since_cursor: int, include_details: bool) -> Dictionary:
+	## Cursor reads are defined over the monotonic editor logger ring only.
+	## Visible Debugger Errors-tab rows are live UI state, not ring entries,
+	## so regular offset reads still merge them while since_cursor polling
+	## reports only Logger-backed entries.
+	var captured := {
+		"cursor": since_cursor,
+		"oldest_cursor": 0,
+		"next_cursor": 0,
+		"appended_total": 0,
+		"truncated": false,
+		"has_more": false,
+		"entries": [],
+	}
+	var dropped := 0
+	if _editor_log_buffer != null:
+		captured = _editor_log_buffer.get_since(since_cursor, count)
+		dropped = _editor_log_buffer.dropped_count()
+	var page := _entries_for_response(captured.get("entries", []), include_details)
+	return {
+		"data": {
+			"source": "editor",
+			"lines": page,
+			"total_count": int(captured.get("appended_total", 0)),
+			"returned_count": page.size(),
+			"offset": 0,
+			"dropped_count": dropped,
+			"cursor": int(captured.get("cursor", since_cursor)),
+			"oldest_cursor": int(captured.get("oldest_cursor", 0)),
+			"next_cursor": int(captured.get("next_cursor", 0)),
+			"appended_total": int(captured.get("appended_total", 0)),
+			"truncated": bool(captured.get("truncated", false)),
+			"has_more": bool(captured.get("has_more", false)),
+		}
+	}
+
+
+func _get_all_logs(count: int, offset: int, include_details: bool) -> Dictionary:
 	## Plugin lines have no timestamp, so we can't merge chronologically.
 	## Concatenate plugin → editor → game and apply the offset/count window
 	## over the combined list. The per-line `source` field tells callers
@@ -170,23 +285,26 @@ func _get_all_logs(count: int, offset: int) -> Dictionary:
 	var combined: Array[Dictionary] = []
 	for line in _log_buffer.get_recent(_log_buffer.total_count()):
 		combined.append({"source": "plugin", "level": "info", "text": line})
-	if _editor_log_buffer != null:
-		for entry in _editor_log_buffer.get_range(0, _editor_log_buffer.total_count()):
-			combined.append(entry)
+	for entry in _collect_editor_log_entries():
+		combined.append(entry)
+	var run_id := ""
+	var current_run_id := ""
+	var dropped := 0
 	if _game_log_buffer != null:
-		for entry in _game_log_buffer.get_range(0, _game_log_buffer.total_count()):
+		run_id = _game_log_buffer.run_id()
+		current_run_id = run_id
+		dropped = _game_log_buffer.dropped_count()
+		var run_page := _game_log_buffer.get_run_page(run_id, 0, McpGameLogBuffer.MAX_LINES)
+		for entry in run_page.get("entries", []):
 			combined.append(entry)
 	var stop := mini(combined.size(), offset + count)
 	var page: Array[Dictionary] = []
 	for i in range(mini(offset, combined.size()), stop):
 		page.append(combined[i])
-	var run_id := ""
-	var dropped := 0
-	if _game_log_buffer != null:
-		run_id = _game_log_buffer.run_id()
-		dropped = _game_log_buffer.dropped_count()
+	page = _entries_for_response(page, include_details)
 	if _editor_log_buffer != null:
 		dropped += _editor_log_buffer.dropped_count()
+	var game_status := _current_game_status()
 	return {
 		"data": {
 			"source": "all",
@@ -195,10 +313,41 @@ func _get_all_logs(count: int, offset: int) -> Dictionary:
 			"returned_count": page.size(),
 			"offset": offset,
 			"run_id": run_id,
-			"is_running": EditorInterface.is_playing_scene(),
+			"current_run_id": current_run_id,
+			"is_running": bool(game_status.get("session_active", false)),
+			"helper_live": bool(game_status.get("helper_live", false)),
+			"session_active": bool(game_status.get("session_active", false)),
+			"game_status": game_status,
 			"dropped_count": dropped,
 		}
 	}
+
+
+func _entries_for_response(entries: Array[Dictionary], include_details: bool) -> Array[Dictionary]:
+	## Compact responses only drop the top-level "details" key, so a shallow
+	## copy is enough; the deep copy is reserved for the opt-in details path
+	## where nested dicts leave the buffer.
+	var out: Array[Dictionary] = []
+	for entry in entries:
+		if include_details:
+			out.append(entry.duplicate(true))
+		else:
+			var copy: Dictionary = entry.duplicate(false)
+			copy.erase("details")
+			out.append(copy)
+	return out
+
+
+func _collect_editor_log_entries() -> Array[Dictionary]:
+	return _surfaced_error_tracker.collect_editor_log_entries()
+
+
+static func _slice_entries(entries: Array[Dictionary], offset: int, count: int) -> Array[Dictionary]:
+	var page: Array[Dictionary] = []
+	var stop := mini(entries.size(), offset + count)
+	for i in range(mini(offset, entries.size()), stop):
+		page.append(entries[i])
+	return page
 
 
 ## Map of human-readable monitor names to Performance.Monitor enum values.
@@ -265,6 +414,21 @@ func _compute_coverage_angles(aabb: AABB) -> Array[Dictionary]:
 
 
 func take_screenshot(params: Dictionary) -> Dictionary:
+	## Vision Routing hook: when enabled, the capture is described by the
+	## configured vision provider on a worker thread and the text description
+	## is returned instead of the raw image (see vision_routing.gd). Off, no
+	## key, or non-image results keep the original behavior. The single source
+	## of truth for the `match source:` dispatch lives in _take_screenshot_impl
+	## (pinned by tests/unit/test_docs_screenshot_sources.py).
+	if _vision_routing != null and _vision_routing.is_routing_enabled():
+		return _vision_routing.route_editor_screenshot(params, Callable(self, "_take_screenshot_impl"), _connection)
+	return _take_screenshot_impl(params)
+
+
+func _take_screenshot_impl(params: Dictionary) -> Dictionary:
+	var output_error := _screenshot_output_error(params)
+	if not output_error.is_empty():
+		return output_error
 	var source: String = params.get("source", "viewport")
 	var max_resolution: int = params.get("max_resolution", 0)
 	var view_target: String = params.get("view_target", "")
@@ -278,7 +442,9 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 		"viewport":
 			viewport = EditorInterface.get_editor_viewport_3d()
 			if viewport == null:
-				return ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY, "No 3D viewport available")
+				return ErrorCodes.make_not_ready(
+					ErrorCodes.SUB_EDITOR_VIEWPORT_UNAVAILABLE,
+					"No 3D viewport available", false)
 			## The 3D viewport's texture is empty when the edited scene
 			## has no Node3D content (2D-only scene, or no scene open),
 			## and the empty-image guard further down used to surface
@@ -291,7 +457,13 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 				return precheck
 		"game":
 			if not EditorInterface.is_playing_scene():
-				return ErrorCodes.make(ErrorCodes.INVALID_PARAMS, "Game is not running — use source='viewport' or start the project first")
+				## Same editor state as game_eval/game_command's gate below —
+				## same EDITOR_NOT_READY shape, not INVALID_PARAMS (the params
+				## were fine; the editor just isn't in the required state).
+				return ErrorCodes.make_not_ready(
+					ErrorCodes.SUB_EDITOR_GAME_NOT_RUNNING,
+					"Game is not running — start the project first", false,
+					"Use source='viewport' for the editor viewport, or start the game with project_run and retry.")
 			## The game is always a separate OS process (embedded mode just
 			## reparents its window into the editor). Reach the framebuffer
 			## via the debugger channel: the `_mcp_game_helper` autoload
@@ -306,9 +478,35 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 			_debugger_plugin.request_game_screenshot(request_id, max_resolution, _connection)
 			return McpDispatcher.DEFERRED_RESPONSE
 		"cinematic":
-			return _take_cinematic_screenshot(max_resolution)
+			return _take_cinematic_screenshot(max_resolution, params)
+		"viewport_2d":
+			viewport = EditorInterface.get_editor_viewport_2d()
+			if viewport == null:
+				return ErrorCodes.make_not_ready(
+					ErrorCodes.SUB_EDITOR_VIEWPORT_UNAVAILABLE,
+					"No 2D viewport available", false)
+			var scene_root_2d := EditorInterface.get_edited_scene_root()
+			if scene_root_2d == null:
+				return ErrorCodes.make_not_ready(
+					ErrorCodes.SUB_EDITOR_NO_SCENE,
+					"No scene open — open a scene first", false,
+					"Call scene_open with a scene path (e.g. \"res://main.tscn\") first.")
+			if not view_target.is_empty() or coverage or custom_elevation != null or custom_azimuth != null or custom_fov != null:
+				return ErrorCodes.make(
+					ErrorCodes.INVALID_PARAMS,
+					"view_target, coverage, elevation, azimuth, and fov are not supported with source='viewport_2d'"
+				)
+			## Capture the 2D editor viewport directly; no view_target/coverage for 2D.
+			RenderingServer.force_draw(false)
+			var image_2d: Image = viewport.get_texture().get_image()
+			if image_2d == null or image_2d.is_empty():
+				return _empty_image_error(
+					"viewport_2d",
+					"Captured an empty image from the 2D viewport. The 2D viewport produced no output — typically headless mode or the 2D viewport has not drawn a frame yet."
+				)
+			return _finalize_image(image_2d, "viewport_2d", max_resolution, viewport.use_hdr_2d)
 		_:
-			return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "Invalid source '%s' — use 'viewport', 'cinematic', or 'game'" % source)
+			return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "Invalid source '%s' — use 'viewport', 'viewport_2d', 'cinematic', or 'game'" % source)
 
 	## Handle view_target: temporarily reposition the editor's own camera to
 	## frame one or more target nodes, force a render, capture, then restore.
@@ -345,7 +543,9 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 
 		var cam := viewport.get_camera_3d()
 		if cam == null:
-			return ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY, "No camera in 3D viewport")
+			return ErrorCodes.make_not_ready(
+				ErrorCodes.SUB_EDITOR_VIEWPORT_UNAVAILABLE,
+				"No camera in 3D viewport", false)
 
 		## Merge AABBs from all targets
 		var combined_aabb := _get_visual_aabb(targets[0])
@@ -361,7 +561,8 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 		## --- Coverage path: multi-angle sweep ---
 		if coverage:
 			var images: Array[Dictionary] = []
-			for preset in _compute_coverage_angles(combined_aabb):
+			var angles := _compute_coverage_angles(combined_aabb)
+			for preset in angles:
 				if preset.get("ortho", false):
 					## Orthographic top-down view
 					var ortho_size := combined_aabb.size.length() * 1.8
@@ -380,7 +581,7 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 				RenderingServer.force_draw(false)
 				var img: Image = viewport.get_texture().get_image()
 				if img != null and not img.is_empty():
-					var entry := _finalize_image(img, "viewport", max_resolution)
+					var entry := _finalize_image(img, "viewport", max_resolution, false, McpScreenshotEncode.MAX_PNG_BYTES / angles.size())
 					entry.data["label"] = preset.label
 					entry.data["elevation"] = preset.elevation
 					entry.data["azimuth"] = preset.azimuth
@@ -473,7 +674,39 @@ func take_screenshot(params: Dictionary) -> Dictionary:
 ## game. Mirrors Godot's "Cinematic Preview" display mode but via a
 ## throwaway SubViewport, so the output has no editor gizmos, selection
 ## outlines, or grid lines.
-func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
+static func _screenshot_output_error(params: Dictionary) -> Dictionary:
+	var sized := params.has("width") or params.has("height")
+	var save_to: Variant = params.get("save_to", "")
+	if not save_to is String:
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "save_to must be a res:// PNG path string")
+	if (sized or not save_to.is_empty()) and params.get("source", "viewport") != "cinematic":
+		return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "width, height and save_to are supported only for source='cinematic'")
+	if sized:
+		for key in ["width", "height"]:
+			if not params.has(key):
+				return ErrorCodes.make(ErrorCodes.MISSING_REQUIRED_PARAM, "Cinematic width and height must be supplied together; missing %s" % key)
+			var value: Variant = params[key]
+			if not (value is int or value is float):
+				return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "%s must be a whole number from 1 to %d" % [key, MAX_CINEMATIC_DIMENSION])
+			if not is_finite(float(value)) or value < 1 or value > MAX_CINEMATIC_DIMENSION or float(value) != floorf(float(value)):
+				return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "%s must be a whole number from 1 to %d" % [key, MAX_CINEMATIC_DIMENSION])
+	if not params.get("overwrite", false) is bool or not params.get("include_image", true) is bool:
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "overwrite and include_image must be booleans")
+	if save_to.is_empty():
+		if params.get("overwrite", false):
+			return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "overwrite requires save_to")
+		return {}
+	var path_error: Variant = McpPathValidator.path_error(save_to, "save_to", true)
+	if path_error != null:
+		return path_error
+	if save_to.get_extension().to_lower() != "png":
+		return ErrorCodes.make(ErrorCodes.VALUE_OUT_OF_RANGE, "save_to must end in .png")
+	if FileAccess.file_exists(save_to) and not params.get("overwrite", false):
+		return ErrorCodes.make(ErrorCodes.INVALID_PARAMS, "Screenshot already exists at %s; pass overwrite=true to replace it" % save_to)
+	return {}
+
+
+func _take_cinematic_screenshot(max_resolution: int, params: Dictionary = {}) -> Dictionary:
 	var _scene_check := McpNodeValidator.require_scene_or_error()
 	if _scene_check.has("error"):
 		return _scene_check
@@ -494,6 +727,8 @@ func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
 		var vs := edit_vp.get_visible_rect().size
 		if vs.x >= 1.0 and vs.y >= 1.0:
 			render_size = Vector2i(int(vs.x), int(vs.y))
+	if params.has("width"):
+		render_size = Vector2i(int(params.width), int(params.height))
 
 	var sub_vp := SubViewport.new()
 	sub_vp.size = render_size
@@ -507,6 +742,9 @@ func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
 	cam.far = scene_camera.far
 	cam.projection = scene_camera.projection
 	cam.size = scene_camera.size
+	cam.frustum_offset = scene_camera.frustum_offset
+	cam.h_offset = scene_camera.h_offset
+	cam.v_offset = scene_camera.v_offset
 	cam.keep_aspect = scene_camera.keep_aspect
 	cam.cull_mask = scene_camera.cull_mask
 	cam.environment = scene_camera.environment
@@ -518,6 +756,12 @@ func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
 	## global_transform is resolved against the ancestor Node3D chain, so it
 	## must be set after parenting — otherwise the camera ends up at origin.
 	cam.global_transform = scene_camera.global_transform
+	## NOTIFICATION_TRANSFORM_CHANGED is delivered deferred (next frame's
+	## flush_transform_notifications), but force_draw renders immediately —
+	## without this flush the RenderingServer still has the identity
+	## transform pushed at ENTER_WORLD and the capture shows only sky
+	## instead of the camera's actual view (issue #650).
+	cam.force_update_transform()
 
 	RenderingServer.force_draw(false)
 	var image: Image = sub_vp.get_texture().get_image()
@@ -531,8 +775,56 @@ func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
 			"Cinematic render produced an empty image. The SubViewport returned no texture — typically headless mode (force_draw has no rendered output) or the scene's Camera3D is positioned so nothing visible is in frame."
 		)
 
-	var result := _finalize_image(image, "cinematic", max_resolution)
-	result.data["camera_path"] = McpScenePath.from_node(scene_camera, scene_root)
+	var result := _finalize_cinematic_image(image, max_resolution, params)
+	if result.has("data"):
+		result.data["camera_path"] = McpScenePath.from_node(scene_camera, scene_root)
+	return result
+
+
+func _finalize_cinematic_image(image: Image, max_resolution: int, params: Dictionary) -> Dictionary:
+	var saved: Dictionary = {}
+	var save_to: String = params.get("save_to", "")
+	if not save_to.is_empty():
+		var output_error := _screenshot_output_error(params)
+		if not output_error.is_empty():
+			return output_error
+		var directory := save_to.get_base_dir()
+		var mkdir_err := DirAccess.make_dir_recursive_absolute(directory)
+		if mkdir_err != OK:
+			return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Cannot create screenshot directory %s: %s" % [directory, error_string(mkdir_err)])
+		var temporary := save_to + ".godot-ai-%d.tmp" % Time.get_ticks_usec()
+		if FileAccess.file_exists(temporary):
+			return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Screenshot staging path already exists: %s" % temporary)
+		var write_err := image.save_png(temporary)
+		if write_err != OK:
+			if FileAccess.file_exists(temporary):
+				DirAccess.remove_absolute(temporary)
+			return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Cannot save screenshot to %s: %s" % [save_to, error_string(write_err)])
+		var file := FileAccess.open(temporary, FileAccess.READ)
+		if file == null:
+			var read_err := FileAccess.get_open_error()
+			DirAccess.remove_absolute(temporary)
+			return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Cannot read staged screenshot size; destination is unchanged: %s" % error_string(read_err))
+		var byte_count := file.get_length()
+		file.close()
+		var publication := McpResourceIO._replace_staged_file(temporary, save_to, OS.get_name() == "Windows" and FileAccess.file_exists(save_to))
+		if publication.has("error"):
+			return publication
+		saved = {"saved_path": save_to, "saved_width": image.get_width(), "saved_height": image.get_height(), "saved_bytes": byte_count, "undoable": false, "reason": "PNG file writes cannot be undone via editor undo"}
+		saved.merge(publication)
+		var filesystem := EditorInterface.get_resource_filesystem()
+		if filesystem != null:
+			filesystem.update_file(save_to)
+	var result: Dictionary
+	if not save_to.is_empty() and not params.get("include_image", true):
+		result = {"data": {"source": "cinematic", "width": image.get_width(), "height": image.get_height(), "original_width": image.get_width(), "original_height": image.get_height(), "format": "png"}}
+	else:
+		result = _finalize_image(image, "cinematic", max_resolution)
+	if not saved.is_empty() and (result.has("error") or result.get("data", {}).get("image_base64", "").is_empty()) and params.get("include_image", true):
+		var preview_error: Dictionary = result.get("error", {"code": ErrorCodes.INTERNAL_ERROR, "message": "Inline PNG encoding failed; the full render was saved"})
+		result = {"data": {"source": "cinematic", "width": saved.saved_width, "height": saved.saved_height, "original_width": saved.saved_width, "original_height": saved.saved_height, "format": "png", "preview_error": preview_error}}
+	if result.has("data"):
+		result.data.merge(saved)
 	return result
 
 
@@ -549,10 +841,15 @@ func _take_cinematic_screenshot(max_resolution: int) -> Dictionary:
 ## without driving the editor.
 static func viewport_screenshot_precheck(scene_root: Node) -> Dictionary:
 	if scene_root == null:
-		return _make_viewport_not_3d_error(
+		var no_scene_err := _make_viewport_not_3d_error(
 			"",
 			"The editor 3D viewport is empty because no scene is open. Open a scene with `scene_open` first."
 		)
+		## The honest state here is "no scene", not "scene lacks 3D content"
+		## — relabel the sub-code so telemetry doesn't conflate the two.
+		## `editor_state` stays "viewport_not_3d" for pre-#651 consumers.
+		no_scene_err["error"]["data"]["sub_code"] = ErrorCodes.SUB_EDITOR_NO_SCENE
+		return no_scene_err
 	## A scene with any Node3D content — root or descendant — has
 	## something the 3D viewport can render. Walking the tree (rather
 	## than only checking the root type) avoids a false reject on the
@@ -561,12 +858,14 @@ static func viewport_screenshot_precheck(scene_root: Node) -> Dictionary:
 		return {}
 	var root_type := scene_root.get_class()
 	var hint: String
-	if scene_root is Node2D or scene_root is Control:
+	var is_2d_scene := scene_root is CanvasItem
+	if is_2d_scene:
 		hint = (
 			"The 3D viewport is empty because the current scene is 2D (%s root) with no Node3D descendants. "
 			+ "Options: (a) open a 3D scene, "
 			+ "(b) use source=\"cinematic\" if a Camera3D exists in the scene, "
-			+ "(c) call scene_get_hierarchy first to inspect what's available."
+			+ "(c) use source=\"viewport_2d\" to capture the 2D editor viewport directly, "
+			+ "(d) call scene_get_hierarchy first to inspect what's available."
 		) % root_type
 	else:
 		hint = (
@@ -575,7 +874,10 @@ static func viewport_screenshot_precheck(scene_root: Node) -> Dictionary:
 			+ "(b) use source=\"cinematic\" if a Camera3D exists in the scene, "
 			+ "(c) call scene_get_hierarchy first to inspect what's available."
 		) % root_type
-	return _make_viewport_not_3d_error(root_type, hint)
+	var err := _make_viewport_not_3d_error(root_type, hint)
+	if is_2d_scene:
+		err["error"]["data"]["suggestion"] = "use source='viewport_2d' for 2D scenes"
+	return err
 
 
 ## True if scene_root is itself a Node3D or owns any Node3D descendant.
@@ -597,11 +899,10 @@ static func _make_viewport_not_3d_error(scene_root_type: String, hint: String) -
 	## `hint` becomes `error.message`; not duplicated into `data` because
 	## `GodotCommandError`'s string form already appends every `data` key
 	## as a suffix on the agent-visible error.
-	var err := ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY, hint)
-	err["error"]["data"] = {
-		"editor_state": "viewport_not_3d",
-		"scene_root_type": scene_root_type,
-	}
+	var err := ErrorCodes.make_not_ready(
+		ErrorCodes.SUB_EDITOR_VIEWPORT_NOT_3D, hint, false)
+	err["error"]["data"]["editor_state"] = "viewport_not_3d"
+	err["error"]["data"]["scene_root_type"] = scene_root_type
 	return err
 
 
@@ -609,11 +910,13 @@ static func _make_viewport_not_3d_error(scene_root_type: String, hint: String) -
 ## back empty — headless rendering, a freshly opened editor whose 3D
 ## viewport hasn't drawn a frame, or a SubViewport that lost its target.
 static func _empty_image_error(source: String, hint: String) -> Dictionary:
-	var err := ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY, hint)
-	err["error"]["data"] = {
-		"editor_state": "viewport_empty",
-		"source": source,
-	}
+	## retryable=false: an empty capture is usually headless mode, where a
+	## retry loops forever — the not-yet-drawn-frame case is transient but
+	## indistinguishable from here, so don't invite a retry loop.
+	var err := ErrorCodes.make_not_ready(
+		ErrorCodes.SUB_EDITOR_VIEWPORT_EMPTY, hint, false)
+	err["error"]["data"]["editor_state"] = "viewport_empty"
+	err["error"]["data"]["source"] = source
 	return err
 
 
@@ -635,55 +938,45 @@ func _find_current_camera_3d(root: Node) -> Camera3D:
 	return first
 
 
-func _finalize_image(image: Image, source: String, max_resolution: int) -> Dictionary:
-	var original_width := image.get_width()
-	var original_height := image.get_height()
-
-	if max_resolution > 0:
-		var longest := maxi(original_width, original_height)
-		if longest > max_resolution:
-			var scale := float(max_resolution) / float(longest)
-			## Clamp to 1px min: extreme aspect ratios at very small max_resolution
-			## could otherwise compute a zero dimension and crash image.resize().
-			var new_w := maxi(1, int(original_width * scale))
-			var new_h := maxi(1, int(original_height * scale))
-			image.resize(new_w, new_h, Image.INTERPOLATE_LANCZOS)
-
-	var img_bytes := image.save_png_to_buffer()
-	var base64_str := Marshalls.raw_to_base64(img_bytes)
-
+func _finalize_image(image: Image, source: String, max_resolution: int, use_hdr_2d := false, max_png_bytes: int = McpScreenshotEncode.MAX_PNG_BYTES) -> Dictionary:
+	## Shared with the game-process copy in runtime/game_helper.gd (#716).
+	var encoded := McpScreenshotEncode.downscale_and_encode(image, max_resolution, use_hdr_2d, max_png_bytes)
 	return {
 		"data": {
 			"source": source,
-			"width": image.get_width(),
-			"height": image.get_height(),
-			"original_width": original_width,
-			"original_height": original_height,
+			"width": encoded.width,
+			"height": encoded.height,
+			"original_width": encoded.original_width,
+			"original_height": encoded.original_height,
 			"format": "png",
-			"image_base64": base64_str,
+			"image_base64": encoded.base64,
 		}
 	}
 
 
-## Recursively compute the visual bounding box of a Node3D and its children.
+## Prefer geometry bounds over light ranges and helper/effect volumes.
 func _get_visual_aabb(node: Node3D) -> AABB:
-	var aabb := AABB()
-	var found := false
-	if node is VisualInstance3D:
-		aabb = node.global_transform * node.get_aabb()
-		found = true
-	for child in node.get_children():
-		if child is Node3D:
-			var child_aabb := _get_visual_aabb(child)
-			if child_aabb.size != Vector3.ZERO:
-				if found:
-					aabb = aabb.merge(child_aabb)
+	var geometry_bounds: Variant = null
+	var visual_bounds: Variant = null
+	var pending: Array[Node3D] = [node]
+	while not pending.is_empty():
+		var current: Node3D = pending.pop_back()
+		if current is VisualInstance3D and current.is_visible_in_tree():
+			var local_bounds: AABB = current.get_aabb()
+			if local_bounds.size != Vector3.ZERO:
+				var bounds: AABB = current.global_transform * local_bounds
+				if current is GeometryInstance3D and not (current is GPUParticles3D or current is CPUParticles3D):
+					geometry_bounds = bounds if geometry_bounds == null else geometry_bounds.merge(bounds)
 				else:
-					aabb = child_aabb
-					found = true
-	if not found:
-		aabb = AABB(node.global_position - Vector3(0.5, 0.5, 0.5), Vector3(1, 1, 1))
-	return aabb
+					visual_bounds = bounds if visual_bounds == null else visual_bounds.merge(bounds)
+		for child in current.get_children():
+			if child is Node3D:
+				pending.append(child)
+	if geometry_bounds != null:
+		return geometry_bounds
+	if visual_bounds != null:
+		return visual_bounds
+	return AABB(node.global_position - Vector3(0.5, 0.5, 0.5), Vector3.ONE)
 
 
 ## Calculate a camera Transform3D that frames the given AABB nicely.
@@ -733,23 +1026,31 @@ func get_performance_monitors(params: Dictionary) -> Dictionary:
 	}
 
 
-func clear_logs(_params: Dictionary) -> Dictionary:
+func clear_logs(params: Dictionary) -> Dictionary:
 	var count := _log_buffer.total_count()
 	_log_buffer.clear()
-	return {
-		"data": {
-			"cleared_count": count,
-		}
-	}
+	var data := {"cleared_count": count}
+	## The Debugger Errors panel is user-visible editor UI, not an MCP-owned
+	## buffer — wiping it stays behind an explicit opt-in.
+	if bool(params.get("clear_debugger_errors", false)):
+		data["debugger_errors_cleared"] = _clear_debugger_error_trees()
+	return {"data": data}
+
+
+func _clear_debugger_error_trees() -> int:
+	return _surfaced_error_tracker.clear_debugger_error_trees()
 
 
 func reload_plugin(_params: Dictionary) -> Dictionary:
+	var work := PluginReload.reserve_reload()
+	if work == 0:
+		return ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY, "A plugin reload is already pending.")
 	_log_buffer.log("reload_plugin requested, reloading next frame")
 	## Persist a pending plugin_reload telemetry event *before* the
 	## disable kills the live WebSocket. The re-enabled plugin's
 	## _enter_tree flushes via `_telemetry.flush_pending_plugin_reload()`.
 	Telemetry.record_pending_plugin_reload("mcp_tool")
-	_do_reload_plugin.call_deferred()
+	_do_reload_plugin.call_deferred(work)
 	return {"data": {"status": "reloading", "message": "Plugin reload initiated"}}
 
 
@@ -759,16 +1060,12 @@ func reload_plugin(_params: Dictionary) -> Dictionary:
 ## fail with "Could not find type X" when new class_name scripts are on disk
 ## but not yet registered, leaving the plugin disabled with no recovery path
 ## short of killing the editor. See issue #83.
-func _do_reload_plugin() -> void:
-	var fs := EditorInterface.get_resource_filesystem()
-	fs.scan()
-	var tree := Engine.get_main_loop() as SceneTree
-	# Cap the wait so a long scan (huge project) doesn't hang reload.
-	var deadline_ms := Time.get_ticks_msec() + 5000
-	while fs.is_scanning() and Time.get_ticks_msec() < deadline_ms:
-		await tree.process_frame
-	EditorInterface.set_plugin_enabled("res://addons/godot_ai/plugin.cfg", false)
-	EditorInterface.set_plugin_enabled("res://addons/godot_ai/plugin.cfg", true)
+# The deferred entry captures no handler. The helper owns the bounded native
+# signal handoff: is_scanning() can become false before resource reloads and
+# filesystem_changed run on the main thread. No suspended GDScript frame may
+# span a scan which can recompile that very frame's script.
+static func _do_reload_plugin(work: int = 0) -> void:
+	PluginReload.reload_after_scan(work)
 
 
 func quit_editor(_params: Dictionary) -> Dictionary:
@@ -788,8 +1085,10 @@ func game_eval(params: Dictionary) -> Dictionary:
 			"Debugger bridge unavailable — plugin may not be fully initialised")
 
 	if not EditorInterface.is_playing_scene():
-		return ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY,
-			"Game is not running — start the project first")
+		return ErrorCodes.make_not_ready(
+			ErrorCodes.SUB_EDITOR_GAME_NOT_RUNNING,
+			"Game is not running — start the project first", false,
+			"Start the game with project_run (or wait for the user to run it), then retry.")
 
 	var request_id: String = params.get("_request_id", "")
 	if request_id.is_empty():
@@ -797,6 +1096,29 @@ func game_eval(params: Dictionary) -> Dictionary:
 			"Missing request_id — cannot correlate deferred response")
 
 	_debugger_plugin.request_game_eval(code, request_id, _connection)
+	return McpDispatcher.DEFERRED_RESPONSE
+
+
+func game_debug_control(params: Dictionary) -> Dictionary:
+	var action := str(params.get("action", ""))
+	if action not in ["suspend", "resume", "next_frame", "debug_status"]:
+		return ErrorCodes.make(
+			ErrorCodes.VALUE_OUT_OF_RANGE,
+			"Invalid game debug action '%s' — use suspend, resume, next_frame, or debug_status" % action,
+		)
+	if _debugger_plugin == null or _connection == null:
+		return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR,
+			"Debugger bridge unavailable — plugin may not be fully initialised")
+	if not EditorInterface.is_playing_scene():
+		return ErrorCodes.make_not_ready(
+			ErrorCodes.SUB_EDITOR_GAME_NOT_RUNNING,
+			"Game is not running — start the project first", false,
+			"Start the game with project_run (or wait for the user to run it), then retry.")
+	var request_id := str(params.get("_request_id", ""))
+	if request_id.is_empty():
+		return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR,
+			"Missing internal _request_id — cannot correlate deferred response")
+	_debugger_plugin.request_game_debug_control(action, request_id, _connection)
 	return McpDispatcher.DEFERRED_RESPONSE
 
 
@@ -810,8 +1132,10 @@ func game_command(params: Dictionary) -> Dictionary:
 			"Debugger bridge unavailable — plugin may not be fully initialised")
 
 	if not EditorInterface.is_playing_scene():
-		return ErrorCodes.make(ErrorCodes.EDITOR_NOT_READY,
-			"Game is not running — start the project first")
+		return ErrorCodes.make_not_ready(
+			ErrorCodes.SUB_EDITOR_GAME_NOT_RUNNING,
+			"Game is not running — start the project first", false,
+			"Start the game with project_run (or wait for the user to run it), then retry.")
 
 	var request_id: String = params.get("_request_id", "")
 	if request_id.is_empty():
@@ -819,5 +1143,21 @@ func game_command(params: Dictionary) -> Dictionary:
 			"Missing request_id — cannot correlate deferred response")
 
 	var command_params: Dictionary = params.get("params", {})
+
+	## input_sequence steps the game forward frame-by-frame in one call, so it
+	## needs a far larger budget than the one-shot game ops that share the
+	## `game_command` deferred entry (15s). Widen both timers only for it: the
+	## debugger-side pending timer (below) and the dispatcher-side deferred
+	## budget (via the sentinel's `_deferred_timeout_ms`). Every other op keeps
+	## request_game_command's tight default.
+	if op == "input_sequence":
+		_debugger_plugin.request_game_command(
+			op, command_params, request_id, _connection, INPUT_SEQUENCE_TIMEOUT_SEC
+		)
+		return {
+			"_deferred": true,
+			"_deferred_timeout_ms": int(INPUT_SEQUENCE_TIMEOUT_SEC * 1000.0),
+		}
+
 	_debugger_plugin.request_game_command(op, command_params, request_id, _connection)
 	return McpDispatcher.DEFERRED_RESPONSE
