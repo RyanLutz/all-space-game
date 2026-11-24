@@ -1,8 +1,8 @@
 extends Control
 class_name ModeSwitch
 
-## Always-visible mode toggle. Listens for the "toggle_mode" input action (Tab)
-## and emits GameEventBus.game_mode_changed(old_mode, new_mode).
+## Always-visible mode indicator. Listens to GameEventBus.game_mode_changed.
+## The mode owner is PlayerState (audit N-13); set_mode() asks it for a change.
 ##
 ## ModeSwitch never holds references to PilotHUD or TacticalHUD.
 ## Those scenes listen for game_mode_changed and show/hide themselves.
@@ -18,32 +18,21 @@ var _event_bus: Node
 
 func _ready() -> void:
 	_event_bus = GameEventBus
+	if _event_bus:
+		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
+	_current_mode = PlayerState.game_mode
 
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_mode"):
-		_toggle()
-		get_viewport().set_input_as_handled()
+func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
+	_current_mode = new_mode
 
 
-func _toggle() -> void:
-	var old_mode := _current_mode
-	_current_mode = MODE_TACTICAL if _current_mode == MODE_PILOT else MODE_PILOT
-	if _event_bus:
-		_event_bus.game_mode_changed.emit(old_mode, _current_mode)
-
-
-## Force a specific mode without toggling. Emits game_mode_changed if mode changed.
+## Ask the mode owner for a specific mode.
 func set_mode(mode: String) -> void:
-	if mode == _current_mode:
-		return
-	var old_mode := _current_mode
-	_current_mode = mode
-	if _event_bus:
-		_event_bus.game_mode_changed.emit(old_mode, _current_mode)
+	PlayerState.request_mode(mode)
 
 
 func get_current_mode() -> String:

@@ -33,3 +33,6 @@ class_name WorldConfig
 
 # ─── Solar System ───────────────────────────────────────────────────────────────
 @export var solar_system: Dictionary = {}
+
+# ─── Net / command path (system-netcode.md §6) ─────────────────────────────────────
+@export var net: NetConfig = null

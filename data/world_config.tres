@@ -4,6 +4,7 @@
 [ext_resource type="Resource" uid="uid://4vcdbnx4q3a1" path="res://data/galaxy_data_config.tres" id="2"]
 [ext_resource type="Resource" uid="uid://casvhx024lvl8" path="res://data/galaxy_scene_config.tres" id="3"]
 [ext_resource type="Resource" path="res://data/galaxy_camera_config.tres" id="4"]
+[ext_resource type="Resource" path="res://data/net_config.tres" id="5"]
 
 [resource]
 script = ExtResource("1")
@@ -75,3 +76,4 @@ solar_system = {
 "physics_bodies_group": "physics_bodies",
 "warp_key": "warp"
 }
+net = ExtResource("5")

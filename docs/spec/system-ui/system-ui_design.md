@@ -304,9 +304,9 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 
 ## Mode Transition
 
-- **Trigger:** Tab key, or button press in `ModeSwitch`
+- **Trigger:** Tab key (handled by the mode owner, `PlayerState`), or button press in `ModeSwitch` (calls `PlayerState.request_mode()`)
 - **Behavior:** The inactive HUD's visibility is set to false; the active HUD's to true
-- **Camera:** `GameCamera` responds to the `mode_changed` event emitted by `ModeSwitch` —
+- **Camera:** `GameCamera` responds to `game_mode_changed`, emitted only by `PlayerState` (N-13) —
   see the Camera System spec
 - **Transition animation:** Instant swap; no fade or cross-dissolve
 
@@ -316,7 +316,7 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 
 | Node         | Signal           | Payload                         | Description                              |
 |--------------|------------------|---------------------------------|------------------------------------------|
-| `ModeSwitch` | `mode_changed`   | `{ mode: String }`              | "pilot" or "tactical"; emitted on Tab or button press |
+| `PlayerState` | `game_mode_changed` | `old_mode, new_mode: String` | Sole emitter (N-13). `ModeSwitch` listens and asks for changes |
 
 ## Events Consumed from GameEventBus
 
@@ -370,7 +370,7 @@ Target budget: < 0.5ms per HUD per frame on target hardware.
 | `ui/tactical/EscortPanel.gd`   | Escort queue panel with stance selector and member list   |
 | `ui/tactical/WarpPlotMenu.gd`  | Warp destination selection overlay                        |
 | `ui/ModeSwitch.tscn`           | Always-visible mode toggle                                |
-| `ui/ModeSwitch.gd`             | Emits `mode_changed` on Tab or button press               |
+| `ui/ModeSwitch.gd`             | Mode indicator; listens to `game_mode_changed`, asks `PlayerState.request_mode()` |
 | `ui/components/StatBar.tscn`   | Reusable filled bar (hull, power)                         |
 | `ui/components/SegBar.tscn`    | Reusable segmented bar (shields)                          |
 | `ui/components/HeatBar.tscn`   | Reusable heat bar with state logic                        |

@@ -19,10 +19,37 @@ var faction: String = ""
 ## Empty dict means "not yet initialized" — ShipFactory falls back to default_loadout.
 var loadout: Dictionary = {}
 
+# ─── Game mode (client; the one owner — audit N-13) ──────────────────────────
+## "pilot" | "tactical" | "galaxy_map". Only this node emits game_mode_changed.
+## InputManager, GameCamera, ModeSwitch and the HUDs listen only.
+var game_mode: String = "pilot"
+
 var _event_bus: Node
 
 func _ready() -> void:
 	_event_bus = GameEventBus
+
+
+## Mode keys: Tab toggles Pilot ↔ Tactical, the galaxy-map key opens / closes the
+## map (closing always returns to Pilot). Client-side UI input (core_spec rule 13).
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_mode"):
+		if game_mode != "galaxy_map":
+			request_mode("tactical" if game_mode == "pilot" else "pilot")
+	elif event.is_action_pressed("toggle_galaxy_map"):
+		request_mode("pilot" if game_mode == "galaxy_map" else "galaxy_map")
+
+
+## Change the game mode. Other systems call this instead of emitting
+## game_mode_changed themselves.
+func request_mode(mode: String) -> void:
+	if mode == game_mode:
+		return
+	var old_mode := game_mode
+	game_mode = mode
+	print("[PlayerState] Mode: %s → %s" % [old_mode, mode])
+	if _event_bus:
+		_event_bus.game_mode_changed.emit(old_mode, mode)
 
 
 # ─── Initialization ──────────────────────────────────────────────────────────

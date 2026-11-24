@@ -30,6 +30,10 @@ Today (to be removed in P2):
 | `strafe` | `float` | −1..1 (`Ship.input_strafe`) |
 | `aim_point` | `Vector3` | World point on Y = 0 in the ship's instance (`Ship.input_aim_target`) |
 | `fire_mask` | `int` | Bit per fire group (`Ship.input_fire[]`) |
+| `warp_held` | `bool` | Warp key held. Fed to the ship's `WarpDrive.set_warp_key()`, which turns edges into charge / engage. P2–P3 only: replaced by `request_warp` in P3 (added 2026-11-24, P2) |
+
+**Neutral command:** thrust 0, strafe 0, fire 0, warp key up. The aim point keeps the last
+value, so the ship holds its heading instead of turning toward the world origin.
 
 Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `aim_point` 2 × f32 XZ, `fire_mask` u8).
 
@@ -41,9 +45,13 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
    physics tick. If input is locked (`cinematic_active_changed(true)`, a map is open, or no
    controlled ship), it sends a neutral command (all zero, no fire).
 2. `CommandSender` delivers it: a direct call in single player (P2–P4), unreliable-ordered RPC
-   from P5. Older ticks than the last received are dropped by the server.
-3. The server stores the latest command per controlled ship. Before each physics step,
-   `Net.apply_commands` copies the fields into `Ship.input_*`.
+   from P5. Older ticks than the last received are dropped by the server. In P2–P4 the
+   server half (store + apply) lives in the same `CommandSender` node, a child of
+   `InputManager`; in P5 it moves to the session.
+3. The server stores the latest command per controlled ship (keyed by `net_id`). Each physics
+   tick, `Net.apply_commands` copies the fields into `Ship.input_*` before ships and AI run
+   (`process_physics_priority`: `InputManager` −20 builds, `CommandSender` −10 applies, ships and
+   AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
 4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
 5. AI keeps writing `Ship.input_*` directly on the server.
 
@@ -55,7 +63,7 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
 |---|---|
 | Tactical orders | `request_tactical_*` signals (`G→I`), checked by `RequestRouter` (sender must own the ships) |
 | Warp | `request_warp` (`system-warp_transition.md`) |
-| Mode switch | One client mode owner (N-13). It emits `game_mode_changed`. `InputManager`, `GameCamera` and `ModeSwitch` listen only |
+| Mode switch | One client mode owner (N-13): `PlayerState` (becomes the local player view in P5). It handles the Tab and galaxy-map keys, offers `request_mode()`, and is the only emitter of `game_mode_changed`. `InputManager`, `GameCamera` and `ModeSwitch` listen only |
 | Camera (zoom, pan, map drag) | Client only. May read `Input`. Never touches the simulation |
 | UI | Client only. May read `Input` |
 
@@ -89,7 +97,9 @@ gameplay/camera/GameCamera.gd       camera-only Input reads (P2)
 
 ## 8. Success Criteria
 
-- [ ] P2: `PilotLoopTest` plays the same as before.
-- [ ] P2: no gameplay script reads `Input` or writes `Ship.input_*` except the command applier and AI.
-- [ ] P2: one mode owner; `game_mode_changed` has one emitter.
+- [x] P2: `PilotLoopTest` plays the same as before.
+- [x] P2: no gameplay script reads `Input` or writes `Ship.input_*` except the command applier and AI.
+  (Exception until P3: the `GameOrchestrator` warp cinematic writes the player ship's inputs while
+  `cinematic_active` is true; deleted with that cinematic in P3.)
+- [x] P2: one mode owner; `game_mode_changed` has one emitter.
 - [ ] P5: commands arrive over the network path; stale ticks are dropped; a silent client's ship coasts with neutral input.

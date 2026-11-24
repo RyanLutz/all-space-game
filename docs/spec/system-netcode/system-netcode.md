@@ -122,7 +122,9 @@ replaced.
 
 ## 6. Test Settings (P5)
 
-`NetConfig` (`core/resources/NetConfig.gd`, referenced from `data/world_config.tres` as `net`):
+`NetConfig` (`core/resources/NetConfig.gd`, data in `data/net_config.tres`, referenced from
+`data/world_config.tres` as `net`). P2 created it with `command_timeout_ticks` only; the other
+fields are added in P5:
 
 | Property | Default | Meaning |
 |---|---|---|

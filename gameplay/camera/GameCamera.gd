@@ -147,8 +147,8 @@ func _ready() -> void:
 	_create_procedural_field()
 	_create_celestial_pass()
 
-	var player := get_tree().get_first_node_in_group("player")
-	if player is Node3D:
+	var player: Node = _player_state.get_active_ship() if _player_state else null
+	if player is Node3D and player.is_inside_tree():
 		follow(player)
 
 
@@ -430,8 +430,7 @@ func _start_enter_galaxy_map() -> void:
 	# ascent; the star itself is handled by the crossfade above (§10).
 	var fade_delay := maxf(dur - 0.5, 0.0)
 	get_tree().create_timer(fade_delay).timeout.connect(func():
-		var solar := get_tree().get_first_node_in_group("solar_systems")
-		if solar:
+		for solar in EntityRegistry.of(self).query(&"solar_system"):
 			solar.visible = false
 	, CONNECT_ONE_SHOT)
 
@@ -487,8 +486,7 @@ func _start_exit_galaxy_map() -> void:
 
 	# Show the solar system again so planets fade in as the camera descends; the
 	# sun stays dark until the crossfade swaps it back at the bottom.
-	var solar := get_tree().get_first_node_in_group("solar_systems")
-	if solar:
+	for solar in EntityRegistry.of(self).query(&"solar_system"):
 		solar.visible = true
 	_set_sun_alpha(0.0)
 
@@ -652,10 +650,10 @@ func _zoom_container(direction: float) -> void:
 	_galaxy_container.global_transform = t
 
 
-## Crossfade helper — fades every StarBody in the current system via the "stars"
-## group, so we never reach into SolarSystem internals (the star owns its fade).
+## Crossfade helper — fades every StarBody in the current system via the instance
+## registry, so we never reach into SolarSystem internals (the star owns its fade).
 func _set_sun_alpha(a: float) -> void:
-	for s in get_tree().get_nodes_in_group("stars"):
+	for s in EntityRegistry.of(self).query(&"star"):
 		if s.has_method("set_fade_alpha"):
 			s.set_fade_alpha(a)
 
@@ -723,9 +721,9 @@ func _is_reachable(star: SFStarRecord) -> bool:
 
 
 func _close_galaxy_map() -> void:
-	_galaxy_map_active = false
-	if _event_bus:
-		_event_bus.game_mode_changed.emit("galaxy_map", "pilot")
+	# The mode owner emits game_mode_changed; _on_game_mode_changed runs the exit sequence.
+	if _player_state:
+		_player_state.request_mode("pilot")
 
 
 # ─── Transition Helpers ───────────────────────────────────────────────────────

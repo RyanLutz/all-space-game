@@ -1,36 +1,50 @@
 extends Node
 class_name InputManager
 
-## Tab key mode toggle and player-ship input routing.
+## Client producer of ShipCommands (system-command_input.md).
 ##
-## In Pilot mode: reads WASD + mouse and writes to the player ship's unified
-## input interface. In Tactical mode: writes nothing — the ship idles or
-## follows AIController autopilot orders.
+## Each physics tick it builds one ShipCommand for the controlled ship and sends
+## it through CommandSender. In Pilot mode the command carries WASD thrust, the
+## cursor aim point and the fire buttons. In every other mode, during a cinematic,
+## it sends a neutral command (no thrust, no fire, aim held). It never writes
+## into a ship. The game mode is owned by PlayerState; this node only listens.
 ##
-## This node must be a child of the test/game scene. It needs a reference to
-## the GameCamera for cursor-to-world conversion.
+## Needs a reference to the GameCamera for cursor-to-world conversion.
+
+## Runs before CommandSender's server half so this tick's command applies this tick.
+const BUILD_PRIORITY := -20
 
 var _current_mode: String = "pilot"
 var _player_ship: Node = null
 var _camera = null
 var _cinematic_active: bool = false
+var _fire_mask: int = 0
+var _last_aim: Vector3 = Vector3.ZERO
+var _tick: int = 0
+var _sender: CommandSender = null
 
 var _event_bus: Node
 var _player_state: Node
 
 
 func _ready() -> void:
+	process_physics_priority = BUILD_PRIORITY
 	_event_bus = GameEventBus
 	_player_state = PlayerState
+
+	_sender = CommandSender.new()
+	_sender.name = "CommandSender"
+	add_child(_sender)
 
 	if _event_bus:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 		_event_bus.cinematic_active_changed.connect(_on_cinematic_active_changed)
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 
-	# Pick up existing player ship if already spawned
-	if _player_state and _player_state.active_ship:
-		_player_ship = _player_state.active_ship
+	if _player_state:
+		_current_mode = _player_state.game_mode
+		if _player_state.active_ship:
+			_on_player_ship_changed(_player_state.active_ship)
 
 
 func set_camera(camera) -> void:
@@ -41,98 +55,58 @@ func current_mode() -> String:
 	return _current_mode
 
 
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_mode"):
-		if _current_mode == "galaxy_map":
-			return
-		var old_mode := _current_mode
-		_current_mode = "tactical" if _current_mode == "pilot" else "pilot"
-		_event_bus.game_mode_changed.emit(old_mode, _current_mode)
-
-		# Clear ship inputs when leaving pilot mode
-		if old_mode == "pilot" and _player_ship and is_instance_valid(_player_ship):
-			_player_ship.input_forward = 0.0
-			_player_ship.input_strafe = 0.0
-			_player_ship.input_fire[0] = false
-			_player_ship.input_fire[1] = false
-			_player_ship.input_fire[2] = false
-
-		print("[InputManager] Mode: %s → %s" % [old_mode, _current_mode])
-
-	if event.is_action_pressed("toggle_galaxy_map"):
-		if _current_mode == "galaxy_map":
-			# Galaxy map always returns to pilot mode
-			var old_mode := "galaxy_map"
-			_current_mode = "pilot"
-			_event_bus.game_mode_changed.emit(old_mode, _current_mode)
-			print("[InputManager] Mode: %s → %s" % [old_mode, _current_mode])
-		else:
-			var old_mode := _current_mode
-			_current_mode = "galaxy_map"
-			_event_bus.game_mode_changed.emit(old_mode, _current_mode)
-			# Clear ship inputs when entering galaxy map
-			if _player_ship and is_instance_valid(_player_ship):
-				_player_ship.input_forward = 0.0
-				_player_ship.input_strafe = 0.0
-				_player_ship.input_fire[0] = false
-				_player_ship.input_fire[1] = false
-				_player_ship.input_fire[2] = false
-			print("[InputManager] Mode: %s → %s" % [old_mode, _current_mode])
-
-
 func _physics_process(_delta: float) -> void:
+	_tick += 1
 	if _player_ship == null or not is_instance_valid(_player_ship):
 		return
-	if _current_mode == "galaxy_map":
-		return
-	if _current_mode != "pilot":
-		return
-	if _cinematic_active:
+	var net_id := EntityRegistry.id_of(_player_ship)
+	if net_id == 0:
 		return
 
-	_route_pilot_input()
-
-
-func _route_pilot_input() -> void:
-	_player_ship.input_forward = Input.get_axis("move_backward", "move_forward")
-	_player_ship.input_strafe = Input.get_axis("move_left", "move_right")
-
-	if _camera and _camera.has_method("get_cursor_world_position"):
-		_player_ship.input_aim_target = _camera.get_cursor_world_position()
+	var cmd: ShipCommand
+	if _current_mode == "pilot" and not _cinematic_active:
+		cmd = ShipCommand.new()
+		cmd.thrust = Input.get_axis("move_backward", "move_forward")
+		cmd.strafe = Input.get_axis("move_left", "move_right")
+		if _camera and _camera.has_method("get_cursor_world_position"):
+			_last_aim = _camera.get_cursor_world_position()
+		cmd.aim_point = _last_aim
+		cmd.fire_mask = _fire_mask
+	else:
+		cmd = ShipCommand.neutral(_last_aim)
+	# The warp key works in every mode (plot in Tactical, engage with the key).
+	cmd.warp_held = not _cinematic_active and Input.is_action_pressed("warp_initiate")
+	cmd.tick = _tick
+	_sender.send(net_id, cmd)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _current_mode == "galaxy_map":
+	if _current_mode != "pilot" or _cinematic_active:
 		return
-	if _current_mode != "pilot":
-		return
-	if _cinematic_active:
-		return
-	if _player_ship == null or not is_instance_valid(_player_ship):
-		return
-
 	if event is InputEventMouseButton:
 		var e := event as InputEventMouseButton
+		var bit := -1
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			_player_ship.input_fire[0] = e.pressed
+			bit = 0
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
-			_player_ship.input_fire[1] = e.pressed
+			bit = 1
+		if bit >= 0:
+			_fire_mask = (_fire_mask | (1 << bit)) if e.pressed else (_fire_mask & ~(1 << bit))
 
 
 func _on_player_ship_changed(ship: Node) -> void:
 	_player_ship = ship
+	_fire_mask = 0
+	if ship is Node3D and ship.is_inside_tree():
+		_last_aim = (ship as Node3D).global_position - (ship as Node3D).global_transform.basis.z * 100.0
+		_last_aim.y = 0.0
 
 
 func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
 	_current_mode = new_mode
+	_fire_mask = 0
 
 
 func _on_cinematic_active_changed(active: bool) -> void:
 	_cinematic_active = active
-	if active and _player_ship and is_instance_valid(_player_ship):
-		# Clear inputs when cinematic takes over
-		_player_ship.input_forward = 0.0
-		_player_ship.input_strafe = 0.0
-		_player_ship.input_fire[0] = false
-		_player_ship.input_fire[1] = false
-		_player_ship.input_fire[2] = false
+	_fire_mask = 0

@@ -99,15 +99,19 @@ func queue_move(destination: Vector3) -> void:
 	_has_queued_move = true
 
 
-# ─── Input handling ──────────────────────────────────────────────────────────
+# ─── Command input ───────────────────────────────────────────────────────────
 
-func _input(event: InputEvent) -> void:
-	if not _ship or not _ship.is_player:
+var _warp_key_held: bool = false
+
+## Called by the server command applier each tick with ShipCommand.warp_held
+## (system-command_input.md). Edges drive the charge state machine.
+func set_warp_key(held: bool) -> void:
+	if held == _warp_key_held:
 		return
-
-	if event.is_action_pressed("warp_initiate"):
+	_warp_key_held = held
+	if held:
 		_on_warp_key_pressed()
-	elif event.is_action_released("warp_initiate"):
+	else:
 		_on_warp_key_released()
 
 
@@ -206,6 +210,13 @@ func _update_active(delta: float) -> void:
 	# Disable weapons during warp
 	_ship.input_fire = [false, false, false]
 
+	# Plotted warp drives the ship every tick: the command applier writes the
+	# player's command first each tick, so a one-shot write would be lost.
+	if _mode == Mode.PLOTTED:
+		_ship.input_aim_target = _plotted_destination
+		_ship.input_forward = 1.0
+		_ship.input_strafe = 0.0
+
 	# Exclusion zone proximity check
 	if _check_exclusion_proximity():
 		_enter_decelerating("exclusion_zone")
@@ -246,7 +257,7 @@ func _enter_idle() -> void:
 		_has_queued_move = false
 		if _event_bus:
 			_event_bus.request_tactical_move.emit(
-				[_ship.get_instance_id()], _queued_destination, "replace")
+				[_ship.net_id], _queued_destination, "replace")
 
 	# Start a new plotted warp that was requested while decelerating
 	if _has_queued_warp:
@@ -316,7 +327,7 @@ func _restore_stats() -> void:
 # ─── Helpers ─────────────────────────────────────────────────────────────────
 
 func _check_exclusion_proximity() -> bool:
-	var stars := get_tree().get_nodes_in_group("stars")
+	var stars := EntityRegistry.of(_ship).query(&"star")
 	for star in stars:
 		if not is_instance_valid(star):
 			continue

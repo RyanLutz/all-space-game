@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="NetConfig" format=3]
+
+[ext_resource type="Script" path="res://core/resources/NetConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+command_timeout_ticks = 10
