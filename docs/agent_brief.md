@@ -86,6 +86,19 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification (backdrop blend_mix fix applied 2026-06-02) |
 | — | Star VFX enhancement (layered animated corona, domain-warped fire wall + white-hot core, proximity-gated ember GPUParticles3D) | Implemented — needs in-editor visual verification |
 
+### Revision: Instanced Locations + Integrated Server (`docs/plan/revision_plan.md`)
+
+| Phase | Scope | Status |
+|---|---|---|
+| P0 | Housekeeping and upgrade (net10.0, addons, stray files) | Implemented — godot_ai addon update and N-09 export check left for the user (see decisions_log 2026-11-24) |
+| P1 | Specs (bus scoping, locations, warp, netcode, instance isolation, command input) | Implemented — awaiting user approval of specs |
+| P2 | Simulation / presentation split | Not started |
+| P3 | Locations (single player) | Not started |
+| P4 | Instance isolation | Not started |
+| P5 | Integrated server | Not started |
+| P6 | Hosted sessions | Not started |
+| P7 | Budget validation and dedicated server | Not started |
+
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 
 ---

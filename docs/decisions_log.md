@@ -2234,3 +2234,39 @@ Problem:  AIController.active_count was canonical but never written. GameBootstr
 Decision: AIController keeps a static count of non-player controllers and writes the metric. Consumers read
           StarField.system_count. Added StarField.system_count to the §7 canonical table.
 Spec updated: yes — core_spec.md §7.
+
+## 2026-11-24 — Audit decisions N-01 to N-17 approved
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Weapons (damage), World (locations, warp), GameEventBus, PerformanceMonitor, ContentRegistry, input, fleet command
+Spec:     docs/plan/audit_findings.md "Needs Decision"; docs/plan/revision_plan.md
+Problem:  The plan audit listed 17 items that needed a user decision, plus the F-01 damage-multiplier balance change.
+Decision: The user approved every recommendation. F-01: keep data-driven damage multipliers (balance follows the spec).
+          N-01 B: no shield bleed-through. N-02 A: 15–20 km location radius, soft push-back. N-03 B: warp time scales
+          with system-map distance (5–30 s, capped). N-04 A: empty locations sleep N minutes (world_config), then free.
+          N-05 A: static planets. N-06 A: delete the 10 dead signals, keep the docking group. N-07 A: two projectile
+          count metrics (P4). N-08 A: emit player_ship_changed after add_child (P2). N-09 A: test an export, then use
+          ResourceLoader.exists() and strip .remap. N-10 C for remote ships / A for the HUD. N-11: move literals to
+          GameplayBalance / ship stats (P2). N-12: no fix (P3 replaces the code). N-13: one client mode owner (P2).
+          N-14: per-player fleet data in PlayerRecord (P5). N-15 B: batched AI manager, instrumented once. N-16: route
+          orders by net_id with an ownership check (P5). N-17: delete All Space.csproj.old.1; user decides on .blend files.
+Spec updated: pending — P1 writes the spec text for N-01 to N-06; later items are written in the spec step of their phase.
+
+## 2026-11-24 — Revision P0: housekeeping and upgrade
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Build (All Space.csproj), editor addons, test scenes
+Spec:     docs/plan/revision_plan.md §7, §8 P0
+Problem:  P0 of the revision plan: retarget .NET, update addons, remove stray files, re-check Godot 4.8.
+Decision: TargetFramework net8.0 → net10.0 (.NET 8 support ended; SDK 10.0.301 and runtime 10.0.9 installed). The Android
+          line stays net9.0 (Godot template). `dotnet build` and Godot `--build-solutions` pass with 0 errors.
+          addons/godot_dotnet_mcp 1.1.2 → 1.3.0 (local tree was unmodified upstream 1.1.2; replaced whole; minor release,
+          same Godot 4.6+ target). addons/godot_ai stays 2.6.1: latest is 4.4.2, a breaking line that needs an in-editor
+          Update click (2.6.1 → last v3 → v4), restarts Godot and rewrites MCP client configs. Left for the user.
+          Godot 4.8 is still 4.8-beta4 (2026-11-18); stay on 4.7.2 stable.
+          Deleted the ignored `All Space.csproj.old.1` (N-17). The tracked `All Space.csproj.old` was not in N-17; kept.
+          Fixed two stale test scenes: ShipPhysicsTest assigned a Dictionary to AIController.profile (AIProfile) — parse
+          error; ShipFactoryTest spawned unknown variant 'corvette_patrol_heavy' → 'axum_fighter_patrol'.
+          N-09 export check not run: no export templates are installed and the project has no export_presets.cfg.
+Known:    Every headless run aborts at exit (`recursive_mutex lock failed`, exit 134). Same with net8.0, so it is not caused
+          by the retarget. PilotLoopTest and CombatTest log "!is_inside_tree" from GameCamera/ChunkStreamer at the first
+          frame (N-08; fixed in P2 / deleted in P3).
+Spec updated: no — build and tooling only.

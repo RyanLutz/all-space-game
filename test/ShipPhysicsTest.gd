@@ -51,12 +51,6 @@ const PRESETS := {
 	}
 }
 
-const TEST_PROFILE := {
-	"arrival_distance": 25.0,
-	"brake_safety_margin": 1.25,
-	"autopilot_thrust_fraction": 1.0,
-	"pursue_thrust_fraction": 1.0
-}
 
 var _current_preset: String = "corvette"
 
@@ -73,7 +67,9 @@ func _ready() -> void:
 	# Attach AIController as a child of the ship.
 	_ai = AIController.new()
 	_ai.name = "AIController"
-	_ai.profile = TEST_PROFILE
+	_ai.profile = AIProfile.new()
+	_ai.profile.autopilot_thrust_fraction = 1.0
+	_ai.profile.pursue_thrust_fraction = 1.0
 	_ship.add_child(_ai)
 
 	_dest_marker.visible = false
