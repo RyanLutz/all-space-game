@@ -37,7 +37,8 @@ All metric names use the format `"System.method"`. These exact strings must be u
 | Hit detection / component resolve | `HitDetection.component_resolve` |
 | ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ (removed in P3) |
 | ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ (removed in P3) |
-| Active projectiles (count) | `ProjectileManager.active_count` |
+| Active dumb projectiles (count, summed over instances) | `ProjectileManager.dumb_active_count` |
+| Active guided projectiles (count, summed over instances) | `ProjectileManager.guided_active_count` |
 | Active AI ships (count) | `AIController.active_count` |
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |
@@ -61,6 +62,7 @@ other system interacts with it.
 
 **Counters** — sets the current value of a named count metric.
 - `set_count(metric, value)`
+- `add_count(metric, delta)` — for counts several instances share (P4): each writer adds the change of its own part
 
 **Query** — returns rolling average, peak, or current count for a named metric.
 - `get_avg_ms(metric)`, `get_peak_ms(metric)`, `get_count(metric)`
@@ -77,7 +79,7 @@ On initialization, `PerformanceMonitor` registers a set of custom monitors with 
 
 | Godot Monitor Name | Backing Metric |
 |---|---|
-| `AllSpace/projectiles_active` | `ProjectileManager.active_count` |
+| `AllSpace/projectiles_active` | `ProjectileManager.dumb_active_count` + `ProjectileManager.guided_active_count` |
 | `AllSpace/ai_ships_active` | `AIController.active_count` |
 | `AllSpace/location_entities` | `LocationManager.entity_count` |
 | `AllSpace/location_ships` | `LocationManager.ship_count` |

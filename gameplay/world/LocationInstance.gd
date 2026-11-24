@@ -1,33 +1,55 @@
 extends Node3D
 class_name LocationInstance
 
-## One running copy of a location (system-locations.md §3.1, §5.4). P3: shares
-## the main World3D; a sleeping instance is process-disabled and hidden, so its
-## bodies leave the physics space (CollisionObject3D.disable_mode REMOVE).
+## One running copy of a location (system-locations.md §3.1, §5.4) and the root of
+## its isolated world (system-instance_isolation.md §2): it lives in a SubViewport
+## with its own World3D, so its physics space, bus and combat services are its own.
+## A sleeping instance's SubViewport is process-disabled and its space inactive.
 
 enum State { ACTIVE, SLEEPING }
 
 const _STAR_SCENE := preload("res://gameplay/world/Star.tscn")
 const _PLANET_SCENE := preload("res://gameplay/world/Planet.tscn")
+const _PROJECTILE_MANAGER := preload("res://gameplay/weapons/ProjectileManager.cs")
 
 var definition: LocationDefinition = null
 var registry: EntityRegistry = null
+var bus: LocationEventBus = null
+## The SubViewport that owns this instance's World3D.
+var viewport: SubViewport = null
 var state: State = State.SLEEPING
 ## Seconds spent asleep; LocationManager frees the instance at sleep_timeout_sec.
 var sleep_elapsed: float = 0.0
 
 
-func setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
+## A new instance of `def` under `parent`, in its own SubViewport / World3D. Created SLEEPING.
+static func create(parent: Node, def: LocationDefinition, cfg: LocationsConfig) -> LocationInstance:
+	var vp := SubViewport.new()
+	vp.name = String(def.id).replace("/", "__")
+	vp.world_3d = World3D.new()   # own physics space (PROTOTYPE-VERIFY §2.2)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # shown via the root world
+	vp.size = Vector2i(2, 2)
+	parent.add_child(vp)
+	var inst := LocationInstance.new()
+	inst.viewport = vp
+	vp.add_child(inst)
+	inst._setup(def, cfg)
+	return inst
+
+
+func _setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
 	definition = def
-	name = String(def.id).replace("/", "__")
+	name = "Instance"
 	registry = EntityRegistry.new()
 	registry.name = "EntityRegistry"
 	add_child(registry)
 	set_meta(EntityRegistry.INSTANCE_META, registry)
+	var radius := LocationDirectory.radius_of(def)
+	bus = install_services(self, registry, radius + cfg.lost_margin)
 
 	var boundary := LocationBoundary.new()
 	boundary.name = "LocationBoundary"
-	boundary.radius = LocationDirectory.radius_of(def)
+	boundary.radius = radius
 	boundary.lost_margin = cfg.lost_margin
 	boundary.warning_interval = cfg.boundary_warning_interval_sec
 	add_child(boundary)
@@ -36,12 +58,33 @@ func setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
 	set_state(State.SLEEPING)
 
 
+## Per-instance bus and combat services on an instance root
+## (system-instance_isolation.md §2, §5). `lost_radius` 0 = no projectile despawn.
+static func install_services(root: Node, reg: EntityRegistry, lost_radius: float) -> LocationEventBus:
+	var b := LocationEventBus.new()
+	b.name = "LocationEventBus"
+	b.registry = reg
+	root.set_meta(LocationEventBus.META, b)
+	var pm: Node3D = _PROJECTILE_MANAGER.new()
+	pm.name = "ProjectileManager"
+	pm.set(&"LostRadius", lost_radius)
+	var guided := GuidedProjectilePool.new()
+	guided.name = "GuidedProjectilePool"
+	guided.lost_radius = lost_radius
+	var dr := DamageResolver.new()
+	dr.name = "DamageResolver"
+	# Deferred: the root may be busy setting up its children (scene load).
+	for n: Node in [b, pm, guided, dr]:
+		root.add_child.call_deferred(n)
+	return b
+
+
 func set_state(s: State) -> void:
 	state = s
 	sleep_elapsed = 0.0
 	var on := s == State.ACTIVE
-	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
-	visible = on
+	viewport.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	PhysicsServer3D.space_set_active(viewport.world_3d.space, on)
 
 
 ## Visual star and planets (system-locations.md §4.5). Visual only.

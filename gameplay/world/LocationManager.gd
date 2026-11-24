@@ -3,7 +3,8 @@ class_name LocationManager
 
 ## Server: location instance lifecycle and warp transfers
 ## (system-locations.md §3, §5.4; system-warp_transition.md §2–§6).
-## P3 runs every instance in the main World3D (system-locations.md §3.1).
+## Each instance has its own World3D (system-locations.md §3.1); the shown one is
+## rendered by pointing the root viewport's world at it.
 
 var _cfg: LocationsConfig
 var _warp_cfg: WarpConfig
@@ -18,6 +19,7 @@ var _last_combat: Dictionary = {}     # net_id → msec of last damage taken or 
 var _report_t: float = 0.0
 var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
 var _perf: Node
+var _boot_world: World3D = null   # the root's original world, kept referenced
 
 
 func _ready() -> void:
@@ -32,8 +34,6 @@ func _ready() -> void:
 	add_child(_factory)
 
 	GameEventBus.request_warp.connect(_on_request_warp)
-	GameEventBus.warp_state_changed.connect(_on_warp_state_changed)
-	GameEventBus.ship_damaged.connect(_on_ship_damaged)
 	GameEventBus.escort_queue_changed.connect(func(ids: Array) -> void: _escort_ids = ids.duplicate())
 
 	# After every sibling _ready (PlayerState.new_game runs in GameOrchestrator._ready).
@@ -66,9 +66,10 @@ func _activate(id: StringName) -> LocationInstance:
 	if def == null:
 		return null
 	_perf.begin("LocationManager.activate")
-	var inst := LocationInstance.new()
-	add_child(inst)
-	inst.setup(def, _cfg)
+	var inst := LocationInstance.create(self, def, _cfg)
+	# Server listens on every instance's own bus (system-instance_isolation.md §3).
+	inst.bus.warp_state_changed.connect(_on_warp_state_changed)
+	inst.bus.ship_damaged.connect(_on_ship_damaged)
 	_instances[id] = inst
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(StarField.get_galaxy_seed()) + String(id))
@@ -89,8 +90,16 @@ func _show(inst: LocationInstance) -> void:
 	var system_changed := _shown == null or _shown.definition.system_id != inst.definition.system_id
 	_shown = inst
 	inst.set_state(LocationInstance.State.ACTIVE)
-	# Nodes outside any instance resolve the shown registry (system-locations.md §3.1).
+	# Client side: render the shown world and mirror its bus (system-instance_isolation.md §2.1, §3).
+	# Keep the boot world alive: freeing the world the root viewport just left makes
+	# the RenderingServer touch a freed scenario (error, then a crash).
+	if _boot_world == null:
+		_boot_world = get_tree().root.world_3d
+	get_tree().root.world_3d = inst.viewport.world_3d
+	InstanceRelay.show(inst.bus)
+	# Nodes outside any instance resolve the shown instance (system-locations.md §3.1).
 	get_tree().current_scene.set_meta(EntityRegistry.INSTANCE_META, inst.registry)
+	get_tree().current_scene.set_meta(LocationEventBus.META, inst.bus)
 	if system_changed:
 		StarField.current_system = _star_record(inst.definition.system_id)
 	_report_counts()
@@ -106,7 +115,7 @@ func _process(delta: float) -> void:
 		if inst.sleep_elapsed >= _cfg.sleep_timeout_sec:
 			_perf.begin("LocationManager.deactivate")
 			_instances.erase(id)
-			inst.queue_free()
+			inst.viewport.queue_free()
 			_perf.end("LocationManager.deactivate")
 			print("[LocationManager] Freed sleeping instance %s" % id)
 	_report_t += delta

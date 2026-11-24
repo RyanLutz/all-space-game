@@ -258,7 +258,8 @@ func _physics_process(_delta: float) -> void:
 func _update_dir_light() -> void:
 	if _dir_light == null:
 		return
-	var cam := get_viewport().get_camera_3d()
+	# The instance SubViewport has no camera; the client camera is on the root viewport.
+	var cam := get_tree().root.get_camera_3d()
 	if cam == null:
 		return
 	var to_cam := cam.global_position - global_position

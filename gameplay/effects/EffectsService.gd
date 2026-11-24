@@ -57,6 +57,7 @@ func _ready() -> void:
 	_event_bus.missile_detonated.connect(_on_missile_detonated)
 	_event_bus.warp_state_changed.connect(_on_warp_state_changed)
 	_event_bus.ship_spawned.connect(_on_ship_spawned)
+	_event_bus.shown_location_changed.connect(_on_shown_location_changed)
 
 	_build_pools()
 
@@ -253,6 +254,15 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 		handle.stop()
 		_sustained.erase(handle)
 		_ship_warp_handles.erase(id)
+
+
+## Another instance is shown: stop the warp fields (system-instance_isolation.md §5).
+## Engine plumes belong to their ships; pooled one-shot atoms expire on their own.
+func _on_shown_location_changed(_location_id: StringName) -> void:
+	for handle: SustainedHandle in _ship_warp_handles.values():
+		handle.stop()
+		_sustained.erase(handle)
+	_ship_warp_handles.clear()
 
 
 func _on_ship_spawned(ship: Node) -> void:

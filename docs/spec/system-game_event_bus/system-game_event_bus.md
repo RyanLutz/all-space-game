@@ -62,9 +62,9 @@ Node arguments in mirrored signals refer to the node **on the receiving machine*
 the client replica found by `net_id`). Integer entity IDs (`owner_id`, `ship_id`, `target_id`,
 `ship_ids`) become `net_id` values in P2 (see `system-netcode/system-instance_isolation.md`).
 
-Code status: until P4, every signal is still declared on `GameEventBus` and only one instance
-exists. The scope column is the target. The "Fate" column lists planned removals; a signal stays
-in code until its phase.
+Code status: from P4 (2026-11-24) the scopes are live. `I` signals are declared only on
+`LocationEventBus`; `I+M` signals on both buses; `G` and `G→I` only on `GameEventBus`. The N-06
+deletions are done. P4 additions to the mirror and the routed requests are marked "P4" below.
 
 | Signal | Scope | Fate |
 |---|---|---|
@@ -73,11 +73,11 @@ in code until its phase.
 | `missile_detonated` | I+M | Keep |
 | `ship_destroyed` | I+M | Keep |
 | `weapon_fired` | I+M | Keep. In P6 it also drives client projectile visuals (fire event) |
-| `beam_fired` | — | **Delete in P4** (N-06; no emitter, no listener) |
+| `beam_fired` | — | **Deleted in P4** (N-06; no emitter, no listener) |
 | `hardpoint_state_changed` | I+M | Keep |
 | `hardpoint_destroyed` | I+M | Keep |
 | `shield_hit` | I+M | Keep |
-| `projectile_spawned` | — | **Delete in P4** (N-06; replaced by `weapon_fired` fire events, D7) |
+| `projectile_spawned` | — | **Deleted in P4** (N-06; replaced by `weapon_fired` fire events, D7) |
 | `effect_requested` | I+M | Keep |
 | `request_spawn_dumb` | I | Keep |
 | `request_fire_hitscan` | I | Keep |
@@ -86,17 +86,17 @@ in code until its phase.
 | `ship_spawned` | I+M | Keep |
 | `shield_depleted` | I+M | Keep |
 | `hull_critical` | I+M | Keep |
-| `power_depleted` | — | **Delete in P4** (N-06) |
-| `ship_hull_changed` | I | Keep. Emit only on change. Remote ships get values from the snapshot; the HUD polls the local ship (N-10, P5) |
-| `ship_shield_changed` | I | Same as `ship_hull_changed` (N-10) |
-| `ship_power_changed` | I | Same as `ship_hull_changed`. The per-frame emit is removed in P5 (N-10) |
+| `power_depleted` | — | **Deleted in P4** (N-06) |
+| `ship_hull_changed` | I+M (P4) | Keep. Emit only on change. Mirrored in P4 because PilotHUD listens; from P5 remote ships get values from the snapshot and the HUD polls the local ship (N-10), and the mirror is dropped |
+| `ship_shield_changed` | I+M (P4) | Same as `ship_hull_changed` (N-10) |
+| `ship_power_changed` | I+M (P4) | Same as `ship_hull_changed`. The per-frame emit is removed in P5 (N-10) |
 | `ai_state_changed` | I | Keep |
 | `ai_target_acquired` | I | Keep |
 | `ai_target_lost` | I | Keep |
 | `chunk_loaded` | — | **Delete in P3** (no chunk streaming, D2) |
 | `chunk_unloaded` | — | **Delete in P3** (D2) |
 | `explosion_triggered` | I+M | Keep |
-| `star_exclusion_entered` | — | **Delete in P4** (N-06; duplicate of the exclusion-zone pair) |
+| `star_exclusion_entered` | — | **Deleted in P4** (N-06; duplicate of the exclusion-zone pair) |
 | `game_mode_changed` | G | Keep. One emitter: the client mode owner (N-13, P2) |
 | `galactic_map_toggled` | G | Keep |
 | `warp_destination_selected` | G | Keep. Galaxy-map selection; the client turns it into `request_warp` to the target system's arrival location |
@@ -113,8 +113,8 @@ in code until its phase.
 | `context_menu_requested` | G | Keep. Client UI |
 | `escort_queue_changed` | I+M(owner) | Keep. Per-player queue (N-14, P5) |
 | `escort_stance_changed` | I+M(owner) | Keep |
-| `request_formation_destination` | I | Keep |
-| `navigation_order_completed` | I | Keep |
+| `request_formation_destination` | G→I (P4) | Keep. Emitted by the fleet-command layer (outside instances) on `GameEventBus`, routed to the instance that holds the ship |
+| `navigation_order_completed` | I+M (P4) | Keep. Mirrored for `EscortQueue`, which stays outside instances until P5 |
 | `ship_damaged` | I+M | Keep |
 | `system_loaded` | — | **Delete in P3**. Replaced by `shown_location_changed` |
 | `system_unloaded` | — | **Delete in P3** |
@@ -130,7 +130,7 @@ in code until its phase.
 | `loadout_changed` | I+M(owner) | Keep, reserved (station and loadout) |
 | `player_ship_changed` | G | Keep. Emitted after the ship is in the tree (N-08, P2) |
 | `cinematic_active_changed` | G | Keep. Input lock during the warp effect |
-| `system_transition_started` | — | **Delete in P4** (N-06) |
+| `system_transition_started` | — | **Deleted in P4** (N-06) |
 | `system_transition_complete` | — | **Delete in P3**. Replaced by `shown_location_changed` |
 | `debug_toggled` | G | Keep |
 
@@ -144,7 +144,7 @@ Defined here before implementation (spec-before-code). Owners are the listed spe
 | `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter from P5). An empty id cancels the requester's charge (`warp_interrupted` reason `"input"`) |
 | `warp_request_rejected` | `reason: String` | G | P3 | LocationManager (to the requesting client) | HUD (message) |
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner) | Warp effect, InputManager, HUD, StarField |
-| `shown_location_changed` | `location_id: StringName` | G | P3 | InstanceRelay (client; `LocationManager` until P4) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
+| `shown_location_changed` | `location_id: StringName` | G | P3 | `LocationManager` (after it switches `InstanceRelay` and the root world) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
 | `location_boundary_warning` | `ship: Node, distance_outside: float` | I+M(owner) | P3 | LocationBoundary | HUD (edge warning) |
 | `session_started` | `is_server: bool` | G | P5 | Session | Main, UI |
 | `session_ended` | `reason: String` | G | P5 | Session | Main, UI |

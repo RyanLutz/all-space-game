@@ -169,8 +169,8 @@ func _create_celestial_pass() -> void:
 	_celestial_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_celestial_viewport.handle_input_locally = false
 	_celestial_viewport.size = get_viewport().get_visible_rect().size
-	# Defer World3D sharing until inside the tree (get_viewport() valid here).
-	_celestial_viewport.world_3d = get_viewport().world_3d
+	# No world_3d of its own: it inherits the root viewport's world, so it follows the
+	# shown instance when the root world changes (system-instance_isolation.md §2.1).
 	add_child(_celestial_viewport)
 
 	_scene_camera = Camera3D.new()

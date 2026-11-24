@@ -2460,3 +2460,57 @@ Problem:  HardpointComponent._ready() reset fire_arc_degrees to GameplayBalance.
 Decision: _ready() applies the default only when fire_arc_degrees is not set (<= 0). Per-type arcs
           (fixed 5, gimbal 25, partial_turret 120, full_turret 360) now apply as the weapons spec describes.
 Spec updated: no — code now matches the existing spec.
+
+## 2026-11-24 — P4: instance isolation (own World3D per instance, LocationEventBus, InstanceRelay, per-instance combat)
+Agent:    Claude Opus 5.5 (Claude Code, P4 build agent)
+System:   Locations, GameEventBus / LocationEventBus, Weapons (ProjectileManager, GuidedProjectilePool, DamageResolver),
+          GameCamera, EffectsService, PerformanceMonitor
+Spec:     system-netcode/system-instance_isolation.md §2, §2.1, §2.2, §3, §5, §7, §8, §9; system-locations/system-locations.md
+          §3.1, §5.4; core_spec.md §5.1, §7; system-game_event_bus/system-game_event_bus.md; SIGNAL_CATALOG.md;
+          system-performance_monitor.md; SYSTEMS.md
+PROTOTYPE-VERIFY: PASS (test/InstancePrototypeCheck.gd, headless, Jolt). SubViewport + own World3D gives its own
+          physics space, steps with rendering disabled, no cross-space area/ray hits, space_set_active(false) stops
+          stepping, root.world_3d swap works. 4 active spaces x 400 bodies: 2.12 ms/frame; 1 active + 3 sleeping:
+          0.51 ms. Fallback (space_create per body) not needed.
+Decisions (technical, made by the agent):
+  1. Tree: LocationManager → SubViewport (world_3d = World3D.new(), UPDATE_DISABLED, size 2×2) → LocationInstance
+     (Node3D, instance root). The P1 tree had LocationInstance wrap the SubViewport; one level less, same nodes.
+     world_3d = World3D.new() instead of own_world_3d so the world is reachable for the root swap.
+  2. Shown instance rendering: get_tree().root.world_3d = shown instance world (camera, effects, sky move with it).
+     LocationManager keeps the boot World3D referenced: freeing the world the root just left made RenderingServer
+     touch a freed scenario ("scenario is null", then a crash).
+  3. GameCamera's celestial SubViewport no longer sets world_3d; it inherits the root world and follows the swap.
+  4. SLEEPING = SubViewport process_mode DISABLED + PhysicsServer3D.space_set_active(false). ACTIVE is independent
+     of shown (the test keeps B active without a player, standing in for a second player).
+  5. LocationEventBus (Block B) per instance, found by LocationEventBus.of(node) via meta location_event_bus.
+     Fallback: current scene becomes the "default instance" (services installed on first use, relay shown), so
+     PilotLoopTest/CombatTest need no setup. LocationInstance.install_services() builds bus, ProjectileManager,
+     GuidedProjectilePool, DamageResolver (deferred add_child).
+  6. RequestRouter (P4 form): each bus re-emits G→I requests that name its own ships (move/attack/mine/dock/stop,
+     request_formation_destination). Ownership check and the single router come in P5.
+  7. InstanceRelay: static class; mirrors I+M signals with variadic lambdas; disconnects the old bus first; re-emits
+     ship_spawned for ships already in the newly shown instance.
+  8. Mirror additions for P4: ship_hull/shield/power_changed (PilotHUD) and navigation_order_completed (EscortQueue);
+     request_formation_destination is G→I (FormationController emits it outside instances).
+  9. Fleet-command layer (EscortQueue, FormationController, SelectionState, StanceController) stays outside instances
+     on GameEventBus until P5; it sees only the shown instance (single player: the player's fleet is there).
+ 10. ProjectileManager / DamageResolver autoloads removed; DamageResolver gets class_name. GuidedProjectilePool was
+     never instantiated before P4 (missiles never spawned); now one per instance.
+ 11. N-07: ProjectileManager.dumb_active_count / guided_active_count via new PerformanceMonitor.add_count (each pool
+     adds its delta, removes its share on exit). Timing metrics stay per call (per-instance average, not frame sum).
+ 12. Projectiles past radius + lost_margin despawn (ProjectileManager.LostRadius, GuidedProjectilePool.lost_radius;
+     0 = off for the default instance). Deferred from P3.
+ 13. N-06 deletions done: beam_fired, projectile_spawned, power_depleted, star_exclusion_entered,
+     system_transition_started. GameEventBus.gd = Block A, LocationEventBus.gd = Block B.
+ 14. EffectsService stops warp-field effects on shown_location_changed (plumes belong to ships; one-shots expire).
+ 15. Star._update_dir_light reads the camera from the root viewport (the instance SubViewport has none).
+ 16. WeaponTest.tscn: removed its hand-placed ProjectileManager (the default instance installs one).
+ 17. Editor note: removing the autoloads through the editor rewrote project.godot with a stale input map
+     (warp_initiate); project.godot was restored from HEAD minus the two autoload lines. The open editor still
+     holds the stale map in memory: restart the editor before saving project settings from it.
+Exit evidence (live editor, godot.log 0 ERROR/WARNING in every run): test/InstanceIsolationTest.tscn — battle in
+          sol_start/planet_1 at the player's coordinates in sol_start/arrival; B bus 288 shots, 4 impacts, 4 shield
+          hits; A bus 0; mirrored events naming a non-A ship 0; player hull+shield 305 → 305; B asleep: 0 B events,
+          frame median 11.55 ms vs 11.82 ms with B freed (B active 14.46 ms). Main.tscn (pilot/tactical toggle),
+          PilotLoopTest (firing), CombatTest, LocationWarpTest (3 warps, jump, lost at 7.5 km) all clean.
+Spec updated: yes

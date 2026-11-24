@@ -68,7 +68,8 @@ func _ready() -> void:
 	_perf_monitor = PerformanceMonitor
 
 	# Connect to weapon fire signals for debugging
-	var event_bus := GameEventBus
+	# This scene is the default instance: fire requests are on its LocationEventBus.
+	var event_bus := LocationEventBus.of(self)
 	if event_bus:
 		event_bus.weapon_fired.connect(_on_weapon_fired)
 		event_bus.request_spawn_dumb.connect(_on_request_spawn_dumb)
@@ -241,7 +242,7 @@ func _update_debug_ui() -> void:
 	# Projectile count
 	var proj_count := 0
 	if _perf_monitor:
-		proj_count = _perf_monitor.get_count("ProjectileManager.active_count")
+		proj_count = _perf_monitor.get_count("ProjectileManager.dumb_active_count") + _perf_monitor.get_count("ProjectileManager.guided_active_count")
 	_update_label("projectiles", "Active: %d" % proj_count)
 
 	# Input state

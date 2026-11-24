@@ -12,10 +12,9 @@
 `[I+M owner]` mirrored to the owning client only, `[G]` global, `[G→I]` client request routed
 to an instance.
 
-**Code status:** until P4 every signal is still declared on `GameEventBus.gd`, including the
-signals listed under *Removed* (they leave the code in the phase shown). From P4, copy block A
-into `core/GameEventBus.gd` and block B into `gameplay/world/LocationEventBus.gd`. Signals
-tagged `[I+M]` / `[I+M owner]` are declared in **both** blocks with identical signatures.
+**Code status (P4, 2026-11-24):** block A is `core/GameEventBus.gd`, block B is
+`gameplay/world/LocationEventBus.gd`. Signals tagged `[I+M]` / `[I+M owner]` are declared in
+**both** blocks with identical signatures. The *Removed* signals are gone from the code.
 
 ### Block A — `core/GameEventBus.gd` (global + client mirror)
 
@@ -44,6 +43,10 @@ signal escort_stance_changed(stance: int)                                       
 signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]
+signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I+M] P4; HUD polls from P5
+signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I+M] P4; HUD polls from P5
+signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I+M] P4; HUD polls from P5
+signal navigation_order_completed(ship_id: int)                                   # [I+M] P4; EscortQueue
 
 # ─── Game Mode / Maps ──────────────────────────────────────────────────────────
 signal game_mode_changed(old_mode: String, new_mode: String)                      # [G]
@@ -68,6 +71,7 @@ signal request_tactical_set_stance(ship_id: int, stance: int)                   
 signal request_tactical_set_escort_stance(stance: int)                                 # [G→I]
 signal request_tactical_add_to_escort(ship_id: int)                                    # [G→I]
 signal request_tactical_remove_from_escort(ship_id: int)                               # [G→I]
+signal request_formation_destination(ship_id: int, destination: Vector3)               # [G→I] P4; FormationController
 
 # ─── Tactical UI (client) ──────────────────────────────────────────────────────
 signal tactical_selection_changed(ship_ids: Array)                                # [G]
@@ -117,9 +121,9 @@ signal request_spawn_guided(position: Vector3, velocity: Vector3,
 signal ship_spawned(ship: Node)                                                   # [I+M]
 signal shield_depleted(ship: Node)                                                # [I+M]
 signal hull_critical(ship: Node, percent: float)                                  # [I+M]
-signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I] on change only
-signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I] on change only
-signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I] on change only
+signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I+M] on change only
+signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I+M] on change only
+signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I+M] on change only
 signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M]
 
 # ─── AI ────────────────────────────────────────────────────────────────────────
@@ -127,7 +131,7 @@ signal ai_state_changed(ship_id: int, old_state: String, new_state: String)     
 signal ai_target_acquired(ship_id: int, target_id: int)                           # [I]
 signal ai_target_lost(ship_id: int)                                               # [I]
 
-# ─── Tactical orders (re-emitted here by RequestRouter after ownership check) ─
+# ─── Tactical orders (re-emitted here by the bus's request routing; ownership check P5) ─
 signal request_tactical_move(ship_ids: Array, destination: Vector3, queue_mode: String)
 signal request_tactical_attack(ship_ids: Array, target_id: int, queue_mode: String)
 signal request_tactical_mine(ship_ids: Array, asteroid_id: int, queue_mode: String)
@@ -141,8 +145,8 @@ signal request_tactical_remove_from_escort(ship_id: int)
 # ─── Escort & Formation ────────────────────────────────────────────────────────
 signal escort_queue_changed(ship_ids: Array)                                      # [I+M owner]
 signal escort_stance_changed(stance: int)                                         # [I+M owner]
-signal request_formation_destination(ship_id: int, destination: Vector3)          # [I]
-signal navigation_order_completed(ship_id: int)                                   # [I]
+signal request_formation_destination(ship_id: int, destination: Vector3)          # routed [G→I]
+signal navigation_order_completed(ship_id: int)                                   # [I+M]
 
 # ─── Warp drive ────────────────────────────────────────────────────────────────
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]

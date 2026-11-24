@@ -2,7 +2,7 @@ extends Node
 class_name WeaponComponent
 
 ## Firing logic for weapon archetypes. Attached to weapon model node.
-## Reads weapon data from JSON and emits GameEventBus signals to spawn projectiles.
+## Reads weapon data from JSON and emits LocationEventBus signals to spawn projectiles.
 
 # ─── Configuration (set at assembly time) ────────────────────────────────────
 var weapon_id: String = ""
@@ -45,7 +45,7 @@ var _last_beam_endpoint: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_perf = PerformanceMonitor
 	_pulse_beam_duration = _BALANCE.pulse_beam_duration
 	_event_bus.hitscan_resolved.connect(_on_hitscan_resolved)

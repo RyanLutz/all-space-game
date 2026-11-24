@@ -32,6 +32,10 @@ func end(metric: String) -> void:
 func set_count(metric: String, value: int) -> void:
 	_counts[metric] = value
 
+## For counts with several writers (one per location instance): each adds its change.
+func add_count(metric: String, delta: int) -> void:
+	_counts[metric] = _counts.get(metric, 0) + delta
+
 func get_avg_ms(metric: String) -> float:
 	if not _samples.has(metric) or _samples[metric].is_empty():
 		return 0.0

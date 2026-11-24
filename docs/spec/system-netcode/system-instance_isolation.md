@@ -15,57 +15,92 @@ own entity lookup. Nothing in instance A can see, hit, or hear instance B.
 
 ## 2. Node Tree (server)
 
+As built in P4 (2026-11-24). The P1 draft had a `LocationInstance` node that wraps the
+`SubViewport`; the build makes the instance root itself the `LocationInstance` (same nodes,
+one level less):
+
 ```
 LocationManager
-└── LocationInstance "sol_start/station_1"       # Node; holds lifecycle state
-    └── SubViewport (own_world_3d = true)        # own World3D → own physics space
-        └── World (Node3D)                       # the instance root
-            ├── LocationEventBus                 # instance-scoped signals
-            ├── EntityRegistry                   # net_id → node for this instance
-            ├── ProjectileManager (C#)           # one pool per instance
-            ├── GuidedProjectilePool
-            ├── DamageResolver
-            ├── LocationBoundary
-            ├── Ships / Asteroids / Debris / Stations
-            └── Backdrop anchor (client builds visuals here for the shown instance)
+└── SubViewport "sol_start__station_1"           # world_3d = new World3D → own physics space
+    └── LocationInstance (Node3D)                # instance root; lifecycle state; metas
+        ├── EntityRegistry                       # net_id → node for this instance
+        ├── LocationEventBus                     # instance-scoped signals + request routing
+        ├── ProjectileManager (C#)               # one pool per instance
+        ├── GuidedProjectilePool
+        ├── DamageResolver
+        ├── LocationBoundary
+        ├── Backdrop (star, planets: visual only)
+        └── Ships / Asteroids / Debris / Stations
 ```
 
-- `ProjectileManager` and `DamageResolver` stop being autoloads in P4.
-- A server-side system finds its instance services through the instance root: it walks up to
-  the nearest `World` that is an instance root, then reads its `LocationEventBus` and
-  `EntityRegistry`. A small helper does this lookup once in `_ready()`. No `/root` paths.
-- Before P4 there is one instance: the main world. The helper returns the main world's
-  services, so P2/P3 code is written the same way.
+- `ProjectileManager` and `DamageResolver` are not autoloads from P4.
+- The instance root carries two metas: `entity_registry` and `location_event_bus`.
+  `EntityRegistry.of(node)` and `LocationEventBus.of(node)` walk up to the first ancestor with
+  the meta. No `/root` paths.
+- `LocationInstance.install_services(root, registry)` creates the bus and the three combat
+  services on an instance root. `LocationInstance.create()` uses it for real instances.
+- **Default instance (test scenes):** when `of()` finds no instance root, it falls back to the
+  current scene. The first call installs the services on the scene root and shows its bus
+  through `InstanceRelay`. Single-scene test scenes (PilotLoopTest, CombatTest) therefore run
+  as one instance with no extra setup.
+- Nodes outside any instance (autoloads, fleet-command layer, camera, HUD) resolve the **shown**
+  instance: `LocationManager` points the scene root's two metas at the shown instance
+  (`system-locations.md §3.1`).
 
 ### 2.1 Rendering
 
-- On the server, `render_target_update_mode = DISABLED` for every instance viewport that is
-  not the shown instance on this machine. A dedicated server shows none.
-- On a client, the shown instance renders through the main camera.
+- Every instance `SubViewport` has `render_target_update_mode = DISABLED`. It never renders.
+- The client shows an instance by setting the root viewport's `world_3d` to that instance's
+  `World3D` (`get_tree().root.world_3d = viewport.world_3d`). The main camera, effects, sky and
+  environment under the root then live in the shown instance's world and render it. They also
+  share its physics space, so camera picking (`TacticalInputHandler`, `GameCamera`) queries the
+  shown instance.
+- `GameCamera`'s celestial (backdrop) `SubViewport` has no `world_3d` of its own, so it
+  inherits the root world and follows the shown instance.
+- A dedicated server shows none and never touches the root world.
 
-### 2.2 PROTOTYPE-VERIFY (first task of P4)
+### 2.2 PROTOTYPE-VERIFY (first task of P4) — result 2026-11-24: PASS
 
-Verify before building on it:
+Script: `test/InstancePrototypeCheck.gd`
+(`Godot --headless --fixed-fps 60 --path . --script res://test/InstancePrototypeCheck.gd`).
+Godot 4.7.2, Jolt. Four `SubViewport`s, each with `world_3d = World3D.new()` and
+`render_target_update_mode = DISABLED`, 400 rigid bodies per space.
 
-1. Each `SubViewport` with `own_world_3d = true` gets its own `World3D` and physics space.
-2. Jolt steps every space while its viewport's rendering is disabled.
-3. Bodies, `Area3D`s and ray queries in one space never see another space.
-4. Cost of 4 active spaces, measured with the PerformanceMonitor.
+| Check | Result |
+|---|---|
+| 1. Each `SubViewport` gets its own `World3D` and physics space (and none is the root's) | PASS |
+| 2. Jolt steps every space while its viewport's rendering is disabled | PASS (bodies at 5 m/s moved 9 m in 120 frames) |
+| 3. `Area3D` overlap and ray queries never see another space | PASS (own 5 bodies, foreign 0; a ray in space A hits only A) |
+| 4. Cost of 4 active spaces × 400 bodies (whole physics frame, unpaced) | median 2.12 ms |
+| 5. `PhysicsServer3D.space_set_active(space, false)` stops stepping a space | PASS (dz = 0) |
+| 6. Setting `root.world_3d` to an instance world moves root nodes into that space | PASS |
+| Sleeping cost: 1 active + 3 sleeping spaces, same bodies | median 0.51 ms (≈ one active space; sleeping ≈ 0) |
 
-If any check fails, use the fallback: create spaces with `PhysicsServer3D.space_create()` and
-assign them per body. The rest of this spec does not change. Report the result with the
-deviation protocol before continuing P4.
-
----
+The fallback (`PhysicsServer3D.space_create()` per body) is not needed. `world_3d = World3D.new()`
+is used instead of `own_world_3d = true`: same isolation, and the `World3D` is reachable
+through `viewport.world_3d`, which the root-world swap (§2.1) needs.
 
 ## 3. `LocationEventBus`
 
-- One per instance. Declares the instance signals of `SIGNAL_CATALOG.md` Block B.
-- Systems inside the instance connect to it in `_ready()` through the instance-root helper.
-- `InstanceRelay` (client) connects to the shown instance's bus and re-emits `I+M` signals on
-  `GameEventBus` (`core_spec.md §5.1`). It disconnects before switching.
-- `RequestRouter` (server) re-emits `G→I` requests on the bus of the instance that holds the
-  named ships.
+- One per instance (`gameplay/world/LocationEventBus.gd`). Declares the instance signals of
+  `SIGNAL_CATALOG.md` Block B.
+- Systems inside the instance get it with `LocationEventBus.of(self)` in `_ready()`.
+- `InstanceRelay` (client, `gameplay/net/InstanceRelay.gd`, static) connects to the shown
+  instance's bus and re-emits the `I+M` signals on `GameEventBus` (`core_spec.md §5.1`). It
+  disconnects from the old bus before switching. After it connects, it re-emits `ship_spawned`
+  for every ship already in the shown instance, so client systems learn about ships that spawned
+  while the instance was not shown (`EffectsService` caches are idempotent).
+- **Request routing (P4 form of `RequestRouter`):** each `LocationEventBus` connects to the
+  `G→I` requests on `GameEventBus` that name ships (`request_tactical_move`, `_attack`, `_mine`,
+  `_dock`, `_stop`, `request_formation_destination`) and re-emits them on itself with only the
+  ship ids that its own registry holds (nothing if none). The ownership check and the single
+  server-side `RequestRouter` come in P5. Requests that name no instance ships
+  (`set_stance`, escort-queue requests) are heard by the global fleet-command layer on
+  `GameEventBus` and are not routed.
+- **Fleet-command layer in P4:** `EscortQueue`, `FormationController`, `SelectionState` and the
+  `StanceController` autoload stay outside instances (per-player data, moved server-side in P5).
+  They listen to the client mirror and emit `G→I` requests and `escort_*` signals on
+  `GameEventBus`. In single player the player's fleet is in the shown instance.
 
 ---
 
@@ -130,8 +165,19 @@ The local player is found through the local player view (`system-netcode.md §3`
 | `DamageResolver` | Autoload | One per instance; sole listener of its bus's `projectile_impact` |
 | Metrics | `ProjectileManager.active_count` written by two pools | `ProjectileManager.dumb_active_count` and `ProjectileManager.guided_active_count` (N-07), summed over instances |
 
+- Counts are summed with `PerformanceMonitor.add_count(metric, delta)`: each pool adds the
+  change of its own count and removes its share when it leaves the tree.
+- Timings (`ProjectileManager.dumb_update`, `.guided_update`, `.collision_checks`) are per
+  call, so with several active instances they are the average per instance, not the frame sum.
+- **Lost radius (deferred from P3):** each pool gets `lost_radius = radius + lost_margin` from
+  its instance. A dumb or guided projectile past that XZ distance from the location centre is
+  despawned. `0` (default instance) disables the check.
+- `GuidedProjectilePool` had no instance anywhere before P4 (missiles were requested but never
+  spawned); it is now created per instance.
+
 `EffectsService` stays a client autoload. It hears only the mirror on `GameEventBus`, so it
-shows only the shown instance. On `shown_location_changed` it clears active effects.
+shows only the shown instance. On `shown_location_changed` it stops its warp-field effects;
+engine plumes belong to their ships and pooled one-shot atoms expire within their lifetime.
 
 ---
 
@@ -144,16 +190,18 @@ table in `system-game_event_bus/system-game_event_bus.md`.
 
 ## 7. Performance Instrumentation
 
-Existing metrics keep their names and are summed over instances. `LocationManager.*` metrics
-are defined in `system-locations/system-locations.md §9`. Exit target: a sleeping instance
-costs about 0 ms per frame.
+Existing count metrics keep their names and are summed over instances; timings are per call
+(§5). `LocationManager.*` metrics are defined in `system-locations/system-locations.md §9`.
+Exit target: a sleeping instance costs about 0 ms per frame. A sleeping instance has its
+`SubViewport` process-disabled and its physics space inactive
+(`PhysicsServer3D.space_set_active(space, false)`), so none of its nodes or bodies run.
 
 ---
 
 ## 8. Files
 
 ```
-gameplay/world/LocationInstance.gd/.tscn   new (P4)
+gameplay/world/LocationInstance.gd         P3; own SubViewport/World3D + services in P4
 gameplay/world/LocationEventBus.gd         new (P4)
 gameplay/world/EntityRegistry.gd           new (P2; per instance from P4)
 gameplay/net/InstanceRelay.gd              new (P4)
@@ -161,6 +209,7 @@ gameplay/weapons/ProjectileManager.cs      no longer an autoload (P4)
 gameplay/weapons/DamageResolver.gd         no longer an autoload (P4)
 project.godot                              autoload entries removed (P4)
 test/InstanceIsolationTest.tscn            new (P4 exit test)
+test/InstancePrototypeCheck.gd             new (P4 PROTOTYPE-VERIFY, headless)
 ```
 
 ---
@@ -171,7 +220,10 @@ test/InstanceIsolationTest.tscn            new (P4 exit test)
   (Not converted, deleted in P3: `ChunkStreamer` and `OriginShifter` group loops. Kept: `is_in_group()`
   tags on a node already in hand, such as `player_fleet` / `enemies`, and the client-only
   `game_camera` lookup in `GalaxyContainer`.)
-- [ ] P4: an AI battle runs in location B while the player flies in location A (test scene).
-- [ ] P4: no signal, projectile, ray, or area overlap crosses instances.
-- [ ] P4: a sleeping instance costs about 0 ms per frame.
-- [ ] P4: two projectile count metrics, no shared writer.
+- [x] P4: an AI battle runs in location B while the player flies in location A (`test/InstanceIsolationTest.tscn`).
+- [x] P4: no signal, projectile, ray, or area overlap crosses instances (battle placed on the player's
+  coordinates in B: 288 shots, 4 impacts / shield hits in B; 0 events on A's bus, 0 mirrored B events,
+  player hull+shield unchanged; ray/area checks in `InstancePrototypeCheck`).
+- [x] P4: a sleeping instance costs about 0 ms per frame (median frame cost B sleeping 11.55 ms vs
+  B freed 11.82 ms; B active 14.46 ms; 0 B bus events while asleep).
+- [x] P4: two projectile count metrics, no shared writer (`add_count` per pool).

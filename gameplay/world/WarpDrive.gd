@@ -22,7 +22,7 @@ var _event_bus: Node = null
 
 func _ready() -> void:
 	_ship = get_parent() as Ship
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	if _event_bus:
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
 

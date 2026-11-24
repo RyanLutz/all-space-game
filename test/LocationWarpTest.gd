@@ -113,7 +113,8 @@ func _fly_out() -> void:
 
 func _spawn_wingman() -> void:
 	var player := PlayerState.get_active_ship() as Ship
-	var factory := player.get_parent().get_parent().get_node("ShipFactory") as ShipFactory
+	# Ship → LocationInstance → SubViewport → LocationManager.
+	var factory := player.get_parent().get_parent().get_parent().get_node("ShipFactory") as ShipFactory
 	var w := factory.spawn_ship(player.class_id, player.variant_id, player.position + wingman_offset,
 		player.faction, false, {}, "fleet_default", player.get_parent())
 	w.add_to_group("player_fleet")

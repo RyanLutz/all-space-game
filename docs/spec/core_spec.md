@@ -120,7 +120,7 @@ Rules:
 - "Signals are the only channel between systems" still holds. Only the scope of the bus changes.
 - Each signal's scope (instance, global, or instance with client mirror) is listed in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`.
 
-Code status: until P4, all signals still live on `GameEventBus` and only one instance exists. New code written before P4 must already follow the scope column, so that the P4 move is mechanical.
+Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the bus of the instance that holds `node`; single-scene test scenes run as one default instance (`system-netcode/system-instance_isolation.md §2`). Until P5 the per-player fleet-command layer (EscortQueue, FormationController, StanceController) stays outside instances and uses the mirror and `G→I` requests on `GameEventBus`.
 
 `GameEventBus.gd` is an autoload. See `docs/spec/system-game_event_bus/system-game_event_bus.md` for the complete signal list and scopes.
 
@@ -236,7 +236,6 @@ Use exactly these strings. New systems must add their metric names to this table
 | Dumb projectile pool update | `ProjectileManager.dumb_update` |
 | Guided projectile pool update | `ProjectileManager.guided_update` |
 | Projectile collision checks | `ProjectileManager.collision_checks` |
-| Active projectiles (count) | `ProjectileManager.active_count` — replaced in P4 by the two metrics below (N-07) |
 | Active dumb projectiles (count) | `ProjectileManager.dumb_active_count` |
 | Active guided projectiles (count) | `ProjectileManager.guided_active_count` |
 | AI state machine updates | `AIController.state_updates` |

@@ -1,14 +1,14 @@
 extends Node
+class_name DamageResolver
 
-## Autoload (registered in project.godot). Sole subscriber to `projectile_impact`;
-## turns weapon hits into `apply_damage()` calls on the target. No `class_name` — the
-## autoload singleton name would collide with it.
+## One per location instance (system-instance_isolation.md §5). Sole subscriber to its
+## instance bus's `projectile_impact`; turns weapon hits into `apply_damage()` calls.
 
 var _event_bus: Node = null
 var _content_registry: Node = null
 
 func _ready() -> void:
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_content_registry = ContentRegistry
 	if _event_bus:
 		_event_bus.projectile_impact.connect(_on_projectile_impact)

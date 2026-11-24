@@ -7,13 +7,11 @@ class_name ShipFactory
 var _content_registry: Node
 var _player_state: Node
 var _perf: Node
-var _event_bus: Node
 
 func _ready() -> void:
 	_content_registry = ContentRegistry
 	_player_state = PlayerState
 	_perf = PerformanceMonitor
-	_event_bus = GameEventBus
 
 
 # ─── Public API ─────────────────────────────────────────────────────────────
@@ -133,7 +131,7 @@ func spawn_ship(
 	EntityRegistry.of(parent if parent.is_inside_tree() else self).register(ship, &"ship")
 
 	parent.add_child.call_deferred(ship)
-	_event_bus.ship_spawned.emit.call_deferred(ship)
+	LocationEventBus.of(parent if parent.is_inside_tree() else self).ship_spawned.emit.call_deferred(ship)
 	# N-08: announce the player ship only after it is in the tree.
 	if is_player:
 		_player_state.set_active_ship.call_deferred(ship)

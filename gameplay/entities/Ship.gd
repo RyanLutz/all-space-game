@@ -54,7 +54,7 @@ static var _active_ship_count: int = 0
 
 func _ready() -> void:
 	_perf = PerformanceMonitor
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 
 	_warp_drive = get_node_or_null("WarpDrive") as WarpDrive
 

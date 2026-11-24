@@ -32,7 +32,7 @@ func _process(delta: float) -> void:
 		_fake_ai_ships = 5 + int(cos(_frame_counter * 0.02) * 3)
 		_fake_chunks = 9 + int(sin(_frame_counter * 0.005) * 4)
 
-		_perf.set_count("ProjectileManager.active_count", _fake_projectiles)
+		_perf.set_count("ProjectileManager.dumb_active_count", _fake_projectiles)
 		_perf.set_count("AIController.active_count", _fake_ai_ships)
 		_perf.set_count("LocationManager.entity_count", _fake_chunks)
 		_perf.set_count("Ships.active_count", _fake_ai_ships + 1)  # +1 for player

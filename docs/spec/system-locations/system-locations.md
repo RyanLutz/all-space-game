@@ -68,22 +68,25 @@ Main
 `LocationManager` is not an autoload. It is a child of the main scene on the server. It talks
 to client systems only through `GameEventBus` (and from P5 through the netcode API).
 
-### 3.1 P3 implementation (shared world, before P4 isolation) — added 2026-11-24, P3
+### 3.1 Implementation (P3 shared world, P4 isolation) — updated 2026-11-24, P4
 
-P3 has no per-instance physics space yet (that is P4). It runs every instance in the main
-`World3D` and keeps them apart this way:
+From P4 each instance has its own `World3D` and physics space
+(`system-netcode/system-instance_isolation.md §2`):
 
-- A `LocationInstance` is a `Node3D` child of `LocationManager`. All instances use local origin
-  (0, 0, 0). The instance root carries the `entity_registry` meta and an `EntityRegistry` child,
-  so entities inside it resolve their own registry (`system-instance_isolation.md §4.2`).
-- Only one instance is `ACTIVE` at a time in single player (only players keep an instance
-  active, §5.4). A `SLEEPING` instance has `process_mode = DISABLED` and `visible = false`.
-  `CollisionObject3D.disable_mode` is `REMOVE` (Godot default), so its bodies leave the shared
-  physics space while they sleep and return with their state when it wakes.
-- The main scene root's `entity_registry` meta points at the **shown** instance's registry.
-  Nodes outside any instance (autoloads, the fleet-command layer, camera, HUD) therefore resolve
-  the shown instance. `LocationManager` updates the meta before it emits `shown_location_changed`.
-- There is no `InstanceRelay` yet. `LocationManager` emits `shown_location_changed` directly.
+- `LocationInstance.create()` makes a `SubViewport` (own `World3D`, rendering disabled) under
+  `LocationManager` and a `LocationInstance` (`Node3D`, the instance root) inside it. All
+  instances use local origin (0, 0, 0). The instance root carries the `entity_registry` and
+  `location_event_bus` metas and holds the registry, bus, projectile pools and DamageResolver.
+- `ACTIVE`: the `SubViewport` processes and its physics space steps. Any instance can be active,
+  shown or not (an AI battle runs in an instance nobody looks at). `SLEEPING`: the `SubViewport`
+  has `process_mode = DISABLED` and `PhysicsServer3D.space_set_active(space, false)`; bodies
+  also leave the space (`CollisionObject3D.disable_mode` `REMOVE`) and return with their state.
+  In single player only the player's instance is made active by `LocationManager` (§5.4).
+- The shown instance is rendered by setting the root viewport's `world_3d` to its world.
+- The main scene root's `entity_registry` and `location_event_bus` metas point at the **shown**
+  instance. Nodes outside any instance (autoloads, the fleet-command layer, camera, HUD)
+  therefore resolve the shown instance. `LocationManager` switches the metas, the root world and
+  `InstanceRelay` before it emits `shown_location_changed`.
 - Definitions are content data, read on both sides through `LocationDirectory`
   (`gameplay/world/LocationDirectory.gd`): a static cache that runs the generator once per
   system and merges hand-authored `content/locations/` overrides. `SystemMap`, `GameCamera`
@@ -215,7 +218,7 @@ DORMANT ──first ship or player enters──▶ ACTIVE ──last player leav
 |---|---|---|---|
 | `DORMANT` | None | Freed. Definition only | None |
 | `ACTIVE` | Running | Kept | Only if it is the shown instance on this machine |
-| `SLEEPING` | Paused (process mode disabled) | Kept | Off |
+| `SLEEPING` | Paused (`SubViewport` process mode disabled, physics space inactive) | Kept | Off |
 
 - **Activation** (`DORMANT → ACTIVE`): create the instance, run the spawn tables from a seed
   derived from `galaxy_seed + location id`, then place the arriving ship.
@@ -223,7 +226,8 @@ DORMANT ──first ship or player enters──▶ ACTIVE ──last player leav
 - **Free** (`SLEEPING → DORMANT`): free the instance. The next activation regenerates it.
   Player-owned objects left in a location are lost on free in this revision; save logic is a
   later spec (N-04).
-- Only players keep an instance `ACTIVE`. AI ships alone do not.
+- Only players keep an instance `ACTIVE`. AI ships alone do not. (`test/InstanceIsolationTest`
+  keeps a second instance active by hand to stand in for a second player before P6.)
 
 ### 5.5 Mode support
 

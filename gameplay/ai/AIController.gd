@@ -65,7 +65,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	_perf = PerformanceMonitor
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_stance_controller = StanceController
 	_primary_muzzle_speed = _BALANCE.default_ai_primary_muzzle_speed
 
@@ -82,7 +82,7 @@ func _ready() -> void:
 		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
 		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
 		_event_bus.request_formation_destination.connect(_on_request_formation_destination)
-		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
+		GameEventBus.game_mode_changed.connect(_on_game_mode_changed)
 
 	# Combat-only init: detection, attack signals, wander target.
 	if not _is_player:

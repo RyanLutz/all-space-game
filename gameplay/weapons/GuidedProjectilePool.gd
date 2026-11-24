@@ -9,10 +9,14 @@ class_name GuidedProjectilePool
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 @export var pool_capacity: int = 128
 @export var collision_layer_mask: int = 0b1110  # Ship layer + debris + stations
+## XZ distance from the location centre past which missiles despawn (radius + lost_margin).
+## 0 = off. Set by LocationInstance.install_services.
+var lost_radius: float = 0.0
 
 # ─── Guided Projectile Data ────────────────────────────────────────────────────
 var _projectiles: Array[GuidedProjectile] = []
 var _active_count: int = 0
+var _reported_count: int = 0   # this pool's share of ProjectileManager.guided_active_count
 
 # ─── Service References ────────────────────────────────────────────────────────
 var _event_bus: Node = null
@@ -39,7 +43,7 @@ class GuidedProjectile:
 
 # ─── Lifecycle ─────────────────────────────────────────────────────────────────
 func _ready() -> void:
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_perf = PerformanceMonitor
 
 	# Pre-allocate pool
@@ -62,7 +66,13 @@ func _physics_process(delta: float) -> void:
 	_process_collisions()
 	_perf.end("ProjectileManager.collision_checks")
 
-	_perf.set_count("ProjectileManager.active_count", _active_count)
+	_perf.add_count("ProjectileManager.guided_active_count", _active_count - _reported_count)
+	_reported_count = _active_count
+
+
+func _exit_tree() -> void:
+	_perf.add_count("ProjectileManager.guided_active_count", -_reported_count)
+	_reported_count = 0
 
 
 # ─── Pool Update ───────────────────────────────────────────────────────────────
@@ -105,6 +115,9 @@ func _update_pool(delta: float) -> void:
 		# Update position
 		proj.position += proj.velocity * delta
 		proj.position.y = 0.0
+		if lost_radius > 0.0 and proj.position.length_squared() > lost_radius * lost_radius:
+			_deactivate(proj)
+			continue
 
 		_active_count += 1
 

@@ -16,7 +16,8 @@ func _ready() -> void:
 ## owning system.
 func _register_custom_monitors() -> void:
 	Performance.add_custom_monitor("AllSpace/projectiles_active",
-		func(): return PerformanceMonitor.get_count("ProjectileManager.active_count"))
+		func(): return PerformanceMonitor.get_count("ProjectileManager.dumb_active_count") \
+			+ PerformanceMonitor.get_count("ProjectileManager.guided_active_count"))
 	Performance.add_custom_monitor("AllSpace/ai_ships_active",
 		func(): return PerformanceMonitor.get_count("AIController.active_count"))
 	Performance.add_custom_monitor("AllSpace/ships_active",

@@ -10,6 +10,11 @@ var lost_margin: float = 10000.0
 var warning_interval: float = 1.0
 
 var _last_warn: Dictionary = {}   # net_id → msec
+var _bus: LocationEventBus
+
+
+func _ready() -> void:
+	_bus = LocationEventBus.of(self)
 
 
 func _physics_process(_delta: float) -> void:
@@ -29,7 +34,7 @@ func _physics_process(_delta: float) -> void:
 		var id: int = ship.net_id
 		if now - int(_last_warn.get(id, -100000)) >= int(warning_interval * 1000.0):
 			_last_warn[id] = now
-			GameEventBus.location_boundary_warning.emit(ship, d - radius)
+			_bus.location_boundary_warning.emit(ship, d - radius)
 
 
 func _lose(ship: Ship, pos: Vector3) -> void:
@@ -37,4 +42,4 @@ func _lose(ship: Ship, pos: Vector3) -> void:
 	ship.set_meta(&"death_cause", "lost")
 	ship.apply_damage(ship.hull_hp + ship.shield_hp)
 	_last_warn.erase(ship.net_id)
-	GameEventBus.ship_destroyed.emit(ship, pos, ship.faction)
+	_bus.ship_destroyed.emit(ship, pos, ship.faction)

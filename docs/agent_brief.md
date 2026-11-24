@@ -95,7 +95,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | P1 | Specs (bus scoping, locations, warp, netcode, instance isolation, command input) | Implemented — specs approved by user |
 | P2 | Simulation / presentation split (ShipCommand path, PlayerState mode owner, net_id + EntityRegistry, N-01, N-08, light-culler fix) | Implemented — N-11 done in the P3 session |
 | P3 | Locations (single player): LocationDefinition, generator output, LocationManager/Instance/Boundary, system map, in-system warp + interstellar jump, escort warp, 100 km boundary (camera hold, loss at 110 km), budget counters, instance sleep/free; chunk/origin-shift/SolarSystem code deleted. Also N-11 and N-18 (uniform_set spam) fixed | Implemented — exit run in test/LocationWarpTest.tscn; see decisions_log 2026-11-24 P3 |
-| P4 | Instance isolation | Not started |
+| P4 | Instance isolation: own World3D per instance (SubViewport), LocationEventBus + request routing, InstanceRelay mirror, per-instance ProjectileManager / GuidedProjectilePool / DamageResolver (autoloads removed), lifecycle sleep = process off + space inactive, lost-radius projectile despawn, N-06/N-07; also N-19 | Implemented — exit run in test/InstanceIsolationTest.tscn; see decisions_log 2026-11-24 P4 |
 | P5 | Integrated server | Not started |
 | P6 | Hosted sessions | Not started |
 | P7 | Budget validation and dedicated server | Not started |

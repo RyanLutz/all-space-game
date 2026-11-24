@@ -5,8 +5,8 @@ class_name EntityRegistry
 ## Replaces global group queries and instance_from_id() for entity references.
 ##
 ## Found through the instance root: the nearest ancestor that carries the
-## INSTANCE_META meta. Until P4 there is one instance, the current scene, so
-## of() falls back to it and creates its registry on first use.
+## INSTANCE_META meta. With no instance root above it (single-scene test scenes)
+## of() falls back to the current scene and creates its registry on first use.
 
 const INSTANCE_META := &"entity_registry"
 
@@ -25,7 +25,7 @@ static func of(context: Node) -> EntityRegistry:
 		if n.has_meta(INSTANCE_META):
 			return n.get_meta(INSTANCE_META)
 		n = n.get_parent()
-	# ponytail: single instance until P4 — the current scene is the instance root.
+	# Default instance: the current scene is the instance root (system-instance_isolation.md §2).
 	var root: Node = context.get_tree().current_scene if context.is_inside_tree() else null
 	if root == null:
 		push_error("EntityRegistry.of(): no instance root for %s" % context)
