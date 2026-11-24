@@ -59,7 +59,7 @@ func _on_game_mode_changed(_old_mode: String, _new_mode: String) -> void:
 
 
 func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
-	var id := ship.get_instance_id()
+	var id := EntityRegistry.id_of(ship)
 	if id in _selected_ids:
 		_selected_ids.erase(id)
 		_emit_changed()

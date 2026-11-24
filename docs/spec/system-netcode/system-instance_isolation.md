@@ -91,9 +91,21 @@ One per instance. API (names are contract):
 |---|---|
 | `register(node, kind: StringName) -> int` | Assign (server) or record (client) a `net_id`; returns it |
 | `unregister(net_id)` | Called on `tree_exiting` |
-| `get_node(net_id) -> Node` | `null` if gone. Callers must null-check |
+| `get_entity(net_id) -> Node` | `null` if gone. Callers must null-check. (Named `get_node` until 2026-11-24; renamed because `Node.get_node()` cannot be overridden in GDScript — decisions_log P2) |
 | `query(kind: StringName) -> Array` | All live entities of a kind: `ship`, `asteroid`, `debris`, `station` |
 | `query_radius(kind, center: Vector3, radius: float) -> Array` | Kind within an XZ distance |
+| `static of(context: Node) -> EntityRegistry` | The registry of the instance that holds `context` (the instance-root helper) |
+| `static id_of(node) -> int` | The node's `net_id`, or 0 |
+
+The registry lives on the instance root as the meta `entity_registry` (and as a child node
+named `EntityRegistry`). `of()` walks up from `context` to the first ancestor with that meta.
+Before P4 there is one instance: `of()` falls back to the current scene and creates its
+registry on first use. Nodes outside the instance (autoloads such as `ProjectileManager`)
+get the same registry. `SpaceBody` (ships, asteroids) stores `net_id` as a property; other
+registered nodes store it as the `net_id` meta.
+
+Extra kinds until P3: `star` and `solar_system` (the current star / system nodes, queried by
+`WarpDrive`, `Star` and `GameCamera`). They go away when stars and planets become backdrop.
 
 `EntityRegistry` replaces global group queries (`"ships"`, `"stars"`, `"world"`, `"player"`).
 Known uses: `Radar.gd`, `GuidedProjectilePool.gd`, `Star.gd`, `WarpDrive.gd`,
@@ -152,7 +164,10 @@ test/InstanceIsolationTest.tscn            new (P4 exit test)
 
 ## 9. Success Criteria
 
-- [ ] P2: no gameplay script uses `instance_from_id` for entity references or global groups for entity queries.
+- [x] P2: no gameplay script uses `instance_from_id` for entity references or global groups for entity queries.
+  (Not converted, deleted in P3: `ChunkStreamer` and `OriginShifter` group loops. Kept: `is_in_group()`
+  tags on a node already in hand, such as `player_fleet` / `enemies`, and the client-only
+  `game_camera` lookup in `GalaxyContainer`.)
 - [ ] P4: an AI battle runs in location B while the player flies in location A (test scene).
 - [ ] P4: no signal, projectile, ray, or area overlap crosses instances.
 - [ ] P4: a sleeping instance costs about 0 ms per frame.

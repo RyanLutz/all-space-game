@@ -104,7 +104,6 @@ func spawn_ship(
 	if is_player:
 		ship.add_to_group("player")
 		ship.add_to_group("player_fleet")
-		_player_state.set_active_ship(ship)
 
 		# Player ship gets an AIController in autopilot-only mode for tactical
 		# move orders, formation following, and warp emergency-stop.
@@ -123,13 +122,17 @@ func spawn_ship(
 	warp.setup(resolved_stats.get("warp", {}))
 	ship.add_child(warp)
 
-	# Add to scene tree
-	var world := get_tree().get_first_node_in_group("world")
-	if world:
-		world.add_child.call_deferred(ship)
-	else:
-		get_tree().get_root().add_child.call_deferred(ship)
+	# Identity: net_id from the instance registry (system-instance_isolation.md §4).
+	var registry := EntityRegistry.of(self)
+	registry.register(ship, &"ship")
+
+	# Add to the tree. There is no "world" group node, so ships have always landed
+	# under /root; P4 parents them under the instance World.
+	get_tree().get_root().add_child.call_deferred(ship)
 	_event_bus.ship_spawned.emit.call_deferred(ship)
+	# N-08: announce the player ship only after it is in the tree.
+	if is_player:
+		_player_state.set_active_ship.call_deferred(ship)
 
 	print("[ShipFactory] Spawned %s (%s) for %s at %s" % [display_name, variant_id, faction, pos])
 	return ship

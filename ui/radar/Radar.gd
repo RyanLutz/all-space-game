@@ -88,7 +88,7 @@ func _draw() -> void:
 	var player_pos := player_ship.global_position
 	var range_sq   := radar_range * radar_range
 
-	for node in get_tree().get_nodes_in_group("ships"):
+	for node in EntityRegistry.of(player_ship).query(&"ship"):
 		if node == player_ship:
 			continue
 		if not node is Node3D:

@@ -196,8 +196,10 @@ receiver directly. The receiver owns the behavior; the sender owns the trigger.
 | `hitscan_resolved` | `origin: Vector3, end: Vector3, hit: bool, weapon_id: String, owner_id: int, hardpoint_id: String` | ProjectileManager | WeaponComponent |
 | `request_spawn_guided` | `position: Vector3, velocity: Vector3, guidance_mode: String, weapon_data: Dictionary, owner_id: int` | WeaponComponent | GuidedProjectilePool |
 
-**`owner_id` note:** Pass `ship.get_instance_id()`. ProjectileManager uses this to
-prevent a ship from colliding with its own projectiles during their initial frames.
+**`owner_id` note:** Pass the owner ship's `net_id` (`EntityRegistry.id_of(ship)`; P2).
+The pools resolve it once at spawn through the instance `EntityRegistry` and keep the
+owner body's RID, so a ship never collides with its own projectiles. `projectile_impact`
+carries the same `net_id`; `DamageResolver` resolves the attacker through the registry.
 
 **`range_val` note:** The parameter is named `range_val` (not `range`) to avoid
 shadowing GDScript's built-in `range()` function.
@@ -242,10 +244,10 @@ for signals that are emitted at high frequency (once per state transition per sh
 **`ai_state_changed` — `new_state` values:** `"IDLE"`, `"PURSUE"`, `"ENGAGE"`,
 `"FLEE"`, `"REGROUP"`, `"SEARCH"`, `"ORBIT"`, `"TACTICAL_ATTACK"` (TACTICAL_ATTACK added in Phase 14).
 
-**`ship_id` / `target_id`:** Use `Node.get_instance_id()`. Listeners that need the
-actual node call `instance_from_id(ship_id)` and null-check before use — the ship
-may have been freed between emission and receipt. **Changes in P2:** these become
-`net_id` values, resolved through the instance `EntityRegistry` (null-check still required).
+**`ship_id` / `target_id`:** `net_id` values (P2, `system-netcode/system-instance_isolation.md §4`).
+Listeners that need the node call `EntityRegistry.of(self).get_entity(id)` and null-check —
+the ship may have been freed between emission and receipt. The same applies to every
+`ship_id` / `ship_ids` / `target_id` / `asteroid_id` in the tactical, escort and formation signals.
 
 ---
 
@@ -296,7 +298,7 @@ care about the current mode listen to `game_mode_changed` rather than polling a 
 
 | Signal | Args | Emitted By | Listened By |
 |---|---|---|---|
-| `game_mode_changed` | `old_mode: String, new_mode: String` | InputManager (Tab key) | GameCamera, SelectionState, TacticalInputHandler, FormationController |
+| `game_mode_changed` | `old_mode: String, new_mode: String` | PlayerState (the one client mode owner, N-13; Tab / galaxy-map key / `request_mode()`) | GameCamera, InputManager, ModeSwitch, SelectionState, TacticalInputHandler, FormationController, AIController, HUDs |
 
 **`new_mode` / `old_mode` values:** `"pilot"`, `"tactical"`. Galactic mode is a Phase 3
 concern and is not defined here.
@@ -406,11 +408,11 @@ new ship. A `null` value is valid — signals that the player has no active ship
 
 | Signal | Args | Emitted By | Listened By |
 |---|---|---|---|
-| `cinematic_active_changed` | `active: bool` | GameOrchestrator | InputManager (disables/enables player input routing) |
+| `cinematic_active_changed` | `active: bool` | GameOrchestrator | InputManager (sends neutral commands), CommandSender (pauses command apply, P2–P3) |
 | `system_transition_started` | `destination_id: String` | GameOrchestrator | UI, Audio (future) |
 | `system_transition_complete` | `system_id: String` | GameOrchestrator | UI, AI spawners (future) |
 
-**`cinematic_active_changed` note:** When `active` is `true`, InputManager stops writing to the player ship's unified input interface entirely. When `false`, it resumes normal routing. This is the mechanism by which GameOrchestrator disables player input during exit and fly-in sequences without making a direct call into InputManager.
+**`cinematic_active_changed` note:** When `active` is `true`, InputManager sends neutral commands and the command applier skips the player ship, so the cinematic's own input writes hold (P2; the cinematic is deleted in P3). When `false`, normal commands resume. This is the mechanism by which GameOrchestrator disables player input during exit and fly-in sequences without making a direct call into InputManager.
 
 ---
 

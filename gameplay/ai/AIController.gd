@@ -134,7 +134,7 @@ func _physics_process(delta: float) -> void:
 			_flight_update()
 			if _arrived:
 				_flight_mode = FlightMode.NONE
-				_event_bus.navigation_order_completed.emit(get_parent().get_instance_id())
+				_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(get_parent()))
 		FlightMode.FORMATION:
 			_face_destination()
 			_flight_update()
@@ -342,7 +342,7 @@ func _tactical_attack_process(_delta: float) -> void:
 		_tactical_target = null
 		_transition_to(State.IDLE)
 		if _event_bus:
-			_event_bus.navigation_order_completed.emit(ship.get_instance_id())
+			_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(ship))
 		return
 
 	var predicted_pos := _predict_aim_position(_tactical_target)
@@ -387,7 +387,7 @@ func _tactical_attack_process(_delta: float) -> void:
 # ─── Signal Handlers ──────────────────────────────────────────────────────
 
 func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: String) -> void:
-	var my_id := get_parent().get_instance_id()
+	var my_id := EntityRegistry.id_of(get_parent())
 	if my_id not in ship_ids:
 		return
 
@@ -403,7 +403,7 @@ func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mod
 
 
 func _on_request_tactical_stop(ship_ids: Array) -> void:
-	var my_id := get_parent().get_instance_id()
+	var my_id := EntityRegistry.id_of(get_parent())
 	if my_id not in ship_ids:
 		return
 	if _flight_mode == FlightMode.TACTICAL_ORDER:
@@ -419,7 +419,7 @@ func _on_request_tactical_stop(ship_ids: Array) -> void:
 
 
 func _on_request_formation_destination(ship_id: int, destination: Vector3) -> void:
-	if get_parent().get_instance_id() != ship_id:
+	if EntityRegistry.id_of(get_parent()) != ship_id:
 		return
 	if _flight_mode == FlightMode.TACTICAL_ORDER \
 			or _flight_mode == FlightMode.EMERGENCY_STOP:
@@ -432,11 +432,11 @@ func _on_request_formation_destination(ship_id: int, destination: Vector3) -> vo
 
 
 func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: String) -> void:
-	var my_id := get_parent().get_instance_id()
+	var my_id := EntityRegistry.id_of(get_parent())
 	if my_id not in ship_ids:
 		return
-	var target_node := instance_from_id(target_id)
-	if target_node == null or not is_instance_valid(target_node):
+	var target_node := EntityRegistry.of(self).get_entity(target_id)
+	if target_node == null:
 		return
 	_tactical_target = target_node as Node3D
 	_transition_to(State.TACTICAL_ATTACK)
@@ -447,7 +447,7 @@ func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: S
 func _should_hold_fire() -> bool:
 	if _stance_controller == null:
 		return false
-	var ship_id := get_parent().get_instance_id()
+	var ship_id := EntityRegistry.id_of(get_parent())
 	# StanceController.Stance.HOLD_FIRE == 0
 	return _stance_controller.get_effective_stance(ship_id) == 0
 
@@ -481,8 +481,8 @@ func _on_detection_volume_body_entered(body: Node3D) -> void:
 			_target_detected = true
 			_target = body
 			_event_bus.ai_target_acquired.emit(
-				ship.get_instance_id(),
-				body.get_instance_id())
+				EntityRegistry.id_of(ship),
+				EntityRegistry.id_of(body))
 		return
 
 	# Non-fleet (enemy) AI targets the player
@@ -490,14 +490,14 @@ func _on_detection_volume_body_entered(body: Node3D) -> void:
 		_target_detected = true
 		_target = body
 		_event_bus.ai_target_acquired.emit(
-			ship.get_instance_id(),
-			body.get_instance_id())
+			EntityRegistry.id_of(ship),
+			EntityRegistry.id_of(body))
 
 
 func _on_detection_volume_body_exited(body: Node3D) -> void:
 	if body == _target:
 		_target_detected = false
-		_event_bus.ai_target_lost.emit(get_parent().get_instance_id())
+		_event_bus.ai_target_lost.emit(EntityRegistry.id_of(get_parent()))
 
 
 # ─── State Transitions ─────────────────────────────────────────────────────
@@ -508,7 +508,7 @@ func _transition_to(new_state: State) -> void:
 	_current_state = new_state
 	_on_enter_state(new_state)
 	_event_bus.ai_state_changed.emit(
-		get_parent().get_instance_id(),
+		EntityRegistry.id_of(get_parent()),
 		State.keys()[old_state],
 		State.keys()[new_state])
 

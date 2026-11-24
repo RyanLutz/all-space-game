@@ -33,6 +33,7 @@ func _ready() -> void:
 
 	add_to_group("asteroids")
 	add_to_group("physics_bodies")
+	EntityRegistry.of(self).register(self, &"asteroid")
 
 	_event_bus = GameEventBus
 

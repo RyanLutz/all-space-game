@@ -81,7 +81,7 @@ func _on_escort_queue_changed(ship_ids: Array) -> void:
 
 	for i in ship_ids.size():
 		var ship_id: int = ship_ids[i]
-		var ship := instance_from_id(ship_id) as Node
+		var ship := EntityRegistry.of(self).get_entity(ship_id)
 		var label := Label.new()
 		if ship and is_instance_valid(ship) and "display_name" in ship:
 			label.text = "%d. %s" % [i + 1, ship.display_name]

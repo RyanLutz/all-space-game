@@ -27,7 +27,8 @@ var _event_bus: Node = null
 
 
 func _ready() -> void:
-	add_to_group("solar_systems")
+	add_to_group("solar_systems")   # ChunkStreamer only; deleted in P3
+	EntityRegistry.of(self).register(self, &"solar_system")
 
 	_perf = PerformanceMonitor
 	_event_bus = GameEventBus

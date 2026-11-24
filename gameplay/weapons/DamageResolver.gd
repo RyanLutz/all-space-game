@@ -85,7 +85,8 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 		hull_damage = hull_damage * (1.0 - component_ratio)
 
 	# 7-8. Apply damage
-	var attacker_node: Node = instance_from_id(owner_id) if owner_id != 0 else null
+	# owner_id is the attacker's net_id (system-instance_isolation.md §4).
+	var attacker_node: Node = EntityRegistry.of(target).get_entity(owner_id) if owner_id > 0 else null
 
 	if hull_damage > 0.0:
 		if target.has_method("apply_damage"):

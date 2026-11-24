@@ -122,8 +122,8 @@ func _formation_tick() -> void:
 		if _escort_queue.is_away(ship_id):
 			continue    # slot reserved but empty — no destination push
 
-		var ship := instance_from_id(ship_id) as Node3D
-		if ship == null or not is_instance_valid(ship):
+		var ship := EntityRegistry.of(self).get_entity(ship_id) as Node3D
+		if ship == null:
 			continue
 
 		var slot_def: Dictionary = _slots[i]

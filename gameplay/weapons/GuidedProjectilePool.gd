@@ -30,7 +30,8 @@ class GuidedProjectile:
 	var damage_type: String
 	var component_damage_ratio: float
 	var weapon_id: String
-	var owner_id: int
+	var owner_id: int             # owner ship net_id
+	var owner_rid: RID            # owner body, excluded from collision rays
 	var active: bool = false
 	var lock_cone_degrees: float  # For auto_lock acquisition
 	var blast_radius: float       # Area damage radius
@@ -153,9 +154,8 @@ func _process_collisions() -> void:
 		query.collision_mask = collision_layer_mask
 
 		# Exclude owner ship
-		var owner_node := instance_from_id(proj.owner_id) as PhysicsBody3D
-		if owner_node != null:
-			query.exclude = [owner_node.get_rid()]
+		if proj.owner_rid.is_valid():
+			query.exclude = [proj.owner_rid]
 
 		var result := space_state.intersect_ray(query)
 		if result.is_empty():
@@ -272,6 +272,8 @@ func _activate_projectile(
 	proj.component_damage_ratio = stats.get("component_damage_ratio", 0.2)
 	proj.weapon_id = weapon_data.get("_id", weapon_data.get("weapon_id", ""))
 	proj.owner_id = owner_id
+	var owner_node := EntityRegistry.of(self).get_entity(owner_id) as PhysicsBody3D
+	proj.owner_rid = owner_node.get_rid() if owner_node != null else RID()
 	proj.blast_radius = stats.get("blast_radius", 0.0)
 	proj.lock_cone_degrees = stats.get("lock_cone_degrees", 60.0)
 	proj.target = null
@@ -296,12 +298,9 @@ func _acquire_auto_lock(proj: GuidedProjectile) -> void:
 	var launch_forward := proj.velocity.normalized()
 
 	# Query all ships, exclude owner
-	var owner_node := instance_from_id(proj.owner_id)
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := EntityRegistry.of(self).query(&"ship")
 	for ship in ships:
-		if not is_instance_valid(ship):
-			continue
-		if ship == owner_node:
+		if ship.net_id == proj.owner_id:
 			continue
 
 		var to_ship: Vector3 = (ship.global_position - proj.position).normalized()

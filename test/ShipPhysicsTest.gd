@@ -63,6 +63,7 @@ func _ready() -> void:
 
 	# Tag the ship so AIController treats it as autopilot-only (no combat init).
 	_ship.is_player = true
+	EntityRegistry.of(self).register(_ship, &"ship")   # net_id for tactical orders
 
 	# Attach AIController as a child of the ship.
 	_ai = AIController.new()
@@ -134,7 +135,7 @@ func _set_destination_at_mouse() -> void:
 	if _event_bus == null:
 		return
 	# Drive AIController via the public signal contract.
-	_event_bus.request_tactical_move.emit([_ship.get_instance_id()], dest, "replace")
+	_event_bus.request_tactical_move.emit([EntityRegistry.id_of(_ship)], dest, "replace")
 	_dest_marker.global_position = dest + Vector3(0, 0.1, 0)
 	_dest_marker.visible = true
 	_has_destination = true

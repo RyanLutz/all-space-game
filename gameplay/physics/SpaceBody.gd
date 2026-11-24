@@ -8,6 +8,10 @@ class_name SpaceBody
 ## Subclasses (Ship.gd, Asteroid.gd) extend this and add their own logic.
 ## SpaceBody owns: heading helpers, damage interface, Y=0 enforcement pattern.
 
+# ─── Identity ─────────────────────────────────────────────────────────────────
+## Session-wide entity id from EntityRegistry.register(). 0 = not registered.
+var net_id: int = 0
+
 # ─── Physics properties (set by subclass at init) ─────────────────────────────
 var max_speed: float = 0.0
 var alignment_drag_base: float = 0.0

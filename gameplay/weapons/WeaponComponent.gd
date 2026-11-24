@@ -290,7 +290,7 @@ func _spawn_dumb_projectile() -> void:
 		velocity,
 		projectile_lifetime,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id()
+		EntityRegistry.id_of(hardpoint.owner_ship)
 	)
 
 
@@ -322,7 +322,7 @@ func _spawn_guided_projectile() -> void:
 		velocity,
 		guidance_mode,
 		weapon_data,
-		hardpoint.owner_ship.get_instance_id()
+		EntityRegistry.id_of(hardpoint.owner_ship)
 	)
 
 
@@ -360,7 +360,7 @@ func _fire_hitscan() -> void:
 		aim_dir,
 		range_val,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id(),
+		EntityRegistry.id_of(hardpoint.owner_ship),
 		hardpoint.hardpoint_id
 	)
 
@@ -379,7 +379,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 		aim_dir,
 		range_val,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id(),
+		EntityRegistry.id_of(hardpoint.owner_ship),
 		hardpoint.hardpoint_id
 	)
 
@@ -390,7 +390,7 @@ func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 						  w_id: String, owner_id: int, hp_id: String) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
-	if owner_id != hardpoint.owner_ship.get_instance_id():
+	if owner_id != EntityRegistry.id_of(hardpoint.owner_ship):
 		return
 	if w_id != weapon_id:
 		return

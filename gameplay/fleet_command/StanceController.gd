@@ -82,7 +82,7 @@ func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
 		_perf.end("FleetCommand.stance_response")
 		return
 
-	var victim_id := victim.get_instance_id()
+	var victim_id := EntityRegistry.id_of(victim)
 
 	# Defensive fan-out only applies to escort queue members
 	if victim_id not in _escort_ship_ids:
@@ -92,7 +92,7 @@ func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
 		_perf.end("FleetCommand.stance_response")
 		return
 
-	var attacker_id := attacker.get_instance_id()
+	var attacker_id := EntityRegistry.id_of(attacker)
 	for member_id in _escort_ship_ids:
 		_event_bus.request_tactical_attack.emit(
 			[member_id], attacker_id, "replace")
@@ -103,5 +103,5 @@ func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
 # ─── Cleanup ──────────────────────────────────────────────────────────────
 
 func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
-	var ship_id := ship.get_instance_id()
+	var ship_id := EntityRegistry.id_of(ship)
 	_stances.erase(ship_id)

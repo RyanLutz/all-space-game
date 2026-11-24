@@ -134,7 +134,7 @@ func _on_order_completed(ship_id: int) -> void:
 # ─── Cleanup ──────────────────────────────────────────────────────────────
 
 func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
-	var ship_id := ship.get_instance_id()
+	var ship_id := EntityRegistry.id_of(ship)
 	if ship_id in _queue:
 		_queue.erase(ship_id)
 		_away_on_orders.erase(ship_id)

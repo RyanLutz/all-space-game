@@ -51,7 +51,7 @@ TacticalUI (CanvasLayer — sibling of FleetCommand, not a child)
 
 | Node | Responsibility |
 |---|---|
-| `InputManager` | Tab key handling; `game_mode_changed` emission; routes or suppresses player input to the player ship |
+| `InputManager` | Builds one `ShipCommand` per tick for the player ship (P2). Listens to `game_mode_changed`; does not own the mode |
 | `TacticalInputHandler` | Mouse input: drag-box selection, click-select, right-click target classification, order signal emission, Stop key |
 | `SelectionState` | Tracks which ship ids are currently selected; cleared on mode transition; pruned on `ship_destroyed` |
 | `EscortQueue` | Ordered list of escort member ids; queue-shared stance; away-on-orders tracking; emits `escort_queue_changed` |
@@ -62,14 +62,14 @@ TacticalUI (CanvasLayer — sibling of FleetCommand, not a child)
 
 | Concern | Owner |
 |---|---|
-| Tab key → mode switch | `InputManager` |
+| Tab key → mode switch | `PlayerState` (mode owner, P2) |
 | Drag-select, click-select, shift-click | `TacticalInputHandler` |
 | Right-click target classification (fleet / enemy / asteroid / empty) | `TacticalInputHandler` |
 | Right-click on fleet ship → context menu | `TacticalInputHandler` → `TacticalUI` |
 | Right-click on enemy / asteroid / empty → order signal | `TacticalInputHandler` |
 | Stop key (`S`) → cancel order | `TacticalInputHandler` |
 | Current selection | `SelectionState` |
-| Player ship input routing | `InputManager` |
+| Player ship input routing | `InputManager` → `CommandSender` (P2) |
 | Tactical camera entry / exit | `GameCamera` (triggered by `game_mode_changed`) |
 | Escort queue membership and order | `EscortQueue` |
 | Escort queue stance | `EscortQueue` |
@@ -119,15 +119,15 @@ This requires a minor addition to the Ship spec — `default_stance` is a fleet-
 
 ### Mode State
 
-`InputManager` tracks the current game mode as one of two states: `"pilot"` or `"tactical"`. This value is owned entirely by `InputManager` and never read by polling — systems that care receive `game_mode_changed` and maintain their own local state.
+`PlayerState` owns the current game mode (`"pilot"`, `"tactical"` or `"galaxy_map"`) and is the only emitter of `game_mode_changed` (audit N-13, revision P2). It handles the Tab and galaxy-map keys; other systems ask for a change with `PlayerState.request_mode()`. The value is never read by polling — systems that care receive `game_mode_changed` and maintain their own local state.
 
 ### Selection State
 
-`SelectionState` tracks an ordered set of ship instance ids representing the current selection. It is cleared on every `game_mode_changed` transition and prunes dead ships automatically when `ship_destroyed` fires. The selection is always a subset of ships in the `player_fleet` group.
+`SelectionState` tracks an ordered set of ship `net_id`s representing the current selection. It is cleared on every `game_mode_changed` transition and prunes dead ships automatically when `ship_destroyed` fires. The selection is always a subset of ships in the `player_fleet` group.
 
 ### Escort Queue
 
-`EscortQueue` holds an ordered list of ship instance ids. Insertion order determines slot index: the first ship added is slot 0. Slot indices are derived from list position — there is no separate stored mapping.
+`EscortQueue` holds an ordered list of ship `net_id`s. Insertion order determines slot index: the first ship added is slot 0. Slot indices are derived from list position — there is no separate stored mapping.
 
 One `Stance` value applies to every ship in the queue. When a ship joins the queue, its per-ship stance is cleared and the queue stance takes effect. When a ship leaves the queue, its per-ship stance resets to `DEFENSIVE` — the prior per-ship value is not restored.
 
@@ -249,8 +249,10 @@ Full fan-out logic and stance storage schema live in `phase-stance_system.md`
 ### 5.9 Player Ship Routing
 
 The player ship is a fleet ship like any other — selectable, orderable, and driven through
-the same unified input interface. In Pilot mode, player input routes directly to the ship.
-In Tactical mode, `InputManager` writes nothing; active orders are driven by `AIPilot`.
+the same unified input interface. In Pilot mode, `InputManager` sends a `ShipCommand` with the player's input each tick
+(`system-netcode/system-command_input.md`). In Tactical mode it sends a neutral command
+(no thrust, no fire, aim held); the server applies it before AI runs, so active orders
+driven by `AIPilot` override it.
 On returning to Pilot, player input resumes immediately.
 
 ---
@@ -261,7 +263,7 @@ All signals route through `GameEventBus`. Local Godot signals between parent/chi
 
 | Signal | Payload | Emitted By | Listened By |
 |---|---|---|---|
-| `game_mode_changed` | `old_mode: String, new_mode: String` | `InputManager` | `GameCamera`, `FormationController`, `SelectionState`, `TacticalUI`, any system that is mode-aware |
+| `game_mode_changed` | `old_mode: String, new_mode: String` | `PlayerState` | `GameCamera`, `FormationController`, `SelectionState`, `TacticalUI`, any system that is mode-aware |
 | `tactical_selection_changed` | `ship_ids: Array[int]` | `SelectionState` | `TacticalUI` (selection indicators) |
 | `context_menu_requested` | `ship_id: int, screen_pos: Vector2` | `TacticalInputHandler` | `TacticalUI` |
 | `request_tactical_move` | `ship_ids: Array[int], destination: Vector3, queue_mode: String` | `TacticalInputHandler` | `AIPilot`, `EscortQueue` |

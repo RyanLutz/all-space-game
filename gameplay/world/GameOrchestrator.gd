@@ -310,10 +310,9 @@ func _execute_transition(new_system_id: String) -> void:
 		_current_system = null
 
 	# 10. Free all AI ships and enemies
-	for group in ["ai_ships", "enemies"]:
-		for ship in get_tree().get_nodes_in_group(group):
-			if is_instance_valid(ship):
-				ship.queue_free()
+	for ship in EntityRegistry.of(self).query(&"ship"):
+		if not ship.is_player:
+			ship.queue_free()
 
 	# 11-12. Generate and load new system
 	var galaxy_seed: int = _starfield.get_galaxy_seed()

@@ -29,7 +29,8 @@ public partial class ProjectileManager : Node3D
 		public float ComponentDamageRatio;
 		public string DamageType;
 		public string WeaponId;
-		public ulong OwnerEntityId;
+		public ulong OwnerEntityId;   // owner ship net_id (EntityRegistry)
+		public Rid OwnerRid;          // owner body, excluded from collision rays
 		public bool Active;
 	}
 
@@ -47,7 +48,8 @@ public partial class ProjectileManager : Node3D
 		public float ComponentDamageRatio;
 		public string DamageType;
 		public string WeaponId;
-		public ulong OwnerEntityId;
+		public ulong OwnerEntityId;   // owner ship net_id (EntityRegistry)
+		public Rid OwnerRid;
 		public string HardpointId;
 	}
 
@@ -237,10 +239,9 @@ public partial class ProjectileManager : Node3D
 			var query = PhysicsRayQueryParameters3D.Create(prevPos, proj.Position);
 
 			// Exclude the owner ship from collision
-			var ownerNode = GodotObject.InstanceFromId(proj.OwnerEntityId) as PhysicsBody3D;
-			if (ownerNode != null)
+			if (proj.OwnerRid.IsValid)
 			{
-				query.Exclude = new Godot.Collections.Array<Rid> { ownerNode.GetRid() };
+				query.Exclude = new Godot.Collections.Array<Rid> { proj.OwnerRid };
 			}
 
 			var result = spaceState.IntersectRay(query);
@@ -282,10 +283,9 @@ public partial class ProjectileManager : Node3D
 
 			var query = PhysicsRayQueryParameters3D.Create(req.Origin, endPoint);
 
-			var ownerNode = GodotObject.InstanceFromId(req.OwnerEntityId) as PhysicsBody3D;
-			if (ownerNode != null)
+			if (req.OwnerRid.IsValid)
 			{
-				query.Exclude = new Godot.Collections.Array<Rid> { ownerNode.GetRid() };
+				query.Exclude = new Godot.Collections.Array<Rid> { req.OwnerRid };
 			}
 
 			var result = spaceState.IntersectRay(query);
@@ -366,6 +366,7 @@ public partial class ProjectileManager : Node3D
 			proj.DamageType = weaponData.DamageType;
 			proj.WeaponId = weaponId;
 			proj.OwnerEntityId = (ulong)ownerId;
+			proj.OwnerRid = ResolveOwnerRid(ownerId);
 			proj.Active = true;
 			_activeDumbCount++;
 			return;
@@ -389,8 +390,25 @@ public partial class ProjectileManager : Node3D
 			DamageType = weaponData.DamageType,
 			WeaponId = weaponId,
 			OwnerEntityId = (ulong)ownerId,
+			OwnerRid = ResolveOwnerRid(ownerId),
 			HardpointId = hardpointId
 		});
+	}
+
+	// ── Owner lookup ────────────────────────────────────────────────────
+
+	private static readonly GDScript EntityRegistryScript =
+		GD.Load<GDScript>("res://gameplay/world/EntityRegistry.gd");
+
+	/// Resolves an owner net_id to its body RID once, at spawn
+	/// (system-instance_isolation.md §4; replaces InstanceFromId).
+	private Rid ResolveOwnerRid(long ownerNetId)
+	{
+		if (ownerNetId <= 0)
+			return new Rid();
+		var registry = EntityRegistryScript.Call("of", this).AsGodotObject();
+		var owner = registry?.Call("get_entity", ownerNetId).AsGodotObject() as PhysicsBody3D;
+		return owner?.GetRid() ?? new Rid();
 	}
 
 	// ── Weapon data cache ───────────────────────────────────────────────

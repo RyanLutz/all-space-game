@@ -238,14 +238,17 @@ func _make_spark_texture() -> ImageTexture:
 # ── Exclusion zone tracking ──────────────────────────────────────────────────
 var _ships_inside: Dictionary = {}   # { ship_instance_id: bool }
 var _event_bus: Node = null
+var _registry: EntityRegistry = null
 
 func _ready() -> void:
-	add_to_group("stars")
+	EntityRegistry.of(self).register(self, &"star")
 	_event_bus = GameEventBus
 
 
 func _physics_process(delta: float) -> void:
-	var ships := get_tree().get_nodes_in_group("ships")
+	if _registry == null:
+		_registry = EntityRegistry.of(self)
+	var ships := _registry.query(&"ship")
 	var my_pos_xz := Vector3(global_position.x, 0.0, global_position.z)
 	var star_idx := get_index()
 	var nearest_dist := INF
@@ -256,18 +259,18 @@ func _physics_process(delta: float) -> void:
 		var ship_pos_xz := Vector3(ship.global_position.x, 0.0, ship.global_position.z)
 		var flat_dist := ship_pos_xz.distance_to(my_pos_xz)
 		nearest_dist = minf(nearest_dist, flat_dist)
-		var was_inside: bool = _ships_inside.get(ship.get_instance_id(), false)
+		var was_inside: bool = _ships_inside.get(ship.net_id, false)
 		var is_inside := flat_dist < exclusion_radius
 
 		if is_inside:
 			ship.apply_damage(damage_per_second * delta, 0)
 
 		if is_inside and not was_inside:
-			_ships_inside[ship.get_instance_id()] = true
+			_ships_inside[ship.net_id] = true
 			if _event_bus:
 				_event_bus.exclusion_zone_entered.emit(ship, star_idx)
 		elif was_inside and not is_inside:
-			_ships_inside.erase(ship.get_instance_id())
+			_ships_inside.erase(ship.net_id)
 			if _event_bus:
 				_event_bus.exclusion_zone_exited.emit(ship, star_idx)
 

@@ -69,7 +69,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 func _on_left_click(screen_pos: Vector2) -> void:
 	var hit_ship := _raycast_fleet_ship(screen_pos)
 	if hit_ship != null:
-		var ship_id := hit_ship.get_instance_id()
+		var ship_id := EntityRegistry.id_of(hit_ship)
 		if Input.is_key_pressed(KEY_SHIFT):
 			_selection_state.toggle(ship_id)
 		else:
@@ -87,10 +87,12 @@ func _on_drag_select(start: Vector2, end: Vector2) -> void:
 		return
 
 	var selected: Array[int] = []
-	for ship in get_tree().get_nodes_in_group("player_fleet"):
+	for ship in EntityRegistry.of(self).query(&"ship"):
+		if not ship.is_in_group("player_fleet"):
+			continue
 		var screen_point := camera.unproject_position(ship.global_position)
 		if rect.has_point(screen_point):
-			selected.append(ship.get_instance_id())
+			selected.append(EntityRegistry.id_of(ship))
 
 	if selected.is_empty() and not Input.is_key_pressed(KEY_SHIFT):
 		_selection_state.clear()
@@ -127,15 +129,15 @@ func _on_right_click(screen_pos: Vector2) -> void:
 		var node: Node = hit.collider
 		if node.is_in_group("player_fleet"):
 			_event_bus.context_menu_requested.emit(
-				node.get_instance_id(), screen_pos)
+				EntityRegistry.id_of(node), screen_pos)
 			_perf.end("FleetCommand.right_click_dispatch")
 			return
 		if node.is_in_group("enemies"):
-			_dispatch_order("attack", node.get_instance_id())
+			_dispatch_order("attack", EntityRegistry.id_of(node))
 			_perf.end("FleetCommand.right_click_dispatch")
 			return
 		if node.is_in_group("asteroids"):
-			_dispatch_order("mine", node.get_instance_id())
+			_dispatch_order("mine", EntityRegistry.id_of(node))
 			_perf.end("FleetCommand.right_click_dispatch")
 			return
 
