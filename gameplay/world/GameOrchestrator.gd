@@ -19,7 +19,6 @@ var _ship_factory: ShipFactory = null
 var _world: Node3D = null
 var _game_camera: Camera3D = null
 var _fade_rect: ColorRect = null
-var _in_galaxy_map: bool = false
 
 # ─── Autoload references ────────────────────────────────────────────────────
 var _event_bus: Node = null
@@ -33,7 +32,6 @@ func _ready() -> void:
 	_load_config()
 	_resolve_sibling_references()
 	_setup_fleet_command()
-	_setup_input()
 
 	# Listen for warp selections from the galactic map
 	if _event_bus:
@@ -77,19 +75,6 @@ func _setup_fleet_command() -> void:
 	_ship_factory = fcl.get_node("ShipFactory") as ShipFactory
 	if _game_camera:
 		fcl.get_node("InputManager").set_camera(_game_camera)
-
-
-# ─── Input ──────────────────────────────────────────────────────────────────
-
-func _setup_input() -> void:
-	# Galaxy map toggle is handled by GameCamera.
-	pass
-
-
-func _input(event: InputEvent) -> void:
-	# Galaxy map toggle (M key) is handled by GameCamera._unhandled_input.
-	# GameOrchestrator only reacts to the resulting signals (see _ready).
-	pass
 
 
 # ─── System Loading ─────────────────────────────────────────────────────────

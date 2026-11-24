@@ -1,0 +1,128 @@
+# Audit Findings — Revision Plan Pass
+
+Date: 2026-11-24. Companion to `docs/plan/revision_plan.md`.
+
+Method: headless `--check-only` on all 104 GDScript files (all clean before
+and after edits), signal producer/consumer cross-check on `GameEventBus`,
+metric producer/consumer cross-check, and a read of the systems the plan
+touches. Code that the plan deletes (`ChunkStreamer`, `OriginShifter`,
+`GameOrchestrator._execute_transition`) was not fixed — only noted.
+
+No commits were made.
+
+---
+
+## Fixed
+
+| # | File | What | Why |
+|---|---|---|---|
+| F-01 | `gameplay/weapons/DamageResolver.gd:41-46` | Damage multipliers now come from `data/damage_types/*.tres` through `ContentRegistry.get_damage_type()`. Missile archetypes map to `missile` (same rule as `ProjectileManager.cs`). | Code hardcoded its own values, which differed from the data and from `system-weapons_and_projectiles.md §11`. Example: ballistic was 0.6/1.2 in code, 0.4/1.5 in data and spec. Also broke the "no hardcoded values" rule. **Combat balance changes to match the spec.** |
+| F-02 | `gameplay/weapons/DamageResolver.gd:19` | Skip targets already queued for deletion. | Two impacts in the same frame on a dying ship emitted `ship_destroyed` twice (double explosion, double cleanup). |
+| F-03 | `gameplay/entities/ShipFactory.gd:142` | Missing AI profile falls back to `AIProfile.new()`. | The warning said "using empty profile", but the next line read `profile_data.detection_range` on null and crashed. |
+| F-04 | `gameplay/ai/AIController.gd` | `AIController.active_count` metric is now produced (static counter, `_ready` / `_exit_tree`, non-player only). | Canonical metric in `core_spec §7`. `GameBootstrap` and `PerformanceOverlay` read it, but nothing wrote it. |
+| F-05 | `core/GameBootstrap.gd:47`, `ui/debug/PerformanceOverlay.gd:35` | Read `StarField.system_count` instead of `StarField.star_count`. | `StarField` writes `system_count`. The monitor always showed 0. Added the name to `core_spec §7`. |
+| F-06 | `gameplay/world/GameOrchestrator.gd` | Removed empty `_setup_input()`, empty `_input()`, and unused `_in_galaxy_map`. | Dead code. The empty `_input()` ran on every input event. |
+| F-07 | `.gitignore` | Ignore `.DS_Store` and `*.csproj.old*`. | Untracked noise in `git status`. |
+
+---
+
+## Needs Decision
+
+Ordered by the phase they block.
+
+### N-01 — Shield bleed-through formula (affects P1, combat balance)
+**Problem:** `phase-damage_resolution.md` (linked from `system-weapons_and_projectiles.md §10`) says `remaining = raw - raw × vs_shields`. With ballistic
+(`vs_shields` 0.4), 60 % of damage reaches the hull while shields are full.
+The §11 table says for missiles "full hull damage only after shields are
+stripped", which contradicts the formula.
+**Options:**
+A. Keep the formula. Ballistic "punches through" shields by design.
+B. No bleed: `remaining = raw - absorbed / vs_shields`. Hull takes damage only after shields are gone.
+**Recommendation:** B. It matches the spec prose and the older ship spec. Bleed can be a per-weapon stat later.
+
+### N-02 — Location size and boundary (affects P1, P3)
+**Problem:** Systems today are about 250 km wide. A location needs a radius.
+**Options:** A. 15–20 km radius, soft push-back at the edge. B. Larger radius with `OriginShifter` kept.
+C. Hard wall. **Recommendation:** A. It stays inside float32 precision and needs no origin shifting.
+
+### N-03 — Warp travel time between locations (affects P3)
+**Options:** A. Fixed short tunnel (3–5 s). B. Time scales with system-map distance (5–30 s).
+C. Instant fade. **Recommendation:** B, with a cap. It keeps distance meaningful and gives load time.
+
+### N-04 — Empty location retention (affects P3, P4)
+**Options:** A. Sleep in memory for N minutes, then free. B. Free at once and regenerate.
+C. Keep forever. **Recommendation:** A, with N in `world_config.tres`. Player-owned objects need save logic later.
+
+### N-05 — Planets: orbit or static (affects P3)
+**Problem:** Planets orbit today (`orbit_speed`). Locations have fixed system-map positions.
+**Options:** A. Static positions. B. Orbit on the system map only; backdrop matches the time.
+**Recommendation:** A for this revision. Less state to replicate.
+
+### N-06 — Dead GameEventBus signals (affects P1 catalog rewrite)
+**Problem:** 10 signals have no emitter and no listener: `beam_fired`, `projectile_spawned`,
+`power_depleted`, `star_exclusion_entered`, `request_tactical_dock`, `dock_requested`,
+`dock_complete`, `undock_requested`, `loadout_changed`, `system_transition_started`.
+15 more are emitted but have no listener (for example `ai_state_changed`, `hull_critical`, `warp_interrupted`).
+**Options:** A. Delete the 10 dead signals during the P1 bus split. B. Keep as planned API.
+**Recommendation:** A for signals with no planned feature. Keep the docking group if docking is still planned.
+
+### N-07 — `ProjectileManager.active_count` has two writers (affects P4)
+**Problem:** `ProjectileManager.cs:157` writes the dumb count. `GuidedProjectilePool.gd:63` writes the guided count
+to the same name. The last writer wins.
+**Options:** A. Two metrics (`dumb_active_count`, `guided_active_count`). B. One writer sums both.
+**Recommendation:** A. Do it when the pools become per-instance in P4.
+
+### N-08 — Player-ship signal before the ship is in the tree (affects P2)
+**Problem:** `ShipFactory.gd:107` calls `set_active_ship()`, which emits `player_ship_changed`.
+The ship is added to the tree later, deferred (`ShipFactory.gd:129`). Listeners get a node outside the tree.
+**Options:** A. Emit after the deferred `add_child`. B. Listeners wait for `tree_entered`.
+**Recommendation:** A. Folded into the P2 spawn rework.
+
+### N-09 — Exported builds may not find content (affects P0 check, P7)
+**Problem:** `ContentRegistry.gd:52` uses `FileAccess.file_exists("...tres")` and a `DirAccess`
+scan for `.tres` files. In an export with binary resource conversion, files become `.remap` entries,
+so the scan can find nothing. **Not verified.**
+**Options:** A. Test an export in P0, then use `ResourceLoader.exists()` and strip `.remap` in the scan.
+B. Turn off binary conversion. **Recommendation:** A.
+
+### N-10 — Power and shield signals every frame (affects P5, R2)
+**Problem:** `Ship._update_power_regen()` emits `ship_power_changed` every physics frame for every ship
+that is not full. At 250 ships this is about 15 000 emits per second. Over the network it must not be per-frame.
+**Options:** A. UI polls the local ship. B. Emit only on change > threshold. C. Put values in the snapshot only.
+**Recommendation:** C for remote ships, A for the HUD.
+
+### N-11 — Hardcoded thresholds (affects P2)
+`Ship.gd:245` hull-critical 0.25. `GuidedProjectilePool.gd:124` fallback 1000.0.
+`GameOrchestrator` default literals (2800.0, 500.0, 5000.0). Spec says all tunables go in `.tres`.
+**Recommendation:** Move to `GameplayBalance` / ship stats during P2. Not fixed now, because the new field location is a choice.
+
+### N-12 — Warp cinematic momentum cancel does not work (deleted in P3)
+`GameOrchestrator.gd:350` multiplies angular velocity by `inertia`. With automatic inertia this property
+is zero, so angular momentum is never cancelled. The function also teleports with `global_position`.
+**Recommendation:** No fix. The plan replaces this flow.
+
+### N-13 — Game mode has three owners (affects P2)
+`InputManager._current_mode`, `GameCamera`, and `ModeSwitch` each track the mode and react to
+`game_mode_changed`. `GameCamera._close_galaxy_map()` emits a mode change but does not run the exit sequence.
+**Recommendation:** One mode owner on the client. Others listen only.
+
+### N-14 — One global escort queue and stance table (affects P5)
+`StanceController` and `EscortQueue` assume one player. `StanceController._stances` is cleaned only on
+`ship_destroyed`, so ships freed by a warp leak entries.
+**Recommendation:** Per-player fleet data in `PlayerRecord` (plan §3.3).
+
+### N-15 — Per-ship instrumentation (affects P7)
+`AIController` and `Ship` call `begin()/end()` inside each node's `_physics_process`. With 250 ships that
+is 500+ calls per tick, against the "never instrument inner loops" rule.
+**Options:** A. Keep (simple). B. Batch AI updates in one manager and instrument once.
+**Recommendation:** B, together with AI staggering (risk R3).
+
+### N-16 — Tactical orders are broadcast to every AI (affects P5)
+Every `AIController` connects `request_tactical_move` and filters by id. Cost is O(ships) per order.
+Acceptable at 250 ships. In multiplayer, the server must also check that the sender owns the ships.
+**Recommendation:** Route orders by `net_id` through `EntityRegistry` in P5.
+
+### N-17 — Stray files (affects P0)
+`All Space.csproj.old.1` (Godot SDK backup) and `assets/blender/axum-light-craft_backup_pre_rules.blend`
+(untracked). `*.blend1` is in `.gitignore` but `axum-light-craft.blend1` is tracked.
+**Recommendation:** Delete the csproj backup. User decides on the `.blend` files.

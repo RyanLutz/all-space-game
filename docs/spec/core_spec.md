@@ -211,6 +211,7 @@ Use exactly these strings. New systems must add their metric names to this table
 | Content registry startup scan | `ContentRegistry.load` |
 | Ship assembly | `ShipFactory.assemble` |
 | Camera update | `Camera.update` |
+| Galaxy catalog systems (count) | `StarField.system_count` |
 
 ### Usage Rules
 

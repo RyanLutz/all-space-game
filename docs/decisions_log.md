@@ -2197,3 +2197,40 @@ Verified (game_eval): billboard screen position identical at camera Y=200 vs Y=4
 drift); current star stays 49.95 below the camera at both heights; map still opens centred
 (0.25 px) with marker close.
 Spec updated: yes — feature_spec-pilot_galaxy_transition.md §6, §10.
+
+## 2026-11-24 — Revision plan: instanced locations + integrated server
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   World (SolarSystem, ChunkStreamer, OriginShifter, WarpDrive, GameOrchestrator), GameEventBus, all autoloads, input, netcode (new)
+Spec:     core_spec.md §2, §5, §7; system-chunk_streamer; system-solar_system; new system-locations, system-netcode
+Problem:  User wants a large revision: systems split into warp-to locations with no chunk streaming, plus a path to multiplayer.
+Decision: Plan written in docs/plan/revision_plan.md. Locked: (D1) systems are sets of instanced locations; only occupied
+          locations simulate. (D2) ChunkStreamer, OriginShifter and the Vector2i chunk-grid rule are removed. (D3) integrated
+          server from day one via OfflineMultiplayerPeer. (D4) hosted sessions first; dedicated server later from the same code.
+          (D5) authority Option A: the host simulates every occupied location, each in its own physics space (SubViewport
+          own_world_3d — prototype-verify). (D6) server authority; own-ship prediction later. (D7) projectiles replicate as
+          fire events. (D8) budget 1000 physics entities / 250 active ships per location, to be measured in P7.
+          GameEventBus is split into a global bus and a per-instance LocationEventBus (amends core_spec §5).
+          Out of scope: persistent universe, distributed authority, host migration, SpacetimeDB.
+Spec updated: pending — P1 writes the spec changes before any code (spec-before-code).
+
+## 2026-11-24 — DamageResolver reads damage type data; single ship_destroyed per death
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Weapons (DamageResolver)
+Spec:     system-weapons_and_projectiles.md §10, §11
+Problem:  DamageResolver hardcoded vs_shields / vs_hull values that differed from data/damage_types/*.tres and the §11 table
+          (ballistic 0.6/1.2 in code vs 0.4/1.5 in spec). Multiple impacts in one frame on a dying ship emitted ship_destroyed
+          more than once.
+Decision: Read multipliers through ContentRegistry.get_damage_type() (missile_* → missile). Skip targets queued for deletion.
+          Behavior now matches the spec; combat balance shifts accordingly. Shield bleed-through formula left as spec'd and
+          raised as decision N-01 in docs/plan/audit_findings.md.
+Spec updated: no — code now conforms to the existing spec.
+
+## 2026-11-24 — Metric fixes: AIController.active_count produced, StarField.system_count
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   PerformanceMonitor consumers (GameBootstrap, PerformanceOverlay), AIController
+Spec:     core_spec.md §7
+Problem:  AIController.active_count was canonical but never written. GameBootstrap and PerformanceOverlay read
+          StarField.star_count, but StarField writes StarField.system_count.
+Decision: AIController keeps a static count of non-player controllers and writes the metric. Consumers read
+          StarField.system_count. Added StarField.system_count to the §7 canonical table.
+Spec updated: yes — core_spec.md §7.

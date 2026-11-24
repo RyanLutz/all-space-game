@@ -53,6 +53,15 @@ var _event_bus: Node
 var _stance_controller: Node = null
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
+## Live non-player AI controllers. Feeds the canonical AIController.active_count metric.
+static var _active_ai_count: int = 0
+
+
+func _exit_tree() -> void:
+	if _perf and not _is_player:
+		_active_ai_count -= 1
+		_perf.set_count("AIController.active_count", _active_ai_count)
+
 
 func _ready() -> void:
 	_perf = PerformanceMonitor
@@ -62,6 +71,9 @@ func _ready() -> void:
 
 	var ship := get_parent() as Ship
 	_is_player = ship.is_player if ship != null else false
+	if not _is_player:
+		_active_ai_count += 1
+		_perf.set_count("AIController.active_count", _active_ai_count)
 	_spawn_position = ship.global_position if ship != null else Vector3.ZERO
 	_spawn_position.y = 0.0
 

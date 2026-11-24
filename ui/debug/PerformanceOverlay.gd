@@ -32,7 +32,7 @@ const METRIC_DISPLAY_NAMES = {
 	"Ships.active_count": "Ships",
 	"Camera.update": "Camera",
 	"StarField.generate": "Star field generation",
-	"StarField.star_count": "Stars"
+	"StarField.system_count": "Star systems"
 }
 
 func _input(event: InputEvent) -> void:

@@ -14,7 +14,9 @@ func _ready() -> void:
 		_event_bus.projectile_impact.connect(_on_projectile_impact)
 
 func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node) -> void:
-	if target == null or not is_instance_valid(target):
+	# A target already queued for deletion died earlier this frame. Skip it so
+	# extra impacts in the same frame cannot emit ship_destroyed again.
+	if target == null or not is_instance_valid(target) or target.is_queued_for_deletion():
 		return
 
 	# 1. Resolve weapon data (typed resource — get_weapon returns WeaponDefinition or null)
@@ -36,19 +38,12 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 	# 2. Determine hit region (query hardpoint at position)
 	var hardpoint = _query_hardpoint_at_position(target, position)
 
-	# 3. Damage type multipliers
-	var vs_shields: float = 1.0
-	var vs_hull: float = 1.0
-	match archetype:
-		"energy_beam", "energy_pulse":
-			vs_shields = 1.5
-			vs_hull = 0.8
-		"ballistic":
-			vs_shields = 0.6
-			vs_hull = 1.2
-		"missile_dumb", "missile_guided":
-			vs_shields = 1.0
-			vs_hull = 1.1
+	# 3. Damage type multipliers — data/damage_types/<type>.tres (weapons spec §11).
+	# Missile archetypes share one damage type, same mapping as ProjectileManager.
+	var damage_type_id: String = "missile" if archetype.begins_with("missile") else archetype
+	var damage_type: DamageTypeData = _content_registry.get_damage_type(damage_type_id) if _content_registry else null
+	var vs_shields: float = damage_type.vs_shields if damage_type else 1.0
+	var vs_hull: float = damage_type.vs_hull if damage_type else 1.0
 
 	# 4. Shield absorption
 	var shield_hp: float = 0.0

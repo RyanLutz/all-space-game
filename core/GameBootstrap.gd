@@ -44,7 +44,7 @@ func _register_custom_monitors() -> void:
 	Performance.add_custom_monitor("AllSpace/fx_composite_spawn_ms",
 		func(): return PerformanceMonitor.get_avg_ms("EffectsService.composite_spawn"))
 	Performance.add_custom_monitor("AllSpace/star_count",
-		func(): return PerformanceMonitor.get_count("StarField.star_count"))
+		func(): return PerformanceMonitor.get_count("StarField.system_count"))
 	Performance.add_custom_monitor("AllSpace/solar_planet_count",
 		func(): return PerformanceMonitor.get_count("SolarSystem.planet_count"))
 	Performance.add_custom_monitor("AllSpace/solar_belt_count",

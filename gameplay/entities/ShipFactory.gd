@@ -141,6 +141,7 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 	var profile_data: AIProfile = _content_registry.get_ai_profile(profile_id)
 	if profile_data == null:
 		push_warning("ShipFactory: AI profile '%s' not found, using empty profile" % profile_id)
+		profile_data = AIProfile.new()  # default values; avoids null deref below
 
 	# DetectionVolume — only for combat AI ships, not the player.
 	if not is_player:

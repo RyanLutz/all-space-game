@@ -10,3 +10,6 @@ images/crew/
 
 
 graphify-out/
+# OS / editor noise
+.DS_Store
+*.csproj.old*
