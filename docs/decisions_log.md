@@ -2319,3 +2319,44 @@ Decision: Location radius 100 km (default_radius, max_radius). No push-back forc
           destroyed through the normal death path with cause "lost" (AI and fleet ships too).
           Float32 precision at 110 km ≈ 1 cm; OriginShifter still removed. P1 specs approved by user.
 Spec updated: yes
+
+## 2026-11-24 — P2: command path, mode owner, net_id + EntityRegistry, N-01, N-08, light-culler spam
+Agent:    Claude Opus 5.5 (Claude Code, P2 build agent)
+System:   Command input, Instance isolation (EntityRegistry), Fleet Command, GameCamera, DamageResolver
+Spec:     system-netcode/system-command_input.md §2–§4, §8; system-netcode/system-instance_isolation.md §4.2, §9;
+          system-netcode/system-netcode.md §6; system-game_event_bus/system-game_event_bus.md;
+          system-tactical_mode/system-fleet_command.md §4; system-ui/system-ui_design.md; system-camera/system-camera.md
+Decisions:
+  1. DEVIATION (rename only): EntityRegistry.get_node(net_id) is get_entity(net_id). GDScript refuses
+     to override Node.get_node() ("function signature doesn't match the parent" + native-override
+     warning as error). Options were A: rename the method (chosen, no behavior change) or
+     B: make EntityRegistry a non-Node (breaks the spec node tree). Applied without waiting for
+     user confirmation because it is a pure rename; flagged for the user.
+  2. Registry lookup: static EntityRegistry.of(node) walks up to the ancestor with meta
+     "entity_registry"; before P4 it falls back to the current scene (autoloads get the same one).
+     Extra kinds star and solar_system until P3.
+  3. ShipCommand gains warp_held (P2–P3 only) because WarpDrive read the warp key in _input on a
+     server-side node. WarpDrive.set_warp_key() turns edges into the old press/release handling.
+     Neutral command keeps the aim point (ship holds heading). Plotted warp now rewrites its
+     inputs every tick (the applier writes commands first each tick).
+  4. CommandSender holds both halves in P2 (client send + server store/apply, metric
+     Net.apply_commands). Order per tick: InputManager −20 builds, CommandSender −10 applies,
+     ships/AI 0 override. Command apply pauses while cinematic_active (P2 warp cinematic, deleted P3).
+  5. Mode owner (N-13): PlayerState (becomes the local player view in P5). It handles Tab and the
+     galaxy-map key, offers request_mode(), and is the only emitter of game_mode_changed.
+     GameCamera._close_galaxy_map() now asks the owner, so Escape runs the full exit sequence.
+     ModeSwitch only listens (removed its own Tab toggle, which double-emitted in Main.tscn).
+  6. NetConfig created early with command_timeout_ticks only (data/net_config.tres, world_config.net).
+  7. N-08: ShipFactory emits player_ship_changed (PlayerState.set_active_ship) deferred after the
+     deferred add_child. GameCamera no longer reads the "player" group. Ships stay under /root
+     (the "world" group never existed).
+  8. N-01 code: DamageResolver uses remaining = raw - absorbed / vs_shields (no bleed-through).
+  9. Light-culler spam root cause: GameCamera's backdrop SceneCamera copied near 0.05 with far 2e6.
+     (far+near)/(far-near) rounds to exactly 1 in float32, the far frustum plane gets a zero
+     normal, and RenderingLightCuller::create_frustum_points fails every frame. Fix: own
+     backdrop_near export (10). Not a project setting.
+Not done in P2: N-11 hardcoded thresholds (not in the P2 task list given to this agent).
+Found, not fixed (pre-existing on HEAD, also in ShipFactoryTest without P2 code): intermittent
+          per-frame "Parameter uniform_set is null (rendering_device.cpp draw_list_bind_uniform_set)".
+          Cause not identified.
+Spec updated: yes

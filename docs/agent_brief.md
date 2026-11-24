@@ -92,8 +92,8 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | Phase | Scope | Status |
 |---|---|---|
 | P0 | Housekeeping and upgrade (net10.0, addons, stray files) | Implemented — godot_ai addon update and N-09 export check left for the user (see decisions_log 2026-11-24) |
-| P1 | Specs (bus scoping, locations, warp, netcode, instance isolation, command input) | Implemented — awaiting user approval of specs |
-| P2 | Simulation / presentation split | Not started |
+| P1 | Specs (bus scoping, locations, warp, netcode, instance isolation, command input) | Implemented — specs approved by user |
+| P2 | Simulation / presentation split (ShipCommand path, PlayerState mode owner, net_id + EntityRegistry, N-01, N-08, light-culler fix) | Implemented — N-11 not done; see decisions_log 2026-11-24 P2 |
 | P3 | Locations (single player) | Not started |
 | P4 | Instance isolation | Not started |
 | P5 | Integrated server | Not started |
