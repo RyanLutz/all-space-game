@@ -144,8 +144,8 @@ func _set_destination_at_mouse() -> void:
 func _clear_destination() -> void:
 	_has_destination = false
 	_dest_marker.visible = false
-	if _ai != null:
-		_ai.cancel_flight_override()
+	if _event_bus != null:
+		_event_bus.request_tactical_stop.emit([EntityRegistry.id_of(_ship)])
 
 
 func _mouse_to_world() -> Vector3:

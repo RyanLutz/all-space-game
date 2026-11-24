@@ -64,4 +64,16 @@ func _physics_process(_delta: float) -> void:
 		ship.input_aim_target = cmd.aim_point
 		for i in ship.input_fire.size():
 			ship.input_fire[i] = cmd.is_firing(i)
+		if cmd.pilot:
+			_cancel_own_order(ship, id)
 	_perf.end("Net.apply_commands")
+
+
+## N-20: direct control in Pilot mode cancels the ship's own pending tactical order
+## (system-command_input.md §3 step 6).
+func _cancel_own_order(ship: Ship, id: int) -> void:
+	var ai := ship.get_node_or_null("AIController") as AIController
+	if ai == null or not ai.has_tactical_order():
+		return
+	print("[CommandSender] N-20: pilot control cancels the pending order of ship %d" % id)
+	LocationEventBus.of(ship).request_tactical_stop.emit([id])

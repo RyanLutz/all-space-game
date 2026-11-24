@@ -72,6 +72,7 @@ func _physics_process(_delta: float) -> void:
 			_last_aim = _camera.get_cursor_world_position()
 		cmd.aim_point = _last_aim
 		cmd.fire_mask = _fire_mask
+		cmd.pilot = true
 	else:
 		cmd = ShipCommand.neutral(_last_aim)
 	cmd.tick = _tick

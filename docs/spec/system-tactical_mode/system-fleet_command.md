@@ -255,6 +255,10 @@ the same unified input interface. In Pilot mode, `InputManager` sends a `ShipCom
 driven by `AIPilot` override it.
 On returning to Pilot, player input resumes immediately.
 
+**N-20 (user decision 2026-11-24):** the player's direct control in Pilot mode always cancels
+the player ship's own pending tactical orders. The server does it when it applies a Pilot-mode
+command (`system-netcode/system-command_input.md §3` step 6). Other fleet ships keep their orders.
+
 ---
 
 ## 6. Signals

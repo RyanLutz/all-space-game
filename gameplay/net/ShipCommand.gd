@@ -9,6 +9,7 @@ var thrust: float = 0.0          # -1..1 → Ship.input_forward
 var strafe: float = 0.0          # -1..1 → Ship.input_strafe
 var aim_point: Vector3 = Vector3.ZERO   # Y = 0 → Ship.input_aim_target
 var fire_mask: int = 0           # bit i → Ship.input_fire[i]
+var pilot: bool = false          # built in Pilot mode: direct control (N-20)
 
 
 func is_firing(group: int) -> bool:

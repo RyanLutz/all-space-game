@@ -30,11 +30,12 @@ Today (to be removed in P2):
 | `strafe` | `float` | −1..1 (`Ship.input_strafe`) |
 | `aim_point` | `Vector3` | World point on Y = 0 in the ship's instance (`Ship.input_aim_target`) |
 | `fire_mask` | `int` | Bit per fire group (`Ship.input_fire[]`) |
+| `pilot` | `bool` | The command was built in Pilot mode with input not locked: the player has direct control (N-20) |
 
-**Neutral command:** thrust 0, strafe 0, fire 0. (`warp_held` existed in P2 only; P3 replaced it with `request_warp`.) The aim point keeps the last
+**Neutral command:** thrust 0, strafe 0, fire 0, `pilot` false. (`warp_held` existed in P2 only; P3 replaced it with `request_warp`.) The aim point keeps the last
 value, so the ship holds its heading instead of turning toward the world origin.
 
-Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `aim_point` 2 × f32 XZ, `fire_mask` u8).
+Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `aim_point` 2 × f32 XZ, `fire_mask` u8, flags u8 with bit 0 = `pilot`).
 
 ---
 
@@ -53,6 +54,13 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
    AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
 4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
 5. AI keeps writing `Ship.input_*` directly on the server.
+6. **Direct control cancels own orders (N-20, user decision 2026-11-24).** When the server
+   applies a command with `pilot` true to a ship that has a pending tactical order (move,
+   attack, mine, dock), it emits `request_tactical_stop([ship])` on that ship's instance bus
+   once. Every command built in Pilot mode counts as direct control, so no tactical order of
+   the player's own ship survives in Pilot mode. Orders issued in Tactical mode run there
+   (Tactical commands have `pilot` false). This replaces the AI's old listen to the client
+   `game_mode_changed` signal (a server system must not hear client mode).
 
 ---
 

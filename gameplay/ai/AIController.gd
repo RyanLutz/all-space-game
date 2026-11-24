@@ -82,7 +82,6 @@ func _ready() -> void:
 		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
 		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
 		_event_bus.request_formation_destination.connect(_on_request_formation_destination)
-		GameEventBus.game_mode_changed.connect(_on_game_mode_changed)
 
 	# Combat-only init: detection, attack signals, wander target.
 	if not _is_player:
@@ -110,16 +109,10 @@ func request_emergency_stop() -> void:
 	_arrived = false
 
 
-func cancel_flight_override() -> void:
-	# Called by InputManager when player takes manual control.
-	if _flight_mode != FlightMode.NONE:
-		_flight_mode = FlightMode.NONE
-		_arrived = true
-
-
-func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
-	if new_mode == "pilot":
-		cancel_flight_override()
+## True while a tactical move order drives the ship (the command applier cancels it
+## on direct pilot control, N-20).
+func has_tactical_order() -> bool:
+	return _flight_mode == FlightMode.TACTICAL_ORDER
 
 
 # ─── Physics Process ───────────────────────────────────────────────────────
