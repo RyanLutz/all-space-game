@@ -28,7 +28,7 @@ graphify update .
 
 ## Architecture
 
-**Engine:** Godot 4.6, GDScript everywhere except `gameplay/weapons/ProjectileManager.cs` (C# only, performance-critical). Renderer: Forward+.
+**Engine:** Godot 4.7 (.NET, net10.0), GDScript everywhere except `gameplay/weapons/ProjectileManager.cs` (C# only, performance-critical). Renderer: Forward+.
 
 **Play plane:** All gameplay lives on the XZ plane at Y = 0. Velocities are `Vector3` with Y always 0. Rotations are Y-axis only (yaw). Ship forward is `-transform.basis.z`.
 
