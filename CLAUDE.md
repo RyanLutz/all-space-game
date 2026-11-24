@@ -34,7 +34,7 @@ graphify update .
 
 **Autoloads** (registered in `project.godot`, available globally by name):
 - `PerformanceMonitor` — timing/count instrumentation; always bootstrapped first
-- `GameEventBus` — all cross-system signals; the only legal channel between systems
+- `GameEventBus` — global (session, UI, mode, map, local-player) signals and the client mirror of the shown instance's signals. Instance-scoped signals live on each location's `LocationEventBus` (core_spec §5.1)
 - `ContentRegistry` — scans `/content/` at startup; indexes ships, weapons, modules, effects
 - `PlayerState` — player ship reference and status
 - `EffectsService` — effect pool orchestration (replaces the former VFXManager)
@@ -59,7 +59,7 @@ assets/         Shaders, fonts, Blender source files
 
 **Content pattern:** Adding a ship, weapon, or module requires only a new folder under `/content/<type>/<id>/` containing a `<type>.tres` file (e.g., `content/ships/my-ship/ship.tres`). No code changes needed. ContentRegistry auto-discovers it.
 
-**Cross-system communication:** `GameEventBus` signals only. No `get_node()` across system boundaries, no direct references between systems. Local parent-child signals are fine within a scene. Full signal catalog: `docs/spec/system-game_event_bus/system-game_event_bus.md`.
+**Cross-system communication:** signals only, on the correct bus (core_spec §5.1). Systems inside a location instance use that instance's `LocationEventBus`, found through the instance root, never under `/root`. Global and client systems use `GameEventBus`; client systems never connect to a `LocationEventBus` (the `InstanceRelay` mirrors the shown instance onto `GameEventBus`). No `get_node()` across system boundaries, no direct references between systems. Local parent-child signals are fine within a scene. Each signal's scope is in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`. Until P4 all signals still live on `GameEventBus`, but new code must follow the scope column.
 
 **Data format:** `.tres` Resource files are the default. JSON requires a stated justification (external tooling, batch pipelines). All tunables use `@export` properties with type hints so they're inspector-editable.
 
@@ -68,10 +68,10 @@ assets/         Shaders, fonts, Blender source files
 ## Hard Constraints
 
 - **No 2D nodes** — `Node2D`, `RigidBody2D`, `Area2D`, `Camera2D`, etc. are banned entirely
-- **No `Vector2` for world-space** — `Vector2i` is permitted for chunk grid coordinates only
+- **No `Vector2` or `Vector2i` for world-space** — chunk grids are removed by the revision (legacy chunk code keeps `Vector2i` until it is deleted in P3)
 - **Y = 0 always** — enforce explicitly after every physics update
 - **No hardcoded values** — everything tunable goes in `.tres` files under `/content/` or `/data/`
-- **No direct cross-system calls** — `GameEventBus` signals only
+- **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)
 - **`Ship.gd` never writes velocity/position for motion** — Jolt forces only; only exception is zeroing `position.y`
 - **C# only for `ProjectileManager`** — everything else is GDScript
 
