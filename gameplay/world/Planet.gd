@@ -1,8 +1,9 @@
 class_name PlanetBody
 extends Node3D
 
-## Planetary body with orbital drift. Visual only — no physics collider.
-## When moon_mode = true, orbits its parent PlanetBody instead of system center.
+## Planetary body. Visual only — no physics collider. Static position (N-05):
+## placed once at orbit_radius / orbit_angle around its parent (the backdrop root
+## at the system centre, or its planet when moon_mode = true).
 ## Mesh center sits at Y = -planet_depth (below play plane); ships fly over.
 ##
 ## Appearance is procedural: a per-type PlanetVisualProfile (data/planet_visuals.tres)
@@ -25,7 +26,6 @@ static var _library: PlanetVisualLibrary = null
 var planet_type: String   = "terrestrial"
 var orbit_radius: float   = 5000.0
 var orbit_angle: float    = 0.0
-var orbit_speed: float    = 0.005
 var planet_depth: float   = 800.0
 var visual_radius: float  = 600.0
 var moon_mode: bool        = false
@@ -43,14 +43,11 @@ func setup(data: Dictionary, is_moon: bool = false) -> void:
 	planet_type   = data.get("planet_type", "terrestrial")
 	orbit_radius  = float(data.get("orbit_radius", 5000.0))
 	orbit_angle   = float(data.get("orbit_angle", 0.0))
-	orbit_speed   = float(data.get("orbit_speed", 0.005))
 	planet_depth  = float(data.get("planet_depth", 800.0))
 	visual_radius = float(data.get("visual_radius", 600.0))
 	moon_mode     = is_moon
 	_build_visual()
-	# Initialise world position immediately so the very first rendered frame shows
-	# the planet at its correct orbit position instead of the group origin.
-	update_orbit(0.0)
+	_place()
 
 
 # ── Visual construction ────────────────────────────────────────────────────────
@@ -172,32 +169,19 @@ func _build_atmosphere(p: PlanetVisualProfile, _rng: RandomNumberGenerator) -> v
 	add_child(_atmo_instance)
 
 
-# ── Per-frame update ───────────────────────────────────────────────────────────
+# ── Placement (static, N-05) ───────────────────────────────────────────────────
 
-## Called each frame by SolarSystem._process — not a built-in _process.
-## system_origin is SolarSystem._world_origin (cumulative origin-shift offset).
-## Passing it here keeps non-moon orbit centers correct after origin shifts.
-func update_orbit(delta: float, system_origin: Vector3 = Vector3.ZERO) -> void:
-	orbit_angle += orbit_speed * delta
-	var c := _get_orbit_center(system_origin)
-	global_position = Vector3(
-		c.x + cos(orbit_angle) * orbit_radius,
-		c.y - planet_depth,
-		c.z + sin(orbit_angle) * orbit_radius)
-
-	# Slow surface spin → continents scroll through the fixed terminator.
-	if _spin_speed != 0.0 and _mesh_instance != null:
-		_spin_angle += _spin_speed * delta
-		_mesh_instance.rotation.y = _spin_angle
-
-	_update_sun_direction(system_origin)
-
-
-## Direction from this body toward the system star (always at the system center,
-## even for moons). Horizontal — gives a clean terminator the camera reads well.
-func _update_sun_direction(system_origin: Vector3) -> void:
-	var sun_center := Vector3(system_origin.x, global_position.y, system_origin.z)
-	var to_sun := sun_center - global_position
+## Local position under the parent: the backdrop root sits at the system centre;
+## a moon's parent is its planet, so its Y is relative to the planet depth.
+func _place() -> void:
+	var y := -planet_depth
+	var p := get_parent()
+	if moon_mode and p is PlanetBody:
+		y += (p as PlanetBody).planet_depth
+	position = Vector3(cos(orbit_angle) * orbit_radius, y, sin(orbit_angle) * orbit_radius)
+	var to_sun := -position
+	if moon_mode and p is PlanetBody:
+		to_sun -= (p as PlanetBody).position
 	to_sun.y = 0.0
 	if to_sun.length_squared() < 1.0:
 		return
@@ -208,15 +192,11 @@ func _update_sun_direction(system_origin: Vector3) -> void:
 		_atmo_mat.set_shader_parameter("sun_direction", _last_sun_dir)
 
 
-func _get_orbit_center(system_origin: Vector3) -> Vector3:
-	if moon_mode:
-		var p := get_parent()
-		while p != null and not (p is PlanetBody):
-			p = p.get_parent()
-		if p is PlanetBody:
-			var pp: Vector3 = (p as PlanetBody).global_position
-			return Vector3(pp.x, 0.0, pp.z)
-	return Vector3(system_origin.x, 0.0, system_origin.z)
+## Slow surface spin → continents scroll through the fixed terminator.
+func _process(delta: float) -> void:
+	if _spin_speed != 0.0 and _mesh_instance != null:
+		_spin_angle += _spin_speed * delta
+		_mesh_instance.rotation.y = _spin_angle
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

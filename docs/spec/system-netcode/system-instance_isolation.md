@@ -104,8 +104,11 @@ registry on first use. Nodes outside the instance (autoloads such as `Projectile
 get the same registry. `SpaceBody` (ships, asteroids) stores `net_id` as a property; other
 registered nodes store it as the `net_id` meta.
 
-Extra kinds until P3: `star` and `solar_system` (the current star / system nodes, queried by
-`WarpDrive`, `Star` and `GameCamera`). They go away when stars and planets become backdrop.
+Extra kinds: `star` (backdrop star, faded by `GameCamera` during the galaxy-map transition) and
+`backdrop` (the instance backdrop root, hidden by `GameCamera` at the top of the ascent). From P3
+`solar_system` is gone; these two are client visuals and move to the client side in P5.
+From P3 several instances exist; see `system-locations.md §3.1` for how `of()` resolves the
+shown instance for nodes outside any instance.
 
 `EntityRegistry` replaces global group queries (`"ships"`, `"stars"`, `"world"`, `"player"`).
 Known uses: `Radar.gd`, `GuidedProjectilePool.gd`, `Star.gd`, `WarpDrive.gd`,

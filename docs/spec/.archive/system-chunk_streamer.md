@@ -1,8 +1,7 @@
 # ChunkStreamer System
 
 > **SUPERSEDED 2026-11-24.** Replaced by `system-locations/system-locations.md` (revision
-> plan D2). Not authoritative. The code is deleted in P3; this file is then moved to
-> `docs/spec/.archive/`. Asteroid damage, destruction and Jolt configuration (§5) move to the
+> plan D2). Not authoritative. The code was deleted in P3 and this file archived (2026-11-24). Asteroid damage, destruction and Jolt configuration (§5) move to the
 > locations spawn tables unchanged until a new asteroid spec exists.
 *Tier 2 — System Spec. No code. No internal variable names.*
 

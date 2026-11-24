@@ -2373,3 +2373,73 @@ Decision: New GameplayBalance fields hull_critical_fraction (0.25) and missile_f
           cinematic code that holds them is deleted in P3; their replacements are LocationsConfig / WarpConfig fields.
 Spec updated: yes
 
+
+## 2026-11-24 — P3: locations (single player), warp transition, boundary, chunk code removed
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Locations, Warp transition, GameCamera, HUD, ContentRegistry, command input, PerformanceMonitor
+Spec:     system-locations/system-locations.md §3.1 (new), §4.2–§4.5, §6, §7, §8, §9, §10;
+          system-locations/system-warp_transition.md §3, §5, §6, §7, §9; system-netcode/system-instance_isolation.md §4.2;
+          system-netcode/system-command_input.md §2, §8; system-game_event_bus/system-game_event_bus.md;
+          system-galaxy_map/system-galaxy_map.md (jump confirm); system-performance_monitor.md; SYSTEMS.md; core_spec.md;
+          system-chunk_streamer.md archived to docs/spec/.archive/
+Decisions (technical, made by the agent):
+  1. Shared-world instances before P4: LocationInstance = Node3D child of LocationManager, origin (0,0,0); only the
+     shown instance is ACTIVE; SLEEPING = process_mode DISABLED + hidden, bodies leave the physics space through
+     CollisionObject3D.disable_mode REMOVE. Each instance root holds the entity_registry meta + EntityRegistry child.
+  2. The scene root's entity_registry meta points at the shown instance's registry, so nodes outside instances
+     (autoloads, fleet layer, camera, HUD) resolve the shown instance with no code change in EntityRegistry.of().
+     CommandSender no longer caches its registry (it changes on warp).
+  3. No InstanceRelay yet: LocationManager emits shown_location_changed directly (relay comes with P4/P5).
+  4. LocationDirectory: static, read-only definition cache (generator + content/locations overrides) shared by server
+     and client; LocationDirectory.config() is the one LocationsConfig handle (lets test scenes override it).
+  5. Transfer rebuilds ships through ShipFactory.spawn_ship(..., parent, net_id) from a Dictionary
+     ShipTransferRecord (spec path; needed for P6). Escort membership/stance carry over because they are keyed by
+     net_id. Groups enemies/player_fleet are copied. Heat is restored after the ship's ready signal
+     (HardpointComponent._ready resets it).
+  6. Target instance is created asleep at departure (travel time hides activation) and woken on arrival, so two
+     instances never simulate at once in the shared world.
+  7. request_warp(&"") cancels a charge (reason "input"); no new signal. ShipCommand.warp_held removed; the
+     warp_initiate action is renamed toggle_system_map (same key, Y). Plotted warp (right-click at system zoom),
+     WarpPlotMenu, Ship.queue_warp_move and the AIController warp-queue branch are deleted.
+  8. WarpDrive reduced to IDLE/CHARGING/IN_TRANSIT; stats from WarpConfig with per-ship warp-stat override.
+     EffectsService shows the warp_field effect while CHARGING (was ACTIVE).
+  9. Combat lock is tracked in LocationManager from ship_damaged (victim and attacker).
+ 10. Backdrop dictionary = {center, stars, planets} (manifest dicts); PlanetBody is static (orbit update removed,
+     spin kept); StarBody keeps its fire-wall visual but no damage and no exclusion signals. Registry kind
+     solar_system replaced by backdrop (GameCamera hides it during the galaxy-map ascent).
+ 11. Loss past radius + lost_margin: meta death_cause = "lost", apply_damage(hull + shield), emit ship_destroyed
+     (same signal DamageResolver emits). Projectile despawn past the lost radius is deferred to P4 (per-instance
+     ProjectileManager); projectiles already expire within seconds.
+ 12. Debris fragments are Node3D (not RigidBody3D): not counted, no replacement rule. WorldConfig keeps debris,
+     asteroid_hp, asteroid_scale; chunk_size, load_radius, asteroid_fields, ai_spawn_points, the solar_system dict
+     and the orchestrator cinematic keys are removed; SolarSystemArchetype.warp / .exclusion_zone removed.
+ 13. No site locations generated in P3 (site_count_range not implemented; no site content yet). One hand-authored
+     location (content/locations/sol_survey_beacon, kind site) proves the authored-content path.
+ 14. Generator now receives the full archetype config (archetypes/generation/visual/belt). Before, GameOrchestrator
+     passed only the archetypes dict, so procedural systems ignored generation/visual/belt tunables (bug fix).
+ 15. LocationSpawner (static) runs spawn tables; PilotLoopTest uses it for its asteroid field instead of ChunkStreamer.
+     Deleted test scenes SolarPlayTest, WarpDriveTest, SolarSystemTest (they tested removed systems).
+     New test/LocationWarpTest.tscn drives the P3 exit run with a test-only small radius and short travel caps.
+ 16. GameCamera snaps to the next followed ship after shown_location_changed (no spring across the instance swap).
+ 17. Main.tscn: World/ChunkStreamer and TransitionLayer/FadeRect removed; LocationManager, WarpEffect (CanvasLayer,
+     code-built tunnel shader), UILayer/SystemMap and UILayer/BoundaryIndicator added. GameOrchestrator now only
+     loads the player identity and wires the fleet-command layer.
+Design defaults taken from the spec (user review):
+  - Entry points on a ring at radius × 0.5 = 50 km from the centre; content sits near the centre, so arrivals are
+    far from it. Suggest a smaller entry_ring_fraction (e.g. 0.03–0.05) or an absolute distance.
+  - New game starts at the starting system's arrival location (at an entry point).
+  - System map on Y; galaxy-map jump confirmed by a second click on the selected reachable star.
+  - Default spawn tables: belts get 40 × density asteroids, planet orbits 8, stations a station visual; authored
+    spawn_zones attach to the nearest location within 3 km of its centre.
+Spec updated: yes
+
+## 2026-11-24 — Fix: "uniform_set is null" spam from pooled particle atoms (N-18)
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Effects (ParticleAtomNode)
+Problem:  ~45 rendering errors/s once combat starts (draw_list_bind_uniform_set, uniform_set null).
+Decision: Root cause is ParticleAtomNode replacing its process_material with a duplicate on every play().
+          Each pooled node now owns one material copy (made in configure) and edits it in place per spawn;
+          the colour-ramp GradientTexture1D and end-size CurveTexture are reused instead of recreated.
+          Bisect and verification in audit_findings.md N-18. Also: PlayerState clears active_ship when the
+          ship leaves the tree (a destroyed or lost ship no longer leaves a freed reference behind).
+Spec updated: no (internal pooling detail; atom behaviour unchanged)

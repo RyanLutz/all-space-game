@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WarpConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/WarpConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+charge_time = 2.5
+charge_energy_rate = 15.0
+interrupt_damage = 20.0
+combat_lock_sec = 5.0
+min_travel_sec = 5.0
+max_travel_sec = 30.0
+sec_per_map_unit = 0.001
+jump_min_sec = 8.0
+jump_max_sec = 30.0
+entry_scatter = 300.0
+entry_clearance = 150.0
+escort_warp_radius = 3000.0

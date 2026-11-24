@@ -99,6 +99,8 @@ func _ready() -> void:
 		_event_bus.ship_hull_changed.connect(_on_ship_hull_changed)
 		_event_bus.ship_shield_changed.connect(_on_ship_shield_changed)
 		_event_bus.ship_power_changed.connect(_on_ship_power_changed)
+		_event_bus.warp_request_rejected.connect(_on_warp_request_rejected)
+		_event_bus.warp_interrupted.connect(_on_warp_interrupted)
 
 	# Bind to the player ship if it already exists (HUD added after spawn)
 	var player_state: Node = PlayerState
@@ -114,12 +116,11 @@ func _process(delta: float) -> void:
 	if _player_ship != null and is_instance_valid(_player_ship):
 		_update_weapon_slots()
 		_update_coords()
-		_update_warp_panel()
 	elif _player_ship != null:
 		# Ship was freed without a player_ship_changed event (e.g. destroyed)
 		_player_ship = null
 		_hardpoints.clear()
-		_warp_panel.visible = false
+	_update_warp_panel()
 
 	_perf.end("UI.pilot_hud_update")
 
@@ -615,36 +616,43 @@ func _build_warp_panel() -> void:
 
 
 func _update_warp_panel() -> void:
-	if _player_ship == null:
-		_warp_panel.visible = false
-		_last_warp_state = ""
-		return
+	var state := "IDLE"
+	if _player_ship != null and is_instance_valid(_player_ship):
+		state = _player_ship.warp_state
+	var msg_live := Time.get_ticks_msec() < _warp_msg_until
 
-	var state := _player_ship.warp_state
-	if state == "IDLE":
-		_warp_panel.visible = false
+	if state != "CHARGING":
+		_warp_panel.visible = msg_live
+		if msg_live:
+			_warp_state_label.text = "WARP"
+			_warp_info_label.text = _warp_msg
+			_warp_charge_bar.size.x = 0.0
 		_last_warp_state = ""
 		return
 
 	_warp_panel.visible = true
-	if state != _last_warp_state:
-		_last_warp_state = state
-		_warp_state_label.text = "WARP: %s" % state
-		match state:
-			"CHARGING":
-				_warp_info_label.text = "Charging..."
-			"READY":
-				_warp_info_label.text = "Press Y to engage"
-			"ACTIVE":
-				_warp_info_label.text = "Warp active"
-			"DECELERATING":
-				_warp_info_label.text = "Braking..."
-			_:
-				_warp_info_label.text = ""
-
+	_last_warp_state = state
+	_warp_state_label.text = "WARP: CHARGING"
 	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
 		_warp_charge_bar.size.x = _warp_charge_track.size.x * charge_ratio
+	_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
 
-	if state == "CHARGING":
-		_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
+
+## Short warp message (rejection reason or interrupt), shown for WARP_MSG_MS.
+const WARP_MSG_MS := 3000
+var _warp_msg: String = ""
+var _warp_msg_until: int = 0
+
+func _show_warp_message(text: String) -> void:
+	_warp_msg = text
+	_warp_msg_until = Time.get_ticks_msec() + WARP_MSG_MS
+
+
+func _on_warp_request_rejected(reason: String) -> void:
+	_show_warp_message("Rejected: %s" % reason)
+
+
+func _on_warp_interrupted(ship: Node, reason: String) -> void:
+	if ship == _player_ship:
+		_show_warp_message("Interrupted: %s" % reason)

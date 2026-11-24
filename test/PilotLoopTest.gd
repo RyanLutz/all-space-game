@@ -6,7 +6,7 @@ const StanceController := preload("res://gameplay/fleet_command/StanceController
 const TacticalContextMenu := preload("res://ui/tactical/ContextMenu.gd")
 const EscortPanel := preload("res://ui/tactical/EscortPanel.gd")
 
-## Step 12/13/14/15 — Player vs AI, Pilot + Tactical mode loop, Fleet Command, ChunkStreamer.
+## Step 12/13/14 — Player vs AI, Pilot + Tactical mode loop, Fleet Command, asteroid field.
 ##
 ## Controls (Pilot mode):
 ##   W / S / A / D  — thrust (InputMap: move_forward, move_backward, move_left, move_right)
@@ -49,10 +49,13 @@ var _formation_controller: FormationController = null
 var _stance_controller: Node = null
 var _context_menu: TacticalContextMenu = null
 var _escort_panel: EscortPanel = null
-var _chunk_streamer: ChunkStreamer = null
 var _cursor_indicator: MeshInstance3D = null
 var _debug_grid: MeshInstance3D = null
 var _debug_visible: bool = false
+
+@export_group("Asteroids")
+@export var asteroid_count: int = 40
+@export var asteroid_area_radius: float = 2500.0
 
 @export_group("Player ship")
 @export var player_class_id: String = "axum-fighter-1"
@@ -198,11 +201,13 @@ func _ready() -> void:
 		else:
 			push_error("[PilotLoopTest] Failed to spawn fleet ship %d." % (i + 1))
 
-	# ─── Chunk Streamer ────────────────────────────────────────────────
-	_chunk_streamer = ChunkStreamer.new()
-	_chunk_streamer.name = "ChunkStreamer"
-	add_child(_chunk_streamer)
-	_chunk_streamer.set_follow_target(_player_ship)
+	# ─── Asteroid field (same spawn-table path as locations; replaces ChunkStreamer) ──
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	LocationSpawner.run(self, [{
+		"type": "asteroids", "count": asteroid_count, "area_radius": asteroid_area_radius,
+		"center": [0.0, 0.0], "size_weights": {"small": 0.55, "medium": 0.35, "large": 0.1},
+	}], rng, null, 1000, 250)
 
 	print("[PilotLoopTest] Player: %s  |  Enemy: %s  |  Fleet ships: 2" % [
 		_player_ship.display_name,

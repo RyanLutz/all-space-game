@@ -68,6 +68,28 @@ Main
 `LocationManager` is not an autoload. It is a child of the main scene on the server. It talks
 to client systems only through `GameEventBus` (and from P5 through the netcode API).
 
+### 3.1 P3 implementation (shared world, before P4 isolation) — added 2026-11-24, P3
+
+P3 has no per-instance physics space yet (that is P4). It runs every instance in the main
+`World3D` and keeps them apart this way:
+
+- A `LocationInstance` is a `Node3D` child of `LocationManager`. All instances use local origin
+  (0, 0, 0). The instance root carries the `entity_registry` meta and an `EntityRegistry` child,
+  so entities inside it resolve their own registry (`system-instance_isolation.md §4.2`).
+- Only one instance is `ACTIVE` at a time in single player (only players keep an instance
+  active, §5.4). A `SLEEPING` instance has `process_mode = DISABLED` and `visible = false`.
+  `CollisionObject3D.disable_mode` is `REMOVE` (Godot default), so its bodies leave the shared
+  physics space while they sleep and return with their state when it wakes.
+- The main scene root's `entity_registry` meta points at the **shown** instance's registry.
+  Nodes outside any instance (autoloads, the fleet-command layer, camera, HUD) therefore resolve
+  the shown instance. `LocationManager` updates the meta before it emits `shown_location_changed`.
+- There is no `InstanceRelay` yet. `LocationManager` emits `shown_location_changed` directly.
+- Definitions are content data, read on both sides through `LocationDirectory`
+  (`gameplay/world/LocationDirectory.gd`): a static cache that runs the generator once per
+  system and merges hand-authored `content/locations/` overrides. `SystemMap`, `GameCamera`
+  (boundary hold) and the HUD read radius and positions from it, never from an instance.
+- The start position of a new game is the `arrival` location of `orchestrator.starting_system_id`.
+
 ---
 
 ## 4. Resources
@@ -101,15 +123,47 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 | `max_active_ships` | 250 | Default per-instance active ship budget | D8 |
 | `belt_locations_per_belt` | 1–3 | Range for generated belt locations | §5.1 |
 | `site_count_range` | per archetype | Optional site locations | §5.1 |
-| `arrival_min_star_clearance` | tunable | Arrival location distance from the star on the system map, outside the old exclusion radius | §5.1 |
+| `arrival_min_star_clearance` | 8000.0 | Arrival location distance from the star on the system map, outside the old exclusion radius | §5.1 |
+| `entry_ring_fraction` | 0.5 | Generated entry points sit on a ring at `radius × entry_ring_fraction` (§5.2) | §5.2 |
+| `spawn_zone_max_offset` | 3000.0 | Authored `spawn_zones` attach to the nearest location; their local offset is clamped to this distance | §5.1 |
+| `default_spawn_tables` | per kind | `kind → Array[Dictionary]` spawn tables added to every generated location of that kind (for example asteroids for `belt`) | §4.3 |
+| `budget_report_interval_sec` | 1.0 | How often `entity_count` / `ship_count` are set | §9 |
+| `boundary_warning_interval_sec` | 1.0 | Minimum time between `location_boundary_warning` emits per ship | §6 |
+| `ring_show_fraction` | 0.1 | The boundary ring shows when the player ship is within this fraction of `radius` from it | §6 |
+| `ring_color` | faint cyan | Boundary ring colour | §6 |
+
+`belt_locations_per_belt` is two ints, `belt_locations_min` (1) and `belt_locations_max` (3).
+`site_count_range` is not implemented in P3: no site content exists yet, so no `site` locations
+are generated (decided 2026-11-24, P3).
 
 All values are `@export` with type hints. No literals in code.
 
 ### 4.3 Removed data
 
-`WorldConfig.chunk_size`, `WorldConfig.load_radius` and the chunk-based `asteroid_fields`,
-`ai_spawn_points`, `debris` blocks are removed in P3. Their content moves into location
-`spawn_tables` and per-kind default spawn tables in `LocationsConfig`.
+`WorldConfig.chunk_size`, `WorldConfig.load_radius` and the chunk-based `asteroid_fields` and
+`ai_spawn_points` blocks are removed in P3. Their content moves into location `spawn_tables`
+and per-kind default spawn tables in `LocationsConfig`. The `debris` block stays in
+`WorldConfig`: it configures asteroid break-up fragments, not chunks (decided 2026-11-24, P3).
+The warp cinematic keys of `orchestrator` and the `origin_shift_threshold` / `warp_key` keys of
+`solar_system` are removed. `SolarSystemArchetype.warp` and `.exclusion_zone` are removed
+(replaced by `WarpConfig`; no exclusion zone exists).
+
+### 4.4 Spawn table entries (P3)
+
+| `type` | Keys | Spawns |
+|---|---|---|
+| `asteroids` | `count`, `area_radius`, `center` ([x, z]), `size_weights` | `Asteroid` bodies, HP and scale from `WorldConfig.asteroid_hp` / `asteroid_scale` |
+| `ships` | `count`, `radius`, `center` ([x, z]), `ship_class`, `variant`, `faction`, `ai_profile` | AI ships through `ShipFactory`, added to the `enemies` group (same rule as the old `spawn_zones`; faction hostility is not modelled yet) |
+| `station` | `station_type` | A visual `StationPlacement` at the origin (no collision in P3) |
+
+### 4.5 Backdrop dictionary (P3)
+
+`{ "center": [x, z], "stars": <manifest stars>, "planets": <manifest planets> }`. `center` is the
+system origin relative to the location origin (`-system_position`). The backdrop builder puts a
+root node at `center` and places `StarBody` / `PlanetBody` scenes under it at their system-map
+positions (planets at `orbit_radius` / `orbit_angle`, moons around their planet, each at its own
+depth below the play plane). Planets are static (N-05): no orbit update. Planet-attached
+stations are not part of the backdrop; a `station` location spawns its own station.
 
 ---
 
@@ -138,7 +192,7 @@ A hand-authored location is `content/locations/<folder>/location.tres` holding o
 `LocationDefinition`. `ContentRegistry` discovers it like other content. If its `id` equals a
 generated id, the authored definition replaces the generated one. Otherwise it is added to its
 `system_id`. If `entry_points` is empty, the generator adds four entry points on a ring at
-half the radius.
+half the radius (`entry_ring_fraction`, §4.2).
 
 ### 5.3 Contents of an instance
 
@@ -193,7 +247,13 @@ plane. There is no wall and no push-back. Ships can drift out, and drifting too 
 - Past `radius + lost_margin`: the ship is **lost**. `LocationBoundary` calls the normal death
   path (`apply_damage` to destruction, cause `"lost"`), so loot, fleet and respawn rules are the same
   as for any destroyed ship. This applies to AI and fleet ships too.
-- Projectiles past `radius + lost_margin` are despawned.
+- Projectiles past `radius + lost_margin` are despawned. **P3:** not done explicitly. Every
+  projectile has a lifetime of a few seconds (dumb: `lifetime`, guided: `fuel`), so one that
+  leaves the area expires within that time. The explicit check moves into the per-instance
+  `ProjectileManager` in P4, where the pool can read its own instance radius.
+- Loss: `LocationBoundary` sets the meta `death_cause = "lost"` on the ship, calls
+  `apply_damage(hull_hp + shield_hp)`, and emits `ship_destroyed` (the same signal
+  `DamageResolver` emits for a weapon kill).
 - The boundary is visual on the client: a faint ring at `radius`, shown when the player ship is
   within 10 % of it (ring tunables in `LocationsConfig`).
 - Content (spawn tables, stations, arrival points) stays inside `radius`.
@@ -208,7 +268,7 @@ plane. There is no wall and no push-back. Ships can drift out, and drifting too 
 | Active ships | 250 | Ships with an `AIController` or a player owner |
 
 Spawn tables stop spawning when a budget is reached and log a warning once per activation.
-Debris spawned during play replaces the oldest debris when the budget is full. The budgets are
+`Debris` fragments are visual `Node3D`s (no `RigidBody3D`), so they are not counted and need no replacement rule. The budgets are
 targets; P7 measures them and records the result in `docs/decisions_log.md`.
 
 ---
@@ -221,6 +281,11 @@ targets; P7 measures them and records the result in `docs/decisions_log.md`.
 | `request_warp(location_id: StringName)` | G→I | SystemMap UI, galaxy-map flow | LocationManager |
 | `shown_location_changed(location_id: StringName)` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
 | `location_boundary_warning(ship: Node, distance_outside: float)` | I+M(owner) | LocationBoundary | HUD |
+
+**System map UI (P3):** the `toggle_system_map` action (key Y; it replaces the P2
+`warp_initiate` key) opens and closes it in Pilot and Tactical mode. It lists the locations of
+the current system on a scaled map and as buttons; clicking one emits `request_warp(id)`.
+While the player ship is charging, the map shows a Cancel button (`request_warp(&"")`).
 
 Warp-transition signals are in `system-warp_transition.md §6`. All are listed in
 `system-game_event_bus/system-game_event_bus.md`.
@@ -238,10 +303,13 @@ Warp-transition signals are in `system-warp_transition.md §6`. All are listed i
 | `LocationManager.entity_count` | Physics entities in the shown instance, set once per second |
 | `LocationManager.ship_count` | Active ships in the shown instance, set once per second |
 
-`LocationManager.entity_count` and `LocationManager.ship_count` are shown in
+`LocationManager.entity_count` counts the shown registry's `ship` and `asteroid` kinds;
+`LocationManager.ship_count` counts its `ship` kind (every ship has an `AIController`).
+Both are shown in
 `PerformanceOverlay` (P3 exit criterion). Removed in P3: `ChunkStreamer.load`,
 `ChunkStreamer.unload`, `ChunkStreamer.loaded_chunks`, `SolarSystem.orbit_update`,
-`SolarSystem.origin_shift`.
+`SolarSystem.origin_shift`, and (with the `SolarSystem` node) `SolarSystem.generate`,
+`SolarSystem.planet_count`, `SolarSystem.belt_count`, `SolarSystem.station_count`.
 
 Expected: `LocationManager.activate` under 50 ms for a full-budget belt (hidden by the warp
 effect). A sleeping instance costs about 0 ms per frame.
@@ -255,7 +323,12 @@ core/resources/LocationDefinition.gd     new (P3)
 core/resources/LocationsConfig.gd        new (P3)
 data/world_config.tres                   + locations: LocationsConfig; chunk fields removed (P3)
 gameplay/world/LocationManager.gd        new (P3)
+gameplay/world/LocationInstance.gd       new (P3): instance root, state, backdrop build
+gameplay/world/LocationDirectory.gd      new (P3): static definition cache (client + server)
+gameplay/world/LocationSpawner.gd        new (P3): spawn-table execution (also used by test scenes)
 gameplay/world/LocationBoundary.gd       new (P3)
+ui/pilot/BoundaryIndicator.gd            new (P3): edge arrow + boundary ring (client)
+gameplay/world/SolarSystem.gd            deleted (P3): replaced by the per-instance backdrop
 gameplay/world/SolarSystemGenerator.gd   + location output (P3)
 ui/system_map/SystemMap.tscn/.gd         new (P3)
 content/locations/<folder>/location.tres hand-authored locations (P3)

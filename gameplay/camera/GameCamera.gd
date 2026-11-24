@@ -141,7 +141,7 @@ func _ready() -> void:
 	if _event_bus:
 			_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
-			_event_bus.origin_shifted.connect(_on_origin_shifted)
+			_event_bus.shown_location_changed.connect(_on_shown_location_changed)
 
 	_galaxy_container = get_node_or_null("../GalaxyContainer")
 	_create_procedural_field()
@@ -322,13 +322,18 @@ func _on_player_ship_changed(ship: Node) -> void:
 		release()
 
 
-func _on_origin_shifted(offset: Vector3) -> void:
-	# Shift camera position by the same offset so the spring doesn't bounce.
-	# OriginShifter moves all physics_bodies but not the camera; without this the
-	# spring sees the ship suddenly jump by the full shift distance.
-	global_position += offset
-	# Zero spring velocity so accumulated momentum from before the shift is dropped.
+## Location Boundary Hold (system-camera.md): radius of the shown location.
+## INF until a location is shown (test scenes without locations never hold).
+var _hold_radius: float = INF
+
+func _on_shown_location_changed(location_id: StringName) -> void:
+	var def := LocationDirectory.get_definition(location_id)
+	_hold_radius = LocationDirectory.radius_of(def) if def != null else INF
+	# New instance: snap to the next followed ship instead of springing across.
 	_spring_velocity = Vector3.ZERO
+	_snap_next = true
+
+var _snap_next: bool = false
 
 
 # ─── Mode Switching ──────────────────────────────────────────────────────────
@@ -430,8 +435,8 @@ func _start_enter_galaxy_map() -> void:
 	# ascent; the star itself is handled by the crossfade above (§10).
 	var fade_delay := maxf(dur - 0.5, 0.0)
 	get_tree().create_timer(fade_delay).timeout.connect(func():
-		for solar in EntityRegistry.of(self).query(&"solar_system"):
-			solar.visible = false
+		for backdrop in EntityRegistry.of(self).query(&"backdrop"):
+			backdrop.visible = false
 	, CONNECT_ONE_SHOT)
 
 	print("[GameCamera] Galaxy map entry — ascending to %.0f" % galaxy_entry_height)
@@ -486,8 +491,8 @@ func _start_exit_galaxy_map() -> void:
 
 	# Show the solar system again so planets fade in as the camera descends; the
 	# sun stays dark until the crossfade swaps it back at the bottom.
-	for solar in EntityRegistry.of(self).query(&"solar_system"):
-		solar.visible = true
+	for backdrop in EntityRegistry.of(self).query(&"backdrop"):
+		backdrop.visible = true
 	_set_sun_alpha(0.0)
 
 	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
@@ -650,18 +655,17 @@ func _zoom_container(direction: float) -> void:
 	_galaxy_container.global_transform = t
 
 
-## Crossfade helper — fades every StarBody in the current system via the instance
-## registry, so we never reach into SolarSystem internals (the star owns its fade).
+## Crossfade helper — fades every StarBody of the shown location via the instance
+## registry (the star owns its fade).
 func _set_sun_alpha(a: float) -> void:
 	for s in EntityRegistry.of(self).query(&"star"):
 		if s.has_method("set_fade_alpha"):
 			s.set_fade_alpha(a)
 
 
-# ─── Selection (deferred — §13) ────────────────────────────────────────────────
-# Left intact but inert: NOT wired into the new container navigation. A follow-up
-# spec defines how a warp destination is picked under the fixed-camera / movable-
-# container model. Kept (not deleted) so that work has a starting point.
+# ─── Selection ─────────────────────────────────────────────────────────────────
+# Click selects a star; a second click on the selected, reachable star confirms
+# the jump (warp_destination_selected → request_warp to its arrival location).
 
 func _try_select_or_focus(screen_pos: Vector2) -> void:
 	var space := get_world_3d().direct_space_state
@@ -672,6 +676,10 @@ func _try_select_or_focus(screen_pos: Vector2) -> void:
 	var hit := space.intersect_ray(query)
 	if hit and hit.collider is GalaxyStar:
 		var star := (hit.collider as GalaxyStar).star_record
+		# Second click on the selected star confirms the jump (system-galaxy_map.md).
+		if _active_selection != null and _active_selection.id == star.id:
+			_try_warp_select(screen_pos)
+			return
 		_active_selection = star
 		if _galaxy_container:
 			_galaxy_container.select_star(star)
@@ -762,6 +770,10 @@ func _compute_desired_position() -> Vector3:
 		return global_position
 
 	var ship_pos: Vector3 = _follow_target.global_position
+	# Past the location radius the camera holds on the nearest point of the circle.
+	var flat := Vector3(ship_pos.x, 0.0, ship_pos.z)
+	if flat.length() > _hold_radius:
+		ship_pos = flat.normalized() * _hold_radius
 
 	# Speed-based cursor blend: at rest the camera centres on the ship; at full
 	# speed the look-point drifts up to cursor_blend_max toward the cursor so the
@@ -923,7 +935,11 @@ func _physics_process(delta: float) -> void:
 		_update_orientation()
 	else:
 		var desired: Vector3 = _compute_desired_position()
-		global_position = _smooth_follow(desired, delta)
+		if _snap_next and _follow_target != null:
+			global_position = desired
+			_snap_next = false
+		else:
+			global_position = _smooth_follow(desired, delta)
 		_update_orientation()
 
 	_update_celestial_pass()

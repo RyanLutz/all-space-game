@@ -43,8 +43,6 @@ signal ai_target_acquired(ship_id: int, target_id: int)
 signal ai_target_lost(ship_id: int)
 
 # ─── World ─────────────────────────────────────────────────────────────────────
-signal chunk_loaded(chunk_coords: Vector2i)
-signal chunk_unloaded(chunk_coords: Vector2i)
 signal explosion_triggered(position: Vector3, radius: float, intensity: float)
 signal star_exclusion_entered(star_id: int, ship_id: int)
 
@@ -77,17 +75,18 @@ signal navigation_order_completed(ship_id: int)
 # ─── Damage ───────────────────────────────────────────────────────────────────
 signal ship_damaged(victim: Node, attacker: Node, amount: float)
 
-# ─── Solar System ──────────────────────────────────────────────────────────────
-signal system_loaded(system_id: String)
-signal system_unloaded(system_id: String)
-signal origin_shifted(offset: Vector3)
-signal exclusion_zone_entered(ship: Node, star_index: int)
-signal exclusion_zone_exited(ship: Node, star_index: int)
-
 # ─── Warp ──────────────────────────────────────────────────────────────────────
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)
 signal warp_interrupted(ship: Node, reason: String)
-signal warp_destination_plotted(destination: Vector3)
+
+# ─── Locations (system-locations.md §8, system-warp_transition.md §7) ──────────
+signal system_map_toggled(open: bool)
+## Empty location_id cancels the requester's charge.
+signal request_warp(location_id: StringName)
+signal warp_request_rejected(reason: String)
+signal warp_transition_started(to_location_id: StringName, travel_time: float)
+signal shown_location_changed(location_id: StringName)
+signal location_boundary_warning(ship: Node, distance_outside: float)
 
 # ─── Station ───────────────────────────────────────────────────────────────────
 signal dock_requested(ship: Node, station: Node)
@@ -101,7 +100,6 @@ signal player_ship_changed(ship: Node)
 # ─── Cinematics ────────────────────────────────────────────────────────────────
 signal cinematic_active_changed(active: bool)
 signal system_transition_started(destination_id: String)
-signal system_transition_complete(system_id: String)
 
 # ─── Debug ─────────────────────────────────────────────────────────────────────
 signal debug_toggled(visible: bool)

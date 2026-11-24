@@ -79,7 +79,10 @@ On initialization, `PerformanceMonitor` registers a set of custom monitors with 
 |---|---|
 | `AllSpace/projectiles_active` | `ProjectileManager.active_count` |
 | `AllSpace/ai_ships_active` | `AIController.active_count` |
-| `AllSpace/chunks_loaded` | `ChunkStreamer.loaded_chunks` |
+| `AllSpace/location_entities` | `LocationManager.entity_count` |
+| `AllSpace/location_ships` | `LocationManager.ship_count` |
+| `AllSpace/location_instances_active` | `LocationManager.active_instances` |
+| `AllSpace/location_activate_ms` | `LocationManager.activate` (avg) |
 | `AllSpace/projectile_ms` | `ProjectileManager.dumb_update` (avg) |
 | `AllSpace/ai_ms` | `AIController.state_updates` (avg) |
 | `AllSpace/physics_ms` | `Physics.thruster_allocation` (avg) |

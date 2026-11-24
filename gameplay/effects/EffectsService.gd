@@ -239,7 +239,7 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 	if ship == null:
 		return
 	var id := ship.get_instance_id()
-	var warping := new_state == "ACTIVE"
+	var warping := new_state == "CHARGING"   # warp field shows while the drive charges
 	if warping and not _ship_warp_handles.has(id):
 		var slot := _ship_effect_slot(ship, "warp_field")
 		var effect_id: String = slot[0]

@@ -258,10 +258,9 @@ func _connect_services() -> void:
 	_event_bus = GameEventBus
 	if _event_bus:
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
-			_event_bus.system_transition_complete.connect(_on_system_transition_complete)
-			# The INITIAL system loads via system_loaded (system_transition_complete
-			# only fires on warp), so recompute the tilt + marker on both.
-			_event_bus.system_loaded.connect(_on_system_transition_complete)
+			# Fires on the first location and after every warp / jump; the current
+			# system may have changed, so recompute the tilt + marker.
+			_event_bus.shown_location_changed.connect(_on_shown_location_changed)
 
 
 func _register_monitors() -> void:
@@ -465,7 +464,7 @@ func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 		_alphas_reset_for_pilot = true
 
 
-func _on_system_transition_complete(_system_id: String) -> void:
+func _on_shown_location_changed(_location_id: StringName) -> void:
 	_sync_current_system()
 	_recompute_system_tilt()
 	_position_marker()

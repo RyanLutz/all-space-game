@@ -391,11 +391,6 @@ func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mod
 	if my_id not in ship_ids:
 		return
 
-	var ship := get_parent() as Ship
-	if ship != null and ship.is_warp_active():
-		ship.queue_warp_move(destination)
-		return
-
 	_destination = Vector3(destination.x, 0.0, destination.z)
 	_arrived = false
 	_flight_mode = FlightMode.TACTICAL_ORDER

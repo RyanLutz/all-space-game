@@ -84,7 +84,7 @@ override, `max_warp_speed`, `exclusion_margin`, `min_distance`, `arrival_distanc
 `hold_energy_rate`. There is no high-speed travel inside a location.
 
 **Interrupts while `CHARGING`:** damage above `interrupt_damage` in one hit (`"damage"`); the
-player cancels (`"input"`); power cannot pay `charge_energy_rate` (`"power"`). The
+player cancels (`"input"`: `request_warp(&"")`, an empty id, cancels the requester's charge — P3); power cannot pay `charge_energy_rate` (`"power"`). The
 `"exclusion"` reason is removed (no star in any location).
 
 ---
@@ -107,18 +107,25 @@ The server rejects a request when any check fails. `reason` strings in brackets.
 
 ## 5. Transfer Details
 
-**`ShipTransferRecord`** (internal to `LocationManager`, not a `.tres`): `net_id`, owner peer,
+**`ShipTransferRecord`** (internal to `LocationManager`, a `Dictionary` in P3, not a `.tres`): `net_id`, owner peer,
 class id, variant id, faction, hull, shield, power, heat per weapon, loadout, AI profile id,
-stance, escort membership. `ShipFactory` rebuilds the ship from it in B.
+stance, escort membership. `ShipFactory` rebuilds the ship from it in B
+(`spawn_ship(..., parent, net_id)` registers the rebuilt ship under the same `net_id`).
+Escort membership and per-ship stance live in `EscortQueue` / `StanceController`, keyed by
+`net_id`, so they carry over without being copied. P3 copies hull, shield, power and per-hardpoint
+heat; loadout is the player loadout (`PlayerState.loadout`) for the player ship and the class
+default for AI ships. While a player ship is `IN_TRANSIT`, `PlayerState.active_ship` is null.
 
 **Entry point choice:** the entry point whose map bearing best matches the direction from A's
 `system_position` to B's, so the ship arrives from the side it left toward. The ship spawns at
 the entry position plus a random offset within `entry_scatter`, at rest, facing `heading_deg`.
 If another body is within `entry_clearance`, the next offset is tried.
 
-**Escort ships (Q1 — decided, user approved 2026-11-24):** ships in the owner's escort queue within
+**Escort ships (Q1 — decided, user approved 2026-11-24):** `LocationManager` keeps the latest
+`escort_queue_changed` list. Ships in the owner's escort queue within
 `escort_warp_radius` of the owner at charge completion warp with it, with the same travel time,
-and spawn in formation around the owner's entry point. Other fleet ships stay.
+and spawn in formation around the owner's entry point (each keeps its offset from the owner at
+charge completion, rotated to the arrival heading). Other fleet ships stay.
 
 ---
 
@@ -136,10 +143,17 @@ travel_time = clamp(min_travel_sec + map_distance × sec_per_map_unit, min_trave
 Interstellar jump: `jump_travel_sec` scaled the same way by galaxy distance over `warp_range`,
 inside `[jump_min_sec, jump_max_sec]`.
 
+**Combat lock (P3):** `LocationManager` records the time of every `ship_damaged` for the victim
+and the attacker. A request fails with `"combat"` when that time is within `combat_lock_sec`.
+
 All values live in a `WarpConfig` resource referenced from `data/world_config.tres` (replaces
 the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_rate`,
 `interrupt_damage`, `combat_lock_sec`, `min_travel_sec`, `max_travel_sec`, `sec_per_map_unit`,
 `jump_min_sec`, `jump_max_sec`, `entry_scatter`, `entry_clearance`, `escort_warp_radius`.
+Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) override the
+`WarpConfig` values for that ship. Defaults: `charge_time` 2.5, `charge_energy_rate` 15,
+`interrupt_damage` 20, `combat_lock_sec` 5, `sec_per_map_unit` 0.001, `jump_min_sec` 8,
+`jump_max_sec` 30, `entry_scatter` 300, `entry_clearance` 150, `escort_warp_radius` 3000.
 
 ---
 
@@ -154,6 +168,7 @@ the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_r
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner | Warp effect, InputManager, HUD, StarField |
 | `shown_location_changed` | `location_id: StringName` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
 | `cinematic_active_changed` | `active: bool` | G | Warp effect controller (client) | InputManager |
+| `warp_destination_selected` | `system_id: StringName` | G | Galaxy map (second click on the selected, reachable star) | SystemMap UI → `request_warp(&"<system_id>/arrival")` |
 
 Deleted in P3: `warp_destination_plotted`, `system_transition_complete`, `system_loaded`,
 `system_unloaded`.
@@ -175,7 +190,8 @@ Deleted in P3: `warp_destination_plotted`, `system_transition_complete`, `system
 gameplay/world/WarpDrive.gd             states reduced (§3) (P3)
 gameplay/world/LocationManager.gd       warp transfer, validation (P3)
 core/resources/WarpConfig.gd            new (P3)
-gameplay/effects/WarpEffect.gd/.tscn    client tunnel + arrival effect (P3)
+gameplay/effects/WarpEffect.gd          client tunnel + arrival effect (P3; built in code, no .tscn)
+ui/tactical/WarpPlotMenu.gd             deleted (P3): plotted warp removed
 gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 ```
 

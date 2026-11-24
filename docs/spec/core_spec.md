@@ -289,7 +289,7 @@ All system specs live in `docs/spec/`. They are the authoritative source for eve
 | Camera System | `system-camera/system-camera.md` |
 | AI & Patrol Behavior | `system-ai/system-ai_behavior.md` |
 | AI Pilot | `system-ai/system-ai_pilot.md` |
-| ~~ChunkStreamer~~ | `system-chunk_streamer/system-chunk_streamer.md` — **superseded** by Locations (2026-11-24); historical only |
+| ~~ChunkStreamer~~ | `.archive/system-chunk_streamer.md` — **superseded, archived P3** by Locations (2026-11-24); historical only |
 | Locations | `system-locations/system-locations.md` |
 | Warp Transition | `system-locations/system-warp_transition.md` |
 | Netcode / Integrated Server | `system-netcode/system-netcode.md` |

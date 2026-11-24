@@ -9,6 +9,7 @@ var weapons: Dictionary = {}     # id -> WeaponDefinition
 var modules: Dictionary = {}     # id -> ModuleDefinition
 var effect_atoms: Dictionary = {}      # id -> AtomResource subclass
 var effect_composites: Dictionary = {} # id -> EffectResource
+var locations: Dictionary = {}   # folder -> LocationDefinition (hand-authored, system-locations.md §5.2)
 var _factions: Dictionary = {}   # id -> FactionData
 var _ai_profiles: Dictionary = {} # id -> AIProfile
 var _damage_types: Dictionary = {} # archetype -> DamageTypeData
@@ -25,6 +26,7 @@ func _ready() -> void:
 	_scan_content_directory("res://content/modules", modules, "module.tres")
 	_scan_content_directory("res://content/effects/atoms", effect_atoms, "atom.tres")
 	_scan_content_directory("res://content/effects/composites", effect_composites, "effect.tres")
+	_scan_content_directory("res://content/locations", locations, "location.tres")
 	_scan_data_directory("res://data/factions", _factions)
 	_scan_data_directory("res://data/ai_profiles", _ai_profiles)
 	_scan_data_directory("res://data/damage_types", _damage_types)
@@ -122,6 +124,15 @@ func get_all_ids(category: String) -> Array:
 		"effect_composites": return effect_composites.keys()
 		_:
 			return []
+
+
+## Hand-authored locations of one system.
+func get_locations_for_system(system_id: StringName) -> Array[LocationDefinition]:
+	var out: Array[LocationDefinition] = []
+	for d: LocationDefinition in locations.values():
+		if d.system_id == system_id:
+			out.append(d)
+	return out
 
 
 func get_faction(id: String) -> FactionData:

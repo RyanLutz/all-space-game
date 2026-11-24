@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="LocationsConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/LocationsConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+default_radius = 100000.0
+max_radius = 100000.0
+lost_margin = 10000.0
+boundary_warning_interval_sec = 1.0
+ring_show_fraction = 0.1
+ring_color = Color(0.4, 0.85, 1, 0.35)
+sleep_timeout_sec = 300.0
+max_physics_entities = 1000
+max_active_ships = 250
+budget_report_interval_sec = 1.0
+belt_locations_min = 1
+belt_locations_max = 3
+arrival_min_star_clearance = 8000.0
+entry_ring_fraction = 0.5
+spawn_zone_max_offset = 3000.0
+planet_location_offset = 2500.0
+default_spawn_tables = {
+"belt": [{
+"area_radius": 4000.0,
+"center": [0.0, 0.0],
+"count": 40,
+"size_weights": {
+"large": 0.15,
+"medium": 0.35,
+"small": 0.5
+},
+"type": "asteroids"
+}],
+"planet_orbit": [{
+"area_radius": 2500.0,
+"center": [1500.0, 0.0],
+"count": 8,
+"size_weights": {
+"large": 0.1,
+"medium": 0.35,
+"small": 0.55
+},
+"type": "asteroids"
+}],
+"station": [{
+"station_type": "generic",
+"type": "station"
+}]
+}

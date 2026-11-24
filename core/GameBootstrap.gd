@@ -21,8 +21,10 @@ func _register_custom_monitors() -> void:
 		func(): return PerformanceMonitor.get_count("AIController.active_count"))
 	Performance.add_custom_monitor("AllSpace/ships_active",
 		func(): return PerformanceMonitor.get_count("Ships.active_count"))
-	Performance.add_custom_monitor("AllSpace/chunks_loaded",
-		func(): return PerformanceMonitor.get_count("ChunkStreamer.loaded_chunks"))
+	Performance.add_custom_monitor("AllSpace/location_entities",
+		func(): return PerformanceMonitor.get_count("LocationManager.entity_count"))
+	Performance.add_custom_monitor("AllSpace/location_ships",
+		func(): return PerformanceMonitor.get_count("LocationManager.ship_count"))
 	Performance.add_custom_monitor("AllSpace/projectile_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ProjectileManager.dumb_update"))
 	Performance.add_custom_monitor("AllSpace/ai_ms",
@@ -45,13 +47,7 @@ func _register_custom_monitors() -> void:
 		func(): return PerformanceMonitor.get_avg_ms("EffectsService.composite_spawn"))
 	Performance.add_custom_monitor("AllSpace/star_count",
 		func(): return PerformanceMonitor.get_count("StarField.system_count"))
-	Performance.add_custom_monitor("AllSpace/solar_planet_count",
-		func(): return PerformanceMonitor.get_count("SolarSystem.planet_count"))
-	Performance.add_custom_monitor("AllSpace/solar_belt_count",
-		func(): return PerformanceMonitor.get_count("SolarSystem.belt_count"))
-	Performance.add_custom_monitor("AllSpace/solar_station_count",
-		func(): return PerformanceMonitor.get_count("SolarSystem.station_count"))
-	Performance.add_custom_monitor("AllSpace/solar_orbit_update_ms",
-		func(): return PerformanceMonitor.get_avg_ms("SolarSystem.orbit_update"))
-	Performance.add_custom_monitor("AllSpace/solar_origin_shift_ms",
-		func(): return PerformanceMonitor.get_avg_ms("SolarSystem.origin_shift"))
+	Performance.add_custom_monitor("AllSpace/location_instances_active",
+		func(): return PerformanceMonitor.get_count("LocationManager.active_instances"))
+	Performance.add_custom_monitor("AllSpace/location_activate_ms",
+		func(): return PerformanceMonitor.get_avg_ms("LocationManager.activate"))

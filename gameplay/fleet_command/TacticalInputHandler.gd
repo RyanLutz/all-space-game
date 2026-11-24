@@ -141,16 +141,8 @@ func _on_right_click(screen_pos: Vector2) -> void:
 			_perf.end("FleetCommand.right_click_dispatch")
 			return
 
-	# No target or unclassified — empty-space move order or warp plot
+	# No target or unclassified — empty-space move order
 	var destination := _ray_plane_intersect(ray_origin, ray_dir, 0.0)
-
-	# Check if we're at system-scale zoom — let WarpDrive own distance validation.
-	var camera_height := camera.global_position.y
-	if camera_height > 5000.0:
-		_event_bus.warp_destination_plotted.emit(destination)
-		_perf.end("FleetCommand.right_click_dispatch")
-		return
-
 	_dispatch_move_order(destination)
 	_perf.end("FleetCommand.right_click_dispatch")
 

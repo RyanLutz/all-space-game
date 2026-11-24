@@ -141,10 +141,10 @@ Defined here before implementation (spec-before-code). Owners are the listed spe
 | Signal | Args | Scope | Phase | Emitted By | Listened By |
 |---|---|---|---|---|---|
 | `system_map_toggled` | `open: bool` | G | P3 | SystemMap UI | InputManager, GameCamera, HUD |
-| `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter) |
+| `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter from P5). An empty id cancels the requester's charge (`warp_interrupted` reason `"input"`) |
 | `warp_request_rejected` | `reason: String` | G | P3 | LocationManager (to the requesting client) | HUD (message) |
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner) | Warp effect, InputManager, HUD, StarField |
-| `shown_location_changed` | `location_id: StringName` | G | P3 | InstanceRelay (client) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
+| `shown_location_changed` | `location_id: StringName` | G | P3 | InstanceRelay (client; `LocationManager` until P4) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
 | `location_boundary_warning` | `ship: Node, distance_outside: float` | I+M(owner) | P3 | LocationBoundary | HUD (edge warning) |
 | `session_started` | `is_server: bool` | G | P5 | Session | Main, UI |
 | `session_ended` | `reason: String` | G | P5 | Session | Main, UI |
@@ -409,11 +409,11 @@ new ship. A `null` value is valid — signals that the player has no active ship
 
 | Signal | Args | Emitted By | Listened By |
 |---|---|---|---|
-| `cinematic_active_changed` | `active: bool` | GameOrchestrator | InputManager (sends neutral commands), CommandSender (pauses command apply, P2–P3) |
+| `cinematic_active_changed` | `active: bool` | WarpEffect (client) | InputManager (sends neutral commands) |
 | `system_transition_started` | `destination_id: String` | GameOrchestrator | UI, Audio (future) |
 | `system_transition_complete` | `system_id: String` | GameOrchestrator | UI, AI spawners (future) |
 
-**`cinematic_active_changed` note:** When `active` is `true`, InputManager sends neutral commands and the command applier skips the player ship, so the cinematic's own input writes hold (P2; the cinematic is deleted in P3). When `false`, normal commands resume. This is the mechanism by which GameOrchestrator disables player input during exit and fly-in sequences without making a direct call into InputManager.
+**`cinematic_active_changed` note:** `WarpEffect` emits `true` when `warp_transition_started` arrives and `false` after the arrival effect. While `true`, InputManager sends neutral commands. (P2: the `GameOrchestrator` cinematic emitted it and the command applier paused; both deleted in P3.)
 
 ---
 

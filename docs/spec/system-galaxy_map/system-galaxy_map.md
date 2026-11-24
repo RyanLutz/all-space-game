@@ -202,6 +202,10 @@ Only destination stars (navigable systems, `is_destination == true`) are selecta
 
 Selection is performed by raycast from the camera through the click position against `GalaxyStar` collision shapes. On a confirmed hit, the system evaluates reachability against the player's current system and warp range. The selection state is broadcast via `GameEventBus` signal `tactical_selection_changed`.
 
+**Jump confirm (revision P3, 2026-11-24):** a second click on the already-selected star, when it
+is reachable, emits `warp_destination_selected(system_id)` and closes the map. The client turns
+it into `request_warp(&"<system_id>/arrival")` (`system-locations/system-warp_transition.md`).
+
 A double-click or confirm input on a reachable, focused system emits `warp_destination_selected(system_id)` via `GameEventBus`. `GameOrchestrator` already listens for this signal; no changes to `GameOrchestrator` are required.
 
 ---

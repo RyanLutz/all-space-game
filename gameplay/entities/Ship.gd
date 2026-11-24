@@ -274,7 +274,3 @@ func is_warp_active() -> bool:
 		return _warp_drive.is_warp_active()
 	return false
 
-
-func queue_warp_move(destination: Vector3) -> void:
-	if _warp_drive != null:
-		_warp_drive.queue_move(destination)

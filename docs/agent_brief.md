@@ -66,7 +66,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 12 | Test scene: player vs AI, full Pilot mode loop | Implemented |
 | 13 | Tactical mode camera + input layer | Implemented |
 | 14 | Fleet Command — selection, orders, stance, escort queue | Implemented |
-| 15 | ChunkStreamer + Asteroid + Debris | Implemented |
+| 15 | ~~ChunkStreamer~~ (deleted P3) + Asteroid + Debris | Asteroid + Debris implemented; ChunkStreamer replaced by location spawn tables |
 | 16 | GameEventBus signal audit | Implemented |
 | 17 | Effects System (atoms + compositor; supersedes Combat VFX — EffectsService, atom/composite Resources, generated content, VFXManager retired) | Implemented — needs in-editor visual verification |
 | 18 | UI Foundation (UITokens, UITheme, StatBar, SegBar, HeatBar, WeaponSlot, RosterRow, ModeSwitch) | Implemented |
@@ -93,8 +93,8 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 |---|---|---|
 | P0 | Housekeeping and upgrade (net10.0, addons, stray files) | Implemented — godot_ai addon update and N-09 export check left for the user (see decisions_log 2026-11-24) |
 | P1 | Specs (bus scoping, locations, warp, netcode, instance isolation, command input) | Implemented — specs approved by user |
-| P2 | Simulation / presentation split (ShipCommand path, PlayerState mode owner, net_id + EntityRegistry, N-01, N-08, light-culler fix) | Implemented — N-11 not done; see decisions_log 2026-11-24 P2 |
-| P3 | Locations (single player) | Not started |
+| P2 | Simulation / presentation split (ShipCommand path, PlayerState mode owner, net_id + EntityRegistry, N-01, N-08, light-culler fix) | Implemented — N-11 done in the P3 session |
+| P3 | Locations (single player): LocationDefinition, generator output, LocationManager/Instance/Boundary, system map, in-system warp + interstellar jump, escort warp, 100 km boundary (camera hold, loss at 110 km), budget counters, instance sleep/free; chunk/origin-shift/SolarSystem code deleted. Also N-11 and N-18 (uniform_set spam) fixed | Implemented — exit run in test/LocationWarpTest.tscn; see decisions_log 2026-11-24 P3 |
 | P4 | Instance isolation | Not started |
 | P5 | Integrated server | Not started |
 | P6 | Hosted sessions | Not started |
@@ -228,6 +228,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
+-1. **2026-11-24 — Revision P3** — Locations in a shared world (one active instance, others process-disabled), LocationDirectory definition cache, LocationManager warp transfer by ShipFactory rebuild (same net_id, escorts in formation), system map (Y), galaxy-map jump confirm (second click), boundary hold + loss, budget counters. ChunkStreamer, OriginShifter, SolarSystem, plotted warp deleted. N-11 thresholds and N-18 uniform_set spam fixed. See decisions_log.md.
 0. **2026-11-24 — Revision P0 + P1** — net10.0, dotnet MCP addon 1.3.0, audit N-01..N-17 approved. Specs written: bus scoping (`core_spec` §5.1), locations, warp transition, netcode, instance isolation, command input; chunk streamer superseded. Awaiting user approval of specs before P2. See decisions_log.md.
 1. **2026-06-06 — Pilot ↔ Galaxy Map transition (modify-and-extend) implemented** — World-pinned pilot offset + per-system tilt; GalaxyContainer PILOT_LOCK/TRANSITION/MAP_FREE state machine; delta-ride ascent with sun↔galaxy-star crossfade (`StarBody.set_fade_alpha`); fixed top-down map camera with container drag/rotate/zoom + momentum; focus-orbit removed, selection/warp deferred. Two spec refinements (exit interpolates container→pilot pose; ascent slerps orientation). Parses clean in live editor; needs desktop visual run. See decisions_log.md.
 2. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.

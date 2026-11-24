@@ -25,8 +25,12 @@ func spawn_ship(
 	faction: String,
 	is_player: bool = false,
 	weapon_loadout_override: Dictionary = {},
-	ai_profile_id: String = "default"
+	ai_profile_id: String = "default",
+	parent: Node = null,
+	net_id: int = 0
 ) -> RigidBody3D:
+	## parent: the location instance node (null = scene root, used by test scenes).
+	## net_id: keep an existing id when a warp rebuilds a ship (system-warp_transition.md §5).
 	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
 	if class_data == null:
 		push_error("ShipFactory: unknown class '%s'" % class_id)
@@ -123,12 +127,12 @@ func spawn_ship(
 	ship.add_child(warp)
 
 	# Identity: net_id from the instance registry (system-instance_isolation.md §4).
-	var registry := EntityRegistry.of(self)
-	registry.register(ship, &"ship")
+	if parent == null:
+		parent = get_tree().get_root()
+	ship_script.net_id = net_id
+	EntityRegistry.of(parent if parent.is_inside_tree() else self).register(ship, &"ship")
 
-	# Add to the tree. There is no "world" group node, so ships have always landed
-	# under /root; P4 parents them under the instance World.
-	get_tree().get_root().add_child.call_deferred(ship)
+	parent.add_child.call_deferred(ship)
 	_event_bus.ship_spawned.emit.call_deferred(ship)
 	# N-08: announce the player ship only after it is in the tree.
 	if is_player:

@@ -74,8 +74,6 @@ func _physics_process(_delta: float) -> void:
 		cmd.fire_mask = _fire_mask
 	else:
 		cmd = ShipCommand.neutral(_last_aim)
-	# The warp key works in every mode (plot in Tactical, engage with the key).
-	cmd.warp_held = not _cinematic_active and Input.is_action_pressed("warp_initiate")
 	cmd.tick = _tick
 	_sender.send(net_id, cmd)
 

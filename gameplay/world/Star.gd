@@ -7,15 +7,12 @@ extends Node3D
 ##      far below the play plane (visual Layer 2, seen by the scene camera).
 ##   2. A wall of fire at the exclusion radius (Y = 0, Layer 1) whose intensity
 ##      ignites as the nearest ship approaches. Visual only — never collides.
-## Exclusion damage + entry/exit signals use the flat-distance check below; the
-## same per-ship distance drives the fire wall's proximity intensity.
-## See docs/spec/system-solar_system/system-solar_system.md §3, §6.3.
+## Backdrop only (system-locations.md §5.3): no damage, no exclusion signals.
 
 var star_type: String = "yellow_dwarf"
 var star_center_depth: float = 2000.0
 var corona_radius: float = 3500.0
 var exclusion_radius: float = 2800.0
-var damage_per_second: float = 150.0
 var light_energy: float = 4.0
 var light_range: float = 100000.0
 
@@ -51,7 +48,6 @@ func setup(data: Dictionary) -> void:
 	# Accept the legacy "visual_radius" key as the corona size fallback.
 	corona_radius      = float(data.get("corona_radius", data.get("visual_radius", 3500.0)))
 	exclusion_radius   = float(data.get("exclusion_radius", 2800.0))
-	damage_per_second  = float(data.get("damage_per_second", 150.0))
 	light_energy       = float(data.get("light_energy", 1.2))
 	light_range        = float(data.get("light_range", 100000.0))
 	fire_wall_height   = float(data.get("fire_wall_height", 1200.0))
@@ -235,44 +231,23 @@ func _make_spark_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-# ── Exclusion zone tracking ──────────────────────────────────────────────────
-var _ships_inside: Dictionary = {}   # { ship_instance_id: bool }
-var _event_bus: Node = null
+# ── Fire-wall proximity (visual) ─────────────────────────────────────────────
 var _registry: EntityRegistry = null
 
 func _ready() -> void:
 	EntityRegistry.of(self).register(self, &"star")
-	_event_bus = GameEventBus
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if _registry == null:
 		_registry = EntityRegistry.of(self)
-	var ships := _registry.query(&"ship")
 	var my_pos_xz := Vector3(global_position.x, 0.0, global_position.z)
-	var star_idx := get_index()
 	var nearest_dist := INF
-
-	for ship in ships:
-		if not is_instance_valid(ship):
+	for ship in _registry.query(&"ship"):
+		if not ship.is_inside_tree():
 			continue
-		var ship_pos_xz := Vector3(ship.global_position.x, 0.0, ship.global_position.z)
-		var flat_dist := ship_pos_xz.distance_to(my_pos_xz)
-		nearest_dist = minf(nearest_dist, flat_dist)
-		var was_inside: bool = _ships_inside.get(ship.net_id, false)
-		var is_inside := flat_dist < exclusion_radius
-
-		if is_inside:
-			ship.apply_damage(damage_per_second * delta, 0)
-
-		if is_inside and not was_inside:
-			_ships_inside[ship.net_id] = true
-			if _event_bus:
-				_event_bus.exclusion_zone_entered.emit(ship, star_idx)
-		elif was_inside and not is_inside:
-			_ships_inside.erase(ship.net_id)
-			if _event_bus:
-				_event_bus.exclusion_zone_exited.emit(ship, star_idx)
+		var p: Vector3 = ship.global_position
+		nearest_dist = minf(nearest_dist, Vector3(p.x, 0.0, p.z).distance_to(my_pos_xz))
 
 	_update_fire_intensity(nearest_dist)
 	_update_dir_light()
