@@ -11,8 +11,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Syntax check (headless):**
 ```
-godot-mono --headless --check-only --quit res://path/to/File.gd
+/Applications/Godot_mono.app/Contents/MacOS/Godot --headless --check-only --script res://path/to/File.gd
 ```
+Autoload names (e.g. `GameEventBus`) show as false "not declared" errors in this mode; ignore those.
+
+**Live editor testing:** the `godot-ai` MCP server (editor must be open) runs scenes, reads game logs, takes screenshots, and simulates input (`project_run`, `logs_read`, `editor_screenshot`, `game_manage`). Always stop the game when done.
 
 **Update knowledge graph after code changes:**
 ```
