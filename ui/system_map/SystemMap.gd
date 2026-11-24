@@ -5,6 +5,7 @@ class_name SystemMap
 ## current system; clicking one emits request_warp(id). Reads definitions from
 ## LocationDirectory, never instance state. Also turns a galaxy-map jump confirm
 ## (warp_destination_selected) into request_warp to that system's arrival location.
+## Owns the SYSTEM / GALAXY view switch of the map screen (system-galaxy_map.md §4.1).
 
 const PANEL_SIZE := Vector2(760, 480)
 const MAP_SIZE := 380.0
@@ -16,29 +17,39 @@ var _map: Control
 var _list: VBoxContainer
 var _cancel: Button
 var _defs: Array[LocationDefinition] = []
+var _switch: HBoxContainer
+var _btn_system: Button
+var _btn_galaxy: Button
+var _galaxy_open: bool = false
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
-	visible = false
+	_panel.visible = false
+	_build_switch()
 	GameEventBus.shown_location_changed.connect(func(id: StringName) -> void:
 		_current = id
-		if visible:
+		if _panel.visible:
 			_refresh())
 	GameEventBus.warp_destination_selected.connect(func(system_id: StringName) -> void:
 		GameEventBus.request_warp.emit(LocationDirectory.arrival_of(system_id)))
 	GameEventBus.game_mode_changed.connect(func(_o: String, n: String) -> void:
-		if n == "galaxy_map":
-			_set_open(false))
+		_galaxy_open = n == "galaxy_map"
+		if _galaxy_open:
+			_set_open(false)
+		_update_switch())
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_system_map") and PlayerState.game_mode != "galaxy_map":
-		_set_open(not visible)
+	if event.is_action_pressed("toggle_system_map"):
+		if _galaxy_open:
+			_show_system_view()
+		else:
+			_set_open(not _panel.visible)
 		get_viewport().set_input_as_handled()
-	elif visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	elif _panel.visible and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		_set_open(false)
 		get_viewport().set_input_as_handled()
 
@@ -49,12 +60,73 @@ func _process(_delta: float) -> void:
 
 
 func _set_open(open: bool) -> void:
-	if open == visible:
+	if open == _panel.visible:
 		return
-	visible = open
+	_panel.visible = open
 	if open:
 		_refresh()
+	_update_switch()
 	GameEventBus.system_map_toggled.emit(open)
+
+
+# ─── View switch (system-galaxy_map.md §4.1) ─────────────────────────────────
+
+func _show_system_view() -> void:
+	if _galaxy_open:
+		PlayerState.request_mode("pilot")
+	_set_open(true)
+
+
+func _show_galaxy_view() -> void:
+	_set_open(false)
+	PlayerState.request_mode("galaxy_map")
+
+
+func _update_switch() -> void:
+	_switch.visible = _panel.visible or _galaxy_open
+	_style_switch_button(_btn_system, _panel.visible and not _galaxy_open)
+	_style_switch_button(_btn_galaxy, _galaxy_open)
+
+
+func _build_switch() -> void:
+	_switch = HBoxContainer.new()
+	_switch.name = "ViewSwitch"
+	_switch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE,
+		UITokens.PANEL_PAD_H)
+	_switch.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_switch.add_theme_constant_override("separation", 4)
+	add_child(_switch)
+	_btn_system = _make_switch_button("SYSTEM", _show_system_view)
+	_btn_galaxy = _make_switch_button("GALAXY", _show_galaxy_view)
+	_update_switch()
+
+
+func _make_switch_button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(120, 32)
+	b.focus_mode = Control.FOCUS_NONE
+	var font := UITokens.get_font_label()
+	if font:
+		b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", UITokens.SIZE_PANEL_HDR)
+	b.pressed.connect(action)
+	_switch.add_child(b)
+	return b
+
+
+func _style_switch_button(b: Button, active: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UITokens.SURFACE_RAISED if active else UITokens.SURFACE
+	sb.border_color = UITokens.ACCENT if active else UITokens.GREY_20
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(UITokens.COMPACT_PAD_H)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, sb)
+	var fg := UITokens.ACCENT if active else UITokens.GREY_80
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_hover_color", UITokens.GREY_100)
+	b.add_theme_color_override("font_pressed_color", fg)
 
 
 func _refresh() -> void:
@@ -136,7 +208,7 @@ func _build() -> void:
 	vb.add_child(_cancel)
 
 	var hint := Label.new()
-	hint.text = "Select a location to warp.  Y / Esc to close."
+	hint.text = "Select a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
 	UITokens.apply_font_data(hint, UITokens.SIZE_COORD)
 	hint.add_theme_color_override("font_color", UITokens.GREY_50)
 	vb.add_child(hint)

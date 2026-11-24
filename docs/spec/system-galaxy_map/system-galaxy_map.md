@@ -93,6 +93,21 @@ On exit, the camera tweens back to the ship while `GalaxyContainer` drifts in pa
 
 Free flight is reached only when the player presses Esc to drop out of focus.
 
+### 4.1 Map view switch (user decision 2026-11-24)
+
+Tab stays the Pilot ↔ Tactical toggle. Y opens the system map (`system-locations.md §8`);
+M opens the galaxy map. The map screen also has an on-screen view switch: two buttons,
+**SYSTEM** and **GALAXY**, centred at the top of the screen. It is visible while the system
+map is open or the game mode is `galaxy_map`; the button of the shown view is highlighted.
+
+| Action | Result |
+|---|---|
+| GALAXY button, or M, while the system map is open | System map closes; `request_mode("galaxy_map")` |
+| SYSTEM button, or Y, while the galaxy map is open | `request_mode("pilot")` (galaxy exit transition); the system map opens |
+
+The switch is part of `SystemMap` (client UI). It uses `UITokens` colours and fonts and asks
+the mode owner (`PlayerState.request_mode`); it emits no new signals.
+
 ---
 
 ## 5. Resource — GalaxyMapConfig
