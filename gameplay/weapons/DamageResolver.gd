@@ -55,9 +55,10 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 	var shield_absorbed: float = 0.0
 	var remaining_damage: float = raw_damage
 
-	if shield_hp > 0.0:
-		shield_absorbed = min(raw_damage * vs_shields, shield_hp)
-		remaining_damage = max(0.0, raw_damage - shield_absorbed)
+	# No bleed-through (N-01): the hull takes only the raw damage the shield could not absorb.
+	if shield_hp > 0.0 and vs_shields > 0.0:
+		shield_absorbed = minf(raw_damage * vs_shields, shield_hp)
+		remaining_damage = maxf(0.0, raw_damage - shield_absorbed / vs_shields)
 
 		# Update target shield
 		var new_shield_hp: float = maxf(0.0, shield_hp - shield_absorbed)
