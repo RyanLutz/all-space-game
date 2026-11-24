@@ -29,6 +29,7 @@ graphify update .
 - `test/CombatTest.tscn` — weapons and VFX
 - `test/StarFieldTest.tscn` — galaxy skybox; Space = warp, R = regenerate
 - `test/LocationWarpTest.tscn` — location warps, system jump, escorts, edge hold and loss (test-only small radius)
+- `test/InstanceIsolationTest.tscn` — AI battle in one location while the player flies in another; checks isolation
 
 ## Architecture
 
@@ -43,11 +44,11 @@ graphify update .
 - `PlayerState` — player ship reference and status
 - `EffectsService` — effect pool orchestration (replaces the former VFXManager)
 - `StanceController` — fleet combat stance
-- `ProjectileManager` — C# dumb + guided projectile pools
-- `DamageResolver` — sole subscriber to `projectile_impact`; turns hits into `apply_damage()` calls. Without it in the tree, nothing takes weapon damage
 - `GameBootstrap` — registers custom Performance monitors
 - `UITokens` — design tokens for UI
 - `StarField` — galaxy catalog, skybox, nebulae
+
+**Per-instance services** (nodes under each `LocationInstance`, not autoloads): `LocationEventBus`, `ProjectileManager` (C# dumb pool), `GuidedProjectilePool`, `DamageResolver` (sole subscriber to its instance bus's `projectile_impact`; without it nothing in that instance takes weapon damage). A scene with no `LocationInstance` (e.g. older test scenes) becomes a default instance and gets these services on first use.
 
 **Directory map:**
 ```
@@ -65,7 +66,7 @@ assets/         Shaders, fonts, Blender source files
 
 **World model:** a system is a set of locations (100 km radius each). `LocationManager` (in the main scene) owns location instances; players warp between locations from the system map (Y) and between systems from the galaxy map (M). No chunk streaming, no origin shifting.
 
-**Cross-system communication:** signals only, on the correct bus (core_spec §5.1). Systems inside a location instance use that instance's `LocationEventBus`, found through the instance root, never under `/root`. Global and client systems use `GameEventBus`; client systems never connect to a `LocationEventBus` (the `InstanceRelay` mirrors the shown instance onto `GameEventBus`). No `get_node()` across system boundaries, no direct references between systems. Local parent-child signals are fine within a scene. Each signal's scope is in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`. Until P4 all signals still live on `GameEventBus`, but new code must follow the scope column.
+**Cross-system communication:** signals only, on the correct bus (core_spec §5.1). Systems inside a location instance use that instance's `LocationEventBus`, found through the instance root, never under `/root`. Global and client systems use `GameEventBus`; client systems never connect to a `LocationEventBus` (the `InstanceRelay` mirrors the shown instance onto `GameEventBus`). No `get_node()` across system boundaries, no direct references between systems. Local parent-child signals are fine within a scene. Instance systems get their bus with `LocationEventBus.of(self)`; client systems listen to the mirrored signals on `GameEventBus`. Each signal's scope is in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`.
 
 **Data format:** `.tres` Resource files are the default. JSON requires a stated justification (external tooling, batch pipelines). All tunables use `@export` properties with type hints so they're inspector-editable.
 
@@ -80,6 +81,7 @@ assets/         Shaders, fonts, Blender source files
 - **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)
 - **`Ship.gd` never writes velocity/position for motion** — Jolt forces only; only exception is zeroing `position.y`
 - **C# only for `ProjectileManager`** — everything else is GDScript
+- **Never save project settings from an editor session that predates a `project.godot` change** — restart the editor first, or it writes its stale in-memory settings back
 
 ## Protocols
 
