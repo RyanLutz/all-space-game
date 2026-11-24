@@ -44,14 +44,16 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
 1. `InputManager` (client) reads devices in pilot mode and builds one `ShipCommand` per
    physics tick. If input is locked (`cinematic_active_changed(true)`, a map is open, or no
    controlled ship), it sends a neutral command (all zero, no fire).
-2. `CommandSender` delivers it: a direct call in single player (P2–P4), unreliable-ordered RPC
-   from P5. Older ticks than the last received are dropped by the server. In P2–P4 the
-   server half (store + apply) lives in the same `CommandSender` node, a child of
-   `InputManager`; in P5 it moves to the session.
+2. `CommandSender` delivers it: a direct call in single player (P2–P4); from P5 it encodes
+   the 16-byte wire form and sends it unreliable through the `Session` transport
+   (`system-netcode.md §3.2`). The command names no ship: the server applies it to the
+   sender's controlled ship (a client cannot drive a ship it does not control). Older ticks
+   than the last received are dropped by the server. In P2–P4 the server half (store + apply)
+   lived in `CommandSender`; from P5 it is in `Session`.
 3. The server stores the latest command per controlled ship (keyed by `net_id`). Each physics
    tick, `Net.apply_commands` copies the fields into `Ship.input_*` before ships and AI run
-   (`process_physics_priority`: `InputManager` −20 builds, `CommandSender` −10 applies, ships and
-   AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
+   (`process_physics_priority`: `InputManager` −20 builds, `Session` −10 applies (P2–P4:
+   `CommandSender`), ships and AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
 4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
 5. AI keeps writing `Ship.input_*` directly on the server.
 6. **Direct control cancels own orders (N-20, user decision 2026-11-24).** When the server
@@ -94,7 +96,8 @@ Rule (`core_spec.md` rule 13): no gameplay script reads `Input`.
 
 ```
 gameplay/net/ShipCommand.gd         new (P2)
-gameplay/net/CommandSender.gd       new (P2; RPC in P5)
+gameplay/net/CommandSender.gd       new (P2; client half only from P5)
+gameplay/net/Session.gd             server half from P5
 gameplay/fleet_command/InputManager.gd   builds commands; no ship writes (P2)
 gameplay/fleet_command/TacticalInputHandler.gd   no simulation writes; Input reads allowed (UI) (P2)
 gameplay/camera/GameCamera.gd       camera-only Input reads (P2)
@@ -108,4 +111,5 @@ gameplay/camera/GameCamera.gd       camera-only Input reads (P2)
 - [x] P2: no gameplay script reads `Input` or writes `Ship.input_*` except the command applier and AI.
   (The P2 exception for the `GameOrchestrator` warp cinematic is gone: deleted in P3.)
 - [x] P2: one mode owner; `game_mode_changed` has one emitter.
-- [ ] P5: commands arrive over the network path; stale ticks are dropped; a silent client's ship coasts with neutral input.
+- [x] P5: commands arrive over the network path; stale ticks are dropped; a silent client's ship coasts with neutral input
+  (`test/NetLagTest.tscn`: input applied ≈ 200 ms after the key at 150 ms lag; silent 0.6 s → `input_forward` 0).

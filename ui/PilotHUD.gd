@@ -19,6 +19,7 @@ var _perf: Node
 
 # ─── Ship binding ─────────────────────────────────────────────────────────────
 var _player_ship: Ship = null
+var _last_polled := Vector3(-1.0, -1.0, -1.0)
 var _hardpoints: Array[HardpointComponent] = []
 
 # ─── Layout constants ─────────────────────────────────────────────────────────
@@ -96,9 +97,6 @@ func _ready() -> void:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
-		_event_bus.ship_hull_changed.connect(_on_ship_hull_changed)
-		_event_bus.ship_shield_changed.connect(_on_ship_shield_changed)
-		_event_bus.ship_power_changed.connect(_on_ship_power_changed)
 		_event_bus.warp_request_rejected.connect(_on_warp_request_rejected)
 		_event_bus.warp_interrupted.connect(_on_warp_interrupted)
 
@@ -116,6 +114,7 @@ func _process(delta: float) -> void:
 	if _player_ship != null and is_instance_valid(_player_ship):
 		_update_weapon_slots()
 		_update_coords()
+		_poll_ship_state()
 	elif _player_ship != null:
 		# Ship was freed without a player_ship_changed event (e.g. destroyed)
 		_player_ship = null
@@ -381,6 +380,7 @@ func _on_player_ship_changed(ship: Node) -> void:
 	_player_ship = ship as Ship
 	_hardpoints.clear()
 	_last_warp_state = ""
+	_last_polled = Vector3(-1.0, -1.0, -1.0)
 
 	if _player_ship == null:
 		_vessel_name_label.text = "---"
@@ -448,6 +448,18 @@ func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
 func _on_ship_damaged(victim: Node, _attacker: Node, _amount: float) -> void:
 	if victim == _player_ship:
 		_trigger_hit_flash()
+
+
+## N-10 (P5): the HUD polls the local ship instead of per-change mirror signals.
+func _poll_ship_state() -> void:
+	var s := _player_ship
+	var cur := Vector3(s.hull_hp, s.shield_hp, s.power_current)
+	if cur == _last_polled:
+		return
+	_last_polled = cur
+	_on_ship_hull_changed(s, s.hull_hp, s.hull_max)
+	_on_ship_shield_changed(s, s.shield_hp, s.shield_max)
+	_on_ship_power_changed(s, s.power_current, s.power_capacity)
 
 
 func _on_ship_hull_changed(_ship: Node, hull_hp: float, hull_max: float) -> void:

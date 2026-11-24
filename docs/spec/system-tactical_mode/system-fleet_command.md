@@ -47,6 +47,16 @@ TacticalUI (CanvasLayer — sibling of FleetCommand, not a child)
     └── EscortPanel (Control)     ← visible only when escort queue is non-empty
 ```
 
+**Placement from P5 (2026-11-24, N-14):** the client `FleetCommandLayer` scene keeps
+`InputManager`, `TacticalInputHandler`, `SelectionState` and the Tactical UI. `EscortQueue`,
+`FormationController` and `StanceController` are per-player server components, children of
+the player's `PlayerRecord` under `Session` (`system-netcode/system-netcode.md §3.1`). Client
+requests reach them through `RequestRouter`; they hear ship events from every instance bus;
+their own orders go through the router's server-side emit; `escort_queue_changed` /
+`escort_stance_changed` go to the owner peer only. `StanceController` pushes each fleet ship's
+effective stance to its AI as `ship_stance_changed` on the ship's instance bus. The Tactical UI
+(`ContextMenu`, `EscortPanel`) knows the queue only from `escort_queue_changed`.
+
 ### Node Responsibilities
 
 | Node | Responsibility |

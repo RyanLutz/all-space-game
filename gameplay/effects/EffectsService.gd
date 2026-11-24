@@ -220,10 +220,14 @@ func _on_shield_hit(_ship: Node3D, _hit_position_local: Vector3) -> void:
 
 
 func _on_ship_destroyed(ship: Node, position: Vector3, _faction: String) -> void:
-	var id: int = ship.get_instance_id() if ship != null else 0
-	var slot: Array = _ship_explosion_cache.get(id, ["", {}])
-	_ship_explosion_cache.erase(id)
-	_ship_warp_handles.erase(id)
+	# Keyed by net_id: with network lag the ship may be gone when the event arrives
+	# (InstanceRelay.event_net_ids, system-netcode.md §5.1.1).
+	var nid: int = EntityRegistry.id_of(ship) if ship != null else \
+		(int(InstanceRelay.event_net_ids[0]) if not InstanceRelay.event_net_ids.is_empty() else 0)
+	var slot: Array = _ship_explosion_cache.get(nid, ["", {}])
+	_ship_explosion_cache.erase(nid)
+	if ship != null:
+		_ship_warp_handles.erase(ship.get_instance_id())
 	var explosion_id: String = slot[0]
 	if explosion_id.is_empty():
 		return
@@ -270,7 +274,7 @@ func _on_ship_spawned(ship: Node) -> void:
 	# time it's destroyed. params carries e.g. explosion scale per size tier.
 	var slot := _ship_effect_slot(ship, "explosion")
 	if not String(slot[0]).is_empty():
-		_ship_explosion_cache[ship.get_instance_id()] = slot
+		_ship_explosion_cache[EntityRegistry.id_of(ship)] = slot
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

@@ -5,12 +5,10 @@ class_name ShipFactory
 ## happens entirely at spawn time from class/variant data.
 
 var _content_registry: Node
-var _player_state: Node
 var _perf: Node
 
 func _ready() -> void:
 	_content_registry = ContentRegistry
-	_player_state = PlayerState
 	_perf = PerformanceMonitor
 
 
@@ -131,10 +129,8 @@ func spawn_ship(
 	EntityRegistry.of(parent if parent.is_inside_tree() else self).register(ship, &"ship")
 
 	parent.add_child.call_deferred(ship)
+	# The controlled ship reaches the client through Session (ship_spawned → PlayerState).
 	LocationEventBus.of(parent if parent.is_inside_tree() else self).ship_spawned.emit.call_deferred(ship)
-	# N-08: announce the player ship only after it is in the tree.
-	if is_player:
-		_player_state.set_active_ship.call_deferred(ship)
 
 	print("[ShipFactory] Spawned %s (%s) for %s at %s" % [display_name, variant_id, faction, pos])
 	return ship

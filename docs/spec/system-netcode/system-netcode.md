@@ -66,6 +66,37 @@ StarField skybox. The editor MCP autoloads are excluded from release and server 
 - On `peer_left`, the server keeps the peer's ships as AI-controlled for `disconnect_grace_sec`,
   then despawns them.
 
+### 3.1 As built in P5 (2026-11-24)
+
+| Part | Implementation |
+|---|---|
+| `Session` | Autoload `gameplay/net/Session.gd` (replaces the `StanceController` autoload). `_ready` sets `multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()` (peer 1), creates the peer-1 `PlayerRecord` from `world_config.orchestrator` (new game), emits `session_started(true)`. Owns the transport (§3.2), the server half of the command path (`system-command_input.md §3`), and two children: `RequestRouter` and `SnapshotServer`, plus the client-side `SnapshotClient` (not created on a dedicated server, P7) |
+| `PlayerRecord` | Node, child of `Session`. `peer_id`, `display_name`, ship identity (`ship_class`, `ship_variant`, `faction`, `loadout`), controlled ship (`net_id` + server node), owned ship ids, the instance bus the peer is in, `pilot` (latest command flag), and the fleet children `EscortQueue`, `StanceController`, `FormationController` (N-14) |
+| Local player view | The `PlayerState` autoload keeps its name (every client file uses it). It holds the game mode (mode owner, N-13) and the controlled ship resolved from the `net_id` the server sends. The identity / loadout fields and `new_game()` moved to `PlayerRecord` |
+| Ownership (P5) | When `ship_spawned` arrives from any instance, a ship spawned with `is_player` becomes the controlled ship of the local peer, and it and every ship in group `player_fleet` become owned by the local peer. P6 spawn requests carry the owner peer instead |
+| Peer location | The peer is in the instance of its controlled ship (set at that ship's `ship_spawned`). Before it has one, the peer is put in the first instance that becomes ready. When the peer's instance changes, the server sends `ship_spawned` for every ship already there |
+
+The server learns about instances through `instance_bus_ready(bus)` on `GameEventBus`
+(scope G, server-only), emitted by each `LocationEventBus` in `_ready`. Server systems outside
+instances (`Session`, `RequestRouter`, `SnapshotServer`) connect to the bus signals they need.
+
+### 3.2 Transport (P5)
+
+All client ↔ server traffic goes through `Session`:
+
+- `to_server(method, args, reliable)` — the server method is called with the sender peer id first.
+- `to_peer(peer_id, callable, args, reliable)` — the client callable is called on that peer.
+
+Single player calls the target directly when `sim_latency_ms`, `sim_jitter_ms` and
+`sim_loss_pct` are 0, so zero-lag play has the same frame timing as before. Otherwise messages
+wait in a queue: due time = now + `sim_latency_ms` + random(0, `sim_jitter_ms`); a reliable
+message never overtakes an earlier reliable message of the same direction; an unreliable
+message is dropped with probability `sim_loss_pct`. The queue is pumped at the start of
+`Session._physics_process` (priority −10, before the commands apply). P6 replaces the delivery
+with `rpc_id` on `ENetMultiplayerPeer`; the callers do not change. Message sizes feed
+`Net.bytes_out_per_sec` / `Net.bytes_in_per_sec`; a 1 s ping through the same path gives
+`Net.rtt_ms`.
+
 ---
 
 ## 4. Authority
@@ -78,6 +109,16 @@ StarField skybox. The editor MCP autoloads are excluded from release and server 
   (`system-command_input.md`). `Ship.gd` does not change.
 - Requests that name ships (tactical orders, warp, loadout) pass through `RequestRouter`. It
   rejects any request whose sender does not own every named ship (N-16).
+
+**`RequestRouter` (P5, `gameplay/net/RequestRouter.gd`, child of `Session`):**
+
+| Half | Work |
+|---|---|
+| Client | Listens to the `G→I` requests on `GameEventBus` (`request_tactical_move` / `_attack` / `_mine` / `_dock` / `_stop` / `_set_stance` / `_set_escort_stance` / `_add_to_escort` / `_remove_from_escort`, `request_warp`) and sends each to the server (reliable) |
+| Server | Checks that the sender owns every named ship (order targets such as `target_id` are not checked). A failed check is logged and dropped; a rejected warp also sends `warp_request_rejected("not_owner")` to the sender. Orders are noted on the sender's `PlayerRecord` (escort away-on-orders, the controlled ship's pending order for N-20) and emitted on each instance bus with only the ids that bus's registry holds (the P4 per-bus routing moved here). Stance and escort requests go to the sender's `PlayerRecord`. `request_warp` becomes `warp_requested(peer_id, ship, location_id)` on `GameEventBus` (G, server-only) for `LocationManager`, with the sender's controlled ship |
+
+Server systems that issue orders themselves (escort fan-out, escort add → stop, formation,
+N-20 cancel) use the router's server-side emit, which skips the ownership check.
 - Jolt is not deterministic across machines (risk R4). There is no lockstep and no rollback
   for physics.
 
@@ -112,6 +153,37 @@ Far entities (beyond `snapshot_far_distance` from the receiving player) may be s
 rate (`snapshot_far_divisor`). Per-frame state signals (`ship_*_changed`) are not sent; their
 values come from the snapshot (N-10).
 
+Encoding (P5): one header (`u32` server time ms, `u16` entry count) and fixed 23-byte entries
+in the order above. The power byte is 0 except for the receiving peer's controlled ship, so
+the stride stays fixed. Ships and asteroids are sent. `snapshot_far_divisor` applies beyond
+`snapshot_far_distance` from the peer's controlled ship.
+
+### 5.1.1 Events (P5)
+
+`SnapshotServer` connects to every instance bus (through `instance_bus_ready`) and forwards the
+mirrored `I+M` signals of the instance a peer is in to that peer (reliable). `I+M owner`
+signals (`location_boundary_warning`, `dock_complete`, `loadout_changed`) go only to the ship's
+owner. Node arguments are sent as `net_id`. The client (`InstanceRelay.receive`) resolves them
+in the shown instance's registry and re-emits the signal on `GameEventBus` with the same name
+and arguments. An event whose first node argument no longer resolves is dropped, except
+`ship_destroyed`, which is re-emitted with a null ship; `InstanceRelay.event_net_ids` holds
+the raw ids of the event being re-emitted (EffectsService keys its explosion cache by
+`net_id`). `ship_hull_changed` / `_shield_` / `_power_` and `navigation_order_completed` are no
+longer mirrored (N-10; the HUD polls the local ship).
+
+Per-player events go from the server to the owner peer and are re-emitted on `GameEventBus`:
+`escort_queue_changed`, `escort_stance_changed`, the controlled ship (`PlayerState` then emits
+`player_ship_changed`), `warp_request_rejected`, `warp_transition_started`.
+
+### 5.1.2 Single-player presentation (P5, risk R8)
+
+The host's client draws the shown instance world itself (shared nodes, no replicas): camera,
+picking and radar read those nodes, and the HUD polls the local ship (N-10). Events and
+commands use the server path with the artificial lag. `SnapshotClient` decodes every
+snapshot, keeps a per-entity buffer and offers `sample(net_id)` (pose at
+render time − `interp_delay_ms`); in P5 it feeds the metrics and the lag test. Replicas built
+from spawn events and driven by `SnapshotClient` come with the first remote client (P6).
+
 ### 5.2 `MultiplayerSynchronizer`
 
 Allowed for the P5 prototype only. Expect to replace it with the custom snapshot of §5.1 for
@@ -130,7 +202,7 @@ fields are added in P5:
 |---|---|---|
 | `snapshot_hz` | 20 | Snapshot rate |
 | `interp_delay_ms` | 100 | Client interpolation delay |
-| `snapshot_far_distance` / `snapshot_far_divisor` | tunable / 2 | Reduced rate for far entities |
+| `snapshot_far_distance` / `snapshot_far_divisor` | 25000 / 2 | Reduced rate for far entities |
 | `sim_latency_ms` | 0 | Artificial one-way latency, applied in both directions, also in single player |
 | `sim_jitter_ms` | 0 | Random extra latency |
 | `sim_loss_pct` | 0 | Dropped unreliable packets |
@@ -156,6 +228,8 @@ others. Acceptable for co-op at LAN or low ping. A separate spec covers it after
 | Signal | Args | Scope | Phase |
 |---|---|---|---|
 | `session_started` | `is_server: bool` | G | P5 |
+| `instance_bus_ready` | `bus: Node` | G (server) | P5 |
+| `warp_requested` | `peer_id: int, ship: Node, location_id: StringName` | G (server) | P5 |
 | `session_ended` | `reason: String` | G | P5 |
 | `peer_joined` | `peer_id: int` | G (server) | P6 |
 | `peer_left` | `peer_id: int` | G (server) | P6 |
@@ -189,10 +263,13 @@ gameplay/net/PlayerRecord.gd          new (P5)
 gameplay/net/RequestRouter.gd         new (P5)
 gameplay/net/SnapshotServer.gd        new (P5)
 gameplay/net/SnapshotClient.gd        new (P5)
-gameplay/net/InstanceRelay.gd         new (P4; source changes in P5)
-core/resources/NetConfig.gd           new (P5)
-core/PlayerState.gd                   replaced by Session / local player view (P5)
-gameplay/fleet_command/StanceController.gd  moves into PlayerRecord fleet data (P5)
+gameplay/net/InstanceRelay.gd         new (P4; source = server event stream in P5)
+gameplay/net/CommandSender.gd         client half only from P5
+core/resources/NetConfig.gd           P2; P5 fields added
+core/services/PlayerState.gd          local player view from P5 (name kept)
+gameplay/fleet_command/StanceController.gd, EscortQueue.gd, FormationController.gd
+                                      per-player children of PlayerRecord (P5)
+test/NetLagTest.tscn                  new (P5 exit run)
 ```
 
 ---
@@ -210,7 +287,9 @@ gameplay/fleet_command/StanceController.gd  moves into PlayerRecord fleet data (
 
 ## 12. Success Criteria
 
-- [ ] P5: single player runs only through the server API; playable at 150 ms artificial latency.
+- [x] P5: single player runs only through the server API; playable at 150 ms artificial latency
+      (`test/NetLagTest.tscn`, 2026-11-24: command delay ≈ 200 ms, remote-ship samples 0 pops in
+      600 frames, render delay 247 ms = interp 100 + latency 150; host draws the shared world, §5.1.2).
 - [ ] P6: two players fight AI in one location; two players in different locations are both
       simulated by the host; one warps into the other's location and sees the same battle.
 - [ ] A client can never move or damage a ship it does not own.

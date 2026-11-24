@@ -85,18 +85,27 @@ through `viewport.world_3d`, which the root-world swap (§2.1) needs.
 - One per instance (`gameplay/world/LocationEventBus.gd`). Declares the instance signals of
   `SIGNAL_CATALOG.md` Block B.
 - Systems inside the instance get it with `LocationEventBus.of(self)` in `_ready()`.
-- `InstanceRelay` (client, `gameplay/net/InstanceRelay.gd`, static) connects to the shown
-  instance's bus and re-emits the `I+M` signals on `GameEventBus` (`core_spec.md §5.1`). It
+- `InstanceRelay` (client, `gameplay/net/InstanceRelay.gd`, static). **P4:** connects to the shown
+  instance's bus and re-emits the `I+M` signals on `GameEventBus` (`core_spec.md §5.1`).
+  **P5:** it no longer connects to any bus. Its source is the server event stream:
+  `SnapshotServer` forwards the events of the peer's instance and `InstanceRelay.receive()`
+  re-emits them (`system-netcode.md §5.1.1`). The P4 text below describes the P4 form. It
   disconnects from the old bus before switching. After it connects, it re-emits `ship_spawned`
   for every ship already in the shown instance, so client systems learn about ships that spawned
   while the instance was not shown (`EffectsService` caches are idempotent).
-- **Request routing (P4 form of `RequestRouter`):** each `LocationEventBus` connects to the
+- **Request routing (P4 form of `RequestRouter`; replaced in P5 by `RequestRouter`, `system-netcode.md §4`):** each `LocationEventBus` connects to the
   `G→I` requests on `GameEventBus` that name ships (`request_tactical_move`, `_attack`, `_mine`,
   `_dock`, `_stop`, `request_formation_destination`) and re-emits them on itself with only the
   ship ids that its own registry holds (nothing if none). The ownership check and the single
   server-side `RequestRouter` come in P5. Requests that name no instance ships
   (`set_stance`, escort-queue requests) are heard by the global fleet-command layer on
   `GameEventBus` and are not routed.
+- **Fleet-command layer from P5:** `EscortQueue`, `StanceController` and `FormationController`
+  are per-player children of the server `PlayerRecord`. They hear ship events from every
+  instance bus (through `Session`) and send orders through `RequestRouter`, so they work for
+  ships in any instance. AI stance is pushed to the ship as `ship_stance_changed(ship_id,
+  stance)` on its instance bus (`AIController` keeps its own copy; no global lookup).
+  `SelectionState` is client UI and stays in the fleet-command scene.
 - **Fleet-command layer in P4:** `EscortQueue`, `FormationController`, `SelectionState` and the
   `StanceController` autoload stay outside instances (per-player data, moved server-side in P5).
   They listen to the client mirror and emit `G→I` requests and `escort_*` signals on

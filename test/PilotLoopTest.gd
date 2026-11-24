@@ -1,8 +1,5 @@
 extends Node3D
 
-const EscortQueue := preload("res://gameplay/fleet_command/EscortQueue.gd")
-const FormationController := preload("res://gameplay/fleet_command/FormationController.gd")
-const StanceController := preload("res://gameplay/fleet_command/StanceController.gd")
 const TacticalContextMenu := preload("res://ui/tactical/ContextMenu.gd")
 const EscortPanel := preload("res://ui/tactical/EscortPanel.gd")
 
@@ -44,9 +41,6 @@ var _ship_factory: ShipFactory = null
 var _input_manager: InputManager = null
 var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
-var _escort_queue: EscortQueue = null
-var _formation_controller: FormationController = null
-var _stance_controller: Node = null
 var _context_menu: TacticalContextMenu = null
 var _escort_panel: EscortPanel = null
 var _cursor_indicator: MeshInstance3D = null
@@ -110,21 +104,8 @@ func _ready() -> void:
 	_tactical_input.set_selection_state(_selection_state)
 	add_child(_tactical_input)
 
-	_escort_queue = EscortQueue.new()
-	_escort_queue.name = "EscortQueue"
-	add_child(_escort_queue)
-
-	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
-	_stance_controller.name = "StanceController"
-	add_child(_stance_controller)
-
-	# Register StanceController so AIController can find it
-
-
-	_formation_controller = FormationController.new()
-	_formation_controller.name = "FormationController"
-	_formation_controller.set_escort_queue(_escort_queue)
-	add_child(_formation_controller)
+	# EscortQueue / StanceController / FormationController are per-player server
+	# components in Session (P5); nothing to create here.
 
 	# ─── Tactical UI (CanvasLayer) ─────────────────────────────────────
 	var tactical_ui := CanvasLayer.new()
@@ -134,7 +115,6 @@ func _ready() -> void:
 
 	_context_menu = TacticalContextMenu.new()
 	_context_menu.name = "ContextMenu"
-	_context_menu.set_escort_queue(_escort_queue)
 	tactical_ui.add_child(_context_menu)
 
 	_escort_panel = EscortPanel.new()

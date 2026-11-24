@@ -87,7 +87,7 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `shield_depleted` | I+M | Keep |
 | `hull_critical` | I+M | Keep |
 | `power_depleted` | — | **Deleted in P4** (N-06) |
-| `ship_hull_changed` | I+M (P4) | Keep. Emit only on change. Mirrored in P4 because PilotHUD listens; from P5 remote ships get values from the snapshot and the HUD polls the local ship (N-10), and the mirror is dropped |
+| `ship_hull_changed` | I (P5) | Keep. Emit only on change. Mirrored in P4 because PilotHUD listens; from P5 remote ships get values from the snapshot and the HUD polls the local ship (N-10); the mirror and the `GameEventBus` declaration are dropped (done P5) |
 | `ship_shield_changed` | I+M (P4) | Same as `ship_hull_changed` (N-10) |
 | `ship_power_changed` | I+M (P4) | Same as `ship_hull_changed`. The per-frame emit is removed in P5 (N-10) |
 | `ai_state_changed` | I | Keep |
@@ -111,10 +111,13 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `request_tactical_remove_from_escort` | G→I | Keep |
 | `tactical_selection_changed` | G | Keep. Client UI state |
 | `context_menu_requested` | G | Keep. Client UI |
-| `escort_queue_changed` | I+M(owner) | Keep. Per-player queue (N-14, P5) |
-| `escort_stance_changed` | I+M(owner) | Keep |
-| `request_formation_destination` | G→I (P4) | Keep. Emitted by the fleet-command layer (outside instances) on `GameEventBus`, routed to the instance that holds the ship |
-| `navigation_order_completed` | I+M (P4) | Keep. Mirrored for `EscortQueue`, which stays outside instances until P5 |
+| `escort_queue_changed` | G (owner, P5) | Keep. Per-player queue (N-14): sent by the server `PlayerRecord` to its owner peer and emitted on `GameEventBus`; no longer on `LocationEventBus` |
+| `escort_stance_changed` | G (owner, P5) | Same as `escort_queue_changed` |
+| `request_formation_destination` | I (P5) | Keep. Emitted by the server `FormationController` directly on the instance bus that holds the ship; removed from `GameEventBus` |
+| `navigation_order_completed` | I (P5) | Keep. Heard by the server fleet layer through `Session`; no longer mirrored |
+| `ship_stance_changed` | I (new, P5) | `ship_id: int, stance: int`. Emitted by the owner's server `StanceController` on the ship's instance bus; `AIController` keeps the value (replaces the `StanceController` autoload lookup) |
+| `instance_bus_ready` | G server (new, P5) | `bus: Node`. Emitted by each `LocationEventBus` in `_ready`; server systems outside instances connect to it |
+| `warp_requested` | G server (new, P5) | `peer_id: int, ship: Node, location_id: StringName`. `RequestRouter` → `LocationManager` after the ownership check |
 | `ship_damaged` | I+M | Keep |
 | `system_loaded` | — | **Delete in P3**. Replaced by `shown_location_changed` |
 | `system_unloaded` | — | **Delete in P3** |

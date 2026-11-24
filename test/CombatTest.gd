@@ -4,9 +4,6 @@ extends Node3D
 ## Spawns player + multiple AI enemies with varied weapon loadouts
 ## All ships use axum-fighter-1 (only ship with model)
 
-const EscortQueue := preload("res://gameplay/fleet_command/EscortQueue.gd")
-const FormationController := preload("res://gameplay/fleet_command/FormationController.gd")
-const StanceController := preload("res://gameplay/fleet_command/StanceController.gd")
 
 const PilotHUDScene := preload("res://ui/PilotHUD.tscn")
 const UIThemeRes      := preload("res://ui/UITheme.tres")
@@ -36,7 +33,6 @@ var _ship_factory: ShipFactory = null
 var _input_manager: InputManager = null
 var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
-var _stance_controller: Node = null
 var _cursor_indicator: MeshInstance3D = null
 var _debug_visible: bool = false
 
@@ -102,9 +98,6 @@ func _ready() -> void:
 	_tactical_input.set_selection_state(_selection_state)
 	add_child(_tactical_input)
 
-	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
-	_stance_controller.name = "StanceController"
-	add_child(_stance_controller)
 
 
 	# Ship factory

@@ -11,7 +11,7 @@ class_name InputManager
 ##
 ## Needs a reference to the GameCamera for cursor-to-world conversion.
 
-## Runs before CommandSender's server half so this tick's command applies this tick.
+## Runs before the server half (Session, -10) so this tick's command applies this tick.
 const BUILD_PRIORITY := -20
 
 var _current_mode: String = "pilot"
@@ -59,9 +59,6 @@ func _physics_process(_delta: float) -> void:
 	_tick += 1
 	if _player_ship == null or not is_instance_valid(_player_ship):
 		return
-	var net_id := EntityRegistry.id_of(_player_ship)
-	if net_id == 0:
-		return
 
 	var cmd: ShipCommand
 	if _current_mode == "pilot" and not _cinematic_active:
@@ -76,7 +73,7 @@ func _physics_process(_delta: float) -> void:
 	else:
 		cmd = ShipCommand.neutral(_last_aim)
 	cmd.tick = _tick
-	_sender.send(net_id, cmd)
+	_sender.send(cmd)
 
 
 func _unhandled_input(event: InputEvent) -> void:

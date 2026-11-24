@@ -1,48 +1,24 @@
 extends Node
 
-## Per-ship stance for non-escort fleet ships. Ships in the escort queue get
-## their stance from EscortQueue (cached here via signals to avoid direct refs).
-##
-## AIController calls get_effective_stance() — the single call site for stance.
-## StanceController also handles Defensive fan-out: when a queue member is
-## damaged and queue stance is DEFENSIVE, all queue members attack the aggressor.
+## Per-player stance table (server, child of PlayerRecord; N-14, system-fleet_command.md).
+## Per-ship stance for non-escort fleet ships; escort members use the queue stance.
+## The effective stance of a ship is pushed to its AI as ship_stance_changed on the
+## ship's instance bus (no global lookup). Also handles Defensive fan-out: when a
+## queue member is damaged and the queue stance is DEFENSIVE, all members attack.
 
 enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }
 
 const DEFAULT_STANCE := Stance.DEFENSIVE
 
-# ─── Per-ship stance (non-escort ships) ────────────────────────────────────
-var _stances: Dictionary = {}    # { ship_instance_id: Stance }
-
-# ─── Cached escort state (from signals — no direct EscortQueue reference) ─
+var _stances: Dictionary = {}    # { ship net_id: Stance } (non-escort ships)
 var _escort_ship_ids: Array[int] = []
 var _escort_stance: Stance = Stance.DEFENSIVE
-
-# ─── Cached services ──────────────────────────────────────────────────────
-var _event_bus: Node
 var _perf: Node
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
 	_perf = PerformanceMonitor
 
-	if _event_bus:
-		# Per-ship stance changes
-		_event_bus.request_tactical_set_stance.connect(_on_request_set_stance)
-
-		# Cache escort membership and stance
-		_event_bus.escort_queue_changed.connect(_on_escort_queue_changed)
-		_event_bus.escort_stance_changed.connect(_on_escort_stance_changed)
-
-		# Defensive fan-out
-		_event_bus.ship_damaged.connect(_on_ship_damaged)
-
-		# Cleanup
-		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
-
-
-# ─── Public API (single call site for AIController) ───────────────────────
 
 func get_effective_stance(ship_id: int) -> int:
 	if ship_id in _escort_ship_ids:
@@ -50,58 +26,54 @@ func get_effective_stance(ship_id: int) -> int:
 	return _stances.get(ship_id, DEFAULT_STANCE)
 
 
-# ─── Signal Handlers ──────────────────────────────────────────────────────
-
-func _on_request_set_stance(ship_id: int, stance: int) -> void:
+## Request from the owner (RequestRouter). -1 clears the per-ship value.
+func set_ship_stance(ship_id: int, stance: int) -> void:
 	if stance == -1:
-		# Clear per-ship stance (ship joining escort queue)
 		_stances.erase(ship_id)
-		return
-	_stances[ship_id] = stance as Stance
+	else:
+		_stances[ship_id] = stance as Stance
+	push(ship_id)
 
 
-func _on_escort_queue_changed(ship_ids: Array) -> void:
+func on_queue_changed(ship_ids: Array) -> void:
+	var old := _escort_ship_ids.duplicate()
 	_escort_ship_ids.clear()
 	for id in ship_ids:
-		_escort_ship_ids.append(id as int)
+		_escort_ship_ids.append(int(id))
+	for id in _escort_ship_ids:
+		if id not in old:
+			_stances.erase(id)               # joins: adopts the queue stance
+			push(id)
+	for id in old:
+		if id not in _escort_ship_ids:
+			_stances[id] = Stance.DEFENSIVE  # leaves: per-ship stance resets
+			push(id)
 
 
-func _on_escort_stance_changed(stance: int) -> void:
+func on_escort_stance_changed(stance: int) -> void:
 	_escort_stance = stance as Stance
+	for id in _escort_ship_ids:
+		push(id)
+
+
+## Send the effective stance to the ship's AI (its instance bus).
+func push(ship_id: int) -> void:
+	Session.router.emit_to_ship(&"ship_stance_changed", ship_id, [ship_id, get_effective_stance(ship_id)])
 
 
 # ─── Defensive Fan-Out ────────────────────────────────────────────────────
 
-func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
-	_perf.begin("FleetCommand.stance_response")
-
-	if attacker == null:
-		_perf.end("FleetCommand.stance_response")
+func on_ship_damaged(victim: Node, attacker: Node) -> void:
+	if attacker == null or _escort_stance != Stance.DEFENSIVE:
 		return
-	if not victim.is_in_group("player_fleet"):
-		_perf.end("FleetCommand.stance_response")
-		return
-
 	var victim_id := EntityRegistry.id_of(victim)
-
-	# Defensive fan-out only applies to escort queue members
 	if victim_id not in _escort_ship_ids:
-		_perf.end("FleetCommand.stance_response")
 		return
-	if _escort_stance != Stance.DEFENSIVE:
-		_perf.end("FleetCommand.stance_response")
-		return
-
-	var attacker_id := EntityRegistry.id_of(attacker)
-	for member_id in _escort_ship_ids:
-		_event_bus.request_tactical_attack.emit(
-			[member_id], attacker_id, "replace")
-
+	_perf.begin("FleetCommand.stance_response")
+	Session.router.emit_server(&"request_tactical_attack", _escort_ship_ids.duplicate(),
+		[EntityRegistry.id_of(attacker), "replace"])
 	_perf.end("FleetCommand.stance_response")
 
 
-# ─── Cleanup ──────────────────────────────────────────────────────────────
-
-func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
-	var ship_id := EntityRegistry.id_of(ship)
+func on_ship_destroyed(ship_id: int) -> void:
 	_stances.erase(ship_id)

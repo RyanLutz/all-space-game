@@ -20,15 +20,9 @@ signal explosion_triggered(position: Vector3, radius: float, intensity: float)  
 signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M]
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
-signal escort_queue_changed(ship_ids: Array)                                      # [I+M owner]
-signal escort_stance_changed(stance: int)                                         # [I+M owner]
 signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]
-signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I+M] P4; HUD polls from P5
-signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I+M] P4; HUD polls from P5
-signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I+M] P4; HUD polls from P5
-signal navigation_order_completed(ship_id: int)                                   # [I+M] P4; EscortQueue
 
 # ─── Game Mode / Maps ──────────────────────────────────────────────────────────
 signal game_mode_changed(old_mode: String, new_mode: String)                      # [G]
@@ -53,7 +47,6 @@ signal request_tactical_set_stance(ship_id: int, stance: int)                   
 signal request_tactical_set_escort_stance(stance: int)                                 # [G→I]
 signal request_tactical_add_to_escort(ship_id: int)                                    # [G→I]
 signal request_tactical_remove_from_escort(ship_id: int)                               # [G→I]
-signal request_formation_destination(ship_id: int, destination: Vector3)               # [G→I] P4; FormationController
 
 # ─── Tactical UI (client) ──────────────────────────────────────────────────────
 signal tactical_selection_changed(ship_ids: Array)                                # [G]
@@ -61,10 +54,16 @@ signal context_menu_requested(ship_id: int, screen_pos: Vector2)                
 
 # ─── Player / Session ──────────────────────────────────────────────────────────
 signal player_ship_changed(ship: Node)                                            # [G]
+signal escort_queue_changed(ship_ids: Array)                                      # [G owner] P5; server PlayerRecord → owner
+signal escort_stance_changed(stance: int)                                         # [G owner] P5; server PlayerRecord → owner
 signal session_started(is_server: bool)                                           # [G] P5
 signal session_ended(reason: String)                                              # [G] P5
 signal peer_joined(peer_id: int)                                                  # [G] P6
 signal peer_left(peer_id: int)                                                    # [G] P6
+
+# ─── Server-only (P5) ──────────────────────────────────────────────────────────
+signal instance_bus_ready(bus: Node)                                              # [G server] each LocationEventBus
+signal warp_requested(peer_id: int, ship: Node, location_id: StringName)          # [G server] RequestRouter → LocationManager
 
 # ─── Debug ─────────────────────────────────────────────────────────────────────
 signal debug_toggled(visible: bool)                                               # [G]

@@ -13,8 +13,7 @@ var _start_system: StringName = &"sol_start"
 var _instances: Dictionary = {}       # StringName id → LocationInstance
 var _shown: LocationInstance = null
 var _factory: ShipFactory = null
-var _pending: Dictionary = {}         # net_id → StringName target location id
-var _escort_ids: Array = []           # latest escort_queue_changed list (owner = local player)
+var _pending: Dictionary = {}         # net_id → [StringName target location id, peer_id]
 var _last_combat: Dictionary = {}     # net_id → msec of last damage taken or dealt
 var _report_t: float = 0.0
 var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
@@ -33,10 +32,9 @@ func _ready() -> void:
 	_factory.name = "ShipFactory"
 	add_child(_factory)
 
-	GameEventBus.request_warp.connect(_on_request_warp)
-	GameEventBus.escort_queue_changed.connect(func(ids: Array) -> void: _escort_ids = ids.duplicate())
+	# Warp requests arrive from RequestRouter after its ownership check (P5).
+	GameEventBus.warp_requested.connect(_on_warp_requested)
 
-	# After every sibling _ready (PlayerState.new_game runs in GameOrchestrator._ready).
 	_start.call_deferred()
 
 
@@ -47,8 +45,9 @@ func _start() -> void:
 		push_error("[LocationManager] Starting system '%s' has no arrival location." % _start_system)
 		return
 	var entry := _pick_entry(inst.definition, Vector3.ZERO)
-	var ship := _factory.spawn_ship(PlayerState.ship_class, PlayerState.ship_variant,
-		_scatter(inst, entry), PlayerState.faction, true, PlayerState.loadout,
+	var rec := Session.local_record()   # new game: the local peer's identity
+	var ship := _factory.spawn_ship(rec.ship_class, rec.ship_variant,
+		_scatter(inst, entry), rec.faction, true, rec.loadout,
 		"default", inst)
 	if ship:
 		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
@@ -96,7 +95,6 @@ func _show(inst: LocationInstance) -> void:
 	if _boot_world == null:
 		_boot_world = get_tree().root.world_3d
 	get_tree().root.world_3d = inst.viewport.world_3d
-	InstanceRelay.show(inst.bus)
 	# Nodes outside any instance resolve the shown instance (system-locations.md §3.1).
 	get_tree().current_scene.set_meta(EntityRegistry.INSTANCE_META, inst.registry)
 	get_tree().current_scene.set_meta(LocationEventBus.META, inst.bus)
@@ -139,12 +137,10 @@ func _report_counts() -> void:
 
 # ─── Warp requests (system-warp_transition.md §4) ────────────────────────────
 
-func _on_request_warp(location_id: StringName) -> void:
-	# Single player: the sender is the local player (RequestRouter + peer check in P5).
-	var active = PlayerState.get_active_ship()
-	var ship: Ship = active if is_instance_valid(active) else null
+func _on_warp_requested(peer_id: int, ship_node: Node, location_id: StringName) -> void:
+	var ship := ship_node as Ship
 	if ship == null or not (ship.get_parent() is LocationInstance):
-		_reject("not_owner")
+		_reject(peer_id, "not_owner")
 		return
 	var warp := ship.get_node_or_null("WarpDrive") as WarpDrive
 	if location_id == &"":
@@ -153,9 +149,9 @@ func _on_request_warp(location_id: StringName) -> void:
 		return
 	var reason := _validate(ship, warp, location_id)
 	if reason != "":
-		_reject(reason)
+		_reject(peer_id, reason)
 		return
-	_pending[ship.net_id] = location_id
+	_pending[ship.net_id] = [location_id, peer_id]
 	warp.begin_charge()
 
 
@@ -181,9 +177,9 @@ func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
 	return ""
 
 
-func _reject(reason: String) -> void:
+func _reject(peer_id: int, reason: String) -> void:
 	print("[LocationManager] Warp rejected: %s" % reason)
-	GameEventBus.warp_request_rejected.emit(reason)
+	Session.to_peer(peer_id, GameEventBus.warp_request_rejected.emit, [reason], true, 16)
 
 
 func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
@@ -199,7 +195,7 @@ func _on_warp_state_changed(ship: Node, old_state: String, new_state: String) ->
 	if not _pending.has(id):
 		return
 	if new_state == "IN_TRANSIT":
-		_depart(ship as Ship, _pending[id])
+		_depart(ship as Ship, _pending[id][0], _pending[id][1])
 		_pending.erase(id)
 	elif old_state == "CHARGING" and new_state == "IDLE":
 		_pending.erase(id)
@@ -207,11 +203,12 @@ func _on_warp_state_changed(ship: Node, old_state: String, new_state: String) ->
 
 # ─── Transfer (system-warp_transition.md §5) ─────────────────────────────────
 
-func _depart(ship: Ship, target_id: StringName) -> void:
+func _depart(ship: Ship, target_id: StringName, peer_id: int) -> void:
 	_perf.begin("LocationManager.warp_transfer")
 	var from := ship.get_parent() as LocationInstance
+	var owner := Session.record_of_ship(ship.net_id)
 	var records: Array = [_capture(ship, ship)]
-	for eid in _escort_ids:
+	for eid in (owner.escort.get_queue() if owner else []):
 		var e := from.registry.get_entity(eid) as Ship
 		if e != null and e != ship and not e.is_queued_for_deletion() \
 				and e.position.distance_to(ship.position) <= _warp_cfg.escort_warp_radius:
@@ -219,14 +216,13 @@ func _depart(ship: Ship, target_id: StringName) -> void:
 	for r: Dictionary in records:
 		(r["node"] as Node).queue_free()
 		r.erase("node")
-	PlayerState.clear_active_ship()
 	_perf.end("LocationManager.warp_transfer")
 
 	var to_def := LocationDirectory.get_definition(target_id)
 	var travel := _travel_time(from.definition, to_def)
 	print("[LocationManager] %s warping %s → %s (%d ships, %.1f s)" % [
 		ship.display_name, from.definition.id, target_id, records.size(), travel])
-	GameEventBus.warp_transition_started.emit(target_id, travel)
+	Session.to_peer(peer_id, GameEventBus.warp_transition_started.emit, [target_id, travel], true, 24)
 	_activate(target_id)   # created asleep; the travel time hides the load
 	get_tree().create_timer(travel, false).timeout.connect(
 		_arrive.bind(records, target_id, from.definition), CONNECT_ONE_SHOT)
@@ -250,12 +246,17 @@ func _capture(ship: Ship, lead: Ship) -> Dictionary:
 		"shield": ship.shield_hp,
 		"power": ship.power_current,
 		"heat": heat,
-		"loadout": PlayerState.loadout if ship.is_player else {},
+		"loadout": _loadout_of(ship),
 		"ai_profile": ai.profile.id if ai and ai.profile and ai.profile.id != "" else "default",
 		"fleet": ship.is_in_group("player_fleet"),
 		"enemy": ship.is_in_group("enemies"),
 		"offset": lead.basis.inverse() * (ship.position - lead.position),
 	}
+
+
+func _loadout_of(ship: Ship) -> Dictionary:
+	var owner := Session.record_of_ship(ship.net_id) if ship.is_player else null
+	return owner.loadout if owner else {}
 
 
 func _arrive(records: Array, target_id: StringName, from_def: LocationDefinition) -> void:

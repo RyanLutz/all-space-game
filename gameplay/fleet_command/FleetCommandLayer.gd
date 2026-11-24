@@ -1,10 +1,9 @@
 extends Node
 class_name FleetCommandLayer
 
-## UI / fleet subsystem container. Replaces the programmatically-built
-## fleet-command layer in GameOrchestrator with a maintainable scene.
+## Client fleet-command container: input, selection, Tactical UI. The per-player
+## EscortQueue / StanceController / FormationController are server-side in the
+## PlayerRecord (system-fleet_command.md, P5).
 
 func _ready() -> void:
 	$TacticalInputHandler.set_selection_state($SelectionState)
-	$FormationController.set_escort_queue($EscortQueue)
-	$TacticalUI/ContextMenu.set_escort_queue($EscortQueue)

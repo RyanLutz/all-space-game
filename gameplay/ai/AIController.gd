@@ -50,7 +50,9 @@ var _primary_muzzle_speed: float = 0.0
 # ─── Cached services ──────────────────────────────────────────────────────
 var _perf: Node
 var _event_bus: Node
-var _stance_controller: Node = null
+## Effective stance pushed by the owner's StanceController (ship_stance_changed).
+## 1 = DEFENSIVE (StanceController.DEFAULT_STANCE) for ships with no owner.
+var _stance: int = 1
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 ## Live non-player AI controllers. Feeds the canonical AIController.active_count metric.
@@ -66,7 +68,6 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	_perf = PerformanceMonitor
 	_event_bus = LocationEventBus.of(self)
-	_stance_controller = StanceController
 	_primary_muzzle_speed = _BALANCE.default_ai_primary_muzzle_speed
 
 	var ship := get_parent() as Ship
@@ -82,6 +83,9 @@ func _ready() -> void:
 		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
 		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
 		_event_bus.request_formation_destination.connect(_on_request_formation_destination)
+		_event_bus.ship_stance_changed.connect(func(id: int, stance: int) -> void:
+			if id == EntityRegistry.id_of(get_parent()):
+				_stance = stance)
 
 	# Combat-only init: detection, attack signals, wander target.
 	if not _is_player:
@@ -433,11 +437,8 @@ func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: S
 # ─── Stance ───────────────────────────────────────────────────────────────
 
 func _should_hold_fire() -> bool:
-	if _stance_controller == null:
-		return false
-	var ship_id := EntityRegistry.id_of(get_parent())
 	# StanceController.Stance.HOLD_FIRE == 0
-	return _stance_controller.get_effective_stance(ship_id) == 0
+	return _stance == 0
 
 
 # ─── Aim Prediction ────────────────────────────────────────────────────────

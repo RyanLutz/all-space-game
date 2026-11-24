@@ -1,7 +1,8 @@
 extends Node
 class_name FormationController
 
-## Pushes formation slot destinations for escort queue members in Pilot mode.
+## Per-player formation (server, child of PlayerRecord; N-14). Pushes formation slot
+## destinations for escort queue members while the owner pilots (Pilot-mode commands).
 ##
 ## Runs on a timer (~0.25s). Each tick reads the escort queue, skips ships
 ## that are away on orders, and emits request_formation_destination for each
@@ -20,39 +21,22 @@ var _tick_interval: float = 0.25
 
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
-# ─── State ─────────────────────────────────────────────────────────────────
-var _active: bool = true    # active in pilot mode, halted in tactical
+# ─── Owner (server; set by PlayerRecord) ───────────────────────────────────
+var record: PlayerRecord
 
-# ─── Sibling references (set via setter, same pattern as TacticalInputHandler) ─
-var _escort_queue: EscortQueue
-
-# ─── Cached services ──────────────────────────────────────────────────────
-var _event_bus: Node
 var _perf: Node
-var _player_state: Node
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
 	_perf = PerformanceMonitor
-	_player_state = PlayerState
 	_tick_interval = _BALANCE.formation_tick_interval
-
-	if _event_bus:
-		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
-
 	_load_default_formation()
 
-	# Set up tick timer
 	_tick_timer = Timer.new()
 	_tick_timer.wait_time = _tick_interval
 	_tick_timer.autostart = true
 	_tick_timer.timeout.connect(_formation_tick)
 	add_child(_tick_timer)
-
-
-func set_escort_queue(eq: EscortQueue) -> void:
-	_escort_queue = eq
 
 
 # ─── Formation Loading ────────────────────────────────────────────────────
@@ -78,28 +62,19 @@ func _load_default_formation() -> void:
 			_formation_def.display_name, _slots.size()])
 
 
-# ─── Mode Handling ────────────────────────────────────────────────────────
-
-func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
-	_active = (new_mode == "pilot")
-
-
 # ─── Formation Tick ───────────────────────────────────────────────────────
 
 func _formation_tick() -> void:
-	if not _active:
+	if record == null or not record.pilot:
 		return
-	if _escort_queue == null:
+	var player_ship := record.controlled_ship()
+	if player_ship == null:
 		return
 
 	_perf.begin("FleetCommand.formation_tick")
-
-	var player_ship := _player_state.get_active_ship() as Node3D
-	if player_ship == null:
-		_perf.end("FleetCommand.formation_tick")
-		return
-
-	var queue := _escort_queue.get_queue()
+	var queue := record.escort.get_queue()
+	var registry := EntityRegistry.of(player_ship)
+	var bus := LocationEventBus.of(player_ship)
 	var player_pos := player_ship.global_position
 	player_pos.y = 0.0
 
@@ -119,10 +94,10 @@ func _formation_tick() -> void:
 			break    # more ships than slots; surplus ships idle
 
 		var ship_id: int = queue[i]
-		if _escort_queue.is_away(ship_id):
+		if record.escort.is_away(ship_id):
 			continue    # slot reserved but empty — no destination push
 
-		var ship := EntityRegistry.of(self).get_entity(ship_id) as Node3D
+		var ship := registry.get_entity(ship_id) as Node3D
 		if ship == null:
 			continue
 
@@ -136,6 +111,6 @@ func _formation_tick() -> void:
 		var destination := player_pos + world_offset
 		destination.y = 0.0
 
-		_event_bus.request_formation_destination.emit(ship_id, destination)
+		bus.request_formation_destination.emit(ship_id, destination)
 
 	_perf.end("FleetCommand.formation_tick")

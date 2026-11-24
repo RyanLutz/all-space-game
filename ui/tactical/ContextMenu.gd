@@ -15,7 +15,7 @@ var _escort_menu: PopupMenu
 
 # ─── Cached services ──────────────────────────────────────────────────────
 var _event_bus: Node
-var _escort_queue: EscortQueue
+var _escort_ids: Array = []   # from escort_queue_changed (the queue is server-side, P5)
 var _player_state: Node
 
 
@@ -45,10 +45,7 @@ func _ready() -> void:
 
 	if _event_bus:
 		_event_bus.context_menu_requested.connect(_on_context_menu_requested)
-
-
-func set_escort_queue(eq: EscortQueue) -> void:
-	_escort_queue = eq
+		_event_bus.escort_queue_changed.connect(func(ids: Array) -> void: _escort_ids = ids.duplicate())
 
 
 func _on_context_menu_requested(ship_id: int, screen_pos: Vector2) -> void:
@@ -61,9 +58,7 @@ func _on_context_menu_requested(ship_id: int, screen_pos: Vector2) -> void:
 			# Player ship — only show stance if not in escort
 			pass  # Still show the menu for stance changes
 
-	var in_queue := false
-	if _escort_queue:
-		in_queue = _escort_queue.is_in_queue(ship_id)
+	var in_queue := ship_id in _escort_ids
 
 	# Stance submenu: hidden when ship is in the escort queue
 	var stance_idx := get_item_index(0)
