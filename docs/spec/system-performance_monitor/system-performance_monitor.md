@@ -35,13 +35,16 @@ All metric names use the format `"System.method"`. These exact strings must be u
 | AI state machine updates | `AIController.state_updates` |
 | Ship thruster allocation (integrate\_forces) | `Physics.thruster_allocation` |
 | Hit detection / component resolve | `HitDetection.component_resolve` |
-| Chunk load | `ChunkStreamer.load` |
-| Chunk unload | `ChunkStreamer.unload` |
+| ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ (removed in P3) |
+| ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ (removed in P3) |
 | Active projectiles (count) | `ProjectileManager.active_count` |
 | Active AI ships (count) | `AIController.active_count` |
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |
-| Loaded chunks (count) | `ChunkStreamer.loaded_chunks` |
+| ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ (removed in P3) |
+
+Revision metrics (`LocationManager.*`, `Net.*`, split projectile counts) are listed in
+`core_spec.md §7`, which is the canonical table.
 | Content registry startup scan | `ContentRegistry.load` |
 
 New systems must add their metric names to this table — with an accepted spec update — before implementation begins.

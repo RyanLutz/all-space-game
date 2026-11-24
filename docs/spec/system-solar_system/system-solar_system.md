@@ -1,4 +1,13 @@
 # System Spec — Solar System
+
+> **PARTLY SUPERSEDED 2026-11-24** by `system-locations/system-locations.md` and
+> `system-locations/system-warp_transition.md`. Still authoritative: generation (§6.1 inputs),
+> resources (§5), star and planet *visuals* (§3, §4), hand-authored override (§6).
+> Superseded: game-world coordinates in the thousands (§3), `OriginShifter` (§2, §6.5),
+> orbital drift (§6.2, N-05: planets static), star exclusion zone in play (§6.3: stars are
+> backdrop only), belt context query for ChunkStreamer (§6.4), in-system warp as a speed mode
+> (§6.6), physics sleep by LOD (§6.7), and the §8 signals other than `warp_state_changed` /
+> `warp_interrupted`.
 *All Space · Tier 2 · System Scale World*
 
 ---

@@ -93,10 +93,12 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
     var shield_absorbed: float = 0.0
     var remaining_damage: float = raw_damage
     
-    if shield_hp > 0.0:
-        shield_absorbed = raw_damage * damage_type.vs_shields
-        target.shield_hp = maxf(0.0, shield_hp - shield_absorbed)
-        remaining_damage = maxf(0.0, raw_damage - shield_absorbed)
+    # No bleed-through (decision N-01, 2026-11-24): the hull takes damage only
+    # from the raw damage that the shield could not absorb.
+    if shield_hp > 0.0 and damage_type.vs_shields > 0.0:
+        shield_absorbed = minf(shield_hp, raw_damage * damage_type.vs_shields)
+        target.shield_hp = shield_hp - shield_absorbed
+        remaining_damage = maxf(0.0, raw_damage - shield_absorbed / damage_type.vs_shields)
         
         # Emit shield_hit for VFX
         GameEventBus.shield_hit.emit(target, position)
@@ -123,6 +125,12 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
     if target.hull_hp <= 0.0:
         GameEventBus.ship_destroyed.emit(target, target.global_position, target.faction)
 ```
+
+**Shield bleed-through (N-01, decided 2026-11-24):** there is no bleed-through. While shields
+hold, the hull takes no damage. A hit that strips the shield passes only its unabsorbed raw
+damage to the hull (`remaining = raw - absorbed / vs_shields`). A per-weapon bleed stat may be
+added later. Code status: `DamageResolver.gd` still uses the old formula. The change is a
+pending code task (see `docs/decisions_log.md`, 2026-11-24 P1 entry).
 
 ---
 

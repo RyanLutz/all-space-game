@@ -35,10 +35,11 @@ Full design intent: `docs/spec/core_spec.md`
 Non-negotiable rules for every system, every session:
 
 - No 2D nodes (`Node2D`, `CharacterBody2D`, `RigidBody2D`, `Area2D`, `Camera2D`, etc.) — banned entirely
-- No `Vector2` for world-space — banned. `Vector2i` OK only for chunk grid (integer indices)
+- No `Vector2` / `Vector2i` for world-space or grid values — banned. `Vector2` OK only for screen-space UI coordinates (chunk-grid exception removed 2026-11-24)
 - Y = 0 always — every entity position and velocity. Enforce explicitly after every physics update
 - No hardcoded values — all tunables in `.tres` Resource files under `/content/` or `/data/` (JSON only with stated justification per `core_spec.md` §4)
-- Cross-system comms via `GameEventBus` signals only — no direct cross-system calls or `get_node()` across boundaries
+- Cross-system comms via event-bus signals only — `GameEventBus` (global) or the instance's `LocationEventBus` per the scope table (`core_spec.md` §5.1). No direct cross-system calls or `get_node()` across boundaries
+- Server authority, no gameplay `Input` reads, instance isolation — `core_spec.md` §3 rules 12–14 (rolled out in revision phases P2–P5)
 - `Ship.gd` never writes velocity/position for motion — forces to Jolt only; only exception: zero `position.y` backstop
 - C# only for `ProjectileManager` and `ServiceLocator` — everything else is GDScript
 - `PerformanceMonitor` `begin()`/`end()` required on every system that does significant work
@@ -227,6 +228,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
+0. **2026-11-24 — Revision P0 + P1** — net10.0, dotnet MCP addon 1.3.0, audit N-01..N-17 approved. Specs written: bus scoping (`core_spec` §5.1), locations, warp transition, netcode, instance isolation, command input; chunk streamer superseded. Awaiting user approval of specs before P2. See decisions_log.md.
 1. **2026-06-06 — Pilot ↔ Galaxy Map transition (modify-and-extend) implemented** — World-pinned pilot offset + per-system tilt; GalaxyContainer PILOT_LOCK/TRANSITION/MAP_FREE state machine; delta-ride ascent with sun↔galaxy-star crossfade (`StarBody.set_fade_alpha`); fixed top-down map camera with container drag/rotate/zoom + momentum; focus-orbit removed, selection/warp deferred. Two spec refinements (exit interpolates container→pilot pose; ascent slerps orientation). Parses clean in live editor; needs desktop visual run. See decisions_log.md.
 2. **2026-06-02 — Pilot/solar system bug fixes (6 issues)** — Fixed ShieldMesh colorize override, camera bounce on origin shift, missing militia faction, camera wobble + cursor blend, warp full-stop requirement, planet visibility (backdrop blend_mix + initial position). See decisions_log.md.
 3. **2026-06-01 — Effects System migration (atoms + compositor) replaces Combat VFX** — Full migration to `system-vfx/system-effects.md`. Retired `VFXManager`, `EffectDefinition`, legacy `content/effects/*/effect.tres`, `gameplay/vfx/`. Boots clean headless. See decisions_log.md.

@@ -2270,3 +2270,30 @@ Known:    Every headless run aborts at exit (`recursive_mutex lock failed`, exit
           by the retarget. PilotLoopTest and CombatTest log "!is_inside_tree" from GameCamera/ChunkStreamer at the first
           frame (N-08; fixed in P2 / deleted in P3).
 Spec updated: no — build and tooling only.
+
+## 2026-11-24 — Revision P1: specs for locations, warp, netcode, isolation, command input
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   GameEventBus, World (locations, warp), netcode (new), input, weapons (damage), PerformanceMonitor
+Spec:     core_spec.md §1, §2, §3 (rules 2, 12–14), §5.1, §6, §7, §8, §9; system-game_event_bus.md (Bus Scope);
+          SIGNAL_CATALOG.md; phase-damage_resolution.md; new system-locations/system-locations.md,
+          system-locations/system-warp_transition.md, system-netcode/system-netcode.md,
+          system-netcode/system-instance_isolation.md, system-netcode/system-command_input.md;
+          superseded notes in system-chunk_streamer.md and system-solar_system.md; SYSTEMS.md; system-performance_monitor.md
+Problem:  P1 of the revision plan: write the specs before any P2+ code (spec-before-code).
+Decision: Bus scoping: per-instance LocationEventBus + global GameEventBus; client InstanceRelay mirrors shown-instance
+          signals onto GameEventBus with the same names (client systems keep their connections); client requests that
+          name ships go through a server RequestRouter with an ownership check. Every signal has a scope and a fate.
+          N-06: delete beam_fired, projectile_spawned, power_depleted, star_exclusion_entered, system_transition_started
+          in P4; keep the docking/station group. Chunk, origin-shift, system-load, exclusion-zone and plotted-warp signals
+          are deleted in P3. New signals: system_map_toggled, request_warp, warp_request_rejected, warp_transition_started,
+          shown_location_changed, location_boundary_warning, session_started/ended, peer_joined/left.
+          Vector2i chunk-grid exception removed (core_spec §2). New rules 12–14: server authority, no gameplay Input
+          reads, instance isolation. New metrics LocationManager.* and Net.*; N-07 split projectile counts.
+          N-01 written into phase-damage_resolution.md (no bleed-through). N-02..N-05 written into the locations and
+          warp specs (17.5 km default radius in 15–20 km clamp with soft push band; travel 5–30 s by map distance;
+          sleep 300 s then free; static planets). WarpDrive states become IDLE / CHARGING / IN_TRANSIT.
+Open:     Q1 — do escort-queue ships warp with their owner (system-warp_transition.md §5)? Proposed yes; needs the user.
+          CLAUDE.md still states the old Vector2i rule and "GameEventBus signals only"; agents may not edit CLAUDE.md.
+          The user must update those two lines.
+Spec updated: yes — specs only. Code task pending: DamageResolver.gd still uses the bleed-through formula (N-01);
+          change it in the next code phase that touches damage (P2 or earlier on request).

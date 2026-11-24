@@ -1,0 +1,292 @@
+# Locations System
+*Tier 2 — System Spec. Status: written 2026-11-24 (revision P1). Implemented in P3 (single
+player) and P4 (isolation). Source: `docs/plan/revision_plan.md` §2, §4.*
+
+Supersedes: `system-chunk_streamer/system-chunk_streamer.md` (whole), and the streaming,
+origin-shift, orbit and in-system-warp parts of `system-solar_system/system-solar_system.md`.
+
+---
+
+## 1. Overview
+
+A star system is a set of **locations**. A location is one small place where play happens:
+a station, part of an asteroid belt, a planet orbit, a jump gate, the arrival point, or a
+site (wreck, anomaly). Players move between locations with a warp transition
+(`system-warp_transition.md`). Only occupied locations simulate.
+
+A running copy of a location is an **instance**. It owns one physics space, one
+`LocationEventBus`, one `EntityRegistry`, and every entity inside it
+(`system-netcode/system-instance_isolation.md`).
+
+There is no chunk streaming and no origin shifting. A location is small enough that all
+positions stay inside float32 precision.
+
+### Design goals
+
+- A location loads in one step, at warp time, with the warp effect hiding the load.
+- Adding a hand-authored location needs only a new `.tres` file. No code change.
+- Generation is deterministic from `galaxy_seed + system_id`, as it is now.
+- Planets and stars are backdrop only. They have no physics and no gameplay effect.
+- Cost scales with occupied locations, not with system size.
+
+---
+
+## 2. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| System | One star and its locations. Data only. No live physics. |
+| Location | A `LocationDefinition`: one place in a system. |
+| Instance | One running copy of a location. |
+| System map | The client view of one system. The player selects a location here. |
+| Arrival location | The location where a ship appears after an interstellar jump. One per system. |
+| Entry point | A position and heading inside a location where a warping ship appears. |
+| Entity budget | Maximum physics entities and active ships per instance (§7). |
+
+---
+
+## 3. Architecture
+
+```
+Main
+├── LocationManager            # server: definitions cache, instance lifecycle, warp transfers
+│   ├── LocationInstance "sol_start/station_1"   # see system-instance_isolation.md
+│   └── LocationInstance "sol_start/belt_2"
+└── Client
+    ├── SystemMap (UI)          # lists locations of the current system; emits request_warp
+    └── Backdrop                # star/planet visuals for the shown location
+```
+
+| Node | Side | Owns |
+|---|---|---|
+| `LocationManager` | Server | `LocationDefinition` lookup per system, instance creation, sleep, free, warp transfer (`system-warp_transition.md`) |
+| `LocationInstance` | Server | One instance (physics space, buses, registry, entities). Defined in `system-instance_isolation.md` |
+| `LocationBoundary` | Server, per instance | Soft push-back at the edge (§6) |
+| `SystemMap` | Client | System-map UI. Reads definitions; never reads instance state |
+| `Backdrop` | Client | Visual star, planets, nebula for the shown location (§5.3) |
+
+`LocationManager` is not an autoload. It is a child of the main scene on the server. It talks
+to client systems only through `GameEventBus` (and from P5 through the netcode API).
+
+---
+
+## 4. Resources
+
+### 4.1 `LocationDefinition` (`core/resources/LocationDefinition.gd`)
+
+| Property | Type | Meaning |
+|---|---|---|
+| `id` | `StringName` | Globally unique: `"<system_id>/<local_id>"`, for example `"sol_start/station_1"` |
+| `system_id` | `StringName` | Owning system |
+| `kind` | `StringName` | `station`, `belt`, `planet_orbit`, `gate`, `arrival`, `site` |
+| `display_name` | `String` | Name on the system map |
+| `system_position` | `Vector3` | Position on the system map, Y = 0. Used for the map and for warp time (§ warp spec). Not a physics position |
+| `radius` | `float` | Playable radius in world units. 0 = use `LocationsConfig.default_radius` |
+| `backdrop` | `Dictionary` | Visual placement of star(s), planets, nebula relative to the location origin: direction, distance, scale, ids into existing visual resources. Visual only |
+| `spawn_tables` | `Array[Dictionary]` | What to spawn on activation: asteroid fields, debris, AI groups, station structures. Each entry: `type`, `count` or density, area, faction / variant weights |
+| `entry_points` | `Array[Dictionary]` | Each entry: `position: Vector3` (Y = 0), `heading_deg: float`. At least one. Generated if empty (§5.2) |
+| `entity_budget_override` | `int` | 0 = use `LocationsConfig.max_physics_entities` |
+
+Location origin is (0, 0, 0) inside its own instance. All instance positions are local to it.
+
+### 4.2 `LocationsConfig` (`core/resources/LocationsConfig.gd`, referenced from `data/world_config.tres` as `locations`)
+
+| Property | Default | Meaning | Decision |
+|---|---|---|---|
+| `default_radius` | 17500.0 | Playable radius when a definition gives 0 | N-02 (15–20 km) |
+| `min_radius` / `max_radius` | 15000.0 / 20000.0 | Clamp for generated and authored radii | N-02 |
+| `boundary_push_band` | 1500.0 | Width of the soft push-back band outside `radius` | N-02 |
+| `boundary_push_accel` | tunable | Push-back acceleration at the far edge of the band | N-02 |
+| `sleep_timeout_sec` | 300.0 | Time an empty instance sleeps before it is freed | N-04 |
+| `max_physics_entities` | 1000 | Default per-instance physics entity budget | D8 |
+| `max_active_ships` | 250 | Default per-instance active ship budget | D8 |
+| `belt_locations_per_belt` | 1–3 | Range for generated belt locations | §5.1 |
+| `site_count_range` | per archetype | Optional site locations | §5.1 |
+| `arrival_min_star_clearance` | tunable | Arrival location distance from the star on the system map, outside the old exclusion radius | §5.1 |
+
+All values are `@export` with type hints. No literals in code.
+
+### 4.3 Removed data
+
+`WorldConfig.chunk_size`, `WorldConfig.load_radius` and the chunk-based `asteroid_fields`,
+`ai_spawn_points`, `debris` blocks are removed in P3. Their content moves into location
+`spawn_tables` and per-kind default spawn tables in `LocationsConfig`.
+
+---
+
+## 5. Key Behaviors
+
+### 5.1 Generation
+
+`SolarSystemGenerator.generate()` keeps its manifest of stars, planets, belts and stations,
+and adds a list of `LocationDefinition` records:
+
+| Source | Locations |
+|---|---|
+| Each station | One `station` location |
+| Each belt | `belt_locations_per_belt` `belt` locations, spread along the belt on the system map |
+| Each planet | One `planet_orbit` location; the planet is backdrop |
+| The system | One `arrival` location, near the star, at least `arrival_min_star_clearance` from it |
+| Archetype weights | Zero or more `site` locations |
+
+Generation is deterministic from `galaxy_seed + system_id`. Location local ids are stable
+(`station_<n>`, `belt_<n>`, `planet_<n>`, `arrival`, `site_<n>`), so the same seed always
+produces the same `id` values.
+
+### 5.2 Hand-authored locations
+
+A hand-authored location is `content/locations/<folder>/location.tres` holding one
+`LocationDefinition`. `ContentRegistry` discovers it like other content. If its `id` equals a
+generated id, the authored definition replaces the generated one. Otherwise it is added to its
+`system_id`. If `entry_points` is empty, the generator adds four entry points on a ring at
+half the radius.
+
+### 5.3 Contents of an instance
+
+- **Physics entities:** ships, asteroids, debris, station collision. Counted against the budget (§7).
+- **Backdrop:** star, planets, nebula, built on the client from `backdrop`. Visual only. No
+  collision, no physics, no exclusion zone, no gameplay signals.
+- **Planets are static** (N-05). There is no orbital drift in this revision.
+- No star exclusion zone exists in any location. The `exclusion_zone_*` signals are deleted in P3.
+
+### 5.4 Instance lifecycle
+
+```
+DORMANT ──first ship or player enters──▶ ACTIVE ──last player leaves──▶ SLEEPING
+   ▲                                       ▲                              │
+   │                                       └──── a player enters ─────────┤
+   └──────────────── sleep_timeout_sec elapses (N-04) ◀───────────────────┘
+```
+
+| State | Physics / AI | Memory | Rendering |
+|---|---|---|---|
+| `DORMANT` | None | Freed. Definition only | None |
+| `ACTIVE` | Running | Kept | Only if it is the shown instance on this machine |
+| `SLEEPING` | Paused (process mode disabled) | Kept | Off |
+
+- **Activation** (`DORMANT → ACTIVE`): create the instance, run the spawn tables from a seed
+  derived from `galaxy_seed + location id`, then place the arriving ship.
+- **Wake** (`SLEEPING → ACTIVE`): resume processing. Entity state is as it was when it slept.
+- **Free** (`SLEEPING → DORMANT`): free the instance. The next activation regenerates it.
+  Player-owned objects left in a location are lost on free in this revision; save logic is a
+  later spec (N-04).
+- Only players keep an instance `ACTIVE`. AI ships alone do not.
+
+### 5.5 Mode support
+
+Pilot and Tactical modes work inside one instance as they do now. Tactical mode never shows
+another instance. The physics-sleep-by-LOD rule from `system-solar_system.md §6.7` is not
+carried over in this revision.
+
+---
+
+## 6. Boundary (N-02)
+
+The playable area is a circle of `radius` around the location origin on the XZ plane.
+
+- Inside `radius`: no effect.
+- Between `radius` and `radius + boundary_push_band`: a force toward the origin, ramped from
+  0 to `boundary_push_accel × mass` across the band. Applied as a Jolt force by
+  `LocationBoundary` on the server (core rule: no velocity or position writes).
+- While a player ship is outside `radius`, `location_boundary_warning(ship, distance_outside)`
+  is emitted at most once per second.
+- Projectiles that leave `radius + boundary_push_band` are despawned.
+- The boundary is visual on the client: a faint ring at `radius`, shown when the player ship is
+  within 10 % of it (ring tunables in `LocationsConfig`).
+
+---
+
+## 7. Entity Budget (D8)
+
+| Budget | Default | Counted |
+|---|---|---|
+| Physics entities | 1000 | Every `RigidBody3D` in the instance (ships, asteroids, debris, station collision). Projectiles excluded |
+| Active ships | 250 | Ships with an `AIController` or a player owner |
+
+Spawn tables stop spawning when a budget is reached and log a warning once per activation.
+Debris spawned during play replaces the oldest debris when the budget is full. The budgets are
+targets; P7 measures them and records the result in `docs/decisions_log.md`.
+
+---
+
+## 8. Signals
+
+| Signal | Scope | Emitted By | Listened By |
+|---|---|---|---|
+| `system_map_toggled(open: bool)` | G | SystemMap UI | InputManager, GameCamera, HUD |
+| `request_warp(location_id: StringName)` | G→I | SystemMap UI, galaxy-map flow | LocationManager |
+| `shown_location_changed(location_id: StringName)` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
+| `location_boundary_warning(ship: Node, distance_outside: float)` | I+M(owner) | LocationBoundary | HUD |
+
+Warp-transition signals are in `system-warp_transition.md §6`. All are listed in
+`system-game_event_bus/system-game_event_bus.md`.
+
+---
+
+## 9. Performance Instrumentation
+
+| Metric | Trigger |
+|---|---|
+| `LocationManager.activate` | Wraps instance creation and spawn-table execution |
+| `LocationManager.deactivate` | Wraps sleep and free |
+| `LocationManager.active_instances` | Set on every state change |
+| `LocationManager.sleeping_instances` | Set on every state change |
+| `LocationManager.entity_count` | Physics entities in the shown instance, set once per second |
+| `LocationManager.ship_count` | Active ships in the shown instance, set once per second |
+
+`LocationManager.entity_count` and `LocationManager.ship_count` are shown in
+`PerformanceOverlay` (P3 exit criterion). Removed in P3: `ChunkStreamer.load`,
+`ChunkStreamer.unload`, `ChunkStreamer.loaded_chunks`, `SolarSystem.orbit_update`,
+`SolarSystem.origin_shift`.
+
+Expected: `LocationManager.activate` under 50 ms for a full-budget belt (hidden by the warp
+effect). A sleeping instance costs about 0 ms per frame.
+
+---
+
+## 10. Files
+
+```
+core/resources/LocationDefinition.gd     new (P3)
+core/resources/LocationsConfig.gd        new (P3)
+data/world_config.tres                   + locations: LocationsConfig; chunk fields removed (P3)
+gameplay/world/LocationManager.gd        new (P3)
+gameplay/world/LocationBoundary.gd       new (P3)
+gameplay/world/SolarSystemGenerator.gd   + location output (P3)
+ui/system_map/SystemMap.tscn/.gd         new (P3)
+content/locations/<folder>/location.tres hand-authored locations (P3)
+gameplay/world/ChunkStreamer.gd          deleted (P3)
+gameplay/world/OriginShifter.gd          deleted (P3)
+```
+
+---
+
+## 11. Dependencies
+
+- `ContentRegistry` (hand-authored location discovery).
+- `SolarSystemGenerator` (generated definitions).
+- `system-warp_transition.md` (moving ships between instances).
+- `system-netcode/system-instance_isolation.md` (`LocationInstance`, buses, registry). Before P4,
+  P3 runs one instance in the main world.
+
+---
+
+## 12. Assumptions
+
+- A 15–20 km radius gives enough room for fleet combat at current ship speeds. P3 play-testing
+  confirms it.
+- Spawn tables at full budget generate in under one warp effect duration.
+- Static planets are acceptable for this revision (N-05).
+
+---
+
+## 13. Success Criteria
+
+- [ ] `sol_start` has at least 3 locations; the player warps between them (P3 exit).
+- [ ] The player jumps to a second system and appears at its arrival location (P3 exit).
+- [ ] Same seed gives identical location ids and contents.
+- [ ] A new `content/locations/<folder>/location.tres` appears on the system map with no code change.
+- [ ] A ship past `radius` is pushed back by force only; no position writes.
+- [ ] Budget counters are visible in `PerformanceOverlay`.
+- [ ] No chunk code, chunk config, or `Vector2i` grid remains (P3 exit).
+- [ ] An empty instance sleeps, then frees after `sleep_timeout_sec`.

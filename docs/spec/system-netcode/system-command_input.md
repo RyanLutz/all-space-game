@@ -1,0 +1,95 @@
+# Command Input
+*Tier 2 — System Spec. Status: written 2026-11-24 (revision P1). Implemented in P2 (local
+path), carried over the network in P5. Source: `docs/plan/revision_plan.md` §3.5.*
+
+---
+
+## 1. Overview
+
+Player input never writes into a ship. The client turns input into one `ShipCommand` per
+physics tick and sends it to the server. The server copies the latest command of each
+owned ship into that ship's input fields before the physics step. `Ship.gd` does not change.
+
+Today (to be removed in P2):
+
+- `InputManager._route_pilot_input()` writes `input_forward`, `input_strafe`, `input_aim_target`.
+- `InputManager._unhandled_input()` writes `input_fire[]`.
+- `GameCamera.gd` and `TacticalInputHandler.gd` read `Input` directly.
+- `GameOrchestrator._execute_transition()` writes ship inputs for the warp cinematic (deleted in P3).
+
+---
+
+## 2. `ShipCommand`
+
+`gameplay/net/ShipCommand.gd`, a `RefCounted` value object (not a `.tres`; it is runtime data).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tick` | `int` | Client physics tick number when built |
+| `thrust` | `float` | −1..1, forward / back (`Ship.input_forward`) |
+| `strafe` | `float` | −1..1 (`Ship.input_strafe`) |
+| `aim_point` | `Vector3` | World point on Y = 0 in the ship's instance (`Ship.input_aim_target`) |
+| `fire_mask` | `int` | Bit per fire group (`Ship.input_fire[]`) |
+
+Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `aim_point` 2 × f32 XZ, `fire_mask` u8).
+
+---
+
+## 3. Flow
+
+1. `InputManager` (client) reads devices in pilot mode and builds one `ShipCommand` per
+   physics tick. If input is locked (`cinematic_active_changed(true)`, a map is open, or no
+   controlled ship), it sends a neutral command (all zero, no fire).
+2. `CommandSender` delivers it: a direct call in single player (P2–P4), unreliable-ordered RPC
+   from P5. Older ticks than the last received are dropped by the server.
+3. The server stores the latest command per controlled ship. Before each physics step,
+   `Net.apply_commands` copies the fields into `Ship.input_*`.
+4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
+5. AI keeps writing `Ship.input_*` directly on the server.
+
+---
+
+## 4. Other Input
+
+| Input | Path |
+|---|---|
+| Tactical orders | `request_tactical_*` signals (`G→I`), checked by `RequestRouter` (sender must own the ships) |
+| Warp | `request_warp` (`system-warp_transition.md`) |
+| Mode switch | One client mode owner (N-13). It emits `game_mode_changed`. `InputManager`, `GameCamera` and `ModeSwitch` listen only |
+| Camera (zoom, pan, map drag) | Client only. May read `Input`. Never touches the simulation |
+| UI | Client only. May read `Input` |
+
+Rule (`core_spec.md` rule 13): no gameplay script reads `Input`.
+
+---
+
+## 5. Data
+
+`command_timeout_ticks` lives in `NetConfig` (`system-netcode.md §6`).
+
+---
+
+## 6. Performance Instrumentation
+
+`Net.apply_commands` (server, once per tick). Building one command is too small to instrument.
+
+---
+
+## 7. Files
+
+```
+gameplay/net/ShipCommand.gd         new (P2)
+gameplay/net/CommandSender.gd       new (P2; RPC in P5)
+gameplay/fleet_command/InputManager.gd   builds commands; no ship writes (P2)
+gameplay/fleet_command/TacticalInputHandler.gd   no simulation writes; Input reads allowed (UI) (P2)
+gameplay/camera/GameCamera.gd       camera-only Input reads (P2)
+```
+
+---
+
+## 8. Success Criteria
+
+- [ ] P2: `PilotLoopTest` plays the same as before.
+- [ ] P2: no gameplay script reads `Input` or writes `Ship.input_*` except the command applier and AI.
+- [ ] P2: one mode owner; `game_mode_changed` has one emitter.
+- [ ] P5: commands arrive over the network path; stale ticks are dropped; a silent client's ship coasts with neutral input.

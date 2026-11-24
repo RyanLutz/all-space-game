@@ -8,15 +8,17 @@
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Engine | Godot 4.6 | — |
+| Engine | Godot 4.7 (4.7.2 stable) | Upgrade to 4.8 only after 4.8 stable, in its own step |
 | Primary language | GDScript | All game systems except where noted |
 | Performance-critical | C# | ProjectileManager only |
-| Physics backend | Jolt (Godot 4.6 default) | Full 3D physics; applies natively to all 3D nodes |
+| Physics backend | Jolt (Godot default) | Full 3D physics; applies natively to all 3D nodes |
 | Ship physics node | `RigidBody3D` | Force/torque applied each frame; Jolt integrates |
 | Play plane | XZ (Y = 0) | All ships, projectiles, and gameplay at Y = 0 |
 | Camera | `Camera3D`, perspective | Top-down, fixed angle; height above XZ plane controls zoom |
 | Data format | `.tres` Resource files | Default for all tunable content; see Section 4 |
-| Inter-system comms | `GameEventBus.gd` | No direct cross-system references; see Section 5 |
+| .NET | `net10.0` | C# target framework |
+| Inter-system comms | `GameEventBus.gd` (global) + `LocationEventBus` (per instance) | No direct cross-system references; see Section 5 |
+| Multiplayer | Godot high-level multiplayer | Integrated server. `OfflineMultiplayerPeer` (single player), `ENetMultiplayerPeer` (hosted). See Section 9 |
 | Implementation tool | OpenCode | Agent context via `docs/agents.md` and tier 2/3 specs |
 
 ---
@@ -37,7 +39,7 @@
 **These node types do not exist in this project:**
 `CharacterBody2D`, `RigidBody2D`, `Area2D`, `CollisionShape2D`, `Camera2D`, `Node2D`.
 
-`Vector2` is banned for any world-space position or velocity value. `Vector2i` is permitted for chunk grid coordinates only.
+`Vector2` and `Vector2i` are banned for any world-space position, velocity, or grid value. `Vector2` is permitted only for screen-space UI coordinates. (The former `Vector2i` chunk-grid exception is removed: chunk streaming no longer exists. Amended 2026-11-24, revision plan D2. The existing chunk code keeps `Vector2i` only until it is deleted in P3.)
 
 ---
 
@@ -47,7 +49,7 @@ These rules apply to every system, every agent session, and every implementation
 
 1. **No hardcoded values.** Anything tunable belongs in a Resource file under `/content/` or `/data/`. Stats, ranges, timings, damage values — all in Resources.
 
-2. **No direct cross-system references.** Systems communicate through `GameEventBus`. A system may hold a reference to its own components; it may not reach into another system's internals.
+2. **No direct cross-system references.** Systems communicate through event buses (Section 5). A system may hold a reference to its own components; it may not reach into another system's internals. Global node groups and `instance_from_id()` are not cross-system channels: entities are found through the instance `EntityRegistry` by `net_id` (Section 9).
 
 3. **PerformanceMonitor instrumentation is required.** Every system spec includes a Performance Instrumentation section. Every implementation follows it. See Section 7.
 
@@ -66,6 +68,14 @@ These rules apply to every system, every agent session, and every implementation
 10. **Build for the editor.** Every tunable value is an `@export` property with a type hint. A system is not complete until a designer can adjust values and read scene state in the Inspector without opening a script.
 
 11. **Composition over inheritance.** Complex objects are built by nesting scenes. No deep class hierarchies.
+
+12. **Server authority.** Only the server writes simulation state (forces, damage, spawns, AI). Every simulation write is guarded by `multiplayer.is_server()` or runs only in server-owned nodes. Clients send commands and requests; they never write simulation state.
+
+13. **No gameplay script reads `Input`.** Player input becomes a `ShipCommand` on the client (see `system-netcode/system-command_input.md`). Camera and UI scripts may read `Input`; they never touch the simulation.
+
+14. **Instance isolation.** Gameplay state belongs to exactly one location instance. No signal, projectile, query, or node reference crosses from one instance to another (see `system-netcode/system-instance_isolation.md`).
+
+*Rollout:* the 2026-11-24 additions apply to new code at once. Existing code is migrated in the revision phases (`docs/plan/revision_plan.md` §8): rule 2 groups / `instance_from_id` and rule 13 in P2, rule 14 in P4, rule 12 in P5.
 
 ---
 
@@ -87,11 +97,32 @@ JSON is the exception. Using JSON in a system spec requires a stated reason. Acc
 
 **Local communication:** Use Godot signals when both nodes share a scene or have a clear parent-child relationship and the sender has few known listeners.
 
-**Cross-system communication:** Use `GameEventBus.gd` when the sender has no business knowing who listens, or the listener lives in a completely separate scene branch.
+**Cross-system communication:** Use an event bus when the sender has no business knowing who listens, or the listener lives in a completely separate scene branch. Use the bus of the signal's scope (Section 5.1).
 
 Defaulting to the bus when a signal would do creates unnecessary indirection. Specs must be explicit about which to use.
 
-`GameEventBus.gd` is an autoload. It owns the full catalog of cross-system signals. See `docs/spec/system-game_event_bus/system-game_event_bus.md` for the complete signal list.
+### 5.1 Bus scoping (amended 2026-11-24, revision plan §3.4)
+
+Several location instances run in one process (Section 9). One global bus would let a
+`projectile_impact` in location A reach the damage resolver of location B. There are
+therefore two kinds of bus:
+
+| Bus | Count | Carries | Found through |
+|---|---|---|---|
+| `LocationEventBus` | One per location instance | All combat, ship, AI, weapon, damage, warp-drive, fleet and tactical-order signals | The instance root. Systems inside an instance never look under `/root` for it |
+| `GameEventBus` (autoload) | One per process | Session, UI, game-mode, galaxy-map, system-map, warp-transition and "local player" signals, plus the client mirror of shown-instance signals | Autoload name |
+
+Rules:
+
+- A system that runs inside an instance emits and listens only on its own instance's `LocationEventBus`.
+- Client systems (HUD, EffectsService, Radar, camera) never connect to a `LocationEventBus`. One client relay, `InstanceRelay`, connects to the **shown** instance and re-emits the client-relevant signals on `GameEventBus` with the same names and arguments (the *client mirror*). When the shown instance changes, the relay disconnects from the old one first.
+- From P5, the relay's source is the server event stream (snapshots and reliable events), not the server's `LocationEventBus`. Client systems do not change.
+- "Signals are the only channel between systems" still holds. Only the scope of the bus changes.
+- Each signal's scope (instance, global, or instance with client mirror) is listed in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`.
+
+Code status: until P4, all signals still live on `GameEventBus` and only one instance exists. New code written before P4 must already follow the scope column, so that the P4 move is mechanical.
+
+`GameEventBus.gd` is an autoload. See `docs/spec/system-game_event_bus/system-game_event_bus.md` for the complete signal list and scopes.
 
 ---
 
@@ -119,7 +150,14 @@ Defaulting to the bus when a signal would do creates unnecessary indirection. Sp
                 system-ai_behavior.md
                 system-ai_pilot.md
             system-chunk_streamer/
-                system-chunk_streamer.md
+                system-chunk_streamer.md          ← superseded 2026-11-24
+            system-locations/
+                system-locations.md
+                system-warp_transition.md
+            system-netcode/
+                system-netcode.md
+                system-instance_isolation.md
+                system-command_input.md
             system-tactical_mode/
                 system-fleet_command.md
             system-game_event_bus/
@@ -198,20 +236,37 @@ Use exactly these strings. New systems must add their metric names to this table
 | Dumb projectile pool update | `ProjectileManager.dumb_update` |
 | Guided projectile pool update | `ProjectileManager.guided_update` |
 | Projectile collision checks | `ProjectileManager.collision_checks` |
-| Active projectiles (count) | `ProjectileManager.active_count` |
+| Active projectiles (count) | `ProjectileManager.active_count` — replaced in P4 by the two metrics below (N-07) |
+| Active dumb projectiles (count) | `ProjectileManager.dumb_active_count` |
+| Active guided projectiles (count) | `ProjectileManager.guided_active_count` |
 | AI state machine updates | `AIController.state_updates` |
 | Active AI ships (count) | `AIController.active_count` |
 | Ship thruster allocation | `Physics.thruster_allocation` |
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |
 | Hit detection / component resolve | `HitDetection.component_resolve` |
-| Chunk load | `ChunkStreamer.load` |
-| Chunk unload | `ChunkStreamer.unload` |
-| Loaded chunks (count) | `ChunkStreamer.loaded_chunks` |
+| ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ — removed in P3 with ChunkStreamer |
+| ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ — removed in P3 |
+| ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ — removed in P3 |
 | Content registry startup scan | `ContentRegistry.load` |
 | Ship assembly | `ShipFactory.assemble` |
 | Camera update | `Camera.update` |
 | Galaxy catalog systems (count) | `StarField.system_count` |
+| Location instance activation (generate + spawn) | `LocationManager.activate` |
+| Location instance sleep / free | `LocationManager.deactivate` |
+| Warp transition server work (remove, activate, place) | `LocationManager.warp_transfer` |
+| Active location instances (count) | `LocationManager.active_instances` |
+| Sleeping location instances (count) | `LocationManager.sleeping_instances` |
+| Physics entities in the shown instance (count) | `LocationManager.entity_count` |
+| Active ships in the shown instance (count) | `LocationManager.ship_count` |
+| Server tick: apply commands to ships | `Net.apply_commands` |
+| Server tick: build and send snapshots | `Net.snapshot_build` |
+| Client: apply snapshot + interpolate | `Net.snapshot_apply` |
+| Snapshot size, last sent, bytes | `Net.snapshot_bytes` |
+| Outgoing bandwidth, bytes per second | `Net.bytes_out_per_sec` |
+| Incoming bandwidth, bytes per second | `Net.bytes_in_per_sec` |
+| Connected peers (count) | `Net.peer_count` |
+| Round-trip time to server, ms (client) | `Net.rtt_ms` |
 
 ### Usage Rules
 
@@ -234,10 +289,35 @@ All system specs live in `docs/spec/`. They are the authoritative source for eve
 | Camera System | `system-camera/system-camera.md` |
 | AI & Patrol Behavior | `system-ai/system-ai_behavior.md` |
 | AI Pilot | `system-ai/system-ai_pilot.md` |
-| ChunkStreamer | `system-chunk_streamer/system-chunk_streamer.md` |
+| ~~ChunkStreamer~~ | `system-chunk_streamer/system-chunk_streamer.md` — **superseded** by Locations (2026-11-24); historical only |
+| Locations | `system-locations/system-locations.md` |
+| Warp Transition | `system-locations/system-warp_transition.md` |
+| Netcode / Integrated Server | `system-netcode/system-netcode.md` |
+| Instance Isolation | `system-netcode/system-instance_isolation.md` |
+| Command Input | `system-netcode/system-command_input.md` |
 | Fleet Command & Tactical Mode | `system-tactical_mode/system-fleet_command.md` |
 | GameEventBus Signals | `system-game_event_bus/system-game_event_bus.md` |
 | Combat VFX | `system-vfx/system-combat_vfx.md` |
 | Galaxy Map | `system-galaxy_map/system-galaxy_map.md` |
 | Solar System | `system-solar_system/system-solar_system.md` |
 | UI Design | `system-ui/system-ui_design.md` |
+
+---
+
+## 9. Instances and the Integrated Server (added 2026-11-24)
+
+A star system is a set of **locations**. Play happens only in an occupied location. Each
+running location is an **instance** with its own physics space, its own `LocationEventBus`,
+and its own `EntityRegistry`. There is no chunk streaming and no origin shifting.
+
+The game always runs through a server, also in single player. In single player, the server
+and the only client run in one process over `OfflineMultiplayerPeer`; commands and snapshots
+use the same API as a hosted game. Peer 1 is the server.
+
+Authoritative detail:
+
+- Locations, generation, lifecycle, boundary: `system-locations/system-locations.md`
+- Warp between locations and systems: `system-locations/system-warp_transition.md`
+- Session, replication, snapshots, fire events: `system-netcode/system-netcode.md`
+- Instance roots, `LocationEventBus`, `EntityRegistry`, `net_id`: `system-netcode/system-instance_isolation.md`
+- `ShipCommand` input path: `system-netcode/system-command_input.md`

@@ -1,9 +1,10 @@
 # GameEventBus — Signal Contract
 *Cross-System Event Catalog*
 
-All cross-system communication goes through `GameEventBus.gd`. No system should ever
-call methods on another system directly or use `get_node()` to reach across system
-boundaries.
+All cross-system communication goes through an event bus: the global `GameEventBus.gd`
+autoload or the per-instance `LocationEventBus` (`core_spec.md §5.1`). No system should
+ever call methods on another system directly or use `get_node()` to reach across system
+boundaries. Every signal has one scope. See **Bus Scope** below.
 
 Signals are defined in `core/GameEventBus.gd`. **Define signals here before
 implementing them.** The emitter and listener columns define the dependency graph
@@ -25,7 +26,8 @@ This matches the 3D play plane contract in `core_spec.md` Section 2.
 - ✅ `position: Vector3` — correct (Y = 0 enforced by the emitting system)
 - ✅ `velocity: Vector3` — correct (velocity.y = 0 always)
 - ❌ `position: Vector2` — banned; no 2D world-space values anywhere
-- ✅ `chunk_coords: Vector2i` — permitted for integer chunk grid indices only
+- ❌ `Vector2i` — banned in signal arguments (the chunk-grid exception was removed 2026-11-24)
+- ✅ `screen_pos: Vector2` — permitted for screen-space UI coordinates only
 
 Entity references use `Node` (not `Node3D` or `RigidBody3D`) to keep listeners
 decoupled from the concrete scene node type.
@@ -41,6 +43,116 @@ into `core/GameEventBus.gd`.
 This document (the tier 2 spec) defines the **contract** — what each signal means,
 who emits it, who listens, and what the arguments represent. The catalog defines
 the **syntax** — exact GDScript declarations.
+
+---
+
+## Bus Scope (added 2026-11-24 — revision plan §3.4, `core_spec.md §5.1`)
+
+Scope codes:
+
+| Code | Meaning |
+|---|---|
+| **I** | Instance. Declared on `LocationEventBus`. Emitted and heard only inside one location instance (server side). |
+| **I+M** | Instance with client mirror. As **I**, plus `InstanceRelay` re-emits it on `GameEventBus` for the **shown** instance, with the same name and arguments. Client systems listen to the mirror. |
+| **I+M(owner)** | As **I+M**, but mirrored only to the client that owns the ship or fleet named in the arguments. |
+| **G** | Global. Declared on `GameEventBus` only. Session, UI, mode, maps, local player. |
+| **G→I** | Client request. The client emits it on `GameEventBus`. The server-side `RequestRouter` checks that the sender owns every ship named, then re-emits it on the `LocationEventBus` of the instance that holds those ships. Rejected requests are dropped and logged. |
+
+Node arguments in mirrored signals refer to the node **on the receiving machine** (from P5,
+the client replica found by `net_id`). Integer entity IDs (`owner_id`, `ship_id`, `target_id`,
+`ship_ids`) become `net_id` values in P2 (see `system-netcode/system-instance_isolation.md`).
+
+Code status: until P4, every signal is still declared on `GameEventBus` and only one instance
+exists. The scope column is the target. The "Fate" column lists planned removals; a signal stays
+in code until its phase.
+
+| Signal | Scope | Fate |
+|---|---|---|
+| `projectile_hit` | I+M | Keep |
+| `projectile_impact` | I | Keep. Server only (DamageResolver) |
+| `missile_detonated` | I+M | Keep |
+| `ship_destroyed` | I+M | Keep |
+| `weapon_fired` | I+M | Keep. In P6 it also drives client projectile visuals (fire event) |
+| `beam_fired` | — | **Delete in P4** (N-06; no emitter, no listener) |
+| `hardpoint_state_changed` | I+M | Keep |
+| `hardpoint_destroyed` | I+M | Keep |
+| `shield_hit` | I+M | Keep |
+| `projectile_spawned` | — | **Delete in P4** (N-06; replaced by `weapon_fired` fire events, D7) |
+| `effect_requested` | I+M | Keep |
+| `request_spawn_dumb` | I | Keep |
+| `request_fire_hitscan` | I | Keep |
+| `hitscan_resolved` | I | Keep |
+| `request_spawn_guided` | I | Keep |
+| `ship_spawned` | I+M | Keep |
+| `shield_depleted` | I+M | Keep |
+| `hull_critical` | I+M | Keep |
+| `power_depleted` | — | **Delete in P4** (N-06) |
+| `ship_hull_changed` | I | Keep. Emit only on change. Remote ships get values from the snapshot; the HUD polls the local ship (N-10, P5) |
+| `ship_shield_changed` | I | Same as `ship_hull_changed` (N-10) |
+| `ship_power_changed` | I | Same as `ship_hull_changed`. The per-frame emit is removed in P5 (N-10) |
+| `ai_state_changed` | I | Keep |
+| `ai_target_acquired` | I | Keep |
+| `ai_target_lost` | I | Keep |
+| `chunk_loaded` | — | **Delete in P3** (no chunk streaming, D2) |
+| `chunk_unloaded` | — | **Delete in P3** (D2) |
+| `explosion_triggered` | I+M | Keep |
+| `star_exclusion_entered` | — | **Delete in P4** (N-06; duplicate of the exclusion-zone pair) |
+| `game_mode_changed` | G | Keep. One emitter: the client mode owner (N-13, P2) |
+| `galactic_map_toggled` | G | Keep |
+| `warp_destination_selected` | G | Keep. Galaxy-map selection; the client turns it into `request_warp` to the target system's arrival location |
+| `request_tactical_move` | G→I | Keep |
+| `request_tactical_attack` | G→I | Keep. StanceController (server) emits it directly on the instance bus |
+| `request_tactical_mine` | G→I | Keep |
+| `request_tactical_dock` | G→I | Keep (docking is planned; N-06) |
+| `request_tactical_stop` | G→I | Keep |
+| `request_tactical_set_stance` | G→I | Keep |
+| `request_tactical_set_escort_stance` | G→I | Keep. Applies to the sender's own escort queue |
+| `request_tactical_add_to_escort` | G→I | Keep |
+| `request_tactical_remove_from_escort` | G→I | Keep |
+| `tactical_selection_changed` | G | Keep. Client UI state |
+| `context_menu_requested` | G | Keep. Client UI |
+| `escort_queue_changed` | I+M(owner) | Keep. Per-player queue (N-14, P5) |
+| `escort_stance_changed` | I+M(owner) | Keep |
+| `request_formation_destination` | I | Keep |
+| `navigation_order_completed` | I | Keep |
+| `ship_damaged` | I+M | Keep |
+| `system_loaded` | — | **Delete in P3**. Replaced by `shown_location_changed` |
+| `system_unloaded` | — | **Delete in P3** |
+| `origin_shifted` | — | **Delete in P3** (no origin shifting, D2) |
+| `exclusion_zone_entered` | — | **Delete in P3**. Stars are backdrop only; no location contains a star exclusion zone (N-05, `system-locations.md §4`) |
+| `exclusion_zone_exited` | — | **Delete in P3** |
+| `warp_state_changed` | I+M | Keep. States change (`system-warp_transition.md §3`) |
+| `warp_interrupted` | I+M | Keep |
+| `warp_destination_plotted` | — | **Delete in P3**. Replaced by `request_warp` |
+| `dock_requested` | I | Keep, reserved (docking planned) |
+| `dock_complete` | I+M(owner) | Keep, reserved |
+| `undock_requested` | I | Keep, reserved |
+| `loadout_changed` | I+M(owner) | Keep, reserved (station and loadout) |
+| `player_ship_changed` | G | Keep. Emitted after the ship is in the tree (N-08, P2) |
+| `cinematic_active_changed` | G | Keep. Input lock during the warp effect |
+| `system_transition_started` | — | **Delete in P4** (N-06) |
+| `system_transition_complete` | — | **Delete in P3**. Replaced by `shown_location_changed` |
+| `debug_toggled` | G | Keep |
+
+### New signals (revision)
+
+Defined here before implementation (spec-before-code). Owners are the listed specs.
+
+| Signal | Args | Scope | Phase | Emitted By | Listened By |
+|---|---|---|---|---|---|
+| `system_map_toggled` | `open: bool` | G | P3 | SystemMap UI | InputManager, GameCamera, HUD |
+| `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter) |
+| `warp_request_rejected` | `reason: String` | G | P3 | LocationManager (to the requesting client) | HUD (message) |
+| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner) | Warp effect, InputManager, HUD, StarField |
+| `shown_location_changed` | `location_id: StringName` | G | P3 | InstanceRelay (client) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
+| `location_boundary_warning` | `ship: Node, distance_outside: float` | I+M(owner) | P3 | LocationBoundary | HUD (edge warning) |
+| `session_started` | `is_server: bool` | G | P5 | Session | Main, UI |
+| `session_ended` | `reason: String` | G | P5 | Session | Main, UI |
+| `peer_joined` | `peer_id: int` | G | P6 | Session (server) | LocationManager, UI |
+| `peer_left` | `peer_id: int` | G | P6 | Session (server) | LocationManager, UI |
+
+Argument contracts for these signals are in `system-locations/system-warp_transition.md` and
+`system-netcode/system-netcode.md`.
 
 ---
 
@@ -132,7 +244,8 @@ for signals that are emitted at high frequency (once per state transition per sh
 
 **`ship_id` / `target_id`:** Use `Node.get_instance_id()`. Listeners that need the
 actual node call `instance_from_id(ship_id)` and null-check before use — the ship
-may have been freed between emission and receipt.
+may have been freed between emission and receipt. **Changes in P2:** these become
+`net_id` values, resolved through the instance `EntityRegistry` (null-check still required).
 
 ---
 
@@ -160,9 +273,8 @@ etc.
 | `chunk_unloaded` | `chunk_coords: Vector2i` | ChunkStreamer | Future: AI spawner (despawn), Debug overlay |
 | `explosion_triggered` | `position: Vector3, radius: float, intensity: float` | Asteroid (on destruction), GuidedProjectilePool (blast) | Future: Audio, physics impulse system. VFX is **not** driven from here — see note |
 
-**`chunk_coords` — `Vector2i` is permitted** for integer grid coordinates. This is
-the one place `Vector2i` is used; world positions derived from chunk coordinates must
-be `Vector3` with Y = 0.
+**`chunk_loaded` / `chunk_unloaded` — superseded:** deleted in P3 with ChunkStreamer.
+The `Vector2i` exception that these signals used is removed from `core_spec.md §2`.
 
 **`explosion_triggered` — `intensity`:** A normalized float (0.0–1.0) representing
 the relative scale of the explosion. `1.0` for a ship death or large asteroid.
@@ -304,6 +416,9 @@ new ship. A `null` value is valid — signals that the player has no active ship
 
 ## Solar System Signals
 
+> **Superseded 2026-11-24.** All five signals are deleted in P3 (see **Bus Scope**).
+> Locations replace the streamed solar system.
+
 These signals are required by `system-solar_system.md`. They must be added to
 `GameEventBus.gd` before any Solar System implementation begins.
 
@@ -329,6 +444,10 @@ that need the star node call `SolarSystem.get_star(star_index)`.
 
 ## Warp Signals
 
+> **Amended 2026-11-24.** `warp_state_changed` and `warp_interrupted` stay. The state set
+> changes in P3 (`READY`, `ACTIVE`, `DECELERATING` removed; `IN_TRANSIT` added; see
+> `system-locations/system-warp_transition.md §3`). `warp_destination_plotted` is deleted in P3.
+
 These signals are required by `system-solar_system.md` (WarpDrive state machine).
 They must be added to `GameEventBus.gd` before WarpDrive implementation begins.
 
@@ -351,7 +470,8 @@ implementation phase.
 
 ## How to Add a New Signal
 
-1. Add the signal definition to `core/GameEventBus.gd` in the correct category block.
+0. Choose the scope (I, I+M, I+M(owner), G, G→I) and add a row to **Bus Scope**.
+1. Add the signal definition to the bus of that scope (`core/GameEventBus.gd`, or `LocationEventBus` from P4) in the correct category block.
 2. Add a row to the relevant table above with emitter and listener columns filled in.
 3. Follow the naming convention: past tense for events, present tense for requests.
 4. Use `Vector3` for all world-space positions and velocities; `Node` for entity refs.
@@ -364,6 +484,13 @@ undocumented listeners create invisible dependencies that break future refactori
 ---
 
 ## Audit Log
+
+**2026-11-24 — Revision P1: bus scoping (spec only):**
+Added **Bus Scope** with a scope and a fate for every signal, and the new revision signals.
+Decided N-06: delete `beam_fired`, `projectile_spawned`, `power_depleted`,
+`star_exclusion_entered`, `system_transition_started` in P4; keep the docking/station group.
+Chunk, origin-shift, system-load, exclusion-zone and plotted-warp signals are deleted in P3.
+The `Vector2i` argument exception is removed. Code is unchanged until the listed phases.
 
 **2026-05-14 — Spec corrections from codebase audit:**
 Spec updated to match authoritative code in all cases.

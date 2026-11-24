@@ -1,6 +1,6 @@
 # All Space — Revision Plan: Instanced Locations + Integrated Server
 
-Status: **Draft for approval** — written 2026-11-24.
+Status: **Approved** 2026-11-24 (audit items N-01 to N-17 decided). P0 and P1 done; P1 specs await user approval (P1 exit).
 Audit companion: `docs/plan/audit_findings.md` (fixes made and items that need decisions).
 
 This plan replaces the large, chunk-streamed solar system with small instanced
