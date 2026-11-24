@@ -197,6 +197,13 @@ generated id, the authored definition replaces the generated one. Otherwise it i
 `system_id`. If `entry_points` is empty, the generator adds four entry points on a ring at
 5 % of the radius (`entry_ring_fraction`, §4.2), so ships arrive near the content.
 
+**Authored locations never change seeded generation (user decision 2026-11-24).** The
+generator never reads authored locations. `LocationDirectory` merges them after generation
+with no RNG draws, so the same seed gives the same generated ids and contents with or without
+authored content. Instance spawns use a per-location seed (`hash(galaxy_seed + location id)`),
+so they do not shift either. Check: `test/LocationSeedCheck.tscn` (headless) builds each
+system with authored locations hidden and shown and compares every generated definition.
+
 ### 5.3 Contents of an instance
 
 - **Physics entities:** ships, asteroids, debris, station collision. Counted against the budget (§7).
@@ -290,6 +297,9 @@ targets; P7 measures them and records the result in `docs/decisions_log.md`.
 `warp_initiate` key) opens and closes it in Pilot and Tactical mode. It lists the locations of
 the current system on a scaled map and as buttons; clicking one emits `request_warp(id)`.
 While the player ship is charging, the map shows a Cancel button (`request_warp(&"")`).
+Y also works while the galaxy map is open: it returns to Pilot and opens the system map. The
+map screen carries the SYSTEM / GALAXY view switch (`system-galaxy_map.md §4.1`, user
+decision 2026-11-24). Tab stays the Pilot ↔ Tactical toggle.
 
 Warp-transition signals are in `system-warp_transition.md §6`. All are listed in
 `system-game_event_bus/system-game_event_bus.md`.
