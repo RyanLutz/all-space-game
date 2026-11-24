@@ -116,10 +116,9 @@ stance, escort membership. `ShipFactory` rebuilds the ship from it in B.
 the entry position plus a random offset within `entry_scatter`, at rest, facing `heading_deg`.
 If another body is within `entry_clearance`, the next offset is tried.
 
-**Escort ships (open question Q1):** default proposal: ships in the owner's escort queue within
+**Escort ships (Q1 — decided, user approved 2026-11-24):** ships in the owner's escort queue within
 `escort_warp_radius` of the owner at charge completion warp with it, with the same travel time,
-and spawn in formation around the owner's entry point. Other fleet ships stay. Needs user
-confirmation before P3.
+and spawn in formation around the owner's entry point. Other fleet ships stay.
 
 ---
 

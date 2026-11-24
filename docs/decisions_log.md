@@ -2297,3 +2297,13 @@ Open:     Q1 — do escort-queue ships warp with their owner (system-warp_transi
           The user must update those two lines.
 Spec updated: yes — specs only. Code task pending: DamageResolver.gd still uses the bleed-through formula (N-01);
           change it in the next code phase that touches damage (P2 or earlier on request).
+
+## 2026-11-24 — Q1: escort ships warp with their owner
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Warp transition, Fleet Command (EscortQueue)
+Spec:     system-locations/system-warp_transition.md §5
+Problem:  Open question Q1: what happens to fleet ships when the owner warps to another location.
+Decision: Ships in the owner's escort queue within escort_warp_radius at charge completion warp
+          with the owner, same travel time, and arrive in formation around the owner's entry point.
+          All other fleet ships stay in the old location.
+Spec updated: yes
