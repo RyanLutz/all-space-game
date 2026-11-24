@@ -13,6 +13,8 @@ class_name GameplayBalance
 @export var default_missile_fuel: float = 4.0
 @export var default_missile_lock_cone_degrees: float = 60.0
 @export var default_missile_blast_radius: float = 80.0
+## Steer point distance ahead of a missile with no target (dumb-fire continuation).
+@export var missile_fallback_lead_distance: float = 1000.0
 
 # ─── Hardpoint Defaults ──────────────────────────────────────────────────────
 @export_group("Hardpoint Defaults")
@@ -55,3 +57,8 @@ class_name GameplayBalance
 # ─── Fleet / Formation ───────────────────────────────────────────────────────
 @export_group("Fleet / Formation")
 @export var formation_tick_interval: float = 0.25
+
+# ─── Ship Status ─────────────────────────────────────────────────────────────
+@export_group("Ship Status")
+## hull_critical is emitted when hull crosses below this fraction of max.
+@export var hull_critical_fraction: float = 0.25

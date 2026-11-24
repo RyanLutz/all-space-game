@@ -215,7 +215,8 @@ shadowing GDScript's built-in `range()` function.
 | `hull_critical` | `ship: Node, percent: float` | Ship | Future: AI (flee trigger), UI (hull warning) |
 | `power_depleted` | `ship: Node` | *(not yet emitted)* | Future: WeaponComponent (cease fire), UI (power warning) |
 
-**`hull_critical` threshold:** Emitted when hull drops below 25% of max. `percent`
+**`hull_critical` threshold:** Emitted when hull drops below `GameplayBalance.hull_critical_fraction`
+(default 0.25, `core/resources/default_balance.tres`) of max. `percent`
 is the current HP as a fraction of max HP (e.g. `0.18` for 18%). Emit only once per
 threshold crossing — do not emit every frame while hull is below threshold.
 

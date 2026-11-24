@@ -5,6 +5,8 @@ class_name Ship
 ## commands. Never writes velocity or position to produce motion — forces only.
 ## Stats are populated at spawn time via initialize_stats().
 
+const _BALANCE = preload("res://core/resources/default_balance.tres")
+
 # ─── Identity ─────────────────────────────────────────────────────────────────
 var class_id: String = ""
 var variant_id: String = ""
@@ -236,13 +238,14 @@ func drain_power(rate: float, delta: float) -> bool:
 func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	time_since_last_hit = 0.0
 
+	var was_above: bool = hull_hp / hull_max >= _BALANCE.hull_critical_fraction
 	hull_hp -= amount
 	if _event_bus:
 		_event_bus.ship_hull_changed.emit(self, hull_hp, hull_max)
 
 	if hull_hp <= 0.0:
 		_die()
-	elif hull_hp / hull_max < 0.25:
+	elif was_above and hull_hp / hull_max < _BALANCE.hull_critical_fraction and _event_bus:
 		_event_bus.hull_critical.emit(self, hull_hp / hull_max)
 
 

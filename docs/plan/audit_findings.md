@@ -108,6 +108,7 @@ that is not full. At 250 ships this is about 15 000 emits per second. Over the n
 `GameOrchestrator` default literals (2800.0, 500.0, 5000.0). Spec says all tunables go in `.tres`.
 **Recommendation:** Move to `GameplayBalance` / ship stats during P2. Not fixed now, because the new field location is a choice.
 **Decided:** move the literals to `GameplayBalance` / ship stats during P2 (user approved 2026-11-24).
+**Done (P3 session, 2026-11-24):** `GameplayBalance.hull_critical_fraction` (0.25; `hull_critical` now emits once per crossing, as the bus spec says) and `GameplayBalance.missile_fallback_lead_distance` (1000). The `GameOrchestrator` literals belong to the spawn and warp-cinematic code that P3 deletes; the replacement values live in `LocationsConfig` / `WarpConfig`.
 
 ### N-12 — Warp cinematic momentum cancel does not work (deleted in P3)
 `GameOrchestrator.gd:350` multiplies angular velocity by `inertia`. With automatic inertia this property

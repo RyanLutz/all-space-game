@@ -6,6 +6,7 @@ class_name GuidedProjectilePool
 ## GDScript implementation — missiles are less numerous than bullets.
 
 # ─── Configuration ───────────────────────────────────────────────────────────
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 @export var pool_capacity: int = 128
 @export var collision_layer_mask: int = 0b1110  # Ship layer + debris + stations
 
@@ -125,7 +126,7 @@ func _resolve_target_position(proj: GuidedProjectile) -> Vector3:
 			pass
 
 	# Fallback: project forward based on current heading (dumb fire continuation)
-	return proj.position + proj.velocity.normalized() * 1000.0
+	return proj.position + proj.velocity.normalized() * _BALANCE.missile_fallback_lead_distance
 
 
 # ─── Collision Detection ───────────────────────────────────────────────────────

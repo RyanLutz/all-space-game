@@ -2360,3 +2360,16 @@ Found, not fixed (pre-existing on HEAD, also in ShipFactoryTest without P2 code)
           per-frame "Parameter uniform_set is null (rendering_device.cpp draw_list_bind_uniform_set)".
           Cause not identified.
 Spec updated: yes
+
+## 2026-11-24 — N-11: gameplay thresholds into GameplayBalance
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Ship, GuidedProjectilePool
+Spec:     system-game_event_bus/system-game_event_bus.md (hull_critical threshold);
+          system-weapons/system-weapons_and_projectiles.md §9 (no-target fallback)
+Decision: New GameplayBalance fields hull_critical_fraction (0.25) and missile_fallback_lead_distance (1000),
+          read through the existing preload pattern (const _BALANCE = default_balance.tres). hull_critical now
+          emits once per downward crossing (the bus spec already said so; the code emitted on every hit below).
+          GameOrchestrator literals (2800, 500, 5000, 4500, 15000, 2500) are not moved: the spawn and warp
+          cinematic code that holds them is deleted in P3; their replacements are LocationsConfig / WarpConfig fields.
+Spec updated: yes
+

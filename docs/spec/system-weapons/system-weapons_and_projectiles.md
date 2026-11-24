@@ -374,6 +374,10 @@ At launch, the missile scans for the nearest enemy within a forward cone defined
 target destruction. Falls back to `track_cursor` behavior if no target is acquired at
 launch.
 
+**No-target fallback:** when a missile has no valid target and no aim point, it steers at a
+point `GameplayBalance.missile_fallback_lead_distance` (default 1000) ahead along its velocity
+(dumb-fire continuation).
+
 ### `click_lock`
 
 The player must designate a lock target before firing. The missile fires only when
