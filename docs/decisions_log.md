@@ -2443,3 +2443,11 @@ Decision: Root cause is ParticleAtomNode replacing its process_material with a d
           Bisect and verification in audit_findings.md N-18. Also: PlayerState clears active_ship when the
           ship leaves the tree (a destroyed or lost ship no longer leaves a freed reference behind).
 Spec updated: no (internal pooling detail; atom behaviour unchanged)
+
+## 2026-11-24 — Entry ring moved near content (0.5 → 0.05)
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Locations (generated entry points)
+Spec:     system-locations/system-locations.md §4.2, §5.2
+Problem:  entry_ring_fraction 0.5 was set for the old 17.5 km radius; at 100 km it put arrivals 50 km from all content.
+Decision: entry_ring_fraction = 0.05 (5 km from the location centre). Tunable in data/locations_config.tres.
+Spec updated: yes

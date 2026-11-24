@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 /Applications/Godot_mono.app/Contents/MacOS/Godot --headless --check-only --script res://path/to/File.gd
 ```
-Autoload names (e.g. `GameEventBus`) show as false "not declared" errors in this mode; ignore those.
+Autoload names (e.g. `GameEventBus`) show as false "not declared" errors in this mode; ignore those. The check and a running game write the same `user://logs/godot.log`; do not tail it during a check.
 
 **Live editor testing:** the `godot-ai` MCP server (editor must be open) runs scenes, reads game logs, takes screenshots, and simulates input (`project_run`, `logs_read`, `editor_screenshot`, `game_manage`). Always stop the game when done.
 
@@ -28,6 +28,7 @@ graphify update .
 - `test/ShipPhysicsTest.tscn` — physics / thruster budget
 - `test/CombatTest.tscn` — weapons and VFX
 - `test/StarFieldTest.tscn` — galaxy skybox; Space = warp, R = regenerate
+- `test/LocationWarpTest.tscn` — location warps, system jump, escorts, edge hold and loss (test-only small radius)
 
 ## Architecture
 
@@ -38,7 +39,7 @@ graphify update .
 **Autoloads** (registered in `project.godot`, available globally by name):
 - `PerformanceMonitor` — timing/count instrumentation; always bootstrapped first
 - `GameEventBus` — global (session, UI, mode, map, local-player) signals and the client mirror of the shown instance's signals. Instance-scoped signals live on each location's `LocationEventBus` (core_spec §5.1)
-- `ContentRegistry` — scans `/content/` at startup; indexes ships, weapons, modules, effects
+- `ContentRegistry` — scans `/content/` at startup; indexes ships, weapons, modules, effects, locations
 - `PlayerState` — player ship reference and status
 - `EffectsService` — effect pool orchestration (replaces the former VFXManager)
 - `StanceController` — fleet combat stance
@@ -52,7 +53,7 @@ graphify update .
 ```
 core/           GameEventBus, GameBootstrap, PerformanceMonitor, StarField, ContentRegistry, PlayerState
 gameplay/       All game systems — ai/, camera/, entities/, fleet_command/, physics/, vfx/, weapons/, world/
-content/        Per-item content folders (ships, weapons, modules, effects) — one folder per item, .tres files
+content/        Per-item content folders (ships, weapons, modules, effects, locations) — one folder per item, .tres files
 data/           Global config .tres files (factions, AI profiles, damage types, world_config)
 ui/             UI scenes and UITokens
 test/           Standalone test scenes
@@ -60,7 +61,9 @@ docs/spec/      Authoritative system specs — read before implementing any syst
 assets/         Shaders, fonts, Blender source files
 ```
 
-**Content pattern:** Adding a ship, weapon, or module requires only a new folder under `/content/<type>/<id>/` containing a `<type>.tres` file (e.g., `content/ships/my-ship/ship.tres`). No code changes needed. ContentRegistry auto-discovers it.
+**Content pattern:** Adding a ship, weapon, or module requires only a new folder under `/content/<type>/<id>/` containing a `<type>.tres` file (e.g., `content/ships/my-ship/ship.tres`). No code changes needed. ContentRegistry auto-discovers it. Authored locations follow the same pattern: `content/locations/<id>/location.tres`.
+
+**World model:** a system is a set of locations (100 km radius each). `LocationManager` (in the main scene) owns location instances; players warp between locations from the system map (Y) and between systems from the galaxy map (M). No chunk streaming, no origin shifting.
 
 **Cross-system communication:** signals only, on the correct bus (core_spec §5.1). Systems inside a location instance use that instance's `LocationEventBus`, found through the instance root, never under `/root`. Global and client systems use `GameEventBus`; client systems never connect to a `LocationEventBus` (the `InstanceRelay` mirrors the shown instance onto `GameEventBus`). No `get_node()` across system boundaries, no direct references between systems. Local parent-child signals are fine within a scene. Each signal's scope is in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`. Until P4 all signals still live on `GameEventBus`, but new code must follow the scope column.
 
@@ -71,7 +74,7 @@ assets/         Shaders, fonts, Blender source files
 ## Hard Constraints
 
 - **No 2D nodes** — `Node2D`, `RigidBody2D`, `Area2D`, `Camera2D`, etc. are banned entirely
-- **No `Vector2` or `Vector2i` for world-space** — chunk grids are removed by the revision (legacy chunk code keeps `Vector2i` until it is deleted in P3)
+- **No `Vector2` or `Vector2i` for world-space**
 - **Y = 0 always** — enforce explicitly after every physics update
 - **No hardcoded values** — everything tunable goes in `.tres` files under `/content/` or `/data/`
 - **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)

@@ -124,7 +124,7 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 | `belt_locations_per_belt` | 1–3 | Range for generated belt locations | §5.1 |
 | `site_count_range` | per archetype | Optional site locations | §5.1 |
 | `arrival_min_star_clearance` | 8000.0 | Arrival location distance from the star on the system map, outside the old exclusion radius | §5.1 |
-| `entry_ring_fraction` | 0.5 | Generated entry points sit on a ring at `radius × entry_ring_fraction` (§5.2) | §5.2 |
+| `entry_ring_fraction` | 0.05 | Generated entry points sit on a ring at `radius × entry_ring_fraction` (§5.2). 0.05 = 5 km at the 100 km radius, near the content | §5.2 |
 | `spawn_zone_max_offset` | 3000.0 | Authored `spawn_zones` attach to the nearest location; their local offset is clamped to this distance | §5.1 |
 | `default_spawn_tables` | per kind | `kind → Array[Dictionary]` spawn tables added to every generated location of that kind (for example asteroids for `belt`) | §4.3 |
 | `budget_report_interval_sec` | 1.0 | How often `entity_count` / `ship_count` are set | §9 |
@@ -192,7 +192,7 @@ A hand-authored location is `content/locations/<folder>/location.tres` holding o
 `LocationDefinition`. `ContentRegistry` discovers it like other content. If its `id` equals a
 generated id, the authored definition replaces the generated one. Otherwise it is added to its
 `system_id`. If `entry_points` is empty, the generator adds four entry points on a ring at
-half the radius (`entry_ring_fraction`, §4.2).
+5 % of the radius (`entry_ring_fraction`, §4.2), so ships arrive near the content.
 
 ### 5.3 Contents of an instance
 
