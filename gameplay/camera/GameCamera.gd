@@ -116,6 +116,10 @@ const BACKDROP_LAYER := 2
 @export_group("Scene Backdrop")
 ## Far plane for the backdrop camera (planets, moons, star corona). Must be large enough to cover orbital distances.
 @export var backdrop_far: float = 2.0e6
+## Near plane for the backdrop camera. Keep backdrop_far / backdrop_near below ~1e6:
+## a larger ratio makes the far frustum plane degenerate in float32 and the light
+## culler errors every frame (system-camera.md, Scene / Backdrop Camera).
+@export var backdrop_near: float = 10.0
 
 var _celestial_viewport: SubViewport = null
 var _scene_camera: Camera3D = null
@@ -172,6 +176,7 @@ func _create_celestial_pass() -> void:
 	_scene_camera = Camera3D.new()
 	_scene_camera.name = "SceneCamera"
 	_scene_camera.cull_mask = 1 << (BACKDROP_LAYER - 1)
+	_scene_camera.near = backdrop_near
 	_scene_camera.far = backdrop_far
 	_scene_camera.current = true
 	_celestial_viewport.add_child(_scene_camera)
@@ -210,11 +215,11 @@ func _update_celestial_pass() -> void:
 		_celestial_viewport.size = Vector2i(vp_size)
 		_update_backdrop_quad()
 
-	# Scene camera mirrors transform/projection but keeps its own larger far.
+	# Scene camera mirrors transform/projection but keeps its own near/far.
 	_scene_camera.global_transform = global_transform
 	_scene_camera.fov = fov
 	_scene_camera.keep_aspect = keep_aspect
-	_scene_camera.near = near
+	_scene_camera.near = backdrop_near
 	_scene_camera.far = backdrop_far
 	_scene_camera.projection = projection
 

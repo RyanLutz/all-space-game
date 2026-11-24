@@ -145,7 +145,7 @@ The Camera system is the **authoritative owner** of this pass; the Solar System 
 | Gameplay camera (main viewport) | Layer 1 only | gameplay-scale |
 | Scene camera (celestial SubViewport) | Layer 2 only | sized for orbital distances |
 
-**Per-frame mirroring.** The scene camera does not follow a target. Each frame it copies the gameplay camera's `global_transform`, `fov`, `projection`, `near`, and `keep_aspect` (far excepted — it keeps its own larger far plane). This keeps the two passes perfectly aligned so the backdrop shows correct parallax as the gameplay camera moves and zooms. The celestial viewport's size tracks the main viewport's size.
+**Per-frame mirroring.** The scene camera does not follow a target. Each frame it copies the gameplay camera's `global_transform`, `fov`, `projection`, and `keep_aspect`. It keeps its own `near` (`backdrop_near`, default 10) and `far` (`backdrop_far`, default 2 000 000). The ratio far / near must stay below about 1e6: at a larger ratio, `(far + near) / (far - near)` rounds to exactly 1 in float32, the far frustum plane has a zero normal, and the renderer light culler fails every frame (`rendering_light_culler.cpp create_frustum_points`). Backdrop bodies are always far from the camera, so the larger near plane hides nothing (fixed 2026-11-24, revision P2). This keeps the two passes perfectly aligned so the backdrop shows correct parallax as the gameplay camera moves and zooms. The celestial viewport's size tracks the main viewport's size.
 
 Mirroring runs in the same per-frame pipeline as the follow update, after the gameplay camera's transform is finalized for the frame.
 
