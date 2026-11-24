@@ -30,6 +30,8 @@ graphify update .
 - `test/StarFieldTest.tscn` — galaxy skybox; Space = warp, R = regenerate
 - `test/LocationWarpTest.tscn` — location warps, system jump, escorts, edge hold and loss (test-only small radius)
 - `test/InstanceIsolationTest.tscn` — AI battle in one location while the player flies in another; checks isolation
+- `test/NetLagTest.tscn` — integrated server under artificial lag/loss (P5 exit run)
+- `test/LocationSeedCheck.tscn` — headless check that authored locations do not change seeded generation
 
 ## Architecture
 
@@ -41,9 +43,9 @@ graphify update .
 - `PerformanceMonitor` — timing/count instrumentation; always bootstrapped first
 - `GameEventBus` — global (session, UI, mode, map, local-player) signals and the client mirror of the shown instance's signals. Instance-scoped signals live on each location's `LocationEventBus` (core_spec §5.1)
 - `ContentRegistry` — scans `/content/` at startup; indexes ships, weapons, modules, effects, locations
-- `PlayerState` — player ship reference and status
+- `PlayerState` — local player view only (shown ship, mode). Ship identity and loadout live in `PlayerRecord` on the server
 - `EffectsService` — effect pool orchestration (replaces the former VFXManager)
-- `StanceController` — fleet combat stance
+- `Session` — integrated server: transport (OfflineMultiplayerPeer in single player), PlayerRecords, RequestRouter (ownership checks), snapshots, per-player fleet layer
 - `GameBootstrap` — registers custom Performance monitors
 - `UITokens` — design tokens for UI
 - `StarField` — galaxy catalog, skybox, nebulae
