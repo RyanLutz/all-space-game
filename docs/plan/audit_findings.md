@@ -164,11 +164,13 @@ per spawn (`_reset_process_material()` restores the fields the params touch from
 The per-spawn `GradientTexture1D` (colour ramp) and `CurveTexture` (end size) are also reused and edited in
 place instead of recreated. Verified: ShipFactoryTest 45 s and PilotLoopTest 45 s with combat, 0 errors.
 
-### N-19 — Hardpoint fire arcs are overwritten (not fixed, P3 scope)
+### N-19 — Hardpoint fire arcs are overwritten (fixed in P4 session)
 `ShipFactory._configure_hardpoints()` sets `fire_arc_degrees` by hardpoint type before the component is in
 the tree; `HardpointComponent._ready()` then resets it to `GameplayBalance.default_fire_arc_degrees` (5°).
 Every turret / gimbal therefore has a 5° arc. Needs a decision on which value wins (likely: `_ready` keeps
 an already-set value).
+**Fix:** `_ready` keeps a value above 0 (the factory's per-type arc) and uses the balance default only when
+none was set. The ShipFactory value wins.
 
 ### N-20 — Player ship ignores tactical move orders in Pilot mode (noted)
 `request_tactical_move` for the player's own net_id does not move it while Pilot mode is active (seen in

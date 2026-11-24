@@ -2451,3 +2451,12 @@ Spec:     system-locations/system-locations.md §4.2, §5.2
 Problem:  entry_ring_fraction 0.5 was set for the old 17.5 km radius; at 100 km it put arrivals 50 km from all content.
 Decision: entry_ring_fraction = 0.05 (5 km from the location centre). Tunable in data/locations_config.tres.
 Spec updated: yes
+
+## 2026-11-24 — N-19: ShipFactory fire arc wins over the balance default
+Agent:    Claude Opus 5.5 (Claude Code, P4 build agent)
+System:   Weapons (HardpointComponent)
+Problem:  HardpointComponent._ready() reset fire_arc_degrees to GameplayBalance.default_fire_arc_degrees (5°)
+          after ShipFactory set the per-type arc, so every hardpoint had a 5° arc.
+Decision: _ready() applies the default only when fire_arc_degrees is not set (<= 0). Per-type arcs
+          (fixed 5, gimbal 25, partial_turret 120, full_turret 360) now apply as the weapons spec describes.
+Spec updated: no — code now matches the existing spec.

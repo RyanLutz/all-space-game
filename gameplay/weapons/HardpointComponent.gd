@@ -36,7 +36,9 @@ var _event_bus: Node = null
 
 func _ready() -> void:
 	_event_bus = GameEventBus
-	fire_arc_degrees = _BALANCE.default_fire_arc_degrees
+	# ShipFactory sets the per-type arc before the component enters the tree; keep it (N-19).
+	if fire_arc_degrees <= 0.0:
+		fire_arc_degrees = _BALANCE.default_fire_arc_degrees
 	heat_capacity = _BALANCE.default_heat_capacity
 	passive_cooling = _BALANCE.default_passive_cooling
 	overheat_cooldown = _BALANCE.default_overheat_cooldown
