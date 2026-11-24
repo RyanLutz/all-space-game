@@ -2514,3 +2514,16 @@ Exit evidence (live editor, godot.log 0 ERROR/WARNING in every run): test/Instan
           frame median 11.55 ms vs 11.82 ms with B freed (B active 14.46 ms). Main.tscn (pilot/tactical toggle),
           PilotLoopTest (firing), CombatTest, LocationWarpTest (3 warps, jump, lost at 7.5 km) all clean.
 Spec updated: yes
+
+## 2026-11-24 — User design decisions after P3/P4 review
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Input/UI (maps), Fleet Command, Locations content
+Spec:     system-galaxy_map, system-command_input, system-fleet_command, system-locations
+Problem:  Design defaults from P3 needed user review; N-20 open.
+Decision: (1) Tab stays the pilot/tactical toggle. Y opens the system map. The map screen must have
+          on-screen UI to switch between system view and galaxy view (in addition to keys).
+          (2) N-20: the player's direct control in Pilot mode always cancels the player ship's own
+          pending tactical orders.
+          (3) Survey Beacon authored location stays, provided authored locations do not change the
+          seeded RNG output of generated systems (same seed → same ids and contents).
+Spec updated: pending (P5 agent applies)
