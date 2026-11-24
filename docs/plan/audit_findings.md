@@ -127,6 +127,7 @@ is zero, so angular momentum is never cancelled. The function also teleports wit
 `ship_destroyed`, so ships freed by a warp leak entries.
 **Recommendation:** Per-player fleet data in `PlayerRecord` (plan §3.3).
 **Decided:** per-player fleet data in `PlayerRecord` (P5) (user approved 2026-11-24).
+**Done (P5, 2026-11-24):** `EscortQueue`, `StanceController`, `FormationController` are children of each `PlayerRecord`; stances are erased on `ship_destroyed` and survive warp (keyed by `net_id`, re-pushed on `ship_spawned`).
 
 ### N-15 — Per-ship instrumentation (affects P7)
 `AIController` and `Ship` call `begin()/end()` inside each node's `_physics_process`. With 250 ships that
@@ -140,6 +141,7 @@ Every `AIController` connects `request_tactical_move` and filters by id. Cost is
 Acceptable at 250 ships. In multiplayer, the server must also check that the sender owns the ships.
 **Recommendation:** Route orders by `net_id` through `EntityRegistry` in P5.
 **Decided:** route orders by `net_id` through `EntityRegistry` in P5, with a sender ownership check (user approved 2026-11-24).
+**Done (P5, 2026-11-24):** `RequestRouter` checks ownership and emits each order only on the buses whose registry holds the ships. Inside one instance every `AIController` still filters by id (O(ships) per order); acceptable until P7 measures it.
 
 ### N-17 — Stray files (affects P0)
 `All Space.csproj.old.1` (Godot SDK backup) and `assets/blender/axum-light-craft_backup_pre_rules.blend`
@@ -176,3 +178,6 @@ none was set. The ShipFactory value wins.
 `request_tactical_move` for the player's own net_id does not move it while Pilot mode is active (seen in
 the P3 boundary test, which pushes the ship instead). Probably by design (pilot input owns the ship);
 confirm against `system-fleet_command.md`.
+**Decided (user, 2026-11-24):** direct control in Pilot mode always cancels the player ship's own pending orders.
+**Done:** the server applies it when it applies a Pilot-mode command (`system-command_input.md §3` step 6); verified in
+`test/NetLagTest.tscn` (order active in Tactical, cancelled after returning to Pilot, log line `[Session] N-20 ...`).

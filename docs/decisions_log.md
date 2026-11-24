@@ -2527,3 +2527,81 @@ Decision: (1) Tab stays the pilot/tactical toggle. Y opens the system map. The m
           (3) Survey Beacon authored location stays, provided authored locations do not change the
           seeded RNG output of generated systems (same seed → same ids and contents).
 Spec updated: pending (P5 agent applies)
+
+## 2026-11-24 — User design decisions after P3/P4 review: applied
+Agent:    Claude Opus 5.5 (Claude Code, P5 build agent)
+System:   Input/UI (maps), Fleet Command / command path, Locations content
+Spec:     system-galaxy_map.md §4.1 (new); system-locations.md §5.2, §8; system-command_input.md §2, §3 step 6;
+          system-fleet_command.md §5.9
+Decision: Applies the three user decisions of the entry "User design decisions after P3/P4 review" (that entry's
+          "Spec updated: pending" is now done).
+          (1) SystemMap owns a SYSTEM / GALAXY view switch (top centre, UITokens styles), visible while the system
+              map is open or the galaxy map is shown. GALAXY / M closes the system map and opens the galaxy map;
+              SYSTEM / Y from the galaxy map returns to Pilot and opens the system map. Tab unchanged.
+          (2) N-20: ShipCommand carries a `pilot` flag (flags byte of the 16-byte wire form). Applying a Pilot-mode
+              command to a ship whose AI has a tactical move order emits request_tactical_stop for it once. Every
+              Pilot-mode command counts as direct control. AIController no longer listens to the client
+              game_mode_changed (it was a server system hearing client mode).
+          (3) Authored locations already merged after generation with no RNG draws. test/LocationSeedCheck.tscn
+              (headless) builds 6 systems with authored locations hidden and shown: generated ids, order and every
+              property equal, generator repeat equal → PASS. No generator change needed; Survey Beacon stays.
+Spec updated: yes
+
+## 2026-11-24 — P5: integrated server (Session, transport + lag, RequestRouter, snapshots, server fleet layer)
+Agent:    Claude Opus 5.5 (Claude Code, P5 build agent)
+System:   Netcode (Session, PlayerRecord, RequestRouter, SnapshotServer/Client, InstanceRelay, CommandSender),
+          Fleet Command, LocationManager, PlayerState, AIController, PilotHUD, EffectsService
+Spec:     system-netcode.md §3.1, §3.2 (new), §4, §5.1, §5.1.1, §5.1.2 (new), §6, §8, §10, §12;
+          system-command_input.md §3, §7, §8; system-instance_isolation.md §3; core_spec.md §5.1;
+          system-game_event_bus.md; SIGNAL_CATALOG.md; system-fleet_command.md §2
+Decisions (technical, made by the agent):
+  1. Session is an autoload (replaces the StanceController autoload line in project.godot, edited as text) so every
+     scene, including single-scene tests, runs through the server path with no setup. multiplayer_peer =
+     OfflineMultiplayerPeer, peer 1. Peer-1 PlayerRecord built from world_config.orchestrator (GameOrchestrator no
+     longer calls new_game).
+  2. Transport = Session.to_server / to_peer with Callables. Zero sim settings → direct call (same frame timing as
+     P4). Otherwise a due-time queue pumped at the start of Session._physics_process (−10); reliable messages never
+     overtake earlier reliable ones; unreliable dropped by sim_loss_pct. No @rpc yet: P6 swaps the delivery for
+     rpc_id. Net.bytes_* counted from the server's view (out = server→client).
+  3. PlayerState keeps its autoload name as the local player view (mode owner + controlled ship resolved from the
+     net_id the server sends); identity/loadout moved to PlayerRecord. Renaming would touch every client file.
+  4. P5 ownership rule: at ship_spawned (any instance) the is_player ship becomes the local peer's controlled ship;
+     it and player_fleet ships are owned by the local peer. P6 spawn requests carry the owner.
+  5. Commands name no ship: the server applies them to the sender's controlled ship. 16-byte wire form
+     (tick u32, thrust/strafe s8, aim X/Z f32, fire u8, flags u8).
+  6. RequestRouter: client half forwards G→I requests (orders, stance, escort, warp); server half checks ownership
+     of every named ship (targets not checked), notes orders on records, emits per bus with the ids each registry
+     holds. Server-originated orders (escort add→stop, defensive fan-out, N-20) use emit_server (no check).
+     Warp → new server signal warp_requested(peer, ship, id); LocationManager no longer reads PlayerState.
+  7. Fleet layer: EscortQueue / StanceController / FormationController are children of PlayerRecord. AI stance is
+     pushed as new instance signal ship_stance_changed; AIController keeps _stance (default DEFENSIVE).
+     FormationController runs while the owner's latest command is a Pilot command. ContextMenu caches the queue
+     from escort_queue_changed (was a direct EscortQueue reference). escort_* are per-player events to the owner.
+  8. New server-only signal instance_bus_ready(bus) on GameEventBus, emitted by every LocationEventBus._ready; the
+     P4 per-bus request routing moved out of LocationEventBus into RequestRouter.
+  9. Event stream: SnapshotServer forwards InstanceRelay.MIRRORED signals of the peer's instance; Node args →
+     net_id; InstanceRelay.receive resolves in the shown registry; unresolved subject → dropped, except
+     ship_destroyed (null ship; InstanceRelay.event_net_ids carries the id; EffectsService explosion cache keyed by
+     net_id). On peer instance change the server sends ship_spawned for ships already there.
+ 10. ship_*_changed and navigation_order_completed no longer mirrored; GameEventBus declarations removed; PilotHUD
+     polls the local ship (N-10). request_formation_destination removed from GameEventBus (instance only).
+ 11. Snapshot: header u32 server ms + u16 count, fixed 23-byte entries (power byte 0 except the receiver's
+     controlled ship); ships + asteroids; sleeping bodies sent once; far divisor beyond 25 km.
+ 12. Single-player presentation (risk R8): the host draws the shared instance world (no replicas); SnapshotClient
+     decodes and offers sample(net_id) (render time = server time − interp_delay, clock offset = max recent
+     server−local); it feeds metrics and the lag test. Replicas driven by it come with the first remote client (P6).
+     LocationManager._show (client root-world swap) stays in-process until P6.
+ 13. N-20 server rule uses AIController.has_tactical_order() on the controlled ship (moved from CommandSender to
+     Session with the rest of the server half).
+Exit evidence (live editor, godot.log 0 ERROR / WARNING in every run; project.godot never rewritten by the editor):
+          test/NetLagTest.tscn at 150 ms ±10 ms, 1 % loss: OfflineMultiplayerPeer peer 1 is_server; key → ship
+          input 197 ms; silent client 0.6 s → input_forward 0.00; remote ships 10 s / 600 frames: 0 pops, max
+          step/expected 2.86, mean render delay 247 ms (interp 100 + latency 150); Net rtt 334 ms, snapshot 765 B,
+          out 17.4 kB/s, in 1.0 kB/s, snapshot_build 0.60 ms, apply 0.10 ms; move order for an enemy ship rejected
+          by RequestRouter; escort add + hold-fire stance reach the client panel and the AI (stance 0); N-20 order
+          active in Tactical, cancelled after Pilot ("[Session] N-20 ..."). Regression: InstanceIsolationTest
+          (B 288 shots, 0 mirrored foreign events, player 305→305, sleeping cost ≈ 0 ms), LocationWarpTest (3 warps
+          + jump with escort, lost at 7.5 km), CombatTest (firing, HUD bars), PilotLoopTest, Main.tscn (warp to
+          planet_1 via the system map). Tactical drag-select attempted in PilotLoopTest: no visible selection
+          feedback at that zoom and SelectionState is not readable through MCP → not verified.
+Spec updated: yes

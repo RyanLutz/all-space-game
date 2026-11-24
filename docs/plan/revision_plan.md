@@ -111,9 +111,9 @@ Current autoloads in `project.godot`, classified for the new model:
 | `PerformanceMonitor` | Global | Keep. Add an instance label to metrics later if needed. |
 | `GameEventBus` | **Split** | Keep for client/UI and session signals. Move gameplay signals to a per-instance `LocationEventBus`. See §3.4. |
 | `ContentRegistry` | Global / content | Keep. Read-only. Fix export-build scan risk (audit N-09). |
-| `PlayerState` | **Per-player** | Replace with `Session` + one `PlayerRecord` per peer. Client keeps a thin "local player" view. |
+| `PlayerState` | **Per-player** | Replace with `Session` + one `PlayerRecord` per peer. Client keeps a thin "local player" view. **Done P5:** `Session` autoload + `PlayerRecord`; `PlayerState` kept by name as the local player view. |
 | `EffectsService` | Client-only | Keep. Do not create on a dedicated server. Subscribe only to the shown instance. |
-| `StanceController` | **Per-player** | Move into the player's fleet data on the server. One escort queue per player. |
+| `StanceController` | **Per-player** | Move into the player's fleet data on the server. One escort queue per player. **Done P5:** autoload removed; child of `PlayerRecord`. |
 | `ProjectileManager` (C#) | **Per-instance** | Stop being an autoload. One node per `LocationInstance`. |
 | `DamageResolver` | **Per-instance** | Stop being an autoload. One node per `LocationInstance`. |
 | `GameBootstrap` | Global | Keep. |
