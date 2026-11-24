@@ -67,6 +67,11 @@ func new_game(config: Dictionary) -> void:
 
 func set_active_ship(ship: RigidBody3D) -> void:
 	active_ship = ship
+	# A destroyed or lost ship must not stay referenced after it is freed.
+	if ship:
+		ship.tree_exiting.connect(func() -> void:
+			if active_ship == ship:
+				clear_active_ship(), CONNECT_ONE_SHOT)
 	if _event_bus:
 		_event_bus.player_ship_changed.emit(ship)
 	print("[PlayerState] Active ship set: %s" % (ship.display_name if ship else "null"))

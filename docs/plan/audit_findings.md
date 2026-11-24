@@ -146,3 +146,31 @@ Acceptable at 250 ships. In multiplayer, the server must also check that the sen
 (untracked). `*.blend1` is in `.gitignore` but `axum-light-craft.blend1` is tracked.
 **Recommendation:** Delete the csproj backup. User decides on the `.blend` files.
 **Decided:** delete `All Space.csproj.old.1`; the user decides on the `.blend` files (user approved 2026-11-24).
+
+---
+
+## Found during P3 (2026-11-24)
+
+### N-18 — `Parameter "uniform_set" is null` spam (fixed)
+**Symptom:** ~45 errors/s from `rendering_device.cpp draw_list_bind_uniform_set` once combat starts
+(ShipFactoryTest, PilotLoopTest; Main had no combat, so it stayed clean).
+**Root cause:** `ParticleAtomNode._apply_particle_params()` replaced the node's `process_material` with
+`pm.duplicate()` on every `play()` (every muzzle flash / impact). Swapping a `GPUParticles3D` process
+material every spawn left the GPU particle uniform set null for the next draws. Bisect evidence: with
+`play()` disabled → 0 errors; with only the colour override skipped → errors; with only the params step
+skipped → 0 errors over 25 s.
+**Fix:** each pooled node builds its own process-material copy once in `configure()` and edits it in place
+per spawn (`_reset_process_material()` restores the fields the params touch from the authored source).
+The per-spawn `GradientTexture1D` (colour ramp) and `CurveTexture` (end size) are also reused and edited in
+place instead of recreated. Verified: ShipFactoryTest 45 s and PilotLoopTest 45 s with combat, 0 errors.
+
+### N-19 — Hardpoint fire arcs are overwritten (not fixed, P3 scope)
+`ShipFactory._configure_hardpoints()` sets `fire_arc_degrees` by hardpoint type before the component is in
+the tree; `HardpointComponent._ready()` then resets it to `GameplayBalance.default_fire_arc_degrees` (5°).
+Every turret / gimbal therefore has a 5° arc. Needs a decision on which value wins (likely: `_ready` keeps
+an already-set value).
+
+### N-20 — Player ship ignores tactical move orders in Pilot mode (noted)
+`request_tactical_move` for the player's own net_id does not move it while Pilot mode is active (seen in
+the P3 boundary test, which pushes the ship instead). Probably by design (pilot input owns the ship);
+confirm against `system-fleet_command.md`.
