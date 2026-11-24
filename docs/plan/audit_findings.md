@@ -47,6 +47,7 @@ B. No bleed: `remaining = raw - absorbed / vs_shields`. Hull takes damage only a
 **Options:** A. 15–20 km radius, soft push-back at the edge. B. Larger radius with `OriginShifter` kept.
 C. Hard wall. **Recommendation:** A. It stays inside float32 precision and needs no origin shifting.
 **Decided:** A — 15–20 km location radius with soft push-back at the edge; no origin shifting (user approved 2026-11-24).
+**Revised (user, 2026-11-24):** 100 km radius, no push-back. Past 100 km the camera holds on the edge; past 110 km the ship is lost (destroyed). No origin shifting.
 
 ### N-03 — Warp travel time between locations (affects P3)
 **Options:** A. Fixed short tunnel (3–5 s). B. Time scales with system-map distance (5–30 s).

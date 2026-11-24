@@ -61,7 +61,7 @@ Main
 |---|---|---|
 | `LocationManager` | Server | `LocationDefinition` lookup per system, instance creation, sleep, free, warp transfer (`system-warp_transition.md`) |
 | `LocationInstance` | Server | One instance (physics space, buses, registry, entities). Defined in `system-instance_isolation.md` |
-| `LocationBoundary` | Server, per instance | Soft push-back at the edge (§6) |
+| `LocationBoundary` | Server, per instance | Edge warning and loss of ships past the lost distance (§6) |
 | `SystemMap` | Client | System-map UI. Reads definitions; never reads instance state |
 | `Backdrop` | Client | Visual star, planets, nebula for the shown location (§5.3) |
 
@@ -93,10 +93,9 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 
 | Property | Default | Meaning | Decision |
 |---|---|---|---|
-| `default_radius` | 17500.0 | Playable radius when a definition gives 0 | N-02 (15–20 km) |
-| `min_radius` / `max_radius` | 15000.0 / 20000.0 | Clamp for generated and authored radii | N-02 |
-| `boundary_push_band` | 1500.0 | Width of the soft push-back band outside `radius` | N-02 |
-| `boundary_push_accel` | tunable | Push-back acceleration at the far edge of the band | N-02 |
+| `default_radius` | 100000.0 | Playable radius (100 km) when a definition gives 0 | N-02 (revised) |
+| `max_radius` | 100000.0 | Clamp for generated and authored radii (float32 precision ≈ 1 cm here) | N-02 |
+| `lost_margin` | 10000.0 | Distance past `radius` at which a ship is lost (110 km at default) | N-02 |
 | `sleep_timeout_sec` | 300.0 | Time an empty instance sleeps before it is freed | N-04 |
 | `max_physics_entities` | 1000 | Default per-instance physics entity budget | D8 |
 | `max_active_ships` | 250 | Default per-instance active ship budget | D8 |
@@ -180,19 +179,24 @@ carried over in this revision.
 
 ---
 
-## 6. Boundary (N-02)
+## 6. Boundary (N-02, revised 2026-11-24)
 
-The playable area is a circle of `radius` around the location origin on the XZ plane.
+The playable area is a circle of `radius` (default 100 km) around the location origin on the XZ
+plane. There is no wall and no push-back. Ships can drift out, and drifting too far is fatal.
 
-- Inside `radius`: no effect.
-- Between `radius` and `radius + boundary_push_band`: a force toward the origin, ramped from
-  0 to `boundary_push_accel × mass` across the band. Applied as a Jolt force by
-  `LocationBoundary` on the server (core rule: no velocity or position writes).
-- While a player ship is outside `radius`, `location_boundary_warning(ship, distance_outside)`
-  is emitted at most once per second.
-- Projectiles that leave `radius + boundary_push_band` are despawned.
+- Inside `radius`: no effect. The camera follows the ship normally.
+- Between `radius` and `radius + lost_margin` (the outer zone, 100–110 km at default):
+  - The camera stops following. It stays on the `radius` circle, at the point nearest the ship
+    (camera rule, see system-camera spec). Losing the camera is the player's severe warning.
+  - The HUD shows an edge arrow toward the ship with the distance to `radius + lost_margin`.
+  - `location_boundary_warning(ship, distance_outside)` is emitted at most once per second.
+- Past `radius + lost_margin`: the ship is **lost**. `LocationBoundary` calls the normal death
+  path (`apply_damage` to destruction, cause `"lost"`), so loot, fleet and respawn rules are the same
+  as for any destroyed ship. This applies to AI and fleet ships too.
+- Projectiles past `radius + lost_margin` are despawned.
 - The boundary is visual on the client: a faint ring at `radius`, shown when the player ship is
   within 10 % of it (ring tunables in `LocationsConfig`).
+- Content (spawn tables, stations, arrival points) stays inside `radius`.
 
 ---
 
@@ -273,8 +277,8 @@ gameplay/world/OriginShifter.gd          deleted (P3)
 
 ## 12. Assumptions
 
-- A 15–20 km radius gives enough room for fleet combat at current ship speeds. P3 play-testing
-  confirms it.
+- A 100 km radius with content grouped near the centre gives enough room. P3 play-testing
+  confirms it. Float32 precision at 110 km is about 1 cm, which is acceptable.
 - Spawn tables at full budget generate in under one warp effect duration.
 - Static planets are acceptable for this revision (N-05).
 
@@ -286,7 +290,8 @@ gameplay/world/OriginShifter.gd          deleted (P3)
 - [ ] The player jumps to a second system and appears at its arrival location (P3 exit).
 - [ ] Same seed gives identical location ids and contents.
 - [ ] A new `content/locations/<folder>/location.tres` appears on the system map with no code change.
-- [ ] A ship past `radius` is pushed back by force only; no position writes.
+- [ ] Past `radius` the camera holds on the circle and the edge arrow shows; past
+  `radius + lost_margin` the ship is destroyed with cause `"lost"`.
 - [ ] Budget counters are visible in `PerformanceOverlay`.
 - [ ] No chunk code, chunk config, or `Vector2i` grid remains (P3 exit).
 - [ ] An empty instance sleeps, then frees after `sleep_timeout_sec`.

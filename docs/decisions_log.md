@@ -2307,3 +2307,15 @@ Decision: Ships in the owner's escort queue within escort_warp_radius at charge 
           with the owner, same travel time, and arrive in formation around the owner's entry point.
           All other fleet ships stay in the old location.
 Spec updated: yes
+
+## 2026-11-24 — N-02 revised: 100 km locations, camera hold, ship lost at 110 km
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Locations (LocationBoundary), GameCamera, HUD
+Spec:     system-locations/system-locations.md §6; system-camera/system-camera.md (Location Boundary Hold)
+Problem:  User rejected the soft push-back wall; wants free drift with real consequences.
+Decision: Location radius 100 km (default_radius, max_radius). No push-back force. Between radius
+          and radius + lost_margin (10 km) the camera holds on the radius circle and the HUD shows
+          an edge arrow; the lost camera is the player's severe warning. Past 110 km the ship is
+          destroyed through the normal death path with cause "lost" (AI and fleet ships too).
+          Float32 precision at 110 km ≈ 1 cm; OriginShifter still removed. P1 specs approved by user.
+Spec updated: yes

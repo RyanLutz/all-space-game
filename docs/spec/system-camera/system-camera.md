@@ -244,3 +244,14 @@ If profiling identifies the camera as a concern, wrap the full physics process b
 - [ ] Backdrop bodies (Layer 2) render via the celestial SubViewport and composite behind gameplay geometry
 - [ ] Scene camera mirrors the gameplay camera's transform and FOV every frame — backdrop parallax tracks the gameplay view at all zoom levels with no misalignment
 - [ ] Backdrop bodies at maximum orbital distance are visible without clipping while gameplay depth precision is unaffected
+
+---
+
+## Location Boundary Hold (revision P3, decided 2026-11-24)
+
+When the followed ship is farther than the location `radius` from the location origin, the
+camera stops following it. The camera's follow target is clamped to the point on the `radius`
+circle nearest the ship, and the camera moves along the circle as the ship moves. The ship can
+go off-screen. When the ship comes back inside `radius`, normal follow resumes with the usual
+smoothing. The HUD edge arrow (system-locations §6) points to the ship. Radius comes from the
+active location; no camera-side tunable is needed.
