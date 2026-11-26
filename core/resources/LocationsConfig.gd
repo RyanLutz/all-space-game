@@ -31,3 +31,18 @@ class_name LocationsConfig
 @export var entry_ring_fraction: float = 0.5
 ## Authored spawn_zones attach to the nearest location; local offset is clamped to this.
 @export var spawn_zone_max_offset: float = 3000.0
+
+@export_group("Star light")
+# One DirectionalLight3D per star in each location (system-locations.md §4.5).
+## Map distance (units) inside which a star gives full light; inverse-square beyond it.
+@export var light_reference_distance: float = 12000.0
+## Light never falls below this fraction of full.
+@export_range(0.0, 1.0) var light_floor: float = 0.25
+## Multiplies each manifest star's light_energy.
+@export var light_energy_scale: float = 1.0
+## Light comes from at least this elevation above the play plane (a kind may override it).
+@export_range(0.0, 89.0) var light_min_elevation_deg: float = 35.0
+## Light colour per manifest star_type (catalog systems use the catalog type colour for star 0).
+@export var star_light_colors: Dictionary = {}
+## Mix of the star colour toward white, so tinted light keeps ships readable.
+@export_range(0.0, 1.0) var light_color_white_mix: float = 0.4

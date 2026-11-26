@@ -270,6 +270,8 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 			var loc := _make_location(system_id, kind.id_format.format(vars), StringName(kind_id),
 				kind.name_format.format(vars), pos)
 			placed.append({ "key": [phase, anchor, kind.order, placed.size()], "loc": loc })
+			if phase == 1:
+				loc.set_meta(&"planet", anchor)   # backdrop anchor planet (system-locations.md §4.5)
 			return loc
 		match kind.placement:
 			"near_star":
@@ -351,6 +353,9 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 			"stars": manifest.get("stars", []),
 			"planets": _strip_stations(planets),
 		}
+		if loc.has_meta(&"planet"):
+			loc.backdrop["planet"] = loc.get_meta(&"planet")
+			loc.remove_meta(&"planet")
 		loc.radius = minf(cfg.default_radius, cfg.max_radius)
 		loc.entry_points = make_entry_points(loc.radius * cfg.entry_ring_fraction)
 		_place_at_entry(loc)

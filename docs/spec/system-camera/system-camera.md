@@ -149,7 +149,7 @@ The Camera system is the **authoritative owner** of this pass; the Solar System 
 
 Mirroring runs in the same per-frame pipeline as the follow update, after the gameplay camera's transform is finalized for the frame.
 
-**Visual layer convention** (project-wide; defined in `system-solar_system.md` §4): Layer 1 = gameplay (ships, projectiles, asteroids, stations, the star fire wall), Layer 2 = backdrop (planets, moons, star corona haze). Every `MeshInstance3D` sets its layer explicitly at instantiation — never the Godot default.
+**Visual layer convention** (project-wide; defined in `system-solar_system.md` §4): Layer 1 = gameplay (ships, projectiles, asteroids, stations), Layer 2 = backdrop (the location background layers of `system-locations.md` §4.5: nebula, star body, planet, asteroid backdrop; Q2). Every `MeshInstance3D` sets its layer explicitly at instantiation — never the Godot default.
 
 ---
 

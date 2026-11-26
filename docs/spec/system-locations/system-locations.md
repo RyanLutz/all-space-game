@@ -54,7 +54,7 @@ Main
 │   └── LocationInstance "sol_start/belt_2"
 └── Client
     ├── SystemMap (UI)          # lists locations of the current system; emits request_warp
-    └── Backdrop                # star/planet visuals for the shown location
+    └── (per instance) LocationBackdrop  # star lights + background layers (§4.5)
 ```
 
 | Node | Side | Owns |
@@ -63,7 +63,7 @@ Main
 | `LocationInstance` | Server | One instance (physics space, buses, registry, entities). Defined in `system-instance_isolation.md` |
 | `LocationBoundary` | Server, per instance | Edge warning and loss of ships past the lost distance (§6) |
 | `SystemMap` | Client | System-map UI. Reads definitions; never reads instance state |
-| `Backdrop` | Client | Visual star, planets, nebula for the shown location (§5.3) |
+| `LocationBackdrop` | Per instance | Star lights and background layers of the location (§4.5) |
 
 `LocationManager` is not an autoload. It is a child of the main scene on the server. It talks
 to client systems only through `GameEventBus` (and from P5 through the netcode API).
@@ -165,14 +165,52 @@ probability. Both resolve at generation with an RNG seeded from the location id,
 generation sequence does not change. Belt count scaling by density applies to `asteroids` only.
 Default: `belt` locations get 3 pirates 1500 m inside an entry point with `chance` 0.6.
 
-### 4.5 Backdrop dictionary (P3)
+### 4.5 Backdrop and star light (P3, reworked Q2 2026-11-26)
 
-`{ "center": [x, z], "stars": <manifest stars>, "planets": <manifest planets> }`. `center` is the
-system origin relative to the location origin (`-system_position`). The backdrop builder puts a
-root node at `center` and places `StarBody` / `PlanetBody` scenes under it at their system-map
-positions (planets at `orbit_radius` / `orbit_angle`, moons around their planet, each at its own
-depth below the play plane). Planets are static (N-05): no orbit update. Planet-attached
-stations are not part of the backdrop; a `station` location spawns its own station.
+**Backdrop dictionary.** `{ "center": [x, z], "stars": <manifest stars>, "planets": <manifest
+planets>, "planet": i }`. `center` is the system origin relative to the location origin
+(`-system_position`). `planet` (Q2) is the index of the anchor planet in `planets`; only
+`at_planet` / `at_station` locations have it. Authored locations write the same keys.
+
+**`LocationBackdrop`** (`gameplay/world/LocationBackdrop.gd`) is a child of each
+`LocationInstance`, so its lights and meshes live in that instance's World3D (isolation). It is
+built once, at instance creation, from the definition's `backdrop` and its kind
+(`PerformanceMonitor` metric `LocationBackdrop.build`). The system star is not a location and
+is not in the play plane: it only lights the location and may show as a background body.
+
+**Star light.** One `DirectionalLight3D` per entry in `stars` (a binary system has 2).
+Tunables in `LocationsConfig` (`data/locations_config.tres`, group *Star light*).
+
+| Rule | Value |
+|---|---|
+| Yaw | True direction from the location (`system_position`) to the star (`center` + `position_offset`) on the system map |
+| Elevation | Stars lie in the map plane (true elevation 0), so the light comes from `light_min_elevation_deg` (35°) above the play plane. A kind with `override_light_elevation` uses its own `light_min_elevation_deg` instead (0 = light along the plane: silhouettes) |
+| Energy | `star.light_energy × light_energy_scale × max(light_floor, min(1, (light_reference_distance / d)²))`, `d` = map distance to the star. Full inside the reference distance, never below the floor (0.25) |
+| Colour | Star 0 of a catalog system: the colour of its catalog star type (`GalaxyDataConfig.star_types`). Other stars and non-catalog systems: `star_light_colors[star_type]`. Then mixed toward white by `light_color_white_mix` so ships stay readable |
+| Shadows | Off |
+
+**Background layers.** The kind's `background_layers` (§4.6) choose the layers; each `source`
+is a code strategy (or a `res://` scene path, instanced as is). All layer meshes are on visual
+Layer 2 (backdrop pass, `system-camera.md`). Each layer has its own root; every frame, while
+the instance is the shown one, the root is placed at `camera_position × (1 − parallax)`:
+parallax 0 = fixed to the camera (does not move on screen, like the sky), 1 = fixed in the
+world. Only this one transform write per layer runs per frame; meshes are built once.
+
+Sky bodies are placed on a sphere around the layer root: direction = map yaw toward the body,
+`elevation_deg` below the horizon (the camera looks down, so the visible sky is below the
+plane), at `distance` (params). Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
+distance to the body, clamped to `max_angular_radius_deg`.
+
+| `source` | Seeded by | Shows | Params |
+|---|---|---|---|
+| `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `elevation_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
+| `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `elevation_deg`, `distance`, `max_angular_radius_deg` |
+| `planet` | the planet's orbit (`PlanetBody`) | The anchor planet (`backdrop.planet`), procedural surface, lit from its star. Nothing when the location has no anchor | `elevation_deg`, `distance`, `max_angular_radius_deg` |
+| `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color` |
+
+The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. Planets and star
+bodies use parallax 0 (static); `asteroid_field` uses a small parallax (belt: 0.15). A future
+derelict kind adds a layer in data: an `asteroid_field` with other params, or a `res://` scene.
 
 ### 4.6 Location kinds (Q1, 2026-11-26)
 
@@ -194,13 +232,15 @@ A new kind that uses an existing placement strategy needs only a new folder.
 | `distance_max` | `float` | `random`: locations sit between `distance` and `distance_max` from the star |
 | `spread_angle` | `float` (rad) | `at_station`: angle between successive stations of one planet |
 | `spawn_tables` | `Array[Dictionary]` | Spawn-table entries (§4.4) added to every generated location of this kind |
-| `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (schema only; Q2 renders). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `params` (source-specific extras) |
-| `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global minimum star-light elevation for this kind (Q2) |
+| `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (§4.5). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `params` (source-specific extras) |
+| `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global star-light elevation (`LocationsConfig.light_min_elevation_deg`) for this kind (§4.5) |
 
 Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, small asteroid field),
 `station` (at_station, 2500, 0.6 rad, station structure), `belt` (along_belt, 1–3 per belt, asteroids
 + pirates at 0.6 chance), `site` (random, count 0: no site is generated; authored sites use the kind).
 Authored locations are never generated from kinds; their own `spawn_tables` apply.
+Background layers (Q2): every kind has `nebula` and `star_body`; `planet_orbit` adds `planet`,
+`belt` adds `asteroid_field` (parallax 0.15). Authored locations use their kind's layers.
 
 ---
 
@@ -256,8 +296,9 @@ system with authored locations hidden and shown and compares every generated def
 ### 5.3 Contents of an instance
 
 - **Physics entities:** ships, asteroids, debris, station collision. Counted against the budget (§7).
-- **Backdrop:** star, planets, nebula, built on the client from `backdrop`. Visual only. No
-  collision, no physics, no exclusion zone, no gameplay signals.
+- **Backdrop:** `LocationBackdrop` (§4.5): star lights, nebula, star body, planet, debris layers,
+  built from `backdrop` and the kind. Visual only. No collision, no physics, no exclusion zone,
+  no star fire wall (removed Q2), no gameplay signals.
 - **Planets are static** (N-05). There is no orbital drift in this revision.
 - No star exclusion zone exists in any location. The `exclusion_zone_*` signals are deleted in P3.
 
@@ -412,7 +453,12 @@ ui/system_map/SystemMap.tscn/.gd         new (P3)
 content/locations/<folder>/location.tres hand-authored locations (P3)
 core/resources/LocationKind.gd           new (Q1): location kind resource (§4.6)
 core/resources/LocationBackgroundLayer.gd new (Q1): background layer schema (§4.6)
-content/location_kinds/<id>/kind.tres    location kinds (Q1)
+content/location_kinds/<id>/kind.tres    location kinds (Q1); background layers (Q2)
+gameplay/world/LocationBackdrop.gd       new (Q2): star lights + background layer strategies (§4.5)
+gameplay/world/backdrop_nebula.gdshader  new (Q2)
+gameplay/world/backdrop_debris.gdshader  new (Q2): camera-wrapped asteroid backdrop
+test/BackdropCheck.tscn/.gd              new (Q2): headless light / layer rules check
+gameplay/world/Star.gd/.tscn, star_fire_wall.gdshader  deleted (Q2): star is light + background only
 test/LocationKindCheck.tscn/.gd          new (Q1): golden generation check + random-kind check
 gameplay/world/ChunkStreamer.gd          deleted (P3)
 gameplay/world/OriginShifter.gd          deleted (P3)

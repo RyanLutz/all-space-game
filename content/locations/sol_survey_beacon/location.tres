@@ -12,7 +12,28 @@ system_position = Vector3(-6000, 0, 9000)
 radius = 0.0
 backdrop = {
 "center": [6000.0, -9000.0],
-"planets": [],
+"planets": [{
+"moons": [],
+"orbit_angle": 0,
+"orbit_radius": 4000,
+"planet_type": "barren",
+"stations": [],
+"visual_radius": 400
+}, {
+"moons": [],
+"orbit_angle": 2.094,
+"orbit_radius": 8000,
+"planet_type": "terrestrial",
+"stations": [],
+"visual_radius": 600
+}, {
+"moons": [],
+"orbit_angle": 4.189,
+"orbit_radius": 14000,
+"planet_type": "gas_giant",
+"stations": [],
+"visual_radius": 850
+}],
 "stars": [{
 "light_energy": 3.0,
 "light_range": 100000,

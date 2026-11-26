@@ -1,16 +1,15 @@
 class_name PlanetBody
 extends Node3D
 
-## Planetary body. Visual only — no physics collider. Static position (N-05):
-## placed once at orbit_radius / orbit_angle around its parent (the backdrop root
-## at the system centre, or its planet when moon_mode = true).
-## Mesh center sits at Y = -planet_depth (below play plane); ships fly over.
+## Planetary body. Visual only — no physics collider. Built at the local origin;
+## LocationBackdrop places and scales it as a static background body
+## (system-locations.md §4.5).
 ##
 ## Appearance is procedural: a per-type PlanetVisualProfile (data/planet_visuals.tres)
 ## configures the surface / gas-giant / atmosphere shaders, with small per-instance
 ## jitter from a derived seed so no two worlds of a type look identical. The surface
 ## mesh spins slowly so continents scroll through a world-fixed day/night terminator
-## lit by the system star (sun_direction, refreshed each orbit update).
+## lit by the system star (sun_direction: planet → system centre, from the orbit).
 ## See docs/spec/system-solar_system/system-solar_system.md §3.
 
 const _SURFACE_SHADER: Shader = preload("res://gameplay/world/planet_surface.gdshader")
@@ -26,9 +25,8 @@ static var _library: PlanetVisualLibrary = null
 var planet_type: String   = "terrestrial"
 var orbit_radius: float   = 5000.0
 var orbit_angle: float    = 0.0
-var planet_depth: float   = 800.0
 var visual_radius: float  = 600.0
-var moon_mode: bool        = false
+var sun_color: Color      = Color(1.0, 0.96, 0.9)
 
 var _mesh_instance: MeshInstance3D
 var _surface_mat: ShaderMaterial
@@ -39,15 +37,17 @@ var _spin_angle: float = 0.0
 var _last_sun_dir: Vector3 = Vector3.FORWARD
 
 
-func setup(data: Dictionary, is_moon: bool = false) -> void:
+## `data`: a manifest planet. `light_color`: the colour of the star light that lights it.
+func setup(data: Dictionary, light_color: Color) -> void:
 	planet_type   = data.get("planet_type", "terrestrial")
 	orbit_radius  = float(data.get("orbit_radius", 5000.0))
 	orbit_angle   = float(data.get("orbit_angle", 0.0))
-	planet_depth  = float(data.get("planet_depth", 800.0))
 	visual_radius = float(data.get("visual_radius", 600.0))
-	moon_mode     = is_moon
+	sun_color     = light_color
+	# Planet → system centre, horizontal (planets are static, N-05).
+	var to_sun := -Vector3(cos(orbit_angle), 0.0, sin(orbit_angle))
+	_last_sun_dir = to_sun
 	_build_visual()
-	_place()
 
 
 # ── Visual construction ────────────────────────────────────────────────────────
@@ -119,7 +119,7 @@ func _configure_surface(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> v
 	m.set_shader_parameter("lava_color", p.lava_color)
 	m.set_shader_parameter("rock_color", p.rock_color)
 	m.set_shader_parameter("ambient", p.ambient)
-	m.set_shader_parameter("sun_color", _star_color())
+	m.set_shader_parameter("sun_color", sun_color)
 	m.set_shader_parameter("sun_direction", _last_sun_dir)
 
 
@@ -137,7 +137,7 @@ func _configure_gas_giant(p: PlanetVisualProfile, rng: RandomNumberGenerator) ->
 	m.set_shader_parameter("storm_color", _jitter(p.storm_color, rng, 0.08))
 	m.set_shader_parameter("storm_strength", p.storm_strength * rng.randf_range(0.7, 1.2))
 	m.set_shader_parameter("ambient", p.ambient)
-	m.set_shader_parameter("sun_color", _star_color())
+	m.set_shader_parameter("sun_color", sun_color)
 	m.set_shader_parameter("sun_direction", _last_sun_dir)
 
 
@@ -167,29 +167,6 @@ func _build_atmosphere(p: PlanetVisualProfile, _rng: RandomNumberGenerator) -> v
 	_atmo_mat.render_priority = 1
 	_atmo_instance.material_override = _atmo_mat
 	add_child(_atmo_instance)
-
-
-# ── Placement (static, N-05) ───────────────────────────────────────────────────
-
-## Local position under the parent: the backdrop root sits at the system centre;
-## a moon's parent is its planet, so its Y is relative to the planet depth.
-func _place() -> void:
-	var y := -planet_depth
-	var p := get_parent()
-	if moon_mode and p is PlanetBody:
-		y += (p as PlanetBody).planet_depth
-	position = Vector3(cos(orbit_angle) * orbit_radius, y, sin(orbit_angle) * orbit_radius)
-	var to_sun := -position
-	if moon_mode and p is PlanetBody:
-		to_sun -= (p as PlanetBody).position
-	to_sun.y = 0.0
-	if to_sun.length_squared() < 1.0:
-		return
-	_last_sun_dir = to_sun.normalized()
-	if _surface_mat != null:
-		_surface_mat.set_shader_parameter("sun_direction", _last_sun_dir)
-	if _atmo_mat != null:
-		_atmo_mat.set_shader_parameter("sun_direction", _last_sun_dir)
 
 
 ## Slow surface spin → continents scroll through the fixed terminator.
@@ -223,12 +200,3 @@ func _jitter(base: Color, rng: RandomNumberGenerator, amount: float) -> Color:
 		clampf(base.g + rng.randf_range(-amount, amount), 0.0, 1.0),
 		clampf(base.b + rng.randf_range(-amount, amount), 0.0, 1.0),
 		base.a)
-
-
-## The system star's light colour, so planets warm/cool with their sun.
-func _star_color() -> Color:
-	if StarField != null and StarField.current_system != null:
-		var c: Color = StarField.current_system.color
-		# Lift toward white a touch so surfaces aren't over-tinted.
-		return c.lerp(Color.WHITE, 0.35)
-	return Color(1.0, 0.96, 0.9)

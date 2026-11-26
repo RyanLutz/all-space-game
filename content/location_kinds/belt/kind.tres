@@ -1,6 +1,43 @@
-[gd_resource type="Resource" script_class="LocationKind" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="LocationKind" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
+[ext_resource type="Script" path="res://core/resources/LocationBackgroundLayer.gd" id="2"]
+
+[sub_resource type="Resource" id="layer_nebula"]
+script = ExtResource("2")
+source = "nebula"
+params = {
+"angular_radius_deg": 40.0,
+"chance": 1.0,
+"distance": 1200000.0,
+"offset_deg": 25.0,
+"opacity_max": 0.55,
+"opacity_min": 0.3
+}
+
+[sub_resource type="Resource" id="layer_star_body"]
+script = ExtResource("2")
+source = "star_body"
+params = {
+"distance": 1000000.0,
+"offset_deg": 24.0,
+"max_angular_radius_deg": 30.0,
+"orbit_fraction": 1.0
+}
+
+[sub_resource type="Resource" id="layer_asteroid_field"]
+script = ExtResource("2")
+source = "asteroid_field"
+parallax = 0.15
+params = {
+"color": Color(0.55, 0.52, 0.48, 1),
+"count": 400,
+"depth_max": 5.0,
+"depth_min": 1.0,
+"size_max": 0.25,
+"size_min": 0.04,
+"spread": 12.0
+}
 
 [resource]
 script = ExtResource("1")
@@ -32,3 +69,4 @@ spawn_tables = Array[Dictionary]([{
 "type": "ships",
 "variant": "axum_fighter_patrol"
 }])
+background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body"), SubResource("layer_asteroid_field")])

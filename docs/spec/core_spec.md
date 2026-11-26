@@ -256,6 +256,7 @@ Use exactly these strings. New systems must add their metric names to this table
 | Galaxy catalog systems (count) | `StarField.system_count` |
 | Location instance activation (generate + spawn) | `LocationManager.activate` |
 | Location instance sleep / free | `LocationManager.deactivate` |
+| Location backdrop build (lights + background layers, Q2) | `LocationBackdrop.build` |
 | Warp transition server work (remove, activate, place) | `LocationManager.warp_transfer` |
 | Active location instances (count) | `LocationManager.active_instances` |
 | Sleeping location instances (count) | `LocationManager.sleeping_instances` |

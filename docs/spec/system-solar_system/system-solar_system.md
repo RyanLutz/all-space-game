@@ -8,6 +8,11 @@
 > backdrop only), belt context query for ChunkStreamer (§6.4), in-system warp as a speed mode
 > (§6.6), physics sleep by LOD (§6.7), and the §8 signals other than `warp_state_changed` /
 > `warp_interrupted`.
+>
+> **Q2 2026-11-26:** star and planet placement, star lighting and the nebula are now
+> `system-locations.md` §4.5 (`LocationBackdrop`). `Star.gd` (corona + fire wall + embers) is
+> deleted: the star is a light and a background body only. §3 *Star Representation*, the fire
+> wall rows of §4 and §6.3 are historical. Planet *shaders* (§3) are still current.
 *All Space · Tier 2 · System Scale World*
 
 ---

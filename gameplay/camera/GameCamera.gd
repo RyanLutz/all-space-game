@@ -333,6 +333,10 @@ func _on_shown_location_changed(location_id: StringName) -> void:
 	# New instance: snap to the next followed ship instead of springing across.
 	_spring_velocity = Vector3.ZERO
 	_snap_next = true
+	# The backdrop pass renders the shown world. An inheriting SubViewport keeps the scenario
+	# it entered with, so it is pointed at the new world explicitly (Q2).
+	if _celestial_viewport != null:
+		_celestial_viewport.world_3d = get_viewport().world_3d
 
 var _snap_next: bool = false
 
@@ -656,10 +660,10 @@ func _zoom_container(direction: float) -> void:
 	_galaxy_container.global_transform = t
 
 
-## Crossfade helper — fades every StarBody of the shown location via the instance
+## Crossfade helper — fades the star lights of the shown location (LocationBackdrop) via the instance
 ## registry (the star owns its fade).
 func _set_sun_alpha(a: float) -> void:
-	for s in EntityRegistry.of(self).query(&"star"):
+	for s in EntityRegistry.of(self).query(&"backdrop"):
 		if s.has_method("set_fade_alpha"):
 			s.set_fade_alpha(a)
 

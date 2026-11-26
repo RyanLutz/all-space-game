@@ -2819,3 +2819,55 @@ Plan: `docs/plan/pre_merge_polish.md` §1 ("Location kinds move to data").
 - Removed from `LocationsConfig` and `data/locations_config.tres`: `belt_locations_min/max`,
   `arrival_min_star_clearance`, `planet_location_offset`, `default_spawn_tables` (now in the kinds).
 Spec updated: yes (system-locations.md §4.1, §4.2, §4.6, §5.1, §10; core_spec.md §4 folder tree + content rule; CLAUDE.md content pattern)
+
+## 2026-11-26 — Q2 (pre-merge polish): backgrounds and star lighting
+
+Plan: `docs/plan/pre_merge_polish.md` §1. Spec: system-locations.md §4.5 (rewritten), §4.6, §5.3.
+- `LocationBackdrop` (child of each `LocationInstance`, so lights and meshes stay in the instance's
+  World3D) replaces the P3 backdrop builder and `Star.gd`. Deleted: `Star.gd/.tscn`,
+  `star_fire_wall.gdshader` (fire wall, embers, OmniLight, per-frame camera-facing DirectionalLight).
+  The star is no longer in the play plane at all, so the fire wall at its exclusion radius is gone
+  (it had no gameplay effect since P3). Moons are not drawn any more (only the anchor planet).
+- Star light: one DirectionalLight3D per manifest star (binary = 2). Yaw = map direction to the
+  star; elevation = `LocationsConfig.light_min_elevation_deg` (35°) because stars lie in the map
+  plane; a kind with `override_light_elevation` uses its own value. Energy = `light_energy ×
+  light_energy_scale × max(light_floor, min(1, (light_reference_distance / d)²))`, reference
+  12 000 map units (procedural first planet orbit), floor 0.25. Colour: star 0 of a catalog system
+  uses its catalog star type colour (`GalaxyDataConfig.star_types`, the real type of the system;
+  manifest singles are all "yellow_dwarf"); other stars use the new `star_light_colors` table
+  (moved out of `Star.gd` code); then 40 % toward white (`light_color_white_mix`) for readability.
+  Shadows off. Set once at build; no per-frame light work.
+- Sky placement: the camera always looks toward -Z and down, so a true-direction body below the
+  plane is off screen at pilot zoom. Sky layers (nebula, star body, planet) therefore sit in a root
+  that takes the camera's position and rotation each frame: they never move on screen, at any zoom.
+  Each body sits `offset_deg` from the screen centre toward the screen side of its map yaw
+  (+X right, -Z up), so it agrees with the light direction. Apparent radius `atan(scale ×
+  visual_radius / d)`, clamped. Distances kept inside the backdrop far plane (2e6).
+- Star body rule: shown when the location's distance from the system centre is below
+  `orbit_fraction` × the smallest planet `orbit_radius`; a system with no planets always shows it.
+  Consequence: in sol_start (first planet at 4000, arrival at 8000) no location shows the star;
+  procedural systems (first orbit 12 000, arrival 8000) show it at the arrival location.
+- Anchor planet: the generator writes `backdrop.planet` (index) for at_planet / at_station
+  locations. This changes the backdrop md5 of planet_orbit and station locations only; golden
+  `test/location_golden.txt` regenerated (`-- --write-golden`), every other field byte-identical
+  (checked by diffing the old and new file with the backdrop column removed). LocationSeedCheck PASS.
+- Station kind has no planet layer: plan §1 lists the planet for planet-orbit locations only. Adding
+  it is one sub-resource in `content/location_kinds/station/kind.tres`.
+- Nebula: one per system, seeded by `galaxy_seed + system_id`, colour from
+  `GalaxyDataConfig.nebula_colors`, `chance` 1.0. Asteroid backdrop (belt): rocks in camera-height
+  units (root scaled by camera height, so the field looks the same at every zoom), wrapped around the
+  camera in the shader; root XZ lag set so rocks move at `parallax` (0.15) × the play plane's screen
+  speed. One MultiMesh draw; per frame one transform + one uniform.
+- Found bug (since P4): the celestial SubViewport kept the scenario of the boot world, so no Layer 2
+  backdrop (planets, corona) rendered in any location. `GameCamera` now sets its `world_3d` to the
+  shown world on `shown_location_changed`. Composite shader switched to premultiplied alpha
+  (`blend_premul_alpha`): the SubViewport already holds colour × alpha, so translucent layers were
+  squared to near-invisible.
+- `PlanetBody` simplified (no placement, no moon mode); sun colour is passed in (no StarField
+  lookup). `GameCamera._set_sun_alpha` now fades the `backdrop` registry entries' lights.
+- PerformanceMonitor metric `LocationBackdrop.build` (core_spec §7, SYSTEMS.md).
+- Check: `test/BackdropCheck.tscn` (headless) builds real instances for sol_start + 30 catalog
+  systems and checks light count, elevation, yaw, energy, binary colours, override and floor,
+  star body / planet / asteroid rules and one nebula per system.
+Spec updated: yes (system-locations.md §3, §4.5, §4.6, §5.3, §10; core_spec.md §7; SYSTEMS.md;
+system-camera.md layer convention; system-solar_system.md header)

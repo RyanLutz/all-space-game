@@ -589,7 +589,7 @@ func _set_marker_alpha(a: float) -> void:
 ## Sun ↔ galaxy-star crossfade. The current system's galaxy star sits over the sun
 ## (§6), so its billboard and the marker fade together: a = 0 hides them in pilot
 ## (the sun stands in), a = 1 shows them in map. The sun is faded separately by
-## GameCamera via StarBody.set_fade_alpha.
+## GameCamera via LocationBackdrop.set_fade_alpha.
 func set_current_star_crossfade(a: float) -> void:
 	var sf := StarField
 	if sf and sf.current_system and _billboard_field:

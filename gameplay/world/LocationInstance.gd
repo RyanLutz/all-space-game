@@ -8,8 +8,6 @@ class_name LocationInstance
 
 enum State { ACTIVE, SLEEPING }
 
-const _STAR_SCENE := preload("res://gameplay/world/Star.tscn")
-const _PLANET_SCENE := preload("res://gameplay/world/Planet.tscn")
 const _PROJECTILE_MANAGER := preload("res://gameplay/weapons/ProjectileManager.cs")
 
 var definition: LocationDefinition = null
@@ -57,7 +55,7 @@ func _setup(def: LocationDefinition, cfg: LocationsConfig, replica: bool) -> voi
 		boundary.warning_interval = cfg.boundary_warning_interval_sec
 		add_child(boundary)
 
-	_build_backdrop(def.backdrop)
+	_build_backdrop(def, cfg)
 	set_state(State.SLEEPING)
 
 
@@ -97,27 +95,10 @@ func set_state(s: State) -> void:
 	PhysicsServer3D.space_set_active(viewport.world_3d.space, on)
 
 
-## Visual star and planets (system-locations.md §4.5). Visual only.
-func _build_backdrop(bd: Dictionary) -> void:
-	var root := Node3D.new()
-	root.name = "Backdrop"
-	var c: Array = bd.get("center", [0.0, 0.0])
-	root.position = Vector3(float(c[0]), 0.0, float(c[1]))
-	add_child(root)
-	registry.register(root, &"backdrop")
-
-	for data: Dictionary in bd.get("stars", []):
-		var star := _STAR_SCENE.instantiate() as StarBody
-		root.add_child(star)
-		var off: Array = data.get("position_offset", [0.0, 0.0, 0.0])
-		star.position = Vector3(float(off[0]), 0.0, float(off[2]))
-		star.setup(data)
-
-	for data: Dictionary in bd.get("planets", []):
-		var planet := _PLANET_SCENE.instantiate() as PlanetBody
-		root.add_child(planet)
-		planet.setup(data, false)
-		for moon_data: Dictionary in data.get("moons", []):
-			var moon := _PLANET_SCENE.instantiate() as PlanetBody
-			planet.add_child(moon)
-			moon.setup(moon_data, true)
+## Star lights and background layers (system-locations.md §4.5). Visual only.
+func _build_backdrop(def: LocationDefinition, cfg: LocationsConfig) -> void:
+	var bd := LocationBackdrop.new()
+	bd.name = "Backdrop"
+	add_child(bd)
+	registry.register(bd, &"backdrop")
+	bd.build(def, cfg)
