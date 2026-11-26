@@ -23,7 +23,9 @@ var sleep_elapsed: float = 0.0
 
 
 ## A new instance of `def` under `parent`, in its own SubViewport / World3D. Created SLEEPING.
-static func create(parent: Node, def: LocationDefinition, cfg: LocationsConfig) -> LocationInstance:
+## `replica`: a remote client's copy (system-netcode.md §5.3): no DamageResolver, no boundary.
+static func create(parent: Node, def: LocationDefinition, cfg: LocationsConfig,
+		replica: bool = false) -> LocationInstance:
 	var vp := SubViewport.new()
 	vp.name = String(def.id).replace("/", "__")
 	vp.world_3d = World3D.new()   # own physics space (PROTOTYPE-VERIFY §2.2)
@@ -33,11 +35,11 @@ static func create(parent: Node, def: LocationDefinition, cfg: LocationsConfig) 
 	var inst := LocationInstance.new()
 	inst.viewport = vp
 	vp.add_child(inst)
-	inst._setup(def, cfg)
+	inst._setup(def, cfg, replica)
 	return inst
 
 
-func _setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
+func _setup(def: LocationDefinition, cfg: LocationsConfig, replica: bool) -> void:
 	definition = def
 	name = "Instance"
 	registry = EntityRegistry.new()
@@ -45,14 +47,15 @@ func _setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
 	add_child(registry)
 	set_meta(EntityRegistry.INSTANCE_META, registry)
 	var radius := LocationDirectory.radius_of(def)
-	bus = install_services(self, registry, radius + cfg.lost_margin)
+	bus = install_services(self, registry, radius + cfg.lost_margin, not replica)
 
-	var boundary := LocationBoundary.new()
-	boundary.name = "LocationBoundary"
-	boundary.radius = radius
-	boundary.lost_margin = cfg.lost_margin
-	boundary.warning_interval = cfg.boundary_warning_interval_sec
-	add_child(boundary)
+	if not replica:
+		var boundary := LocationBoundary.new()
+		boundary.name = "LocationBoundary"
+		boundary.radius = radius
+		boundary.lost_margin = cfg.lost_margin
+		boundary.warning_interval = cfg.boundary_warning_interval_sec
+		add_child(boundary)
 
 	_build_backdrop(def.backdrop)
 	set_state(State.SLEEPING)
@@ -60,7 +63,9 @@ func _setup(def: LocationDefinition, cfg: LocationsConfig) -> void:
 
 ## Per-instance bus and combat services on an instance root
 ## (system-instance_isolation.md §2, §5). `lost_radius` 0 = no projectile despawn.
-static func install_services(root: Node, reg: EntityRegistry, lost_radius: float) -> LocationEventBus:
+## `damage` false: no DamageResolver (client replica instance).
+static func install_services(root: Node, reg: EntityRegistry, lost_radius: float,
+		damage: bool = true) -> LocationEventBus:
 	var b := LocationEventBus.new()
 	b.name = "LocationEventBus"
 	b.registry = reg
@@ -74,7 +79,12 @@ static func install_services(root: Node, reg: EntityRegistry, lost_radius: float
 	var dr := DamageResolver.new()
 	dr.name = "DamageResolver"
 	# Deferred: the root may be busy setting up its children (scene load).
-	for n: Node in [b, pm, guided, dr]:
+	var nodes: Array[Node] = [b, pm, guided]
+	if damage:
+		nodes.append(dr)
+	else:
+		dr.free()
+	for n: Node in nodes:
 		root.add_child.call_deferred(n)
 	return b
 

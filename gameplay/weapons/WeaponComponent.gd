@@ -398,6 +398,10 @@ func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 		return
 	_last_beam_endpoint = end
 	_has_beam_endpoint = true
+	if hardpoint.owner_ship.get(&"replica") == true:
+		# Client replica (system-netcode.md §5.3): draw the server's shot. A beam's
+		# per-tick events keep the timer up while it fires.
+		_pulse_beam_timer = _pulse_beam_duration
 	if hit and _beam_renderer != null:
 		_beam_renderer.trigger_hit_flash()
 

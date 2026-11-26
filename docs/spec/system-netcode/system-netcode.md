@@ -80,6 +80,19 @@ The server learns about instances through `instance_bus_ready(bus)` on `GameEven
 (scope G, server-only), emitted by each `LocationEventBus` in `_ready`. Server systems outside
 instances (`Session`, `RequestRouter`, `SnapshotServer`) connect to the bus signals they need.
 
+### 3.1.1 As built in P6 (2026-11-24)
+
+| Part | Implementation |
+|---|---|
+| Modes | `Session.mode`: `OFFLINE` (single player, `OfflineMultiplayerPeer`), `HOST` (`ENetMultiplayerPeer` server, peer 1, the host is also a player), `CLIENT` (`ENetMultiplayerPeer` client). `host(port)` swaps the peer of a running single-player game to an ENet server; peer 1 and every record stay. `join(ip, port)` drops the local records, sets an ENet client peer and reloads the current scene in client mode. `leave(reason)` closes the peer, returns to `OFFLINE` with a fresh peer-1 record and reloads the current scene (a new single-player game); `reason` is kept in `Session.last_message` for the UI |
+| Command line | After `--`: `--host` (host on `default_port`), `--join <ip>` (join at start, no reload), `--port <n>`, `--sim-latency <ms>`, `--sim-jitter <ms>`, `--sim-loss <pct>` (override the `NetConfig` test settings for this process). Test scenes may read more flags (`--bot`) |
+| UI | `ui/net/NetPanel.gd` (in `Main.tscn`, UITokens styles): status line, Host, IP field + Join, Leave, last message. F2 shows / hides it |
+| Join | Server: `peer_connected` → new `PlayerRecord` (identity from `world_config.orchestrator`, name "Player <id>") → `peer_joined(peer_id)`. A full session (`max_peers` players including the host) refuses the peer. `LocationManager` spawns the peer's ship (`Ship.owner_peer` = peer) at the entry point of the **host's current location** nearest the host ship |
+| Ownership | `Ship.owner_peer` (0 = none). `Session` gives a spawned ship to the record of `owner_peer`; a ship with owner 0 that is `is_player` or in `player_fleet` belongs to the server's own peer (single player and test scenes). The warp transfer record carries `owner_peer` |
+| Leave | Server: `peer_disconnected` → `peer_left(peer_id)`; the record stops receiving and commanding; its controlled ship gets a neutral command and stays under its autopilot AI for `disconnect_grace_sec`, then every ship it owns is freed and the record is removed. Client: `server_disconnected` → `leave("Host left the session")` |
+| Occupied instances (Option A) | The server simulates every instance a peer is in (`PlayerRecord.bus`). `LocationManager` wakes an instance when a peer enters it and puts it to sleep when its last peer leaves (system-locations.md §5.4). Each player's view shows its own location |
+| View switch | `SnapshotServer.on_peer_moved` sends `LocationManager.client_enter(location_id)` to the peer. On the host's own peer it renders that server instance (`_show`); on a remote client it builds a **replica instance** (§5.3) |
+
 ### 3.2 Transport (P5)
 
 All client ↔ server traffic goes through `Session`:
@@ -93,7 +106,21 @@ wait in a queue: due time = now + `sim_latency_ms` + random(0, `sim_jitter_ms`);
 message never overtakes an earlier reliable message of the same direction; an unreliable
 message is dropped with probability `sim_loss_pct`. The queue is pumped at the start of
 `Session._physics_process` (priority −10, before the commands apply). P6 replaces the delivery
-with `rpc_id` on `ENetMultiplayerPeer`; the callers do not change. Message sizes feed
+with `rpc_id` on `ENetMultiplayerPeer`; the callers do not change.
+
+**P6 delivery:** a message to the local peer (the host's own player) is a direct call (or the lag
+queue). A message to a remote peer goes through two RPCs on `Session`, `_net_r` (reliable) and
+`_net_u` (unreliable), carrying the target node path, method name and arguments; the lag queue
+applies before the RPC (so the lag mode also works on the real link). Trust rule on receive:
+the server runs only methods named `server_*`, with the real sender id
+(`multiplayer.get_remote_sender_id()`) first; a client runs only `client_*` methods and only from
+peer 1. Endpoints are therefore named `server_*` / `client_*`; signal re-emits go through
+`Session.client_emit(signal, args)` and the event stream through `Session.client_event`. A
+remote client's own test settings delay (and, unreliable, drop) what it receives as well as
+what it sends, so one client process tests lag on the real link. A remote client also holds
+every downstream message except snapshots and pongs for `interp_delay_ms` before it runs it, so spawns, despawns, events and fire events line up with the interpolated replicas.
+On ENet, `Net.bytes_out_per_sec` / `Net.bytes_in_per_sec` are the real wire bytes of this
+process (ENet host statistics); offline they stay the P5 server-view estimate. Message sizes feed
 `Net.bytes_out_per_sec` / `Net.bytes_in_per_sec`; a 1 s ping through the same path gives
 `Net.rtt_ms`.
 
@@ -184,6 +211,22 @@ snapshot, keeps a per-entity buffer and offers `sample(net_id)` (pose at
 render time − `interp_delay_ms`); in P5 it feeds the metrics and the lag test. Replicas built
 from spawn events and driven by `SnapshotClient` come with the first remote client (P6).
 
+### 5.3 Remote clients (P6)
+
+| Concern | As built |
+|---|---|
+| Replica instance | `LocationManager` on a client builds one `LocationInstance` (replica mode) for the location it is told to enter: own `World3D`, registry, bus, `ProjectileManager`, `GuidedProjectilePool`, backdrop and stations; **no** `DamageResolver`, no `LocationBoundary`, no spawn tables (asteroids and ships come from the server). The previous replica instance is freed |
+| Spawn / despawn | `SnapshotServer` sends `LocationManager.client_spawn(kind, net_id, data)` to every remote peer in the instance: when the peer enters (all ships and asteroids) and at each `ship_spawned`; and `client_despawn(net_id)` when a sent entity leaves the tree (destroyed, warped out, mined). Ship data: class, variant, faction, `is_player`, `owner_peer`, loadout, enemy / fleet groups, position, yaw. Asteroid data: size tier, position. Asteroids created after a peer entered are not replicated (none are in this revision) |
+| Replicas | `ShipFactory.spawn_ship(..., replica = true)`: same visual assembly and `net_id`, `Ship.replica` true, body frozen (kinematic), no AI, no detection volume, ship physics process off. Asteroids are built by `LocationSpawner.spawn_asteroid` with the server `net_id`, frozen |
+| Driving | `SnapshotClient` sets every replica's transform to `sample(net_id)` each frame, and hull / shield (and power for the controlled ship) from the newest entry. The own ship is a replica too and is interpolated like the others (§7) |
+| Fire events (D7, as built) | `SnapshotServer` forwards `request_spawn_dumb`, `request_spawn_guided` and `hitscan_resolved` of the instance to its remote peers (unreliable) as `LocationManager.client_fire(signal, args)`. The client emits them on the replica instance bus: its own projectile pools fly the visual projectiles and the replica `WeaponComponent` draws the beam. Client-side impacts do nothing (no `DamageResolver`, and the client bus is not mirrored); hits, damage and impact effects come from the server (`projectile_impact` on the server, `projectile_hit` / `effect_requested` / `ship_destroyed` through the event stream). This replaces the planned "net_id, hardpoint id, tick, seed" form: the spawn request already holds the muzzle position and velocity, so no client weapon state is needed |
+| Local ids | A client's local-only entities (backdrop, stars) take ids from `EntityRegistry.CLIENT_LOCAL_ID_BASE` (2^30) up, so they never collide with server ids |
+| Controlled ship | `PlayerState.client_set_controlled(net_id)` keeps the id and resolves it when the replica exists and is in the tree (it may arrive before the replica) |
+| Host | The host's own player still draws the shared server world (§5.1.2). It gets no spawn, despawn or fire messages |
+
+Known limits (P6): replica hardpoint heat and turret aim are not replicated; replica bodies report
+zero velocity (HUD speed reads 0 on a client); muzzle flashes play only on the host.
+
 ### 5.2 `MultiplayerSynchronizer`
 
 Allowed for the P5 prototype only. Expect to replace it with the custom snapshot of §5.1 for
@@ -270,6 +313,8 @@ core/services/PlayerState.gd          local player view from P5 (name kept)
 gameplay/fleet_command/StanceController.gd, EscortQueue.gd, FormationController.gd
                                       per-player children of PlayerRecord (P5)
 test/NetLagTest.tscn                  new (P5 exit run)
+ui/net/NetPanel.gd                    new (P6 host / join UI)
+test/HostedSessionTest.tscn / .gd     new (P6 exit run; client bot with --bot)
 ```
 
 ---
@@ -290,7 +335,11 @@ test/NetLagTest.tscn                  new (P5 exit run)
 - [x] P5: single player runs only through the server API; playable at 150 ms artificial latency
       (`test/NetLagTest.tscn`, 2026-11-24: command delay ≈ 200 ms, remote-ship samples 0 pops in
       600 frames, render delay 247 ms = interp 100 + latency 150; host draws the shared world, §5.1.2).
-- [ ] P6: two players fight AI in one location; two players in different locations are both
-      simulated by the host; one warps into the other's location and sees the same battle.
-- [ ] A client can never move or damage a ship it does not own.
+- [x] P6: two players fight AI in one location; two players in different locations are both
+      simulated by the host; one warps into the other's location and sees the same battle
+      (`test/HostedSessionTest.tscn`, host in the editor + client process with `--join --bot`;
+      2026-11-25, also with the client at 150 ms ±10, 1 % loss on the real ENet link: rtt ≈ 325 ms,
+      same ship ids and positions within ~15 m on both sides; see decisions_log P6).
+- [x] A client can never move or damage a ship it does not own (commands apply to the sender's controlled
+      ship only; RequestRouter checks owners; the server runs only `server_*` methods from remote peers).
 - [ ] P7: dedicated server hosts a 4-player session; measured numbers logged.

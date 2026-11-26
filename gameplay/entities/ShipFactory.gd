@@ -23,10 +23,12 @@ func spawn_ship(
 	weapon_loadout_override: Dictionary = {},
 	ai_profile_id: String = "default",
 	parent: Node = null,
-	net_id: int = 0
+	net_id: int = 0,
+	replica: bool = false
 ) -> RigidBody3D:
 	## parent: the location instance node (null = scene root, used by test scenes).
 	## net_id: keep an existing id when a warp rebuilds a ship (system-warp_transition.md §5).
+	## replica: client copy driven by snapshots (system-netcode.md §5.3): frozen, no AI.
 	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
 	if class_data == null:
 		push_error("ShipFactory: unknown class '%s'" % class_id)
@@ -104,13 +106,17 @@ func spawn_ship(
 	if is_player:
 		ship.add_to_group("player")
 		ship.add_to_group("player_fleet")
-
-		# Player ship gets an AIController in autopilot-only mode for tactical
-		# move orders, formation following, and warp emergency-stop.
-		_attach_ai_components(ship, ai_profile_id, true)
 	else:
 		ship.add_to_group("ai_ships")
-		_attach_ai_components(ship, ai_profile_id, false)
+	if replica:
+		ship_script.replica = true
+		ship.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		ship.freeze = true
+		ship.set_physics_process(false)
+	else:
+		# Player ship gets an AIController in autopilot-only mode for tactical
+		# move orders, formation following, and warp emergency-stop.
+		_attach_ai_components(ship, ai_profile_id, is_player)
 
 	ship.add_to_group("ships")
 	ship.add_to_group("physics_bodies")

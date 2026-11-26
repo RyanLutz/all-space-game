@@ -50,10 +50,10 @@ func setup(peer: int, cfg: Dictionary) -> void:
 
 	escort.queue_changed.connect(func(ids: Array) -> void:
 		stance.on_queue_changed(ids)
-		Session.to_peer(peer_id, GameEventBus.escort_queue_changed.emit, [ids], true, 4 + 4 * ids.size()))
+		Session.to_peer(peer_id, Session.client_emit, [&"escort_queue_changed", [ids]], true, 4 + 4 * ids.size()))
 	escort.stance_changed.connect(func(s: int) -> void:
 		stance.on_escort_stance_changed(s)
-		Session.to_peer(peer_id, GameEventBus.escort_stance_changed.emit, [s], true, 1))
+		Session.to_peer(peer_id, Session.client_emit, [&"escort_stance_changed", [s]], true, 1))
 
 
 func owns(ship_id: int) -> bool:

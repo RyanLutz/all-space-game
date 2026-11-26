@@ -49,6 +49,11 @@ static func receive(sig: StringName, args: Array, mask: int) -> void:
 			out[i] = reg.get_entity(int(out[i])) if int(out[i]) != 0 else null
 	if mask & 1 and out[0] == null and sig != &"ship_destroyed":
 		return   # the subject is gone
+	for v in out:
+		if v is Node and not (v as Node).is_inside_tree():
+			# A replica built this frame enters the tree deferred (P6): emit after it.
+			InstanceRelay.receive.call_deferred(sig, args, mask)
+			return
 	event_net_ids = ids
 	tree.root.get_node("GameEventBus").emit_signal.callv([sig] + out)
 	event_net_ids = []

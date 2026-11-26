@@ -233,7 +233,11 @@ DORMANT ──first ship or player enters──▶ ACTIVE ──last player leav
 - **Free** (`SLEEPING → DORMANT`): free the instance. The next activation regenerates it.
   Player-owned objects left in a location are lost on free in this revision; save logic is a
   later spec (N-04).
-- Only players keep an instance `ACTIVE`. AI ships alone do not. (`test/InstanceIsolationTest`
+- Only players keep an instance `ACTIVE`. AI ships alone do not. From P6 the server tracks the
+  instance of every peer (`PlayerRecord.bus`): it wakes an instance when a peer enters it and
+  puts it to sleep when its last peer leaves, so every occupied location runs (Option A). An
+  instance nobody ever occupied keeps the state it was given (test scenes set it by hand).
+  Showing an instance on a machine no longer changes its state. (`test/InstanceIsolationTest`
   keeps a second instance active by hand to stand in for a second player before P6.)
 
 ### 5.5 Mode support

@@ -120,7 +120,7 @@ Rules:
 - "Signals are the only channel between systems" still holds. Only the scope of the bus changes.
 - Each signal's scope (instance, global, or instance with client mirror) is listed in `docs/spec/system-game_event_bus/system-game_event_bus.md` and `SIGNAL_CATALOG.md`.
 
-Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the bus of the instance that holds `node`; single-scene test scenes run as one default instance (`system-netcode/system-instance_isolation.md §2`). From P5 (2026-11-24) the relay's source is the server event stream, `G→I` requests reach the instance buses only through `RequestRouter` (ownership check), and the per-player fleet-command layer (EscortQueue, FormationController, StanceController) lives in the server `PlayerRecord` (`system-netcode/system-netcode.md §3.1, §4`).
+Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the bus of the instance that holds `node`; single-scene test scenes run as one default instance (`system-netcode/system-instance_isolation.md §2`). From P5 (2026-11-24) the relay's source is the server event stream, `G→I` requests reach the instance buses only through `RequestRouter` (ownership check), and the per-player fleet-command layer (EscortQueue, FormationController, StanceController) lives in the server `PlayerRecord` (`system-netcode/system-netcode.md §3.1, §4`). From P6 (2026-11-25) remote clients receive the same stream over ENet and draw replicas in a replica instance; the host simulates every instance a player is in (`system-netcode.md §3.1.1, §5.3`).
 
 `GameEventBus.gd` is an autoload. See `docs/spec/system-game_event_bus/system-game_event_bus.md` for the complete signal list and scopes.
 

@@ -4,8 +4,8 @@ class_name SnapshotClient
 ## Client side of the snapshot stream (system-netcode.md §5.1, §5.1.2). Decodes each
 ## snapshot into a per-entity history and offers sample(net_id): the interpolated pose
 ## at render time = server time - interp_delay_ms. P5 single player draws the shared
-## instance world (risk R8), so the samples feed the metrics and the lag test; P6
-## drives remote replicas with them.
+## instance world (risk R8), so the samples feed the metrics and the lag test. On a
+## remote client (P6, §5.3) it drives the replicas of the shown instance with them.
 
 const KEEP := 12   # samples per entity
 
@@ -22,18 +22,56 @@ func _ready() -> void:
 	GameEventBus.shown_location_changed.connect(func(_id: StringName) -> void: _hist.clear())
 
 
-func receive(bytes: PackedByteArray) -> void:
+func client_snapshot(bytes: PackedByteArray) -> void:
 	_pending.append([bytes, Time.get_ticks_msec()])
 
 
+## New session: forget the stream (the server clock restarts).
+func reset() -> void:
+	_pending.clear()
+	_hist.clear()
+	_offsets.clear()
+	_last_t = -1
+
+
+func forget(net_id: int) -> void:
+	_hist.erase(net_id)
+
+
 func _process(_delta: float) -> void:
-	if _pending.is_empty():
+	var drive := Session.is_client()
+	if _pending.is_empty() and not drive:
 		return
 	_perf.begin("Net.snapshot_apply")
 	for p: Array in _pending:
 		_apply(p[0], p[1])
 	_pending.clear()
+	if drive:
+		_drive_replicas()
 	_perf.end("Net.snapshot_apply")
+
+
+## Remote client: every replica of the shown instance takes its interpolated pose and
+## newest hull / shield (power: the controlled ship only).
+func _drive_replicas() -> void:
+	var scene := get_tree().current_scene
+	if scene == null or not scene.has_meta(EntityRegistry.INSTANCE_META):
+		return
+	var reg: EntityRegistry = scene.get_meta(EntityRegistry.INSTANCE_META)
+	var mine := PlayerState.get_active_ship()
+	for id: int in _hist:
+		var e := reg.get_entity(id) as Node3D
+		if e == null or not e.is_inside_tree():
+			continue
+		e.global_transform = sample(id)
+		var st: Array = (_hist[id] as Array).back()
+		if &"hull_max" in e:
+			e.set(&"hull_hp", float(st[3]) * float(e.get(&"hull_max")))
+		if e is Ship:
+			var ship := e as Ship
+			ship.shield_hp = float(st[4]) * ship.shield_max
+			if ship == mine:
+				ship.power_current = float(st[5]) * ship.power_capacity
 
 
 func _apply(b: PackedByteArray, local_ms: int) -> void:

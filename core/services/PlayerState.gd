@@ -14,9 +14,14 @@ var active_ship: RigidBody3D = null
 var game_mode: String = "pilot"
 
 var _event_bus: Node
+## net_id the server named; on a remote client the replica may arrive later (P6).
+var _want_id: int = 0
 
 func _ready() -> void:
 	_event_bus = GameEventBus
+	_event_bus.ship_spawned.connect(func(ship: Node) -> void:
+		if _want_id != 0 and ship != active_ship and EntityRegistry.id_of(ship) == _want_id:
+			client_set_controlled(_want_id))
 
 
 ## Mode keys: Tab toggles Pilot ↔ Tactical, the galaxy-map key opens / closes the
@@ -45,7 +50,10 @@ func request_mode(mode: String) -> void:
 
 ## The server names the controlled ship (0 = none).
 func client_set_controlled(net_id: int) -> void:
+	_want_id = net_id
 	var ship := EntityRegistry.of(self).get_entity(net_id) as RigidBody3D if net_id != 0 else null
+	if ship != null and not ship.is_inside_tree():
+		ship = null   # replica not in the tree yet: ship_spawned resolves it
 	if ship == active_ship:
 		return
 	if ship == null:

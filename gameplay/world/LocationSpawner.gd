@@ -57,8 +57,14 @@ static func run(parent: Node3D, tables: Array, rng: RandomNumberGenerator,
 				st.setup(entry)
 
 
-static func spawn_asteroid(parent: Node3D, pos: Vector3, tier: String, world_cfg: WorldConfig) -> Asteroid:
+## `net_id` > 0: a client replica with the server's id (system-netcode.md §5.3), frozen.
+static func spawn_asteroid(parent: Node3D, pos: Vector3, tier: String, world_cfg: WorldConfig,
+		net_id: int = 0) -> Asteroid:
 	var asteroid := Asteroid.new()
+	asteroid.net_id = net_id
+	if net_id != 0:
+		asteroid.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		asteroid.freeze = true
 	asteroid.position = Vector3(pos.x, 0.0, pos.z)
 	var hp: float = float(world_cfg.asteroid_hp.get(tier, 100.0))
 	asteroid.hull_hp = hp

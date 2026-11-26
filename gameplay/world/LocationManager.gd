@@ -2,9 +2,12 @@ extends Node3D
 class_name LocationManager
 
 ## Server: location instance lifecycle and warp transfers
-## (system-locations.md §3, §5.4; system-warp_transition.md §2–§6).
+## (system-locations.md §3, §5.4; system-warp_transition.md §2–§6). Every instance a
+## peer is in runs (P6, Option A).
 ## Each instance has its own World3D (system-locations.md §3.1); the shown one is
-## rendered by pointing the root viewport's world at it.
+## rendered by pointing the root viewport's world at it. The server tells each peer
+## which location to show (client_enter). On a remote client this node only builds
+## the replica instance and its replicas (system-netcode.md §5.3).
 
 var _cfg: LocationsConfig
 var _warp_cfg: WarpConfig
@@ -19,11 +22,14 @@ var _report_t: float = 0.0
 var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
 var _perf: Node
 var _boot_world: World3D = null   # the root's original world, kept referenced
+var _occupied: Dictionary = {}    # LocationInstance → true (had a peer at the last check)
+var _world_cfg: WorldConfig
 
 
 func _ready() -> void:
 	_perf = PerformanceMonitor
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
+	_world_cfg = world_cfg
 	_cfg = LocationDirectory.config()
 	_warp_cfg = world_cfg.warp
 	_start_system = StringName(world_cfg.orchestrator.get("starting_system_id", "sol_start"))
@@ -32,8 +38,12 @@ func _ready() -> void:
 	_factory.name = "ShipFactory"
 	add_child(_factory)
 
+	if Session.is_client():
+		return   # remote client: the server sends client_enter / client_spawn
+
 	# Warp requests arrive from RequestRouter after its ownership check (P5).
 	GameEventBus.warp_requested.connect(_on_warp_requested)
+	GameEventBus.peer_joined.connect(_on_peer_joined)
 
 	_start.call_deferred()
 
@@ -51,8 +61,30 @@ func _start() -> void:
 		"default", inst)
 	if ship:
 		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
-	_show(inst)
+		ship.owner_peer = rec.peer_id
+	inst.set_state(LocationInstance.State.ACTIVE)
 	print("[LocationManager] New game at %s" % inst.definition.id)
+
+
+## A remote peer joined (P6): its ship appears in the host's current location, at the
+## entry point nearest the host ship (system-netcode.md §3.1.1).
+func _on_peer_joined(peer_id: int) -> void:
+	var rec: PlayerRecord = Session.records.get(peer_id)
+	var host := Session.local_record()
+	var host_ship := host.controlled_ship() if host else null
+	var inst := host_ship.get_parent() as LocationInstance if host_ship else null
+	if inst == null:
+		inst = _activate(LocationDirectory.arrival_of(_start_system))
+	if rec == null or inst == null:
+		return
+	var entry := _pick_entry(inst.definition, host_ship.position if host_ship else Vector3.ZERO)
+	var ship := _factory.spawn_ship(rec.ship_class, rec.ship_variant, _scatter(inst, entry),
+		rec.faction, true, rec.loadout, "default", inst)
+	if ship:
+		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
+		ship.owner_peer = peer_id
+	inst.set_state(LocationInstance.State.ACTIVE)
+	print("[LocationManager] Peer %d spawned at %s" % [peer_id, inst.definition.id])
 
 
 # ─── Lifecycle ───────────────────────────────────────────────────────────────
@@ -79,16 +111,11 @@ func _activate(id: StringName) -> LocationInstance:
 	return inst
 
 
-## Make `inst` the shown, active instance. The previous one sleeps: in single
-## player it has no player left once the player ship has moved.
+## Make `inst` the shown instance on this machine. Its state is the server's business
+## (occupancy, _update_occupancy); a replica instance is always active.
 func _show(inst: LocationInstance) -> void:
-	if _shown != null and _shown != inst:
-		_perf.begin("LocationManager.deactivate")
-		_shown.set_state(LocationInstance.State.SLEEPING)
-		_perf.end("LocationManager.deactivate")
 	var system_changed := _shown == null or _shown.definition.system_id != inst.definition.system_id
 	_shown = inst
-	inst.set_state(LocationInstance.State.ACTIVE)
 	# Client side: render the shown world and mirror its bus (system-instance_isolation.md §2.1, §3).
 	# Keep the boot world alive: freeing the world the root viewport just left makes
 	# the RenderingServer touch a freed scenario (error, then a crash).
@@ -104,7 +131,94 @@ func _show(inst: LocationInstance) -> void:
 	GameEventBus.shown_location_changed.emit(inst.definition.id)
 
 
+# ─── Client view (system-netcode.md §3.1.1, §5.3) ─────────────────────────────
+
+## The server names the location this peer shows. The host shows its server instance;
+## a remote client builds a replica instance (no spawn tables except stations).
+func client_enter(location_id: StringName) -> void:
+	if not Session.is_client():
+		var own: LocationInstance = _instances.get(location_id)
+		if own != null:
+			_show(own)
+		return
+	var def := LocationDirectory.get_definition(location_id)
+	if def == null:
+		return
+	var old := _shown
+	var inst := LocationInstance.create(self, def, _cfg, true)
+	LocationSpawner.run(inst, def.spawn_tables.filter(func(e: Dictionary) -> bool:
+		return String(e.get("type", "")) == "station"), RandomNumberGenerator.new(), null, 0, 0)
+	inst.set_state(LocationInstance.State.ACTIVE)
+	_instances = { location_id: inst }
+	_show(inst)
+	if old != null:
+		old.viewport.queue_free()
+	print("[LocationManager] Client shows %s" % location_id)
+
+
+func client_spawn(kind: StringName, net_id: int, d: Dictionary) -> void:
+	if _shown == null or _shown.registry.get_entity(net_id) != null:
+		return
+	var pos := Vector3(float(d.get("x", 0.0)), 0.0, float(d.get("z", 0.0)))
+	if kind == &"asteroid":
+		var a := LocationSpawner.spawn_asteroid(_shown, pos, String(d.get("tier", "medium")), _world_cfg, net_id)
+		a.rotation.y = float(d.get("yaw", 0.0))
+		return
+	var ship := _factory.spawn_ship(String(d.get("class", "")), String(d.get("variant", "")), pos,
+		String(d.get("faction", "")), bool(d.get("player", false)), d.get("loadout", {}),
+		"default", _shown, net_id, true) as Ship
+	if ship == null:
+		return
+	ship.rotation.y = float(d.get("yaw", 0.0))
+	ship.owner_peer = int(d.get("owner", 0))
+	if d.get("enemy", false):
+		ship.add_to_group("enemies")
+	if d.get("fleet", false):
+		ship.add_to_group("player_fleet")
+
+
+func client_despawn(net_id: int) -> void:
+	Session.client_snapshots.forget(net_id)
+	var e := _shown.registry.get_entity(net_id) if _shown else null
+	if e != null:
+		e.queue_free()
+
+
+## Fire events (system-netcode.md §5.3): re-emitted on the replica bus for visuals.
+func client_fire(sig: StringName, args: Array) -> void:
+	if _shown != null and sig in SnapshotServer.FIRE:
+		_shown.bus.emit_signal.callv([sig] + args)
+
+
+# ─── Server lifecycle ────────────────────────────────────────────────────────
+
+## Option A (system-locations.md §5.4): wake an instance when a peer enters it, sleep
+## it when its last peer leaves. Instances nobody occupied keep their state (tests).
+func _update_occupancy() -> void:
+	var now: Dictionary = {}
+	for rec: PlayerRecord in Session.records.values():
+		if rec.bus != null and is_instance_valid(rec.bus):
+			var inst := rec.bus.get_parent() as LocationInstance
+			if inst != null:
+				now[inst] = true
+	for inst: LocationInstance in now:
+		if inst.state != LocationInstance.State.ACTIVE:
+			inst.set_state(LocationInstance.State.ACTIVE)
+			_report_counts()
+	for inst in _occupied:
+		if not now.has(inst) and is_instance_valid(inst):
+			_perf.begin("LocationManager.deactivate")
+			(inst as LocationInstance).set_state(LocationInstance.State.SLEEPING)
+			_perf.end("LocationManager.deactivate")
+			print("[LocationManager] %s sleeps (no player)" % (inst as LocationInstance).definition.id)
+			_report_counts()
+	_occupied = now
+
+
 func _process(delta: float) -> void:
+	if Session.is_client():
+		return
+	_update_occupancy()
 	for id in _instances.keys():
 		var inst: LocationInstance = _instances[id]
 		if inst == _shown or inst.state != LocationInstance.State.SLEEPING:
@@ -168,8 +282,8 @@ func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
 		return "same_location"
 	if target.system_id != here.system_id:
 		var dest := _star_record(target.system_id)
-		if target.kind != &"arrival" or StarField.current_system == null \
-				or StarField.current_system.galaxy_position.distance_to(dest.galaxy_position) > dest.warp_range:
+		if target.kind != &"arrival" \
+				or _star_record(here.system_id).galaxy_position.distance_to(dest.galaxy_position) > dest.warp_range:
 			return "out_of_range"
 	var inst: LocationInstance = _instances.get(target_id)
 	if inst != null and inst.registry.query(&"ship").size() >= _cfg.max_active_ships:
@@ -179,7 +293,7 @@ func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
 
 func _reject(peer_id: int, reason: String) -> void:
 	print("[LocationManager] Warp rejected: %s" % reason)
-	Session.to_peer(peer_id, GameEventBus.warp_request_rejected.emit, [reason], true, 16)
+	Session.to_peer(peer_id, Session.client_emit, [&"warp_request_rejected", [reason]], true, 16)
 
 
 func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
@@ -222,7 +336,7 @@ func _depart(ship: Ship, target_id: StringName, peer_id: int) -> void:
 	var travel := _travel_time(from.definition, to_def)
 	print("[LocationManager] %s warping %s → %s (%d ships, %.1f s)" % [
 		ship.display_name, from.definition.id, target_id, records.size(), travel])
-	Session.to_peer(peer_id, GameEventBus.warp_transition_started.emit, [target_id, travel], true, 24)
+	Session.to_peer(peer_id, Session.client_emit, [&"warp_transition_started", [target_id, travel]], true, 24)
 	_activate(target_id)   # created asleep; the travel time hides the load
 	get_tree().create_timer(travel, false).timeout.connect(
 		_arrive.bind(records, target_id, from.definition), CONNECT_ONE_SHOT)
@@ -239,6 +353,7 @@ func _capture(ship: Ship, lead: Ship) -> Dictionary:
 		"node": ship,
 		"net_id": ship.net_id,
 		"is_player": ship.is_player,
+		"owner_peer": ship.owner_peer,
 		"class_id": ship.class_id,
 		"variant_id": ship.variant_id,
 		"faction": ship.faction,
@@ -274,6 +389,7 @@ func _arrive(records: Array, target_id: StringName, from_def: LocationDefinition
 		if ship == null:
 			continue
 		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
+		ship.owner_peer = r["owner_peer"]
 		ship.hull_hp = r["hull"]
 		ship.shield_hp = r["shield"]
 		ship.power_current = r["power"]
@@ -283,7 +399,7 @@ func _arrive(records: Array, target_id: StringName, from_def: LocationDefinition
 			ship.add_to_group("player_fleet")
 		ship.ready.connect(_restore_heat.bind(ship, r["heat"]), CONNECT_ONE_SHOT)
 	_perf.end("LocationManager.warp_transfer")
-	_show(inst)
+	inst.set_state(LocationInstance.State.ACTIVE)   # the arriving peer's view follows (client_enter)
 	print("[LocationManager] Arrived at %s" % target_id)
 
 

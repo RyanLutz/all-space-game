@@ -100,7 +100,7 @@ The server rejects a request when any check fails. `reason` strings in brackets.
 | The ship has not taken or dealt damage in the last `combat_lock_sec` | `"combat"` |
 | `location_id` exists | `"unknown_location"` |
 | `location_id` is not the current location | `"same_location"` |
-| In-system: same `system_id`. Jump: target is an `arrival` location of a system within `warp_range` | `"out_of_range"` |
+| In-system: same `system_id`. Jump: target is an `arrival` location of a system within `warp_range` of the ship's current system (P6: the ship's system, not the host's shown system) | `"out_of_range"` |
 | The target instance can accept one more ship (budget, §7 of the locations spec) | `"full"` |
 
 ---

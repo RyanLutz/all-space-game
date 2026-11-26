@@ -13,6 +13,10 @@ var variant_id: String = ""
 var faction: String = ""
 var display_name: String = ""
 var is_player: bool = false
+## Peer that controls this ship (0 = none: AI, or the server's own player; system-netcode.md §3.1.1).
+var owner_peer: int = 0
+## Client copy driven by snapshots (system-netcode.md §5.3). Set by ShipFactory.
+var replica: bool = false
 
 # ─── Physics (populated from resolved stats) ─────────────────────────────────
 var thruster_force: float = 0.0

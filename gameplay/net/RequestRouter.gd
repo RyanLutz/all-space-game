@@ -38,7 +38,7 @@ func server_route(peer_id: int, sig: StringName, args: Array) -> void:
 		var ship := rec.controlled_ship()
 		if ship == null:
 			_reject(peer_id, sig, "no controlled ship")
-			Session.to_peer(peer_id, GameEventBus.warp_request_rejected.emit, ["not_owner"], true, 16)
+			Session.to_peer(peer_id, Session.client_emit, [&"warp_request_rejected", ["not_owner"]], true, 16)
 			return
 		GameEventBus.warp_requested.emit(peer_id, ship, args[0])
 		return

@@ -12,6 +12,13 @@ const INSTANCE_META := &"entity_registry"
 
 ## Session-wide id counter. Ids are positive and never reused.
 static var _next_net_id: int = 1
+## First id a remote client gives its own local-only entities (backdrop, stars), so they
+## never collide with the server ids of replicas (system-netcode.md §5.3).
+const CLIENT_LOCAL_ID_BASE := 1 << 30
+
+
+static func use_client_id_range() -> void:
+	_next_net_id = maxi(_next_net_id, CLIENT_LOCAL_ID_BASE)
 
 var _by_id: Dictionary = {}     # int → Node
 var _kind_of: Dictionary = {}   # int → StringName

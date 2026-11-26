@@ -5,6 +5,10 @@ class_name SnapshotServer
 ## Events: forwards the I+M signals of every instance bus to the peers in that
 ## instance (owner-only signals to the owner). Snapshots: at snapshot_hz, one
 ## quantized snapshot per peer of the ships and asteroids in its instance (§5.1).
+## Remote peers (P6, §5.3) also get the view switch, spawn / despawn of ships and
+## asteroids, and fire events.
+
+const FIRE: Array[StringName] = [&"request_spawn_dumb", &"request_spawn_guided", &"hitscan_resolved"]
 
 const HEADER := 6        # u32 server time ms, u16 count
 const ENTRY := 23        # see _write_entry
@@ -22,8 +26,63 @@ func _ready() -> void:
 # ─── Events (§5.1.1) ──────────────────────────────────────────────────────────
 
 func add_bus(bus: LocationEventBus) -> void:
+	bus.ship_spawned.connect(func(ship: Node) -> void: _on_ship_spawned(bus, ship))
 	for sig in InstanceRelay.MIRRORED:
 		bus.connect(sig, func(...args: Array) -> void: _on_event(bus, sig, args))
+	for sig in FIRE:
+		bus.connect(sig, func(...args: Array) -> void: _on_fire(bus, sig, args))
+
+
+## Remote peers in `bus`, connected or not (to_peer drops the gone ones).
+func _remotes(bus: LocationEventBus) -> Array:
+	var out: Array = []
+	for rec: PlayerRecord in Session.records.values():
+		if rec.bus == bus and not Session.is_local(rec.peer_id):
+			out.append(rec)
+	return out
+
+
+func _on_fire(bus: LocationEventBus, sig: StringName, args: Array) -> void:
+	for rec: PlayerRecord in _remotes(bus):
+		var lm := _manager_of(bus)
+		if lm:
+			Session.to_peer(rec.peer_id, lm.client_fire, [sig, args], false, var_to_bytes(args).size() + 8)
+
+
+func _on_ship_spawned(bus: LocationEventBus, ship: Node) -> void:
+	for rec: PlayerRecord in _remotes(bus):
+		_send_spawn(rec, ship, &"ship")
+
+
+## LocationManager of the instance that owns `bus` (null in single-scene tests).
+func _manager_of(bus: LocationEventBus) -> LocationManager:
+	var inst := bus.get_parent() as LocationInstance
+	return inst.viewport.get_parent() as LocationManager if inst and inst.viewport else null
+
+
+func _send_spawn(rec: PlayerRecord, e: Node, kind: StringName) -> void:
+	var lm := _manager_of(rec.bus)
+	var id := EntityRegistry.id_of(e)
+	if lm == null or id == 0 or not is_instance_valid(e):
+		return
+	if not e.has_meta(&"_net_tracked"):
+		e.set_meta(&"_net_tracked", true)
+		var bus := rec.bus
+		e.tree_exiting.connect(func() -> void:
+			for r: PlayerRecord in _remotes(bus):
+				Session.to_peer(r.peer_id, lm.client_despawn, [id], true, 8), CONNECT_ONE_SHOT)
+	var n := e as Node3D
+	var d := { "x": n.global_position.x, "z": n.global_position.z, "yaw": n.global_rotation.y }
+	if kind == &"ship":
+		var s := e as Ship
+		var owner := Session.record_of_ship(id)
+		d.merge({ "class": s.class_id, "variant": s.variant_id, "faction": s.faction,
+			"player": s.is_player, "owner": s.owner_peer,
+			"loadout": owner.loadout if owner and s.is_player else {},
+			"enemy": s.is_in_group("enemies"), "fleet": s.is_in_group("player_fleet") })
+	else:
+		d["tier"] = (e as Asteroid).size_tier
+	Session.to_peer(rec.peer_id, lm.client_spawn, [kind, id, d], true, var_to_bytes(d).size() + 8)
 
 
 func _on_event(bus: LocationEventBus, sig: StringName, args: Array) -> void:
@@ -36,13 +95,22 @@ func _send_event(rec: PlayerRecord, sig: StringName, args: Array) -> void:
 	if sig in InstanceRelay.OWNER_ONLY and not rec.owns(EntityRegistry.id_of(args[0])):
 		return
 	var enc := InstanceRelay.encode(args)
-	Session.to_peer(rec.peer_id, InstanceRelay.receive, [sig, enc[0], enc[1]], true,
+	Session.to_peer(rec.peer_id, Session.client_event, [sig, enc[0], enc[1]], true,
 		var_to_bytes(enc[0]).size() + 4)
 
 
-## The peer entered `rec.bus`: announce the ships already there (spawn events).
+## The peer entered `rec.bus`: switch its view, replicate the entities there (remote
+## peers), and announce the ships already there (spawn events).
 func on_peer_moved(rec: PlayerRecord) -> void:
 	_asleep_sent[rec.peer_id] = {}
+	var lm := _manager_of(rec.bus)
+	if lm != null:
+		var inst := rec.bus.get_parent() as LocationInstance
+		Session.to_peer(rec.peer_id, lm.client_enter, [inst.definition.id], true, 24)
+		if not Session.is_local(rec.peer_id):
+			for kind: StringName in [&"ship", &"asteroid"]:
+				for e in rec.bus.registry.query(kind):
+					_send_spawn(rec, e, kind)
 	for ship in rec.bus.registry.query(&"ship"):
 		_send_event(rec, &"ship_spawned", [ship])
 
@@ -62,7 +130,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var bytes := _build(rec)
 		_perf.set_count("Net.snapshot_bytes", bytes.size())
-		Session.to_peer(rec.peer_id, Session.client_snapshots.receive, [bytes], false, bytes.size())
+		Session.to_peer(rec.peer_id, Session.client_snapshots.client_snapshot, [bytes], false, bytes.size())
 	_perf.end("Net.snapshot_build")
 
 

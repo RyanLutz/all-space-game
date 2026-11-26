@@ -1,16 +1,22 @@
 extends Node
 
-## Session (autoload, system-netcode.md §3.1). The integrated server in single player:
-## peer 1 on an OfflineMultiplayerPeer. Owns the PlayerRecords, the client ↔ server
-## transport with the artificial lag test setting (§3.2), and the server half of the
-## command path (system-command_input.md §3). Children: RequestRouter, SnapshotServer,
-## and the client-side SnapshotClient.
+## Session (autoload, system-netcode.md §3.1, §3.1.1). Single player: peer 1 on an
+## OfflineMultiplayerPeer. Hosted (P6): ENet server (peer 1, also a player) or ENet
+## client. Owns the PlayerRecords, the client ↔ server transport with the artificial
+## lag test setting (§3.2; rpc to remote peers), and the server half of the command
+## path (system-command_input.md §3). Children: RequestRouter, SnapshotServer, and the
+## client-side SnapshotClient.
+
+enum Mode { OFFLINE, HOST, CLIENT }
 
 ## After InputManager (-20) builds this tick's command, before ships and AI (0).
 const APPLY_PRIORITY := -10
 const _PLAYER_RECORD := preload("res://gameplay/net/PlayerRecord.gd")
 
 var net: NetConfig
+var mode: Mode = Mode.OFFLINE
+## Shown by the net UI after a session ends (e.g. "Host left the session").
+var last_message: String = ""
 var local_peer: int = 1
 var records: Dictionary = {}     # peer_id → PlayerRecord
 var buses: Array = []            # every live LocationEventBus (server view)
@@ -32,6 +38,8 @@ var _latest: Dictionary = {}       # peer → ShipCommand
 var _last_rx_tick: Dictionary = {} # peer → server tick of the last received command
 var _server_tick: int = 0
 
+var _connected: Dictionary = {}    # remote peer → true (server view)
+var _orchestrator: Dictionary = {}
 var _perf: Node
 
 
@@ -39,14 +47,16 @@ func _ready() -> void:
 	process_physics_priority = APPLY_PRIORITY
 	_perf = PerformanceMonitor
 	var world_cfg: WorldConfig = ResourceLoader.load("res://data/world_config.tres")
-	net = world_cfg.net
+	net = world_cfg.net.duplicate()   # command-line overrides stay in this process
+	_orchestrator = world_cfg.orchestrator
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	local_peer = multiplayer.get_unique_id()
+	_add_record(local_peer)
 
-	var rec := _PLAYER_RECORD.new() as PlayerRecord
-	rec.setup(local_peer, world_cfg.orchestrator)
-	add_child(rec)
-	records[local_peer] = rec
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.server_disconnected.connect(func() -> void: leave("Host left the session"))
+	multiplayer.connection_failed.connect(func() -> void: leave("Could not connect"))
 
 	router = RequestRouter.new()
 	router.name = "RequestRouter"
@@ -60,11 +70,159 @@ func _ready() -> void:
 
 	GameEventBus.instance_bus_ready.connect(_on_bus_ready)
 	_perf.set_count("Net.peer_count", records.size())
+	_parse_args()
 	GameEventBus.session_started.emit.call_deferred(multiplayer.is_server())
+
+
+func _add_record(peer: int) -> PlayerRecord:
+	var rec := _PLAYER_RECORD.new() as PlayerRecord
+	rec.setup(peer, _orchestrator)
+	add_child(rec)
+	records[peer] = rec
+	_perf.set_count("Net.peer_count", records.size())
+	return rec
+
+
+func _clear_records() -> void:
+	for rec: PlayerRecord in records.values():
+		rec.queue_free()
+	records.clear()
+	_latest.clear()
+	_last_rx_tick.clear()
+	_connected.clear()
+	_queue.clear()
 
 
 func local_record() -> PlayerRecord:
 	return records.get(local_peer)
+
+
+func is_client() -> bool:
+	return mode == Mode.CLIENT
+
+
+## True when `peer_id` is this process's own player (the host or single player).
+func is_local(peer_id: int) -> bool:
+	return peer_id == local_peer
+
+
+# ─── Hosting (system-netcode.md §3.1.1) ───────────────────────────────────────
+
+## Command line after "--": --host, --join <ip>, --port <n>, --sim-latency/-jitter/-loss.
+func _parse_args() -> void:
+	var a := OS.get_cmdline_user_args()
+	var port := net.default_port
+	var i := 0
+	while i < a.size():
+		var v: String = a[i + 1] if i + 1 < a.size() else ""
+		match a[i]:
+			"--port": port = int(v)
+			"--sim-latency": net.sim_latency_ms = int(v)
+			"--sim-jitter": net.sim_jitter_ms = int(v)
+			"--sim-loss": net.sim_loss_pct = float(v)
+		i += 1
+	if a.has("--host"):
+		host(port)
+	elif a.has("--join"):
+		var ip: String = a[a.find("--join") + 1] if a.find("--join") + 1 < a.size() else "127.0.0.1"
+		_connect(ip, port)
+
+
+## Open the running single-player game to remote peers. Peer 1 and its record stay.
+func host(port: int = -1) -> Error:
+	if mode != Mode.OFFLINE:
+		return ERR_ALREADY_IN_USE
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_server(net.default_port if port < 0 else port, maxi(net.max_peers - 1, 1))
+	if err != OK:
+		last_message = "Could not host (error %d)" % err
+		return err
+	multiplayer.multiplayer_peer = p
+	mode = Mode.HOST
+	last_message = ""
+	print("[Session] Hosting on port %d" % (net.default_port if port < 0 else port))
+	return OK
+
+
+## Join a host: drop the local game and reload the scene as a client.
+func join(ip: String, port: int = -1) -> Error:
+	var err := _connect(ip, net.default_port if port < 0 else port)
+	if err == OK:
+		get_tree().reload_current_scene.call_deferred()
+	return err
+
+
+func _connect(ip: String, port: int) -> Error:
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_client(ip, port)
+	if err != OK:
+		last_message = "Could not join %s (error %d)" % [ip, err]
+		return err
+	_clear_records()
+	multiplayer.multiplayer_peer = p
+	local_peer = multiplayer.get_unique_id()
+	mode = Mode.CLIENT
+	last_message = ""
+	client_snapshots.reset()
+	EntityRegistry.use_client_id_range()
+	print("[Session] Joining %s:%d as peer %d" % [ip, port, local_peer])
+	return OK
+
+
+## Close the session and start a new single-player game in the current scene.
+func leave(reason: String = "") -> void:
+	if mode == Mode.OFFLINE:
+		return
+	print("[Session] Session ended: %s" % reason)
+	mode = Mode.OFFLINE
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	last_message = reason
+	_clear_records()
+	local_peer = multiplayer.get_unique_id()
+	_add_record(local_peer)
+	client_snapshots.reset()
+	GameEventBus.session_ended.emit(reason)
+	get_tree().reload_current_scene.call_deferred()
+
+
+func _on_peer_connected(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if records.size() >= net.max_peers:
+		print("[Session] Session full: refusing peer %d" % peer_id)
+		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).disconnect_peer(peer_id)
+		return
+	_connected[peer_id] = true
+	_add_record(peer_id)
+	print("[Session] Peer %d joined" % peer_id)
+	GameEventBus.peer_joined.emit(peer_id)
+
+
+## The peer's ships stay (autopilot, neutral command) for disconnect_grace_sec.
+func _on_peer_disconnected(peer_id: int) -> void:
+	if not multiplayer.is_server() or not records.has(peer_id):
+		return
+	_connected.erase(peer_id)
+	var rec: PlayerRecord = records[peer_id]
+	var ship := rec.controlled_ship()
+	if ship != null:
+		_latest[peer_id] = ShipCommand.neutral(ship.input_aim_target)
+		_last_rx_tick[peer_id] = -1000000   # timed out: neutral every tick
+	print("[Session] Peer %d left; ships kept %.0f s" % [peer_id, net.disconnect_grace_sec])
+	GameEventBus.peer_left.emit(peer_id)
+	get_tree().create_timer(net.disconnect_grace_sec).timeout.connect(func() -> void:
+		for id in rec.owned.keys():
+			for b: LocationEventBus in buses:
+				var n := b.registry.get_entity(int(id))
+				if n != null:
+					n.queue_free()
+		records.erase(peer_id)
+		_latest.erase(peer_id)
+		_last_rx_tick.erase(peer_id)
+		rec.queue_free()
+		_perf.set_count("Net.peer_count", records.size())
+		print("[Session] Peer %d ships despawned" % peer_id), CONNECT_ONE_SHOT)
 
 
 ## The record of the peer that owns `ship_id`, or null (AI ships).
@@ -77,18 +235,91 @@ func record_of_ship(ship_id: int) -> PlayerRecord:
 
 # ─── Transport (system-netcode.md §3.2) ───────────────────────────────────────
 
-## Client → server. `target` is called with the sender peer id first.
+## Client → server. `target` (a `server_*` method) is called with the sender peer id first.
 func to_server(target: Callable, args: Array, reliable: bool, size: int) -> void:
 	_bytes_in += size
-	_send(target, [local_peer] + args, reliable, true)
+	if mode == Mode.CLIENT:
+		_send(_rpc_out, [1, target, args, reliable], reliable, true)
+	else:
+		_send(target, [local_peer] + args, reliable, true)
 
 
-## Server → client `peer`. Only the local peer exists in P5 (remote peers: P6).
+## Server → client `peer` (a `client_*` method on that peer).
 func to_peer(peer_id: int, target: Callable, args: Array, reliable: bool, size: int) -> void:
-	if peer_id != local_peer:
+	if is_local(peer_id):
+		_bytes_out += size
+		_send(target, args, reliable, false)
+	elif _connected.has(peer_id):
+		_bytes_out += size
+		_send(_rpc_out, [peer_id, target, args, reliable], reliable, false)
+
+
+## Re-emit a GameEventBus signal on the client (per-player events).
+func client_emit(sig: StringName, args: Array) -> void:
+	GameEventBus.emit_signal.callv([sig] + args)
+
+
+## The instance event stream (system-netcode.md §5.1.1).
+func client_event(sig: StringName, args: Array, mask: int) -> void:
+	InstanceRelay.receive(sig, args, mask)
+
+
+func _rpc_out(peer_id: int, target: Callable, args: Array, reliable: bool) -> void:
+	var p := multiplayer.multiplayer_peer
+	if p == null or p.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
-	_bytes_out += size
-	_send(target, args, reliable, false)
+	var path := String((target.get_object() as Node).get_path())
+	if reliable:
+		_net_r.rpc_id(peer_id, path, target.get_method(), args)
+	else:
+		_net_u.rpc_id(peer_id, path, target.get_method(), args)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _net_r(path: String, method: StringName, args: Array) -> void:
+	_net_in(path, method, args, true)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _net_u(path: String, method: StringName, args: Array) -> void:
+	_net_in(path, method, args, false)
+
+
+## Trust rule (§3.2): the server runs only server_* methods, with the real sender id
+## first; a client runs only client_* methods, and only from peer 1.
+func _net_in(path: String, method: StringName, args: Array, reliable: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	var m := String(method)
+	if multiplayer.is_server():
+		if not m.begins_with("server_") or not _connected.has(sender):
+			return
+		args = [sender] + args
+	elif sender != 1 or not m.begins_with("client_"):
+		return
+	var node := get_node_or_null(path)
+	if node == null or not node.has_method(method):
+		return
+	var c := Callable(node, method)
+	if mode != Mode.CLIENT:
+		c.callv(args)
+		return
+	# Client: its test settings also delay what it receives (so one client process can
+	# test lag on the real link), and everything but snapshots and pongs waits
+	# interp_delay_ms to line up with the replicas (system-netcode.md §3.2).
+	if not reliable and net.sim_loss_pct > 0.0 and randf() * 100.0 < net.sim_loss_pct:
+		return
+	var delay := net.sim_latency_ms + randi_range(0, net.sim_jitter_ms)
+	if m != "client_snapshot" and m != "client_pong":
+		delay += net.interp_delay_ms
+	if delay <= 0:
+		c.callv(args)
+		return
+	var due := Time.get_ticks_msec() + delay
+	if reliable and m != "client_pong":   # pongs do not wait behind delayed events
+		due = maxi(due, int(_last_reliable_due[false]))
+		_last_reliable_due[false] = due
+	_queue.append([due, _seq, c, args])
+	_seq += 1
 
 
 func _send(target: Callable, args: Array, reliable: bool, upstream: bool) -> void:
@@ -127,6 +358,11 @@ func _pump() -> void:
 func _process(delta: float) -> void:
 	_rate_t += delta
 	if _rate_t >= 1.0:
+		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if enet != null and enet.host != null:
+			# Real wire bytes of this process (system-netcode.md §3.2).
+			_bytes_out = int(enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA))
+			_bytes_in = int(enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA))
 		_perf.set_count("Net.bytes_out_per_sec", int(_bytes_out / _rate_t))
 		_perf.set_count("Net.bytes_in_per_sec", int(_bytes_in / _rate_t))
 		_bytes_out = 0
@@ -163,6 +399,8 @@ func server_receive_command(peer_id: int, bytes: PackedByteArray) -> void:
 func _physics_process(_delta: float) -> void:
 	_server_tick += 1
 	_pump()
+	if mode == Mode.CLIENT:
+		return
 	if _latest.is_empty():
 		return
 	_perf.begin("Net.apply_commands")
@@ -198,16 +436,18 @@ func _cancel_own_order(ship: Ship) -> void:
 # ─── Instance buses (server view) ─────────────────────────────────────────────
 
 func _on_bus_ready(bus: Node) -> void:
+	if mode == Mode.CLIENT:
+		return   # a client's replica instance is not simulated here
 	var b := bus as LocationEventBus
 	buses.append(b)
 	b.tree_exiting.connect(func() -> void: buses.erase(b), CONNECT_ONE_SHOT)
+	snapshots.add_bus(b)   # first: replica spawns go out before the ownership messages
 	b.ship_spawned.connect(_on_ship_spawned.bind(b))
 	b.ship_destroyed.connect(_on_ship_destroyed)
 	b.ship_damaged.connect(_on_ship_damaged)
 	b.navigation_order_completed.connect(_on_order_completed)
-	snapshots.add_bus(b)
 	var rec := local_record()
-	if rec.bus == null:
+	if rec != null and (rec.bus == null or not is_instance_valid(rec.bus)):
 		_place(rec, b)
 
 
@@ -218,23 +458,24 @@ func _place(rec: PlayerRecord, bus: LocationEventBus) -> void:
 	snapshots.on_peer_moved(rec)
 
 
-## P5 ownership (system-netcode.md §3.1): the player ship and player_fleet ships
-## belong to the local peer. P6 spawn requests carry the owner instead.
+## Ownership (system-netcode.md §3.1.1): Ship.owner_peer names the owner; with no owner,
+## the player ship and player_fleet ships belong to the server's own peer.
 func _on_ship_spawned(ship: Node, bus: LocationEventBus) -> void:
 	var id := EntityRegistry.id_of(ship)
 	if id == 0:
 		return
-	var rec := local_record()
+	var peer := int(ship.get(&"owner_peer")) if ship.get(&"owner_peer") != null else 0
+	if peer == 0 and (ship.get(&"is_player") == true or ship.is_in_group("player_fleet")):
+		peer = local_peer
+	var rec: PlayerRecord = records.get(peer)
+	if rec == null:
+		return
+	rec.owned[id] = true
 	if ship.get(&"is_player") == true:
-		rec.owned[id] = true
 		rec.set_controlled(ship as Ship)
 		_place(rec, bus)
 		to_peer(rec.peer_id, PlayerState.client_set_controlled, [id], true, 4)
-	elif ship.is_in_group("player_fleet"):
-		rec.owned[id] = true
-	var owner := record_of_ship(id)
-	if owner != null:
-		owner.on_ship_spawned(id)
+	rec.on_ship_spawned(id)
 
 
 func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
