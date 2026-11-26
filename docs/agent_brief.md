@@ -100,6 +100,12 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | P6 | Hosted sessions: ENet host/join by IP (session panel F2, `-- --host` / `--join`), rpc transport with trust rule, replica instance + spawn/despawn, snapshot-driven replicas, fire events, owner_peer ownership, peer join/leave with grace, host simulates every occupied location (Option A) | Implemented — exit run in test/HostedSessionTest.tscn (host in editor + client bot process, also at 150 ms lag); see decisions_log 2026-11-25 P6 |
 | P7 | Budget validation and dedicated server: StressTest (250 AI ships + 1000 entities), D8 confirmed (release server 4.2–5.5 ms per physics frame, ≈ 180 kB/s per client), AI detection layer fix, snapshot MTU parts, held replicas, `-- --server` dedicated mode + `--scene`, macOS dedicated-server export preset, N-09 fixed (ContentRegistry, ShipFactory, FormationController) | Implemented — exit run: exported server + 4 client bots (test/HostedSessionTest.tscn); see decisions_log 2026-11-25 P7 |
 
+### Pre-merge polish (`docs/plan/pre_merge_polish.md`)
+
+| Phase | Scope | Status |
+|---|---|---|
+| Q0 | `independent` faction (player, escorts, Station 1), new game at `sol_start/station_1` (`start_location_id`), `LocationDefinition.faction`, guided missile mask + weapon_id fix, StarSystemTest deleted, addons out of the server export, edge scroll only inside a focused window | Implemented — checks: test/GuidedHitCheck.tscn PASS, LocationSeedCheck PASS, exported server 0 errors + client join; see decisions_log 2026-11-26 Q0 |
+
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 
 ---

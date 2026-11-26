@@ -101,7 +101,7 @@ func shot(_label: String) -> void:
 
 func _setup_server() -> void:
 	_lm = get_node("Main/LocationManager") as LocationManager
-	_inst = _lm._activate(LocationDirectory.arrival_of(_lm._start_system))
+	_inst = _lm._activate(_lm._start_location)
 	_inst.set_state(LocationInstance.State.ACTIVE)   # simulated with or without players
 	var center: Vector3 = _inst.definition.entry_points[0]["position"]
 	_inst.bus.ship_destroyed.connect(_on_destroyed)

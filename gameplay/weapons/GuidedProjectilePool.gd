@@ -8,7 +8,9 @@ class_name GuidedProjectilePool
 # ─── Configuration ───────────────────────────────────────────────────────────
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 @export var pool_capacity: int = 128
-@export var collision_layer_mask: int = 0b1110  # Ship layer + debris + stations
+## Physics layers missiles hit. All layers, same as dumb projectiles: ships and asteroids
+## are on layer 1 (the old 0b1110 missed them). Areas (AI detection) are never hit.
+@export_flags_3d_physics var collision_layer_mask: int = 0xFFFFFFFF
 ## XZ distance from the location centre past which missiles despawn (radius + lost_margin).
 ## 0 = off. Set by LocationInstance.install_services.
 var lost_radius: float = 0.0

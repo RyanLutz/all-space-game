@@ -12,6 +12,7 @@ class_name LocationManager
 var _cfg: LocationsConfig
 var _warp_cfg: WarpConfig
 var _start_system: StringName = &"sol_start"
+var _start_location: StringName = &""   # resolved new-game location (_resolve_start)
 
 var _instances: Dictionary = {}       # StringName id → LocationInstance
 var _shown: LocationInstance = null
@@ -40,6 +41,7 @@ func _ready() -> void:
 
 	if Session.is_client():
 		return   # remote client: the server sends client_enter / client_spawn
+	_start_location = _resolve_start(StringName(world_cfg.orchestrator.get("start_location_id", "")))
 
 	# Warp requests arrive from RequestRouter after its ownership check (P5).
 	GameEventBus.warp_requested.connect(_on_warp_requested)
@@ -48,11 +50,21 @@ func _ready() -> void:
 	_start.call_deferred()
 
 
-## New game: the player appears at the arrival location of the starting system.
+## world_config `start_location_id` if it exists, else the arrival location of the
+## starting system (system-locations.md §3.1).
+func _resolve_start(id: StringName) -> StringName:
+	if id != &"" and LocationDirectory.get_definition(id) != null:
+		return id
+	if id != &"":
+		push_warning("[LocationManager] Start location '%s' not found; using arrival." % id)
+	return LocationDirectory.arrival_of(_start_system)
+
+
+## New game: the player appears at the start location, at its first entry point.
 func _start() -> void:
-	var inst := _activate(LocationDirectory.arrival_of(_start_system))
+	var inst := _activate(_start_location)
 	if inst == null:
-		push_error("[LocationManager] Starting system '%s' has no arrival location." % _start_system)
+		push_error("[LocationManager] Start location '%s' does not exist." % _start_location)
 		return
 	var rec := Session.local_record()   # new game: the local peer's identity
 	if rec == null:   # dedicated server (P7): no local player; peers spawn on join
@@ -102,7 +114,7 @@ func _on_peer_joined(peer_id: int) -> void:
 	var host_ship := host.controlled_ship() if host else null
 	var inst := host_ship.get_parent() as LocationInstance if host_ship else null
 	if inst == null:
-		inst = _activate(LocationDirectory.arrival_of(_start_system))
+		inst = _activate(_start_location)
 	if rec == null or inst == null:
 		return
 	var entry := _pick_entry(inst.definition, host_ship.position if host_ship else Vector3.ZERO)

@@ -132,6 +132,12 @@ Holds the four vertex color channels used to colorize ships of a faction via the
 One per faction. Lives in `/data/factions/`. Defines faction ID, display name,
 color scheme, and name vocabulary for procedural ship naming.
 
+Faction `independent` (`data/factions/independent.tres`, 2026-11-26 Q0) is the neutral faction:
+the player, the starting escorts (`world_config.orchestrator.player_faction`) and the start
+station belong to it. It replaces the unused `player_default`. Faction sets colour and names
+only; hostility is the `enemies` group, not the faction (system-locations.md §4.4). A ship class
+is never a faction (a hull maker such as Axum builds ships for every faction).
+
 ---
 
 ## 4. Content Directory Structure

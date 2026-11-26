@@ -32,6 +32,7 @@ graphify update .
 - `test/InstanceIsolationTest.tscn` — AI battle in one location while the player flies in another; checks isolation
 - `test/NetLagTest.tscn` — integrated server under artificial lag/loss (P5 exit run)
 - `test/LocationSeedCheck.tscn` — headless check that authored locations do not change seeded generation
+- `test/GuidedHitCheck.tscn` — headless check that a guided missile hits and damages a ship
 - `test/HostedSessionTest.tscn` — 2-player hosted session: run the host in the editor, then start a client with `/Applications/Godot_mono.app/Contents/MacOS/Godot --path . res://test/HostedSessionTest.tscn -- --join 127.0.0.1 --bot`
 
 - `test/StressTest.tscn` — budget run (1000 entities, 250 AI ships): `--server` on one process, `--join 127.0.0.1 --bot` on the others

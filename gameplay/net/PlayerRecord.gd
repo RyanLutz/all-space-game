@@ -34,7 +34,7 @@ func setup(peer: int, cfg: Dictionary) -> void:
 	display_name = "Player %d" % peer
 	ship_class = cfg.get("player_ship_class", "axum-fighter-1")
 	ship_variant = cfg.get("player_ship_variant", "axum_fighter_patrol")
-	faction = cfg.get("player_faction", "militia")
+	faction = cfg.get("player_faction", "independent")
 	loadout = cfg.get("player_starting_loadout", {}).duplicate(true)
 
 	escort = EscortQueue.new()

@@ -68,6 +68,7 @@ var _galaxy_map_active: bool = false
 var _galaxy_map_entering: bool = false
 var _galaxy_map_exiting: bool = false
 var _rmb_held: bool = false
+var _mouse_in_window: bool = true   # OS mouse enter/exit (edge scroll gate)
 var _lmb_held: bool = false
 var _active_selection: SFStarRecord = null   # selection deferred (§13) — inert
 
@@ -830,6 +831,13 @@ func _update_orientation() -> void:
 
 # ─── Tactical Pan ────────────────────────────────────────────────────────────
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_ENTER:
+		_mouse_in_window = true
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse_in_window = false
+
+
 func _compute_pan_velocity(delta: float) -> Vector3:
 	var pan := Vector3.ZERO
 
@@ -840,9 +848,10 @@ func _compute_pan_velocity(delta: float) -> Vector3:
 	pan.z -= fwd   # forward = -Z in world
 	pan.x += strafe
 
-	# Edge scroll
+	# Edge scroll: only while the mouse is inside a focused window
+	# (the last mouse position stays at the edge after the mouse leaves).
 	var viewport := get_viewport()
-	if viewport:
+	if viewport and _mouse_in_window and get_window().has_focus():
 		var mouse_pos := viewport.get_mouse_position()
 		var screen_size := viewport.get_visible_rect().size
 		if mouse_pos.x < edge_scroll_margin:

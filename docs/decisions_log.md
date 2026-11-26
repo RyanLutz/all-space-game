@@ -2758,3 +2758,37 @@ User playtest: no escorts or enemies found, ships invisible when zoomed out, UI 
   GameCamera sizes its celestial SubViewport from the pixel size, so the backdrop keeps full resolution.
 - EscortPanel moved below the session (F2) panel; they overlapped at the top right.
 Spec updated: yes (system-locations.md §4.4)
+
+## 2026-11-26 — Q0 (pre-merge polish): neutral faction, start at Station 1, technical cleanup
+
+Plan: `docs/plan/pre_merge_polish.md` §5, §9 (remote replicas are Q7).
+- Faction `independent`: the unused `player_default` faction (already named "Independent", grey colours)
+  is renamed to `independent` (`data/factions/independent.tres`, ship display-name keys follow).
+  `world_config.orchestrator.player_faction` = `independent`, so the player and the starting escorts
+  (which take the player record's faction) are independent; `PlayerRecord` fallback is `independent` too.
+  Hostility never read the faction (AI uses the `enemies` / `player` / `player_fleet` groups), so pirates
+  still attack the player and escorts still attack pirates. Visible change: own ships use the grey
+  independent colours instead of Axum red.
+- Start location: `orchestrator.start_location_id` = `sol_start/station_1`. `LocationManager._resolve_start`
+  uses it if `LocationDirectory` has the definition, else (warning) the arrival location of
+  `starting_system_id`. Entry point: `entry_points[0]` (deterministic). Remote peers that join with no host
+  ship (dedicated server) also appear there. `StressTest` fills the start location so its clients join it.
+- Location faction: `LocationDefinition.faction` (StringName, empty = none). Generated station locations
+  take the `faction` key of their station entry in system data; `sol_start` Station 1 = `independent`.
+  Data only for now. LocationSeedCheck PASS (6 systems).
+- Guided missiles: mask 0b1110 missed layer 1, where every ship and asteroid is, so guided missiles
+  could never hit. Mask is now all layers (as dumb projectiles; queries skip Areas). Also
+  `WeaponComponent` sent no `weapon_id` in the guided weapon data, so `DamageResolver` found no weapon and
+  applied no damage; it now sends it. Check: `test/GuidedHitCheck.tscn` (headless): old mask 0 damage,
+  new mask 305 damage (target destroyed) → PASS. No content weapon uses `missile_guided` yet.
+- `test/StarSystemTest.gd/.tscn` deleted: it tested the deleted StarRegistry LOD system;
+  `test/StarFieldTest.tscn` covers the galaxy skybox.
+- Dedicated server export: `customized_files` removes `res://addons/` and keeps only the 7 files of the
+  `godot_dotnet_mcp` runtime bridge that the `MCPRuntimeBridge` autoload loads (excluding it makes the
+  server log "Unrecognized UID ... Failed to instantiate an autoload"). That autoload belongs to the
+  disabled `godot_dotnet_mcp` plugin; removing it from project.godot (with the editor closed) would let
+  the whole addons folder go. Export OK, server runs with 0 ERROR lines, a client joins at station_1.
+- Tactical edge scroll runs only while the mouse is in the window (`NOTIFICATION_WM_MOUSE_ENTER/EXIT`)
+  and the window has focus.
+Spec updated: yes (system-locations.md §3.1, §4.1; system-ship.md §3 FactionResource;
+system-weapons_and_projectiles.md §8 GuidedProjectilePool; system-camera.md §2)

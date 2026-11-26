@@ -319,6 +319,7 @@ func _spawn_guided_projectile() -> void:
 
 	# Build weapon data dictionary for the pool
 	var weapon_data := {
+		"weapon_id": weapon_id,   # DamageResolver looks the damage up by id
 		"archetype": archetype,
 		"stats": stats
 	}

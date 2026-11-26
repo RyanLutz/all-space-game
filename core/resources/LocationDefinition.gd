@@ -11,6 +11,9 @@ class_name LocationDefinition
 ## station, belt, planet_orbit, gate, arrival, site
 @export var kind: StringName = &""
 @export var display_name: String = ""
+## Owning faction id (data/factions), empty = none. Stations take it from the system
+## data station entry `faction` (system-locations.md §4.1).
+@export var faction: StringName = &""
 ## Position on the system map (Y = 0). Used for the map and warp time. Not a physics position.
 @export var system_position: Vector3 = Vector3.ZERO
 ## Playable radius in world units. 0 = LocationsConfig.default_radius.

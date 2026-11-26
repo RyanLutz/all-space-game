@@ -353,6 +353,11 @@ updates its steering per frame toward its resolved target position, clamped to
 `turn_rate`. Velocity Y is zeroed after every update. Fuel decreases each frame;
 the missile self-destructs at zero.
 
+Hits use a swept ray per physics frame and blast damage a sphere query, both with
+`collision_layer_mask` = all layers, the same as dumb projectiles (ships and asteroids are on
+layer 1; ray and shape queries skip Areas). The earlier `0b1110` mask missed every ship
+(fixed 2026-11-26 Q0).
+
 Guided missiles are spawned via `GameEventBus` signal `request_spawn_guided`.
 
 ---

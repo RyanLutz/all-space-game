@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-id = "player_default"
+id = "independent"
 name = "Independent"
 color_scheme = {"primary": "#C0C0C0", "secondary": "#808080", "accent": "#FFD700"}
 culture = "independent"

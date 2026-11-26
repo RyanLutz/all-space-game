@@ -269,6 +269,7 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 			var sdir := dir.rotated(Vector3.UP, 0.6 * float(k + 1))
 			var loc := _make_location(system_id, "station_%d" % station_n, &"station",
 				"Station %d" % station_n, ppos + sdir * cfg.planet_location_offset)
+			loc.faction = StringName(stations[k].get("faction", ""))
 			out.append(loc)
 
 	var belt_n := 0

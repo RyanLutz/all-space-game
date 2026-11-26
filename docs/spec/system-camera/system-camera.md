@@ -41,7 +41,7 @@ Main Scene
 `GameCamera` is a sibling of the game world, never a child of the player ship. It computes its own position each frame from the follow target's world position. This means:
 
 - Switching the followed ship = one call: `follow(new_ship)`
-- Free-pan mode = `release()`, then move the camera position directly in response to pan input
+- Free-pan mode = `release()`, then move the camera position directly in response to pan input (WASD and edge scroll; edge scroll runs only while the mouse is inside the game window and the window has focus, 2026-11-26 Q0)
 - Camera survives the player ship being destroyed — it holds position naturally, watches the explosion, then retargets
 
 `GameCamera.gd` is attached directly to the `Camera3D` node. The script is the camera — there is no separate child camera reference.

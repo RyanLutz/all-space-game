@@ -91,7 +91,11 @@ From P4 each instance has its own `World3D` and physics space
   (`gameplay/world/LocationDirectory.gd`): a static cache that runs the generator once per
   system and merges hand-authored `content/locations/` overrides. `SystemMap`, `GameCamera`
   (boundary hold) and the HUD read radius and positions from it, never from an instance.
-- The start position of a new game is the `arrival` location of `orchestrator.starting_system_id`.
+- The start position of a new game is `orchestrator.start_location_id` in `data/world_config.tres`
+  (`sol_start/station_1`, 2026-11-26 Q0). If that location does not exist, it is the `arrival`
+  location of `orchestrator.starting_system_id`. The player ship appears at the location's first
+  entry point (`entry_points[0]`, deterministic) with the usual scatter, facing the centre. Remote
+  peers that join with no host ship also appear there.
 
 ---
 
@@ -105,6 +109,7 @@ From P4 each instance has its own `World3D` and physics space
 | `system_id` | `StringName` | Owning system |
 | `kind` | `StringName` | `station`, `belt`, `planet_orbit`, `gate`, `arrival`, `site` |
 | `display_name` | `String` | Name on the system map |
+| `faction` | `StringName` | Owning faction id (`data/factions/`), empty = none. A generated `station` location takes the `faction` key of its station entry in the system data (`planets[].stations[]`); `sol_start` Station 1 is `independent` (2026-11-26 Q0). Data only: no hostility rule reads it yet |
 | `system_position` | `Vector3` | Position on the system map, Y = 0. Used for the map and for warp time (§ warp spec). Not a physics position |
 | `radius` | `float` | Playable radius in world units. 0 = use `LocationsConfig.default_radius` |
 | `backdrop` | `Dictionary` | Visual placement of star(s), planets, nebula relative to the location origin: direction, distance, scale, ids into existing visual resources. Visual only |

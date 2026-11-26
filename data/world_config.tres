@@ -31,7 +31,7 @@ galaxy_data = ExtResource("2")
 galaxy_scene = ExtResource("3")
 galaxy_camera = ExtResource("4")
 orchestrator = {
-"player_faction": "axum",
+"player_faction": "independent",
 "player_ship_class": "axum-fighter-1",
 "player_ship_variant": "axum_fighter_patrol",
 "player_starting_loadout": {
@@ -64,6 +64,7 @@ orchestrator = {
 "ship_class": "axum-fighter-1",
 "variant": "axum_fighter_patrol"
 }],
+"start_location_id": "sol_start/station_1",
 "starting_system_id": "sol_start"
 }
 net = ExtResource("5")
