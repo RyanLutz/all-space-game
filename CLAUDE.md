@@ -32,6 +32,9 @@ graphify update .
 - `test/InstanceIsolationTest.tscn` — AI battle in one location while the player flies in another; checks isolation
 - `test/NetLagTest.tscn` — integrated server under artificial lag/loss (P5 exit run)
 - `test/LocationSeedCheck.tscn` — headless check that authored locations do not change seeded generation
+- `test/HostedSessionTest.tscn` — 2-player hosted session: run the host in the editor, then start a client with `/Applications/Godot_mono.app/Contents/MacOS/Godot --path . res://test/HostedSessionTest.tscn -- --join 127.0.0.1 --bot`
+
+**Multiplayer:** command-line flags `--host`, `--join <ip>`, `--port`, `--sim-latency`, `--sim-jitter`, `--sim-loss` (after `--`). In game, F2 shows the session panel (HOST / JOIN by direct IP).
 
 ## Architecture
 
