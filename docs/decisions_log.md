@@ -2605,3 +2605,73 @@ Exit evidence (live editor, godot.log 0 ERROR / WARNING in every run; project.go
           planet_1 via the system map). Tactical drag-select attempted in PilotLoopTest: no visible selection
           feedback at that zoom and SelectionState is not readable through MCP → not verified.
 Spec updated: yes
+
+## 2026-11-25 — P6: hosted sessions (ENet host/join, replicas, fire events, Option A simulation)
+Agent:    Claude Opus 5.5 (Claude Code, P6 build agent)
+System:   Netcode (Session, SnapshotServer/Client, InstanceRelay, RequestRouter, PlayerRecord), LocationManager,
+          LocationInstance, ShipFactory, Ship, WeaponComponent, EntityRegistry, PlayerState, UI (NetPanel)
+Spec:     system-netcode.md §3.1.1 (new), §3.2, §5.3 (new), §10, §12; system-locations.md §5.4;
+          system-warp_transition.md §4; core_spec.md §5.1
+Decisions (technical, made by the agent):
+  1. Session.mode OFFLINE / HOST / CLIENT. host() swaps the running single-player peer for an ENet server (peer 1 and
+     its record stay). join() drops local records, sets an ENet client and reloads the current scene in client mode.
+     leave(reason) → offline, fresh peer-1 record, scene reload; reason kept in Session.last_message.
+  2. Command line after "--": --host, --join <ip>, --port, --sim-latency/-jitter/-loss (per-process NetConfig copy).
+  3. Transport: local peer = direct call / lag queue (unchanged); remote peer = Session._net_r / _net_u RPCs carrying
+     node path + method + args. Trust rule: server runs only server_* methods (real sender id first, connected peers
+     only); clients run only client_* methods from peer 1. Signal re-emits → Session.client_emit; event stream →
+     Session.client_event; SnapshotClient.receive renamed client_snapshot.
+  4. A client applies its own lag settings to received messages too (one client process tests lag on the real link)
+     and holds every downstream message except snapshots and pongs for interp_delay_ms so events, spawns and fire
+     events line up with interpolated replicas. Pongs are not clamped behind held events (rtt stays honest).
+  5. Net.bytes_* on ENet = real wire bytes of this process (ENetConnection HOST_TOTAL_SENT/RECEIVED_DATA).
+  6. Ownership: new Ship.owner_peer; owner 0 + is_player/player_fleet → server's own peer (single player, tests).
+     Transfer records carry owner_peer.
+  7. Join: PlayerRecord per peer from world_config.orchestrator; ship spawned at the host's current location, entry
+     point nearest the host ship. max_peers counts the host. Leave: neutral command, ships kept
+     disconnect_grace_sec under their autopilot AI, then freed and the record removed.
+  8. Option A: LocationManager wakes an instance when a peer's record enters it and sleeps it when the last peer
+     leaves (transition-based, so instances set by hand in tests keep their state). _show no longer changes state.
+  9. View switch: SnapshotServer.on_peer_moved sends LocationManager.client_enter(id) (the host shows its server
+     instance; a client builds a replica instance). _start/_arrive no longer call _show.
+ 10. Replica instance: LocationInstance.create(..., replica = true): no DamageResolver, no boundary, stations only
+     from the spawn tables. Ships/asteroids come from client_spawn (sent on enter and at each ship_spawned) and leave
+     by client_despawn (tree_exiting of any sent entity). Asteroids created after a peer entered are not replicated
+     (none exist in this revision).
+ 11. Replicas: ShipFactory replica flag (frozen kinematic, no AI / detection, ship physics off); asteroids built
+     with the server net_id, frozen. SnapshotClient drives transform + hull/shield (+ power for own ship) per frame.
+     Own ship is interpolated like others (spec §7).
+ 12. Fire events: request_spawn_dumb / request_spawn_guided / hitscan_resolved forwarded unreliable to remote peers
+     and re-emitted on the replica bus (client pools fly visuals; replica WeaponComponent draws server beams). This
+     replaces the planned "net_id, hardpoint, tick, seed" form (spec §5.3 updated).
+ 13. Client local-only entities (backdrop, stars) take ids from EntityRegistry.CLIENT_LOCAL_ID_BASE (2^30): the first
+     live run showed a client backdrop taking net_id 3 and hiding the host ship replica.
+ 14. InstanceRelay defers an event whose node is a replica not yet in the tree; PlayerState keeps the wanted
+     controlled id until its replica arrives.
+ 15. Warp validation "out_of_range" uses the ship's own system, not the host's shown StarField system.
+Design defaults (player-facing, spec default / simplest; for user review):
+  a. A joining player appears in the host's current location (near the host). b. Host leaves → clients start a new
+     single-player game with "Host left the session" in the session panel (no main menu exists). c. Leave (either
+     side) also starts a new single-player game. d. Session panel top-right, F2 toggles; direct IP only.
+  e. Remote players have no escort fleet in this revision.
+Exit evidence (host = test/HostedSessionTest.tscn in the editor via godot-ai; client = second process, windowed,
+          `-- --join 127.0.0.1 --bot`; project.godot never rewritten):
+  Run 1 (no lag): client joined, own replica 7 + host ship 3 + 3 pirates; both bots fired (client fire events
+          forwarded 436, projectile_hit 21). Host warped to planet_1: host log "arrival[ACTIVE] … 7P<peer> ||
+          planet_1[ACTIVE] … 3P1" (both instances simulated, active=2), host view shows planet_1, client view shows
+          arrival. Client warped to planet_1: client list 18,19,20,3P1,21,22,23,7 matches the host list.
+  Run 2 (client 150 ms ±10, 1 % loss on ENet): rtt 325 ms (≈ 315–330 after the pong fix); at t=104.0 host and
+          client list the same ids in planet_1 with positions within ~15 m (render delay); client destroyed pirate
+          22 (host "peer … destroyed ship 22", client saw ship_destroyed); arrival slept after the client left;
+          client quit → host "peer left", ship 7 freed after the 10 s test grace. Host-leaves (headless): client
+          "Session ended: Host left the session" → new single-player game.
+  Bandwidth (1 remote client, 4–8 ships + 8 asteroids): snapshot 98–328 B; host wire out 4–16 kB/s (fire events
+          dominate during combat), client wire in 5–19 kB/s, client wire out ≈ 6.2 kB/s (60 Hz commands).
+  Regression (headless, 0 ERROR / WARNING): PilotLoopTest, CombatTest, LocationWarpTest (3 warps + jump with
+          escort, old instances sleep/free), InstanceIsolationTest (B 288 shots, 0 foreign events, player 305→305,
+          sleeping cost ≈ 0), NetLagTest (command 199 ms, 0 pops, rtt 318, router rejects, N-20). Main.tscn live in
+          the editor: single player + session panel, no errors.
+Finding (not fixed, content): axum-fighter-1 has only the Ship.tscn placeholder collider (2 × 1 × 4 m; no -colonly
+          mesh found), so fixed guns rarely hit moving ships. The test gives its pirates a hull-sized box and no
+          shields so the run shows damage and kills.
+Spec updated: yes
