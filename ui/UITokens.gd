@@ -58,6 +58,22 @@ const PANEL_PAD_W     := 20   # Standard panel padding — horizontal
 const COMPACT_PAD_H   := 10   # Compact panel padding — vertical (mode tag, sector)
 const COMPACT_PAD_W   := 18   # Compact panel padding — horizontal
 
+# ─── System map (system-locations.md §8, Q3) ──────────────────────────────────
+
+const MAP_WINDOW_FRACTION := 0.8    # System map window size, fraction of the screen
+const MAP_FIT_FRACTION    := 0.92   # Outermost body / location sits at this fraction of the map half-size
+const MAP_STAR            := Color(1.0, 0.85, 0.4, 1.0)            # Star(s) at the system centre
+const MAP_ORBIT           := GREY_20                                # Planet orbit circles
+const MAP_BELT            := Color(0.784, 0.604, 0.157, 0.16)      # Belt rings (STATUS_POWER hue, faint)
+const MAP_STAR_RADIUS     := 6.0    # Star disc radius, px
+const MAP_DOT_RADIUS      := 3.5    # Location dot radius, px
+const MAP_DOT_RADIUS_HOT  := 5.0    # Current / hovered location dot radius, px
+const MAP_RING_RADIUS     := 9.0    # Current-location ring radius, px
+const MAP_HIT_RADIUS      := 10.0   # Mouse pick radius around a location dot, px
+const MAP_LINE_WIDTH      := 1.0    # Orbit, ring and overlay line width, px
+const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of the drawn map (1.0)
+const MAP_CANVAS_LAYER    := 6      # CanvasLayer of the map window: above the HUD (1) and TacticalUI (5)
+
 # ─── Font Paths ────────────────────────────────────────────────────────────────
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.
 # Both are Google Fonts (OFL licensed). Download from fonts.google.com.

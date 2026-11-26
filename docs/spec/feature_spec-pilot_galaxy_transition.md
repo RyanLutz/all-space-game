@@ -1,6 +1,12 @@
 # Feature Spec — Pilot ↔ Galaxy Map Transition
 *All Space · Tier 3 · Feature Implementation*
 
+> **Q3 (2026-11-26, user decision, `docs/plan/pre_merge_polish.md` §2): the galaxy map opens and
+> closes instantly.** The camera ascent / descent, the sun ↔ galaxy-star crossfade over time, and the
+> container `TRANSITION` state are removed. §4, §7, §10 and §12 describe the instant switch; the
+> rest of this spec (pilot follow + tilt, map navigation, marker) is unchanged. Pilot ↔ Tactical keeps
+> its zoom transition (system-camera.md).
+
 ---
 
 ## 1. Overview
@@ -88,10 +94,8 @@ Add these to [`GalaxyMapCameraConfig`](../../core/resources/GalaxyMapCameraConfi
 
 | Property | Type | Default | Purpose |
 |---|---|---|---|
-| `transition_duration` | float | `2.5` | Pilot ↔ galaxy-map zoom-out/zoom-in (ascent/descent) duration, seconds — the overall transition speed. Sourced here, not on `GameCamera`. |
 | `pilot_offset_distance` | float | `50.0` | Tiny height above the play plane (along the tilted up-axis) where the current system's galaxy star is anchored (§6). Makes the galaxy star sit just over the sun so the crossfade is coincident. |
 | `system_tilt_max_degrees` | float | `20.0` | Maximum random tilt magnitude for the per-system visual tilt (§5). `0.0` disables tilt. |
-| `crossfade_duration` | float | `0.6` | Duration of the sun ↔ galaxy-star crossfade, in seconds. Must be ≤ `transition_duration`. |
 | `container_drag_speed` | float | `1.0` | Translation speed when the player drags the container on its XZ plane. |
 | `container_rotation_speed` | float | `0.005` | Yaw speed when the player rotates the container. |
 | `container_zoom_speed` | float | `0.1` | Container Y-translation step per scroll notch (zoom feel). |
@@ -99,7 +103,7 @@ Add these to [`GalaxyMapCameraConfig`](../../core/resources/GalaxyMapCameraConfi
 | `container_zoom_max` | float | `10000.0` | Farthest the container may sit below the fixed camera (Y clamp). |
 | `container_drag_damping` | float | `4.0` | Momentum decay rate (units = 1/seconds; higher = faster stop). Applied to translation and rotation independently after input ends. |
 
-**Reused, do not duplicate:** `GameCamera.galaxy_entry_height` (map camera height + ascent target). Transition *timing* now lives in this config: `transition_duration` (speed) + `crossfade_duration` (fade) — `GameCamera` reads them from `world_cfg.galaxy_camera`; the old `GameCamera.galaxy_transition_duration` @export was removed so all transition tuning is in one place (`galaxy_camera_config.tres`).
+**Reused, do not duplicate:** `GameCamera.galaxy_entry_height` (map camera height). `transition_duration` and `crossfade_duration` were removed in Q3 (the switch is instant).
 
 > **Decision — `container_drag_damping` is a rate, not a duration.** The original draft was ambiguous ("momentum damping" vs "decelerates over N seconds"). It is an exponential decay rate applied as `velocity *= exp(-damping * delta)`.
 
@@ -192,10 +196,9 @@ This pilot-mode transform runs only in the `PILOT_LOCK` state (§7). It stops th
 | State | Who drives the transform | When |
 |---|---|---|
 | `PILOT_LOCK` | `GalaxyContainer._process()` — applies §6 follow-camera + tilt each frame | Pilot / tactical mode |
-| `TRANSITION` | `GameCamera` tween — keeps the field following the camera (`pin_to_camera()`) on the way up; interpolates it back to the follow pose on the way down | During enter/exit ascent/descent |
-| `MAP_FREE` | Player input (§11) + momentum | Galaxy map mode, after handoff |
+| `MAP_FREE` | Player input (§11) + momentum | Galaxy map mode |
 
-The container's `_process` follow logic runs **only** in `PILOT_LOCK`. In `TRANSITION` the camera owns the motion; in `MAP_FREE` the navigation handler owns it.
+The container's `_process` follow logic runs **only** in `PILOT_LOCK`; in `MAP_FREE` the navigation handler owns it. (The `TRANSITION` state was removed in Q3: the switch is instant.)
 
 ---
 
@@ -231,31 +234,20 @@ The container's `_process` follow logic runs **only** in `PILOT_LOCK`. In `TRANS
 
 ---
 
-## 10. Phase 3 — Enter Transition (Crossfade + Ascent)
+## 10. Phase 3 — Enter (instant, Q3)
 
-**Goal:** modify the existing ascent so the field keeps following the camera up while the sun crossfades into its galaxy-map star (+ marker).
-
-**Initiation:** existing path — player presses the galaxy map key; `game_mode_changed("pilot", "galaxy_map")` is emitted; `GameCamera._start_enter_galaxy_map()` runs. Set the container state to `TRANSITION` at the start.
-
-**Ascent (modify existing tween in `_start_enter_galaxy_map`):**
-- Keep the straight-up Y lerp to `galaxy_entry_height` over `transition_duration` (from config), XZ held. **Orientation is slerped from the pilot pose to straight-down** across the ascent so the handoff to the fixed top-down map camera has no rotation snap (the original "orientation held + snap at top" would pop a ~45° view rotation at altitude). The position still rises straight up.
-- **Keep the field bound to the camera:** call `GalaxyContainer.pin_to_camera()` each tween step (inline, zero-lag — its own `_process` is suspended in `TRANSITION`). `pin_to_camera()` applies the §6 camera-bound anchor, so the field rides up with the camera and the current galaxy star stays a constant distance directly below it (screen centre) the whole way up.
-
-**Crossfade (sun ↔ galaxy star + marker):**
-- Runs in the **first `crossfade_duration` seconds** of the transition.
-- **Sun fades out:** `StarBody.set_fade_alpha(1 → 0)` on every star in the `stars` group. The star owns its own corona/light/fire fade; `GalaxyContainer`/`GameCamera` must **not** poke its shader uniforms.
-- **Galaxy star + marker fade in:** `GalaxyContainer.set_current_star_crossfade(0 → 1)` raises the current system's billboard alpha *and* the marker alpha. The §6 anchor keeps that galaxy star directly below the camera (screen centre), so when the camera is above the sun the swap is screen-coincident.
-- Orchestrated by `GameCamera` (it owns the tween timeline, holds `_galaxy_container`, and reaches the stars via the `stars` group).
-- The existing late hide of the *rest* of the solar system (planets, etc.) stays.
-
-The crossfade is cosmetic. If the ship is far from the sun when the map opens, the sun may already be off-screen and the swap is only approximate; that is acceptable.
+`game_mode_changed(*, "galaxy_map")` → `GameCamera._enter_galaxy_map()`, all in one frame:
+1. `release()` the ship; from Tactical, Tactical is left (the map always returns to Pilot).
+2. Camera to `galaxy_entry_height` above its current XZ, straight down.
+3. Hide the location backdrop (`backdrop` registry entries) and fade its lights out (`set_fade_alpha(0)`).
+4. `GalaxyContainer.activate_map_rendering()`: places the field at the §6 pose for the new camera
+   pose, enters `MAP_FREE`, shows the close-detail tier, shows the current star + marker
+   (`set_current_star_crossfade(1)`).
+5. Container zoom limits; emit `galactic_map_toggled(true)`.
 
 **What to test:**
-- [ ] Pressing the map key starts the transition; the camera ascends to `galaxy_entry_height`.
-- [ ] The field rides the camera up with no snap at frame one.
-- [ ] The system tilt is preserved through the ascent; orientation eases to straight-down (no snap at the top).
-- [ ] In the first `crossfade_duration` seconds the sun fades out and the marker fades in.
-- [ ] Changing `galaxy_transition_duration` / `crossfade_duration` retunes timing with no code change.
+- [ ] M opens the galaxy map in the same frame, on the current system, with the marker shown.
+- [ ] Ship input stops; star hover and selection work at once.
 
 ---
 
@@ -292,27 +284,20 @@ Movement has momentum: when input ends, translation and rotation velocities deca
 
 ---
 
-## 12. Phase 5 — Exit Transition (Reverse)
+## 12. Phase 5 — Exit (instant, Q3)
 
-**Goal:** reverse cleanly back to pilot mode.
-
-**Order of operations (in `_start_exit_galaxy_map()` / `_finish_exit_galaxy_map()`):**
-1. `game_mode_changed("galaxy_map", "pilot")` (existing path).
-2. Stop container navigation input; set container state to `TRANSITION`.
-3. Hide `GalaxyMapUI` and `CurrentSystemMarker`; emit `galactic_map_toggled(false)`.
-4. Tear down close-detail stars (existing exit code already hides `StarContainer` and clears mesh nodes).
-5. Descend: keep the existing Y-down + XZ-back-above-ship **camera** tween over `galaxy_transition_duration`. In parallel, **interpolate the container from its current (player-navigated) pose to the live follow pose** — `c_from.interpolate_with(GalaxyContainer.get_pilot_lock_transform(), t)`, where `get_pilot_lock_transform()` is read **each frame** so it tracks the descending camera. At `t = 1` the container is exactly the follow pose, so `PILOT_LOCK` resumes with no pop regardless of where the player moved the field during `MAP_FREE`.
-6. **Crossfade back** in the final `crossfade_duration` of the descent: sun fades in (`StarBody.set_fade_alpha(0 → 1)`) and the marker fades out (`set_current_star_crossfade(1 → 0)`); restore the solar system visibility (existing). No coincident star swap (§6).
-7. At completion: restore camera to pilot orientation and `follow(player_ship)` (existing). Set container state to `PILOT_LOCK` so §6 resumes.
-
-The pilot height and orientation come from `GameCamera`'s existing pilot config — do not hardcode.
+`game_mode_changed("galaxy_map", *)` → `GameCamera._exit_galaxy_map()`, all in one frame:
+1. Clear map input state (drag, momentum, hover, selection); emit `galactic_map_toggled(false)`.
+2. Show the location backdrop again; lights back to full (`set_fade_alpha(1)`).
+3. Pilot zoom limits and `default_zoom_height_pilot`; `follow(player_ship)` with a snap (no spring
+   across the jump); pilot tilt.
+4. `GalaxyContainer.set_state_pilot_lock()`: §6 follow pose, current star + marker hidden
+   (`GalaxyContainer` also tears down the close-detail tier on the mode change).
 
 **What to test:**
-- [ ] Map key in galaxy map mode starts the return; camera descends and re-follows the ship.
-- [ ] The container rides the camera down with no pop; pilot offset+tilt is re-established.
-- [ ] Galaxy star fades out / sun fades in, coincident, near the end of the descent.
-- [ ] Ship is controllable again afterward.
-- [ ] Opening and closing the map ten times produces no cumulative drift, position error, or console error.
+- [ ] M / Esc closes the map in the same frame; the camera is over the ship at pilot zoom.
+- [ ] Ship is controllable at once; the backdrop and star lights are back.
+- [ ] Opening and closing the map ten times produces no drift or console error.
 
 ---
 

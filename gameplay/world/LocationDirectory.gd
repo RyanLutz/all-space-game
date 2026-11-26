@@ -7,6 +7,7 @@ class_name LocationDirectory
 
 static var _systems: Dictionary = {}   # StringName system_id → { StringName id → LocationDefinition }
 static var _config: LocationsConfig = null
+static var _bodies: Dictionary = {}    # StringName system_id → { stars, planets, belts } (manifest)
 
 
 static func config() -> LocationsConfig:
@@ -20,6 +21,13 @@ static func get_system(system_id: StringName) -> Array[LocationDefinition]:
 	var out: Array[LocationDefinition] = []
 	out.assign(_load_system(system_id).values())
 	return out
+
+
+## Stars, planets and belts of a system (generator manifest or authored SystemData), for the
+## system map. Cached with the locations.
+static func bodies_of(system_id: StringName) -> Dictionary:
+	_load_system(system_id)
+	return _bodies.get(system_id, {})
 
 
 static func get_definition(location_id: StringName) -> LocationDefinition:
@@ -53,6 +61,11 @@ static func _load_system(system_id: StringName) -> Dictionary:
 	var galaxy_seed: int = StarField.get_galaxy_seed() if StarField else 8675309
 	var manifest := SolarSystemGenerator.new().generate(
 		String(system_id), galaxy_seed, SolarSystemGenerator.load_archetype_config())
+	_bodies[system_id] = {
+		"stars": manifest.get("stars", []),
+		"planets": manifest.get("planets", []),
+		"belts": manifest.get("belts", []),
+	}
 	for d: LocationDefinition in manifest.get("locations", []):
 		by_id[d.id] = d
 	for d: LocationDefinition in ContentRegistry.get_locations_for_system(system_id):

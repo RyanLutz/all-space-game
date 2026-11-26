@@ -83,15 +83,12 @@ Layer 2 — Solar system geometry
 
 Mode transitions are driven by `GameEventBus` signal `game_mode_changed`. The system listens for this signal and responds without polling.
 
-**Map entry state.** Opening the galaxy map from pilot mode does **not** drop the player into free flight. The camera enters **focused orbit** (§10) on the current system immediately — `StarField.current_system` is always known at transition time.
-
-The galaxy **stays put** on open: `GalaxyContainer` stops following the camera but is *not* moved to the origin, so the current system's star keeps a fixed world position throughout the transition. The camera flies to `focus_default_distance` from that star and ends oriented at it. Because the focus target does not move, the camera placement is computed against the star's true world position (`GalaxyContainer.get_star_world_position()`, which applies the container transform) rather than assuming the container is at the origin.
-
-The transition drives camera position and rotation from a single interpolation that **slerps the rotation quaternion** (shortest arc). Euler-angle interpolation is not used here: the focused-orbit target orientation can sit near the antipode of the pilot yaw, and lerping Euler angles across that gap produces a ~180° camera swing.
-
-On exit, the camera tweens back to the ship while `GalaxyContainer` drifts in parallel to the camera's final pilot position; camera-following is re-enabled only at the end of the tween, so the galaxy re-attaches as the fixed backdrop with no pop.
-
-Free flight is reached only when the player presses Esc to drop out of focus.
+**Open and close are instant (Q3, user decision 2026-11-26, `docs/plan/pre_merge_polish.md` §2).**
+There is no camera fly. On open, in one frame, the camera goes straight down at
+`galaxy_entry_height`, the location backdrop is hidden, and `GalaxyContainer` enters `MAP_FREE` at
+the pilot pose, so the current system is at screen centre with its marker. On close, in one frame,
+the camera is back over the ship at pilot zoom and the container is back in `PILOT_LOCK`. Detail:
+`feature_spec-pilot_galaxy_transition.md` §10, §12. The galaxy map always returns to Pilot.
 
 ### 4.1 Map view switch (user decision 2026-11-24)
 
@@ -103,7 +100,7 @@ map is open or the game mode is `galaxy_map`; the button of the shown view is hi
 | Action | Result |
 |---|---|
 | GALAXY button, or M, while the system map is open | System map closes; `request_mode("galaxy_map")` |
-| SYSTEM button, or Y, while the galaxy map is open | `request_mode("pilot")` (galaxy exit transition); the system map opens |
+| SYSTEM button, or Y, while the galaxy map is open | `request_mode("pilot")` (instant galaxy exit); the system map opens |
 
 The switch is part of `SystemMap` (client UI). It uses `UITokens` colours and fonts and asks
 the mode owner (`PlayerState.request_mode`); it emits no new signals.

@@ -2871,3 +2871,44 @@ Plan: `docs/plan/pre_merge_polish.md` §1. Spec: system-locations.md §4.5 (rewr
   star body / planet / asteroid rules and one nebula per system.
 Spec updated: yes (system-locations.md §3, §4.5, §4.6, §5.3, §10; core_spec.md §7; SYSTEMS.md;
 system-camera.md layer convention; system-solar_system.md header)
+
+## 2026-11-26 — Q3 (pre-merge polish): instant map switch and drawn system map
+
+Plan: `docs/plan/pre_merge_polish.md` §2. Spec: feature_spec-pilot_galaxy_transition.md (Q3 banner,
+§4, §7, §10, §12), system-galaxy_map.md §4, §4.1, system-locations.md §8 + file list.
+- Galaxy map open / close is one frame. `GameCamera._enter_galaxy_map` / `_exit_galaxy_map` replace
+  the four `_start_/_finish_` tween functions. Removed: `_galaxy_map_entering/_exiting`,
+  `_is_transitioning`, `_transition_tween`, the unused `_start_camera_tween`, `_transition_duration`,
+  `_crossfade_duration`, and `transition_duration` / `crossfade_duration` from
+  `GalaxyMapCameraConfig` + `data/galaxy_camera_config.tres` (nothing else read them).
+  `galaxy_entry_height` stays (map camera height).
+- `GalaxyContainer` state `TRANSITION` and its helpers (`set_state_transition`, `pin_to_camera`,
+  `get_pilot_lock_transform`) deleted. `activate_map_rendering()` now also reloads the map tunables
+  (was done on `game_mode_changed`, whose handler order with GameCamera is not fixed), places the
+  field at the pilot pose for the new camera pose, and shows the current star + marker.
+- `GameCamera._on_game_mode_changed` simplified: leaving galaxy_map exits the map, entering it
+  enters; Tactical enter/exit unchanged (zoom ease kept). Entering the map from Tactical clears
+  tactical state, because the map always returns to Pilot (PlayerState); before, the camera kept
+  `_tactical_mode` true after the map closed into Pilot (old bug, fixed).
+- The galaxy-open path no longer emits `cinematic_active_changed(false)`. Nothing set it true for
+  the map; emitting false could end WarpEffect's input lock mid-warp. Listeners unchanged:
+  `galactic_map_toggled` (no listeners in code), InputManager (mode), StarField/HUD (mode), the
+  map input gate (`_galaxy_map_active`).
+- System map: new `SystemMapView` (Control, `_draw`): belts as wide rings (arc width = scaled
+  `outer - inner`), planet orbit circles, star(s) at `position_offset` (binary shows both), dots at
+  `system_position`, current location ringed, hover highlight + bright name, click = `request_warp`
+  (not on the current location). Fit: outermost of orbits, belts, stars, locations.
+  Overlay API for Q4/Q5: `set_overlay(key, PackedVector3Array map points, color, label)` /
+  `clear_overlay(key)`, `map_to_view()`.
+- Body data: `LocationDirectory.bodies_of(system_id)` caches stars / planets / belts of the manifest
+  in the same load as the locations (backdrop dicts carry no belts). No generation per frame.
+- Window: 80 % of the screen (`UITokens.MAP_WINDOW_FRACTION`), on its own CanvasLayer
+  (`MAP_CANVAS_LAYER` 6) so it draws above the HUD, NetPanel and TacticalUI (layer 5; the escort
+  panel drew over the larger window). List buttons use the data font. New map tokens in UITokens.
+- Star colour on the map is one token (`MAP_STAR`), not the star type colour. Kept simple.
+Spec updated: yes
+- Found bug: reopening the galaxy map without panning left no close-detail stars (no selection
+  possible), because the population update skipped on an unchanged camera position while the nodes
+  had been cleared on close. `activate_map_rendering` resets `_last_cam_pos`.
+- Arrival while the galaxy map is open (warp ends under the map): the new location's backdrop is
+  hidden too (`GameCamera._on_shown_location_changed`).

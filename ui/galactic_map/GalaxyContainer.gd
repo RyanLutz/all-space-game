@@ -4,11 +4,10 @@ extends Node3D
 ## Galaxy rendering root. Reads catalog from StarField autoload, manages LOD
 ## population updates, and drives the billboard + close-detail tiers.
 ##
-## Billboards are visible in ALL modes. The container runs a three-state machine
-## (feature_spec-pilot_galaxy_transition.md §7):
+## Billboards are visible in ALL modes. The container runs a two-state machine
+## (feature_spec-pilot_galaxy_transition.md §7; open / close are instant since Q3):
 ##   PILOT_LOCK — world-pinned so the current system's galaxy star sits over the
 ##                sun at the offset point, oriented by a per-system visual tilt.
-##   TRANSITION — GameCamera owns the transform (rides up / interpolates down).
 ##   MAP_FREE   — player navigation (GameCamera input) moves the container.
 ## Close-detail stars (mesh/SDF) are galaxy-map only.
 
@@ -25,7 +24,7 @@ var _star_container: Node3D
 var _mesh_star_nodes: Dictionary = {}   # star.id -> GalaxyStar node
 
 # ─── State machine (feature_spec-pilot_galaxy_transition.md §7) ────────────────
-enum State { PILOT_LOCK, TRANSITION, MAP_FREE }
+enum State { PILOT_LOCK, MAP_FREE }
 var _state: int = State.PILOT_LOCK
 
 # ─── State ────────────────────────────────────────────────────────────────────
@@ -110,8 +109,7 @@ func _process(delta: float) -> void:
 			_billboard_field.reset_alphas()
 			set_current_star_crossfade(0.0)
 			_alphas_reset_for_pilot = true
-	# TRANSITION: GameCamera drives the transform (delta-ride / interpolate).
-	# MAP_FREE:   GameCamera navigation input drives the transform.
+	# MAP_FREE: GameCamera navigation input drives the transform.
 
 	_spawn_check_timer += delta
 	if _spawn_check_timer >= spawn_check_interval:
@@ -281,7 +279,7 @@ func _register_monitors() -> void:
 
 func _update_star_populations() -> void:
 	# Close-detail mesh tier exists only in galaxy map mode (MAP_FREE). In
-	# PILOT_LOCK and during the TRANSITION ascent/descent there is nothing to
+	# PILOT_LOCK there is nothing to
 	# populate, so skip entirely.
 	if _state != State.MAP_FREE:
 		return
@@ -443,17 +441,10 @@ func clear_selection() -> void:
 
 # ─── Event bus handlers ───────────────────────────────────────────────────────
 
-func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
-	if new_mode == "galaxy_map":
-		# Restore galaxy-map tunables, but DO NOT detach or show close-detail here.
-		# The galaxy stays glued to the camera for the entire entry ascent;
-		# GameCamera calls activate_map_rendering() once the camera reaches galaxy
-		# height. Detaching on this signal would unsync the galaxy at frame one.
-		_load_config()
-	elif old_mode == "galaxy_map":
-		# GameCamera owns the exit descent (state TRANSITION) and restores PILOT_LOCK
-		# at the bottom. Here we only tear down the close-detail tier; we never set
-		# the state ourselves.
+func _on_game_mode_changed(old_mode: String, _new_mode: String) -> void:
+	# Opening is driven by GameCamera (activate_map_rendering). On close GameCamera
+	# restores PILOT_LOCK; here only the close-detail tier is torn down.
+	if old_mode == "galaxy_map":
 		_star_container.visible = false
 		_clear_mesh_nodes()
 		spawn_check_interval *= 2.0
@@ -472,14 +463,18 @@ func _on_shown_location_changed(_location_id: StringName) -> void:
 		set_current_star_crossfade(0.0)
 
 
-## Called by GameCamera at the END of the entry transition, once the camera has
-## ascended to galaxy height. Switches to MAP_FREE (player drives the container)
-## and brings up the close-detail star tier for navigation. Until this runs the
-## container stays in TRANSITION so it never unsyncs mid-ascent.
+## Called by GameCamera when the galaxy map opens (instant, Q3), after the camera is
+## placed. Restores the map tunables, places the field at the pilot pose for the new
+## camera pose (current system at screen centre), switches to MAP_FREE and shows the
+## close-detail tier, the current star and its marker.
 func activate_map_rendering() -> void:
+	_load_config()
+	global_transform = _pilot_lock_transform()
 	_state = State.MAP_FREE
 	_alphas_reset_for_pilot = false
 	_star_container.visible = true
+	set_current_star_crossfade(1.0)
+	_last_cam_pos = Vector3.INF   # close-detail nodes were cleared on close: always repopulate
 	_update_star_populations()
 
 
@@ -496,23 +491,6 @@ func set_state_pilot_lock() -> void:
 	set_current_star_crossfade(0.0)
 	_alphas_reset_for_pilot = true
 	global_transform = _pilot_lock_transform()
-
-
-## Enter TRANSITION: GameCamera takes over the transform for the ascent/descent.
-func set_state_transition() -> void:
-	_state = State.TRANSITION
-
-
-## Apply the follow pose immediately. Used by the ascent tween for zero-lag follow
-## (its own _process is suspended in TRANSITION).
-func pin_to_camera() -> void:
-	global_transform = _pilot_lock_transform()
-
-
-## The pilot-mode follow pose. GameCamera reads this live during the exit descent
-## as the interpolation target so the field re-converges onto the camera (no pop).
-func get_pilot_lock_transform() -> Transform3D:
-	return _pilot_lock_transform()
 
 
 func _pilot_lock_transform() -> Transform3D:

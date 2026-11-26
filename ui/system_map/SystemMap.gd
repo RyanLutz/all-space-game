@@ -1,31 +1,32 @@
 extends Control
 class_name SystemMap
 
-## System map (client, system-locations.md §8). Lists the locations of the
-## current system; clicking one emits request_warp(id). Reads definitions from
+## System map (client, system-locations.md §8). A window (~80 % of the screen) with the drawn
+## map (SystemMapView: star(s), orbits, belts, clickable location dots) and a location list;
+## a click on a dot or a list button emits request_warp(id). Reads definitions from
 ## LocationDirectory, never instance state. Also turns a galaxy-map jump confirm
 ## (warp_destination_selected) into request_warp to that system's arrival location.
 ## Owns the SYSTEM / GALAXY view switch of the map screen (system-galaxy_map.md §4.1).
 
-const PANEL_SIZE := Vector2(760, 480)
-const MAP_SIZE := 380.0
-
 var _current: StringName = &""
 var _panel: PanelContainer
 var _title: Label
-var _map: Control
+var _map: SystemMapView
 var _list: VBoxContainer
 var _cancel: Button
-var _defs: Array[LocationDefinition] = []
 var _switch: HBoxContainer
 var _btn_system: Button
 var _btn_galaxy: Button
 var _galaxy_open: bool = false
+var _layer: CanvasLayer   # own layer so the window draws above HUD and tactical panels
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer = CanvasLayer.new()
+	_layer.layer = UITokens.MAP_CANVAS_LAYER
+	add_child(_layer)
 	_build()
 	_panel.visible = false
 	_build_switch()
@@ -95,7 +96,7 @@ func _build_switch() -> void:
 		UITokens.PANEL_PAD_H)
 	_switch.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_switch.add_theme_constant_override("separation", 4)
-	add_child(_switch)
+	_layer.add_child(_switch)
 	_btn_system = _make_switch_button("SYSTEM", _show_system_view)
 	_btn_galaxy = _make_switch_button("GALAXY", _show_galaxy_view)
 	_update_switch()
@@ -130,19 +131,22 @@ func _style_switch_button(b: Button, active: bool) -> void:
 
 
 func _refresh() -> void:
-	_defs = LocationDirectory.get_system(LocationDirectory.system_of(_current))
-	_title.text = "SYSTEM MAP — %s" % String(LocationDirectory.system_of(_current)).to_upper()
+	var system_id := LocationDirectory.system_of(_current)
+	_title.text = "SYSTEM MAP — %s" % String(system_id).to_upper()
+	_map.set_system(system_id, _current)
 	for c in _list.get_children():
 		c.queue_free()
-	for d in _defs:
+	for d in LocationDirectory.get_system(system_id):
 		var b := Button.new()
 		b.text = "%s   [%s]%s" % [d.display_name, String(d.kind).replace("_", " "),
 			"   (here)" if d.id == _current else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font", UITokens.get_font_data())
+		b.add_theme_font_size_override("font_size", UITokens.SIZE_DATA_VALUE)
 		b.disabled = d.id == _current
 		b.pressed.connect(_on_location_pressed.bind(d.id))
 		_list.add_child(b)
-	_map.queue_redraw()
 
 
 func _on_location_pressed(id: StringName) -> void:
@@ -150,34 +154,20 @@ func _on_location_pressed(id: StringName) -> void:
 	_set_open(false)
 
 
-func _draw_map() -> void:
-	var c := Vector2(MAP_SIZE, MAP_SIZE) * 0.5
-	var extent := 1.0
-	for d in _defs:
-		extent = maxf(extent, Vector2(d.system_position.x, d.system_position.z).length())
-	var k := (MAP_SIZE * 0.45) / extent
-	_map.draw_circle(c, 6.0, Color(1.0, 0.85, 0.4))   # star at the system centre
-	for d in _defs:
-		var p := c + Vector2(d.system_position.x, d.system_position.z) * k
-		var here := d.id == _current
-		_map.draw_circle(p, 5.0 if here else 3.5, UITokens.ACCENT if here else UITokens.GREY_80)
-		_map.draw_string(UITokens.get_font_data(), p + Vector2(7, 4), d.display_name,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UITokens.GREY_80 if not here else UITokens.ACCENT)
-
-
 func _build() -> void:
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = PANEL_SIZE
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var margin := (1.0 - UITokens.MAP_WINDOW_FRACTION) * 0.5
+	_panel.anchor_left = margin
+	_panel.anchor_top = margin
+	_panel.anchor_right = 1.0 - margin
+	_panel.anchor_bottom = 1.0 - margin
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = UITokens.SURFACE
 	sb.border_color = UITokens.GREY_20
 	sb.set_border_width_all(1)
 	sb.set_content_margin_all(UITokens.PANEL_PAD_H)
 	_panel.add_theme_stylebox_override("panel", sb)
-	add_child(_panel)
+	_layer.add_child(_panel)
 
 	var vb := VBoxContainer.new()
 	_panel.add_child(vb)
@@ -189,13 +179,15 @@ func _build() -> void:
 	var hb := HBoxContainer.new()
 	hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(hb)
-	_map = Control.new()
-	_map.custom_minimum_size = Vector2(MAP_SIZE, MAP_SIZE)
-	_map.draw.connect(_draw_map)
+	_map = SystemMapView.new()
+	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map.location_clicked.connect(_on_location_pressed)
 	hb.add_child(_map)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_stretch_ratio = UITokens.MAP_LIST_RATIO
 	hb.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -208,7 +200,7 @@ func _build() -> void:
 	vb.add_child(_cancel)
 
 	var hint := Label.new()
-	hint.text = "Select a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
+	hint.text = "Click a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
 	UITokens.apply_font_data(hint, UITokens.SIZE_COORD)
 	hint.add_theme_color_override("font_color", UITokens.GREY_50)
 	vb.add_child(hint)

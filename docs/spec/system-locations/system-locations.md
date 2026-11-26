@@ -398,13 +398,27 @@ volley of 250 ships (3000–4000 projectiles) costs 13–16 ms for a few seconds
 | `shown_location_changed(location_id: StringName)` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
 | `location_boundary_warning(ship: Node, distance_outside: float)` | I+M(owner) | LocationBoundary | HUD |
 
-**System map UI (P3):** the `toggle_system_map` action (key Y; it replaces the P2
-`warp_initiate` key) opens and closes it in Pilot and Tactical mode. It lists the locations of
-the current system on a scaled map and as buttons; clicking one emits `request_warp(id)`.
+**System map UI (P3, redrawn Q3):** the `toggle_system_map` action (key Y; it replaces the P2
+`warp_initiate` key) opens and closes it in Pilot and Tactical mode, instantly. It is a window
+over the game, `UITokens.MAP_WINDOW_FRACTION` (80 %) of the screen. Left: the drawn map
+(`SystemMapView`); right: the location list as buttons. Both emit `request_warp(id)` and close the map.
+
+The drawn map shows, scaled to fit the outermost body or location:
+- the star(s) at their manifest position (`position_offset`; a binary shows both);
+- one circle per planet orbit (`orbit_radius`), and a wide ring per belt (`inner_radius` to
+  `outer_radius`);
+- one dot per location at `system_position`; the current location has a ring. A dot under the mouse
+  is highlighted with its name; a click on it warps (not on the current location).
+
+Body data comes from `LocationDirectory.bodies_of(system_id)` (stars, planets, belts of the
+generator manifest or authored `SystemData`), cached with the locations: no generation per frame.
+Overlay API for later phases (Q4 transit marker, flip point, route): `SystemMapView.set_overlay(key,
+map_points, color, label)` / `clear_overlay(key)`. One point draws a marker, two or more draw a
+polyline; points are system-map coordinates (`Vector3`, Y = 0). `map_to_view()` converts.
 While the player ship is charging, the map shows a Cancel button (`request_warp(&"")`).
 Y also works while the galaxy map is open: it returns to Pilot and opens the system map. The
 map screen carries the SYSTEM / GALAXY view switch (`system-galaxy_map.md §4.1`, user
-decision 2026-11-24). Tab stays the Pilot ↔ Tactical toggle.
+decision 2026-11-24). Tab stays the Pilot ↔ Tactical toggle. Esc closes.
 
 Warp-transition signals are in `system-warp_transition.md §6`. All are listed in
 `system-game_event_bus/system-game_event_bus.md`.
@@ -449,7 +463,8 @@ gameplay/world/LocationBoundary.gd       new (P3)
 ui/pilot/BoundaryIndicator.gd            new (P3): edge arrow + boundary ring (client)
 gameplay/world/SolarSystem.gd            deleted (P3): replaced by the per-instance backdrop
 gameplay/world/SolarSystemGenerator.gd   + location output (P3)
-ui/system_map/SystemMap.tscn/.gd         new (P3)
+ui/system_map/SystemMap.tscn/.gd         new (P3), window + list (Q3)
+ui/system_map/SystemMapView.gd           new (Q3): drawn map, dot click, overlay API
 content/locations/<folder>/location.tres hand-authored locations (P3)
 core/resources/LocationKind.gd           new (Q1): location kind resource (§4.6)
 core/resources/LocationBackgroundLayer.gd new (Q1): background layer schema (§4.6)
