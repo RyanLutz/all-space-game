@@ -105,6 +105,7 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | Phase | Scope | Status |
 |---|---|---|
 | Q0 | `independent` faction (player, escorts, Station 1), new game at `sol_start/station_1` (`start_location_id`), `LocationDefinition.faction`, guided missile mask + weapon_id fix, StarSystemTest deleted, addons out of the server export, edge scroll only inside a focused window | Implemented — checks: test/GuidedHitCheck.tscn PASS, LocationSeedCheck PASS, exported server 0 errors + client join; see decisions_log 2026-11-26 Q0 |
+| Q1 | Location kinds as data: `LocationKind` resource (`content/location_kinds/<id>/kind.tres`: order, placement strategy + parameters, id/name formats, count, chance, spawn tables, background layer schema, lighting override), 5 kinds migrated, generator iterates kinds (strategies near_star / at_planet / at_station / along_belt / random), kind fields removed from `LocationsConfig` | Implemented — checks: test/LocationKindCheck.tscn PASS (334 locations in 21 systems identical to pre-Q1, throwaway random kind), LocationSeedCheck PASS; see decisions_log 2026-11-26 Q1 |
 
 **Status values:** `Not started` / `In progress` / `Implemented` / `Tested ✓`
 

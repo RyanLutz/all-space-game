@@ -107,7 +107,7 @@ From P4 each instance has its own `World3D` and physics space
 |---|---|---|
 | `id` | `StringName` | Globally unique: `"<system_id>/<local_id>"`, for example `"sol_start/station_1"` |
 | `system_id` | `StringName` | Owning system |
-| `kind` | `StringName` | `station`, `belt`, `planet_orbit`, `gate`, `arrival`, `site` |
+| `kind` | `StringName` | A location kind id: folder name under `content/location_kinds/` (§4.6). Shipped: `arrival`, `planet_orbit`, `station`, `belt`, `site` |
 | `display_name` | `String` | Name on the system map |
 | `faction` | `StringName` | Owning faction id (`data/factions/`), empty = none. A generated `station` location takes the `faction` key of its station entry in the system data (`planets[].stations[]`); `sol_start` Station 1 is `independent` (2026-11-26 Q0). Data only: no hostility rule reads it yet |
 | `system_position` | `Vector3` | Position on the system map, Y = 0. Used for the map and for warp time (§ warp spec). Not a physics position |
@@ -129,20 +129,15 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 | `sleep_timeout_sec` | 300.0 | Time an empty instance sleeps before it is freed | N-04 |
 | `max_physics_entities` | 1000 | Default per-instance physics entity budget | D8 |
 | `max_active_ships` | 250 | Default per-instance active ship budget | D8 |
-| `belt_locations_per_belt` | 1–3 | Range for generated belt locations | §5.1 |
-| `site_count_range` | per archetype | Optional site locations | §5.1 |
-| `arrival_min_star_clearance` | 8000.0 | Arrival location distance from the star on the system map, outside the old exclusion radius | §5.1 |
 | `entry_ring_fraction` | 0.05 | Generated entry points sit on a ring at `radius × entry_ring_fraction` (§5.2). 0.05 = 5 km at the 100 km radius, near the content | §5.2 |
 | `spawn_zone_max_offset` | 3000.0 | Authored `spawn_zones` attach to the nearest location; their local offset is clamped to this distance | §5.1 |
-| `default_spawn_tables` | per kind | `kind → Array[Dictionary]` spawn tables added to every generated location of that kind (for example asteroids for `belt`) | §4.3 |
 | `budget_report_interval_sec` | 1.0 | How often `entity_count` / `ship_count` are set | §9 |
 | `boundary_warning_interval_sec` | 1.0 | Minimum time between `location_boundary_warning` emits per ship | §6 |
 | `ring_show_fraction` | 0.1 | The boundary ring shows when the player ship is within this fraction of `radius` from it | §6 |
 | `ring_color` | faint cyan | Boundary ring colour | §6 |
 
-`belt_locations_per_belt` is two ints, `belt_locations_min` (1) and `belt_locations_max` (3).
-`site_count_range` is not implemented in P3: no site content exists yet, so no `site` locations
-are generated (decided 2026-11-24, P3).
+Q1 (2026-11-26): `belt_locations_min/max`, `arrival_min_star_clearance`, `planet_location_offset` and
+`default_spawn_tables` moved out of `LocationsConfig` into the location kinds (§4.6).
 
 All values are `@export` with type hints. No literals in code.
 
@@ -179,6 +174,34 @@ positions (planets at `orbit_radius` / `orbit_angle`, moons around their planet,
 depth below the play plane). Planets are static (N-05): no orbit update. Planet-attached
 stations are not part of the backdrop; a `station` location spawns its own station.
 
+### 4.6 Location kinds (Q1, 2026-11-26)
+
+One folder per kind: `content/location_kinds/<id>/kind.tres` holding a `LocationKind`
+(`core/resources/LocationKind.gd`). The folder name is the kind id (`LocationDefinition.kind`).
+`ContentRegistry` discovers kinds like other content (`location_kinds`, `get_location_kind(id)`).
+A new kind that uses an existing placement strategy needs only a new folder.
+
+| Property | Type | Meaning |
+|---|---|---|
+| `display_name` | `String` | Kind label for the player (system map, arrival banner) |
+| `order` | `int` | Generation order (ties: kind id). Shared RNG draws follow it (§5.1) |
+| `placement` | enum `String` | Placement strategy (§5.1): `none`, `near_star`, `at_planet`, `at_station`, `along_belt`, `random` |
+| `id_format` | `String` | Local id. `{n}` = planet number for `at_planet`, else the running count of this kind |
+| `name_format` | `String` | Map name. Same `{n}`; `{planet_type}` (capitalized) for `at_planet` / `at_station` |
+| `count_min`, `count_max` | `int` | Locations per belt (`along_belt`) or per system (`near_star`, `random`). No RNG draw when equal. `at_planet` / `at_station`: one per planet / station entry |
+| `chance` | `float` 0–1 | Each location is kept with this probability. Rolled on the kind's own RNG, only when < 1 |
+| `distance` | `float` | `near_star` / `random`: distance from the star on the map. `at_planet` / `at_station`: distance from the planet |
+| `distance_max` | `float` | `random`: locations sit between `distance` and `distance_max` from the star |
+| `spread_angle` | `float` (rad) | `at_station`: angle between successive stations of one planet |
+| `spawn_tables` | `Array[Dictionary]` | Spawn-table entries (§4.4) added to every generated location of this kind |
+| `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (schema only; Q2 renders). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `params` (source-specific extras) |
+| `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global minimum star-light elevation for this kind (Q2) |
+
+Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, small asteroid field),
+`station` (at_station, 2500, 0.6 rad, station structure), `belt` (along_belt, 1–3 per belt, asteroids
++ pirates at 0.6 chance), `site` (random, count 0: no site is generated; authored sites use the kind).
+Authored locations are never generated from kinds; their own `spawn_tables` apply.
+
 ---
 
 ## 5. Key Behaviors
@@ -188,17 +211,32 @@ stations are not part of the backdrop; a `station` location spawns its own stati
 `SolarSystemGenerator.generate()` keeps its manifest of stars, planets, belts and stations,
 and adds a list of `LocationDefinition` records:
 
-| Source | Locations |
-|---|---|
-| Each station | One `station` location |
-| Each belt | `belt_locations_per_belt` `belt` locations, spread along the belt on the system map |
-| Each planet | One `planet_orbit` location; the planet is backdrop |
-| The system | One `arrival` location, near the star, at least `arrival_min_star_clearance` from it |
-| Archetype weights | Zero or more `site` locations |
+Locations come from the location kinds (§4.6). The generator iterates every kind in `order`
+(ties: kind id) and applies its placement strategy. Strategies are code; the choice and the
+parameters are data:
+
+| Placement | Locations | RNG |
+|---|---|---|
+| `near_star` | `count` per system, random angle, `distance` from the star (arrival) | shared |
+| `at_planet` | One per planet, `distance` beyond the planet, away from the star | none |
+| `at_station` | One per station entry of each planet (`planets[].stations[]`), `distance` from the planet, rotated `spread_angle × (k + 1)` from the planet direction; takes the entry's `faction` | none |
+| `along_belt` | `count` per belt at random angles on the belt's middle radius; asteroid `count` × belt density | shared |
+| `random` | `count` per system, random angle, `distance`..`distance_max` from the star | kind's own |
+| `none` | Not generated (authored only) | — |
+
+The shared RNG is seeded `hash(galaxy_seed + system_id + "/locations")`; a kind's own RNG is seeded
+`hash(galaxy_seed + system_id + "/kind/" + kind id)` and also rolls `chance`. A new kind with a
+higher `order` than every existing kind, or any `random` kind, never changes existing locations.
+Map order: `near_star` kinds, then per planet (its `at_planet` location before its `at_station`
+locations), then `along_belt`, then `random`; inside each group by `order`, then generation order.
+Then each location gets its kind's `spawn_tables`, authored `spawn_zones` attach to the nearest
+location, and the backdrop and entry points are set.
 
 Generation is deterministic from `galaxy_seed + system_id`. Location local ids are stable
 (`station_<n>`, `belt_<n>`, `planet_<n>`, `arrival`, `site_<n>`), so the same seed always
-produces the same `id` values.
+produces the same `id` values. Check: `test/LocationKindCheck.tscn` (headless) compares the
+generated locations of 21 systems with `test/location_golden.txt` and runs a throwaway `random`
+kind (Q1: identical output to the pre-Q1 code, 334 locations).
 
 ### 5.2 Hand-authored locations
 
@@ -372,6 +410,10 @@ gameplay/world/SolarSystem.gd            deleted (P3): replaced by the per-insta
 gameplay/world/SolarSystemGenerator.gd   + location output (P3)
 ui/system_map/SystemMap.tscn/.gd         new (P3)
 content/locations/<folder>/location.tres hand-authored locations (P3)
+core/resources/LocationKind.gd           new (Q1): location kind resource (§4.6)
+core/resources/LocationBackgroundLayer.gd new (Q1): background layer schema (§4.6)
+content/location_kinds/<id>/kind.tres    location kinds (Q1)
+test/LocationKindCheck.tscn/.gd          new (Q1): golden generation check + random-kind check
 gameplay/world/ChunkStreamer.gd          deleted (P3)
 gameplay/world/OriginShifter.gd          deleted (P3)
 ```

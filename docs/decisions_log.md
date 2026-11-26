@@ -2792,3 +2792,30 @@ Plan: `docs/plan/pre_merge_polish.md` §5, §9 (remote replicas are Q7).
   and the window has focus.
 Spec updated: yes (system-locations.md §3.1, §4.1; system-ship.md §3 FactionResource;
 system-weapons_and_projectiles.md §8 GuidedProjectilePool; system-camera.md §2)
+
+## 2026-11-26 — Q1 (pre-merge polish): location kinds move to data
+
+Plan: `docs/plan/pre_merge_polish.md` §1 ("Location kinds move to data").
+- New `LocationKind` resource, one folder per kind: `content/location_kinds/<id>/kind.tres`, found by
+  `ContentRegistry` (`location_kinds`, `get_location_kind`). The folder name is the kind id; no `id` field,
+  so the two can never disagree.
+- Placement strategies are code, choice and parameters are data: `near_star`, `at_planet`, `at_station`,
+  `along_belt`, `random`, `none`. `random` (N per system, chance, distance range) is the generic strategy for
+  future kinds (derelicts); no shipped kind uses it with a count above 0 (`site` keeps count 0, as P3 decided).
+- Identical output: kinds iterate in `order`; `near_star` and `along_belt` keep drawing from the shared
+  `/locations` RNG in the old sequence (arrival, then belts); `at_planet` / `at_station` draw nothing.
+  `random` placement and every `chance` roll use a per-kind RNG (`/kind/<id>`), so they never shift other
+  kinds. `count_min == count_max` draws nothing (arrival took one draw for its angle only).
+  Map order is kept by a sort key [strategy group, anchor (planet / belt index), order, sequence]: planet
+  orbit before its stations, as before. Result: 334 generated locations in 21 systems are byte-identical to
+  the pre-Q1 code (ids, positions, names, factions, spawn tables, entry points, backdrop md5).
+- Regression check: `test/LocationKindCheck.tscn` (headless) compares with `test/location_golden.txt`
+  (written from the pre-Q1 code; `-- --write-golden` after an intended change) and runs a throwaway `random`
+  kind built in code (order -5, 1–4 per system, chance 0.7): 35 locations, all in range, deterministic,
+  last on the map, every other location still equal to the golden file.
+- Background layers: typed `LocationBackgroundLayer` sub-resource (`source`, `scale`, `parallax`, `params`)
+  so Q2 can add layer types without a schema change. Lighting: `override_light_elevation` +
+  `light_min_elevation_deg` (35). Both empty / off in the shipped kinds until Q2.
+- Removed from `LocationsConfig` and `data/locations_config.tres`: `belt_locations_min/max`,
+  `arrival_min_star_clearance`, `planet_location_offset`, `default_spawn_tables` (now in the kinds).
+Spec updated: yes (system-locations.md §4.1, §4.2, §4.6, §5.1, §10; core_spec.md §4 folder tree + content rule; CLAUDE.md content pattern)

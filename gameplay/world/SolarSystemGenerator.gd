@@ -247,46 +247,81 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		cfg: LocationsConfig) -> Array[LocationDefinition]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(galaxy_seed) + system_id + "/locations")
-	var out: Array[LocationDefinition] = []
 	var planets: Array = manifest.get("planets", [])
 
-	# Arrival: near the star, outside the old exclusion radius.
-	var a := rng.randf() * TAU
-	out.append(_make_location(system_id, "arrival", &"arrival", "Arrival",
-		Vector3(cos(a), 0.0, sin(a)) * cfg.arrival_min_star_clearance))
+	# Kinds in ascending order, then id: shared RNG draws follow this order (§5.1).
+	var kind_ids: Array = ContentRegistry.location_kinds.keys()
+	kind_ids.sort_custom(func(a: String, b: String) -> bool:
+		var oa: int = ContentRegistry.location_kinds[a].order
+		var ob: int = ContentRegistry.location_kinds[b].order
+		return oa < ob if oa != ob else a < b)
 
-	var station_n := 0
-	for i in planets.size():
-		var p: Dictionary = planets[i]
-		var ppos := _planet_map_pos(p)
-		var dir := ppos.normalized() if ppos.length() > 0.001 else Vector3.FORWARD
-		var ptype := String(p.get("planet_type", "planet")).capitalize()
-		out.append(_make_location(system_id, "planet_%d" % (i + 1), &"planet_orbit",
-			"%s Orbit %d" % [ptype, i + 1], ppos + dir * cfg.planet_location_offset))
-		var stations: Array = p.get("stations", [])
-		for k in stations.size():
-			station_n += 1
-			var sdir := dir.rotated(Vector3.UP, 0.6 * float(k + 1))
-			var loc := _make_location(system_id, "station_%d" % station_n, &"station",
-				"Station %d" % station_n, ppos + sdir * cfg.planet_location_offset)
-			loc.faction = StringName(stations[k].get("faction", ""))
-			out.append(loc)
+	# Each entry: { "key": [phase, anchor, order, seq], "loc": LocationDefinition }.
+	var placed: Array = []
+	for kind_id: String in kind_ids:
+		var kind: LocationKind = ContentRegistry.location_kinds[kind_id]
+		var kind_rng := RandomNumberGenerator.new()
+		kind_rng.seed = hash(str(galaxy_seed) + system_id + "/kind/" + kind_id)
+		var n := 0
+		var add := func(phase: int, anchor: int, num: int, pos: Vector3, vars: Dictionary) -> LocationDefinition:
+			if kind.chance < 1.0 and kind_rng.randf() >= kind.chance:
+				return null
+			vars["n"] = num
+			var loc := _make_location(system_id, kind.id_format.format(vars), StringName(kind_id),
+				kind.name_format.format(vars), pos)
+			placed.append({ "key": [phase, anchor, kind.order, placed.size()], "loc": loc })
+			return loc
+		match kind.placement:
+			"near_star":
+				for _j in _roll_count(rng, kind):
+					var a := rng.randf() * TAU
+					if add.call(0, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * kind.distance, {}) != null:
+						n += 1
+			"at_planet", "at_station":
+				for i in planets.size():
+					var p: Dictionary = planets[i]
+					var ppos := _planet_map_pos(p)
+					var dir := ppos.normalized() if ppos.length() > 0.001 else Vector3.FORWARD
+					var vars := { "planet_type": String(p.get("planet_type", "planet")).capitalize() }
+					if kind.placement == "at_planet":
+						add.call(1, i, i + 1, ppos + dir * kind.distance, vars)
+						continue
+					var stations: Array = p.get("stations", [])
+					for k in stations.size():
+						var sdir := dir.rotated(Vector3.UP, kind.spread_angle * float(k + 1))
+						var loc: LocationDefinition = add.call(1, i, n + 1, ppos + sdir * kind.distance, vars.duplicate())
+						if loc != null:
+							n += 1
+							loc.faction = StringName(stations[k].get("faction", ""))
+			"along_belt":
+				var belts: Array = manifest.get("belts", [])
+				for b in belts.size():
+					var belt: Dictionary = belts[b]
+					var r := (float(belt.get("inner_radius", 0.0)) + float(belt.get("outer_radius", 0.0))) * 0.5
+					for _j in _roll_count(rng, kind):
+						var ba := rng.randf() * TAU
+						var loc: LocationDefinition = add.call(2, b, n + 1, Vector3(cos(ba), 0.0, sin(ba)) * r, {})
+						if loc != null:
+							n += 1
+							loc.set_meta(&"density", float(belt.get("density_multiplier", 1.0)))
+			"random":
+				# Own RNG only: a random-placement kind never shifts other kinds.
+				for _j in _roll_count(kind_rng, kind):
+					var a := kind_rng.randf() * TAU
+					var d := kind_rng.randf_range(kind.distance, maxf(kind.distance, kind.distance_max))
+					if add.call(3, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * d, {}) != null:
+						n += 1
 
-	var belt_n := 0
-	for belt: Dictionary in manifest.get("belts", []):
-		var r := (float(belt.get("inner_radius", 0.0)) + float(belt.get("outer_radius", 0.0))) * 0.5
-		var density := float(belt.get("density_multiplier", 1.0))
-		for _j in rng.randi_range(cfg.belt_locations_min, cfg.belt_locations_max):
-			belt_n += 1
-			var ba := rng.randf() * TAU
-			var loc := _make_location(system_id, "belt_%d" % belt_n, &"belt",
-				"Belt %d" % belt_n, Vector3(cos(ba), 0.0, sin(ba)) * r)
-			loc.set_meta(&"density", density)
-			out.append(loc)
+	# Map order: system-level, then per planet (orbit before its stations), belts, random.
+	placed.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.key < y.key)
+	var out: Array[LocationDefinition] = []
+	for e: Dictionary in placed:
+		out.append(e.loc)
 
 	# Per-kind default tables, scaled by belt density where it applies.
 	for loc in out:
-		for entry: Dictionary in cfg.default_spawn_tables.get(String(loc.kind), []):
+		var kind: LocationKind = ContentRegistry.location_kinds[String(loc.kind)]
+		for entry: Dictionary in kind.spawn_tables:
 			var e := entry.duplicate(true)
 			if loc.has_meta(&"density") and e.has("count") and e.get("type") == "asteroids":
 				e["count"] = int(round(float(e["count"]) * float(loc.get_meta(&"density"))))
@@ -375,6 +410,13 @@ func _strip_stations(planets: Array) -> Array:
 		c["stations"] = []
 		out.append(c)
 	return out
+
+
+## count_min..count_max; no draw when they are equal.
+static func _roll_count(rng: RandomNumberGenerator, kind: LocationKind) -> int:
+	if kind.count_min >= kind.count_max:
+		return maxi(kind.count_min, 0)
+	return rng.randi_range(kind.count_min, kind.count_max)
 
 
 # ── Shared helpers ───────────────────────────────────────────────────────────

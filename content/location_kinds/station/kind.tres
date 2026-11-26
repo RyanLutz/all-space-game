@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LocationKind" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Station"
+order = 20
+placement = "at_station"
+id_format = "station_{n}"
+name_format = "Station {n}"
+distance = 2500.0
+spread_angle = 0.6
+spawn_tables = Array[Dictionary]([{
+"station_type": "generic",
+"type": "station"
+}])

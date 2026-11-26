@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LocationKind" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Arrival"
+order = 0
+placement = "near_star"
+id_format = "arrival"
+name_format = "Arrival"
+distance = 8000.0

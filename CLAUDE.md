@@ -76,7 +76,7 @@ docs/spec/      Authoritative system specs — read before implementing any syst
 assets/         Shaders, fonts, Blender source files
 ```
 
-**Content pattern:** Adding a ship, weapon, or module requires only a new folder under `/content/<type>/<id>/` containing a `<type>.tres` file (e.g., `content/ships/my-ship/ship.tres`). No code changes needed. ContentRegistry auto-discovers it. Authored locations follow the same pattern: `content/locations/<id>/location.tres`.
+**Content pattern:** Adding a ship, weapon, or module requires only a new folder under `/content/<type>/<id>/` containing a `<type>.tres` file (e.g., `content/ships/my-ship/ship.tres`). No code changes needed. ContentRegistry auto-discovers it. Authored locations follow the same pattern: `content/locations/<id>/location.tres`. Location kinds too: `content/location_kinds/<id>/kind.tres` (generation rules, spawn tables, background layers, lighting override; a new kind with an existing placement strategy needs no code).
 
 **World model:** a system is a set of locations (100 km radius each). `LocationManager` (in the main scene) owns location instances; players warp between locations from the system map (Y) and between systems from the galaxy map (M). No chunk streaming, no origin shifting.
 

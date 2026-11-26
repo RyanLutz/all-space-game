@@ -201,6 +201,8 @@ Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the 
         /ships/                            ← one folder per ship
         /weapons/                          ← one folder per weapon
         /modules/                          ← one folder per module
+        /locations/                        ← one folder per hand-authored location
+        /location_kinds/                   ← one folder per location kind (kind.tres)
     /data/
         damage_types.tres
         world_config.tres
@@ -217,7 +219,7 @@ Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the 
 
 **Content folder rule:** If it is something the player can see, equip, or interact with → `/content/`. If it is a system configuration table → `/data/`.
 
-**Adding a new ship, weapon, or module requires only creating a new content folder. No code changes.**
+**Adding a new ship, weapon, module, authored location, or location kind (with an existing placement strategy) requires only creating a new content folder. No code changes.**
 
 ---
 
