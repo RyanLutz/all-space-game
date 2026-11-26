@@ -66,6 +66,10 @@ other system interacts with it.
 
 **Query** — returns rolling average, peak, or current count for a named metric.
 - `get_avg_ms(metric)`, `get_peak_ms(metric)`, `get_count(metric)`
+- `get_total_ms(metric)` — cumulative ms of every `begin`/`end` pair since start (P7). A
+  caller takes the difference over a window and divides by the frames in it: for per-instance
+  metrics (one call per ship or weapon) this is the per-frame sum, which the 60-sample
+  average cannot give (`test/StressTest.gd`)
 
 Rolling averages are computed over a 60-frame window. Peak values persist until
 explicitly reset. Full method signatures and implementation details live in

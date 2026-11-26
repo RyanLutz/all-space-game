@@ -266,6 +266,15 @@ and a hostile faction group. Changing what a ship reacts to means changing the p
 The collision layer and mask on `DetectionVolume` must be configured to match the
 groups the ship can detect.
 
+**As built (P7, budget):** player ships are on physics layer 9 (`player_ships`,
+`AIController.PLAYER_DETECT_LAYER`) as well as layer 1, set by `ShipFactory`. The
+`DetectionVolume` mask is layer 9 only, so an enemy AI volume overlaps player ships only.
+Escort fleet ships (group `player_fleet`, set after spawn) widen their mask to layer 1 one
+frame later (deferred) because they hunt `enemies`. Reason: with mask 1 every AI volume
+(800 m) overlapped every ship and asteroid near it; at 250 ships + 750 asteroids the Jolt
+step grew from 0.6 ms to 11–14 ms per physics frame as the battle closed in
+(decisions_log 2026-11-25 P7).
+
 ---
 
 ## 10. Spawning and Patrol Regions

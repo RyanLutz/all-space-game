@@ -14,7 +14,7 @@ namespace AllSpace;
 /// </summary>
 public partial class ProjectileManager : Node3D
 {
-	[Export] public int DumbPoolCapacity = 1024;
+	[Export] public int DumbPoolCapacity = 4096;   // P7: 250 ships opening fire at once overflowed 1024
 	[Export] public int DebugMeshCount = 128;  // Max simultaneously rendered projectile spheres
 	[Export] public float ProjectileRenderRadius = 1.5f;
 	/// XZ distance from the location centre past which projectiles despawn
@@ -39,6 +39,7 @@ public partial class ProjectileManager : Node3D
 
 	private DumbProjectile[] _dumbPool;
 	private int _activeDumbCount;
+	private bool _exhaustedWarned;
 	private int _reportedCount;   // this pool's share of ProjectileManager.dumb_active_count
 
 	// ── Hitscan queue ───────────────────────────────────────────────────
@@ -388,7 +389,9 @@ public partial class ProjectileManager : Node3D
 			return;
 		}
 
-		GD.PushWarning("[ProjectileManager] Dumb pool exhausted — projectile dropped");
+		if (!_exhaustedWarned)   // once per instance: per-drop warnings cost more than the drop (P7)
+			GD.PushWarning("[ProjectileManager] Dumb pool exhausted — projectiles dropped");
+		_exhaustedWarned = true;
 	}
 
 	private void OnRequestFireHitscan(Vector3 origin, Vector3 direction,

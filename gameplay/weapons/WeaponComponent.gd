@@ -64,6 +64,12 @@ func _discover_vfx_players() -> void:
 func _physics_process(delta: float) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
+	_perf.begin("Weapons.update")
+	_weapon_update(delta)
+	_perf.end("Weapons.update")
+
+
+func _weapon_update(delta: float) -> void:
 
 	# Update cooldown
 	if _fire_cooldown > 0.0:

@@ -55,6 +55,10 @@ var _event_bus: Node
 var _stance: int = 1
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
+## Physics layer 9 ("player_ships" in project.godot): player ships are on it as well as
+## layer 1, and AI detection volumes look only at it (system-ai_behavior.md §9, P7).
+const PLAYER_DETECT_LAYER := 1 << 8
+
 ## Live non-player AI controllers. Feeds the canonical AIController.active_count metric.
 static var _active_ai_count: int = 0
 
@@ -93,6 +97,10 @@ func _ready() -> void:
 		if detection:
 			detection.body_entered.connect(_on_detection_volume_body_entered)
 			detection.body_exited.connect(_on_detection_volume_body_exited)
+			# Groups are set after spawn_ship returns: fleet ships hunt enemies (any body).
+			(func() -> void:
+				if is_instance_valid(detection) and ship.is_in_group("player_fleet"):
+					detection.collision_mask = 1).call_deferred()
 
 		if _event_bus:
 			_event_bus.request_tactical_attack.connect(_on_request_tactical_attack)

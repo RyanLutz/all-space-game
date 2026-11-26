@@ -440,6 +440,13 @@ signals directly and do not route through the bus.
 | Projectile collision checks | `ProjectileManager.collision_checks` |
 | Active projectiles (count) | `ProjectileManager.active_count` |
 | Hit detection / component resolve | `HitDetection.component_resolve` |
+| Weapon component update (per weapon, P7) | `Weapons.update` |
+
+`Weapons.update` wraps `WeaponComponent._physics_process` (cooldown, beam visuals, fire
+decision); summed per frame through `PerformanceMonitor.get_total_ms` (P7).
+The dumb pool holds `DumbPoolCapacity` = 4096 projectiles per instance (P7: 250 ships opening
+fire together overflowed 1024). An exhausted pool drops the projectile and warns once per
+instance. Collision sweeps cost about 4 µs per active projectile (P7 measure).
 
 `ProjectileManager.dumb_update` wraps the full dumb pool update loop.
 `ProjectileManager.guided_update` wraps the full guided pool update loop.

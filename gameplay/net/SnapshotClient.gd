@@ -14,6 +14,9 @@ var _hist: Dictionary = {}          # net_id → Array of [server_ms, Vector3, y
 var _last_t: int = -1
 var _offsets: Array = []            # recent (server_ms - local receive ms)
 var _offset: float = 0.0
+## Replicas already set to their newest sample after render time passed it (P7): skipped
+## until a new sample arrives (sleeping asteroids, held ships).
+var _held: Dictionary = {}
 var _perf: Node
 
 
@@ -30,12 +33,14 @@ func client_snapshot(bytes: PackedByteArray) -> void:
 func reset() -> void:
 	_pending.clear()
 	_hist.clear()
+	_held.clear()
 	_offsets.clear()
 	_last_t = -1
 
 
 func forget(net_id: int) -> void:
 	_hist.erase(net_id)
+	_held.erase(net_id)
 
 
 func _process(_delta: float) -> void:
@@ -59,12 +64,17 @@ func _drive_replicas() -> void:
 		return
 	var reg: EntityRegistry = scene.get_meta(EntityRegistry.INSTANCE_META)
 	var mine := PlayerState.get_active_ship()
+	var rt := render_time()
 	for id: int in _hist:
+		if _held.has(id):
+			continue
 		var e := reg.get_entity(id) as Node3D
 		if e == null or not e.is_inside_tree():
 			continue
 		e.global_transform = sample(id)
 		var st: Array = (_hist[id] as Array).back()
+		if rt >= float(st[0]):
+			_held[id] = true
 		if &"hull_max" in e:
 			e.set(&"hull_hp", float(st[3]) * float(e.get(&"hull_max")))
 		if e is Ship:
@@ -78,8 +88,8 @@ func _apply(b: PackedByteArray, local_ms: int) -> void:
 	if b.size() < SnapshotServer.HEADER:
 		return
 	var t := b.decode_u32(0)
-	if t <= _last_t:
-		return   # late or duplicate (unreliable channel)
+	if t < _last_t:
+		return   # late (unreliable channel); equal t = another part of the same snapshot
 	_last_t = t
 	# Clock offset: the smallest delay seen recently (max of server - local).
 	_offsets.append(t - local_ms)
@@ -91,6 +101,7 @@ func _apply(b: PackedByteArray, local_ms: int) -> void:
 		var o := SnapshotServer.HEADER + SnapshotServer.ENTRY * i
 		var id := b.decode_u32(o)
 		var h: Array = _hist.get_or_add(id, [])
+		_held.erase(id)
 		h.append([t, Vector3(b.decode_float(o + 4), 0.0, b.decode_float(o + 8)),
 			b.decode_u16(o + 12) / 65536.0 * TAU,
 			b.decode_u8(o + 20) / 255.0, b.decode_u8(o + 21) / 255.0, b.decode_u8(o + 22) / 255.0])

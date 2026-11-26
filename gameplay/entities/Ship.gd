@@ -63,6 +63,10 @@ func _ready() -> void:
 	_warp_drive = get_node_or_null("WarpDrive") as WarpDrive
 
 	add_to_group("physics_bodies")
+	if replica:
+		# READY turns physics processing back on after ShipFactory turned it off (P7):
+		# a replica is driven by snapshots only (system-netcode.md §5.3).
+		set_physics_process(false)
 
 	_active_ship_count += 1
 	if _perf:

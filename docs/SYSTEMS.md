@@ -19,7 +19,7 @@ Quick lookup: build step → authoritative spec, JSON ownership, PerformanceMoni
 | 3 | ContentRegistry | [`system-ship/system-ship.md`](spec/system-ship/system-ship.md) | `/content/**` (scan) | `ContentRegistry.load` |
 | 4 | SpaceBody + Ship | [`system-physics/system-physics_and_movement.md`](spec/system-physics/system-physics_and_movement.md) | — | `Physics.thruster_allocation`, `Physics.active_bodies`, `Ships.active_count` |
 | 6 | ProjectileManager | [`system-weapons/system-weapons_and_projectiles.md`](spec/system-weapons/system-weapons_and_projectiles.md) | — | `ProjectileManager.dumb_update`, `ProjectileManager.guided_update`, `ProjectileManager.collision_checks`, `ProjectileManager.dumb_active_count` |
-| 7 | WeaponComponent + HardpointComponent | [`system-weapons/system-weapons_and_projectiles.md`](spec/system-weapons/system-weapons_and_projectiles.md) | `/content/weapons/*/weapon.json` | `HitDetection.component_resolve` |
+| 7 | WeaponComponent + HardpointComponent | [`system-weapons/system-weapons_and_projectiles.md`](spec/system-weapons/system-weapons_and_projectiles.md) | `/content/weapons/*/weapon.json` | `HitDetection.component_resolve`, `Weapons.update` |
 | 8 | GuidedProjectilePool | [`system-weapons/system-weapons_and_projectiles.md`](spec/system-weapons/system-weapons_and_projectiles.md) | — | `ProjectileManager.guided_update`, `ProjectileManager.guided_active_count` |
 | 9 | ShipFactory | [`system-ship/system-ship.md`](spec/system-ship/system-ship.md) | `/content/ships/*/ship.json` | `ShipFactory.assemble` |
 | 10 | GameCamera | [`system-camera/system-camera.md`](spec/system-camera/system-camera.md) | — | `Camera.update` |

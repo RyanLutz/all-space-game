@@ -12,6 +12,9 @@ const FIRE: Array[StringName] = [&"request_spawn_dumb", &"request_spawn_guided",
 
 const HEADER := 6        # u32 server time ms, u16 count
 const ENTRY := 23        # see _write_entry
+## Entries per packet: a snapshot goes out in parts that fit one ENet MTU (1392 B, with the rpc overhead), so a
+## lost fragment costs one part, not the whole snapshot (P7). All parts share the header time.
+const PART_ENTRIES := 52
 
 var _acc: float = 0.0
 var _count: int = 0
@@ -130,7 +133,17 @@ func _physics_process(delta: float) -> void:
 			continue
 		var bytes := _build(rec)
 		_perf.set_count("Net.snapshot_bytes", bytes.size())
-		Session.to_peer(rec.peer_id, Session.client_snapshots.client_snapshot, [bytes], false, bytes.size())
+		var n := bytes.decode_u16(4)
+		var at := 0
+		while true:
+			var k := mini(PART_ENTRIES, n - at)
+			var part := bytes.slice(0, HEADER)
+			part.encode_u16(4, k)
+			part.append_array(bytes.slice(HEADER + ENTRY * at, HEADER + ENTRY * (at + k)))
+			Session.to_peer(rec.peer_id, Session.client_snapshots.client_snapshot, [part], false, part.size())
+			at += k
+			if at >= n:
+				break
 	_perf.end("Net.snapshot_build")
 
 

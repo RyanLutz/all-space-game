@@ -244,6 +244,7 @@ Use exactly these strings. New systems must add their metric names to this table
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |
 | Hit detection / component resolve | `HitDetection.component_resolve` |
+| Weapon component update, per weapon (P7) | `Weapons.update` |
 | ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ — removed in P3 with ChunkStreamer |
 | ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ — removed in P3 |
 | ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ — removed in P3 |
