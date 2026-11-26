@@ -95,6 +95,11 @@ so the scan can find nothing. **Not verified.**
 **Options:** A. Test an export in P0, then use `ResourceLoader.exists()` and strip `.remap` in the scan.
 B. Turn off binary conversion. **Recommendation:** A.
 **Decided:** A — test an export in P0, then use `ResourceLoader.exists()` and strip `.remap` in the scan (user approved 2026-11-24).
+**Done (P7, 2026-11-25):** the first export (macOS dedicated server) found the same fault in three more places:
+`ShipFactory` (`parts.glb`, weapon models: imported files exist only as `.import` in an export, so ships
+had no parts and no weapons) and `FormationController` (`formation.tres`). All use `ResourceLoader.exists()`;
+`ContentRegistry` scans with `ResourceLoader.list_directory()` (editor names, `.remap` handled). The exported
+server loads 2 ships, 8 weapons, … like the editor and its ships fire and kill AI (decisions_log P7).
 
 ### N-10 — Power and shield signals every frame (affects P5, R2)
 **Problem:** `Ship._update_power_regen()` emits `ship_power_changed` every physics frame for every ship
@@ -135,6 +140,10 @@ is 500+ calls per tick, against the "never instrument inner loops" rule.
 **Options:** A. Keep (simple). B. Batch AI updates in one manager and instrument once.
 **Recommendation:** B, together with AI staggering (risk R3).
 **Decided:** B — batch AI updates in one manager and instrument once, together with AI staggering (R3) (user approved 2026-11-24).
+**Deferred (P7, 2026-11-25, with numbers):** at 250 AI ships + 1000 entities the per-frame sums are AI
+0.8–1.2 ms, ship thrust 0.5–0.6 ms, weapons 0.5–0.7 ms, of a 5–7 ms server frame (budget 16.7 ms). The
+cost was the AI detection `Area3D` mask (Jolt step 11–14 ms, fixed by a player-ship layer). Batching and
+staggering are not needed for D8; the per-frame sums come from `PerformanceMonitor.get_total_ms`.
 
 ### N-16 — Tactical orders are broadcast to every AI (affects P5)
 Every `AIController` connects `request_tactical_move` and filters by id. Cost is O(ships) per order.
@@ -142,6 +151,8 @@ Acceptable at 250 ships. In multiplayer, the server must also check that the sen
 **Recommendation:** Route orders by `net_id` through `EntityRegistry` in P5.
 **Decided:** route orders by `net_id` through `EntityRegistry` in P5, with a sender ownership check (user approved 2026-11-24).
 **Done (P5, 2026-11-24):** `RequestRouter` checks ownership and emits each order only on the buses whose registry holds the ships. Inside one instance every `AIController` still filters by id (O(ships) per order); acceptable until P7 measures it.
+**P7:** the stress run emits one attack order per target for up to 250 ships every 2 s with no visible
+frame cost; no change.
 
 ### N-17 — Stray files (affects P0)
 `All Space.csproj.old.1` (Godot SDK backup) and `assets/blender/axum-light-craft_backup_pre_rules.blend`

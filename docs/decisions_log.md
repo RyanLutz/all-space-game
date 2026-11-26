@@ -2675,3 +2675,73 @@ Finding (not fixed, content): axum-fighter-1 has only the Ship.tscn placeholder 
           mesh found), so fixed guns rarely hit moving ships. The test gives its pirates a hull-sized box and no
           shields so the run shows damage and kills.
 Spec updated: yes
+
+## 2026-11-25 — P7: budget validation (D8) and dedicated server
+Agent:    Claude Opus 5.5 (Claude Code, P7 build agent)
+System:   Netcode (Session, SnapshotServer/Client), LocationManager, AIController, ShipFactory, Ship,
+          ProjectileManager, WeaponComponent, ContentRegistry, FormationController, PerformanceMonitor, export
+Spec:     system-netcode.md §3.1.2 (new), §5.1, §5.3, §10, §12, §13 (new); system-locations.md §7;
+          system-ai_behavior.md §9; system-weapons_and_projectiles.md §13; system-performance_monitor.md
+          (get_total_ms); core_spec.md §7 (Weapons.update); SYSTEMS.md; audit_findings N-09 / N-15 / N-16
+Measured (test/StressTest.tscn, 250 AI ships + 750 asteroids = 1000 physics entities, one location,
+          Apple M4 Pro; server = exported release build, headless; means of 5 s windows, t = 20–70 s):
+  | Run                         | Server ms/physics frame | AI  | Thrust | Weapons | Proj. coll. | Snapshot | Out (steady) |
+  | 0 clients, before fix 1     | 14.4 (step 11.1), max 17.7 | 0.8 | 0.5 | 0.4 | —   | —   | —           |
+  | 0 clients (editor binary)   | 5.1 (step 0.6)          | 1.1 | 0.6    | 0.5     | 0.5         | —        | —            |
+  | 1 client (release)          | 4.2, max 4.5            | 0.6 | 0.4    | 0.3     | 0.5         | 0.4      | 183 kB/s     |
+  | 3 clients (release)         | 5.5, max 5.8            | 0.6 | 0.4    | 0.5     | 0.6         | 1.0      | 543 kB/s = 181/client |
+  Client (editor binary, 1000 replicas, windowed, vsync off): 115–118 fps; snapshot_apply 1.9–2.1 ms per
+  physics frame (5.0 before fix 5); wire in 200–220 kB/s, out 7.5 kB/s. Snapshot 5.8 kB per peer per tick.
+  Opening volley (250 ships fire together): 3000–4000 projectiles, collision sweeps 13–16 ms for a few
+  seconds (≈ 4 µs per projectile), server briefly at 45 Hz.
+D8 verdict: CONFIRMED — 1000 physics entities / 250 active ships stay; server uses 25–35 % of the 60 Hz
+  tick; 4 clients ≈ 5.8 Mbps upload (R2 limit 10 Mbps), peaks ≈ 2.4 Mbps per client.
+Decisions (technical, made by the agent):
+  1. Fix (top cost): AI DetectionVolume mask = new physics layer 9 "player_ships" (player ships are on
+     1 + 9); escort fleet AI widens to layer 1 one frame later. Mask 1 made every 800 m volume overlap
+     every body: Jolt step 0.6 → 11–14 ms as the battle closed in.
+  2. ProjectileManager dumb pool 1024 → 4096 (the opening volley overflowed); exhaustion warns once per
+     instance instead of per projectile (17 000 warnings in the first run).
+  3. PerformanceMonitor.get_total_ms (cumulative ms) for per-frame sums of per-ship metrics; new metric
+     Weapons.update (WeaponComponent). N-15 batching/staggering deferred: AI is 0.6–1.1 ms at 250 ships.
+  4. Snapshots go out in MTU-sized parts (52 entries, same header time); the client accepts equal times.
+     One 5.8 kB unreliable packet was fragmented into 5 (ENet warning; one lost fragment lost all).
+  5. SnapshotClient holds a replica once render time passed its newest sample (sleeping asteroids cost
+     nothing): client apply 5.0 → 1.9 ms per physics frame.
+  6. Ship._ready turns physics processing off for replicas (READY had turned it back on after ShipFactory
+     turned it off; replicas ran thrust and regen every frame).
+  7. Dedicated server: `-- --server` → Session.dedicated, HOST mode, no peer-1 record; ENet allows
+     max_peers clients; LocationManager activates the arrival location and spawns no ship. Client-side nodes
+     idle (SnapshotClient kept: its path is the RPC target). `-- --scene <res://…tscn>` runs another scene
+     (exported release templates refuse Godot's scene argument; server and clients must run the same scene).
+  8. N-09 done: ResourceLoader.list_directory / ResourceLoader.exists in ContentRegistry, and the same fault
+     fixed in ShipFactory (parts.glb, weapon models — exported ships had no parts and no weapons) and
+     FormationController (formation.tres).
+  9. Export: export_presets.cfg "macOS Dedicated Server" (dedicated_server, strip visuals, universal: the
+     official templates are universal only), code signing off (built-in ad-hoc signing with hardened runtime
+     → macOS SIGKILL at start), exclude build/* and assets/blender/*, output build/server/AllSpaceServer.app
+     (build/ git-ignored). project.godot: import_etc2_astc = true (required for arm64/universal macOS; two
+     .png.import files reimported), run/flush_stdout_on_print = true (release builds buffered the log).
+ 10. Export templates: official 4.7.2-stable mono .tpz from godotengine/godot-builds; only version.txt,
+     macos.zip and icudt_godot.dat installed to export_templates/4.7.2.stable.mono (version 4.7.2.stable.mono).
+Design defaults (player-facing; spec default / simplest, for user review):
+  a. Dedicated server players all appear at the starting system's arrival location, entry point 0.
+  b. Dedicated server size = max_peers (4) players; the server is not a player.
+  c. D8 kept at 1000 / 250. A listen host on a home uplink near 250 ships needs ≈ 1.5 Mbps per remote
+     player; no extra interest management added.
+Exit evidence (exported release server `All Space --headless -- --server --scene res://test/HostedSessionTest.tscn`;
+          4 client bots, editor binary, `-- --join 127.0.0.1 --bot`, 1 windowed + 3 headless):
+  Server log 0 ERROR / WARNING; clients 0. 4 peers joined (5.6–11.4 s), each got own ship (4, 8, 12, 16)
+  and 3 pirates in arrival; all 4 bots fired (≈ 1500–1670 fire events each, projectile_hit 212–241 seen per
+  client) and hit AI (server impacts per peer 33–56 by the end), 4 pirates destroyed (peers 1428537236 ×2,
+  1290678122 ×2); all 4 warped arrival → planet_1 (12.7 s), every client "Client shows sol_start/planet_1",
+  arrival slept when empty; peers quit at 120 s → "left; ships kept 10 s" → "ships despawned"; planet_1 slept.
+  Server out 33–81 kB/s for 4 clients (≈ 30 ships), in ≈ 25 kB/s. Screenshot (windowed client): Pilot HUD,
+  session panel "Connected | rtt 9 ms", radar contacts.
+  Regression (headless, 0 ERROR / WARNING): PilotLoopTest, CombatTest, LocationWarpTest (3 warps + jump, lost
+  at 7.5 km), InstanceIsolationTest (player 305→305, DONE), NetLagTest (command 198 ms, 0 pops, rtt 326,
+  router rejects, N-20, DONE), Main.tscn (new game), HostedSessionTest listen host + client bot (join, fire
+  events, both warp, client shows planet_1, leave). In headless listen runs the bots rarely hit the AI:
+  0 AI hits in two P7 runs, 3 in the same run on HEAD (git worktree) — bot aim with 3 pirates, not a
+  regression; the 4-bot dedicated run above hit and killed AI.
+Spec updated: yes

@@ -286,6 +286,17 @@ Spawn tables stop spawning when a budget is reached and log a warning once per a
 `Debris` fragments are visual `Node3D`s (no `RigidBody3D`), so they are not counted and need no replacement rule. The budgets are
 targets; P7 measures them and records the result in `docs/decisions_log.md`.
 
+**P7 result (2026-11-25): D8 confirmed, defaults unchanged.** `test/StressTest.tscn`: 250 AI ships in two
+sides attacking each other + 750 asteroids (1000 physics entities) in one location, Apple M4 Pro,
+exported release dedicated server, headless. Server ms per physics frame (scripts + Jolt step, mean of
+5 s windows, t = 20–70 s): 4.2 ms with 1 remote client, 5.5 ms with 3 (budget 16.7 ms at 60 Hz).
+Bandwidth ≈ 180 kB/s (1.5 Mbps) per client, peaks ≈ 300 kB/s; 4 clients ≈ 5.8 Mbps upload
+(R2 limit 10 Mbps). Client (windowed, vsync off) 115–118 fps with 1000 replicas. Limits found:
+AI detection volumes must not see every body (system-ai_behavior.md §9; Jolt step was 11–14 ms
+before the fix), and dumb-projectile collision sweeps cost ≈ 4 µs per projectile, so the opening
+volley of 250 ships (3000–4000 projectiles) costs 13–16 ms for a few seconds. Full table in
+`system-netcode.md` §13.
+
 ---
 
 ## 8. Signals
