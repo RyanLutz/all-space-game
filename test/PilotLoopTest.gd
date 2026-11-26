@@ -249,7 +249,7 @@ func _create_debug_grid() -> MeshInstance3D:
 
 	# Load the grid texture
 	var texture_path := "res://assets/textures/debug/grid.png"
-	if FileAccess.file_exists(texture_path):
+	if ResourceLoader.exists(texture_path):
 		var texture := load(texture_path)
 		material.albedo_texture = texture
 		material.uv1_scale = Vector3(50, 50, 1)

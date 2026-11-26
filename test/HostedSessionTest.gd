@@ -10,6 +10,9 @@ extends Node3D
 ##                 the host now simulates A (client + pirates) and B (host + pirates)
 ##   + client_warp_after  the client's bot warps to B and sees the host's battle
 ## Both bots fly at the nearest enemy and fire. Lines: [HST] (host), [CLI] (client).
+## Dedicated server (P7): `--headless res://test/HostedSessionTest.tscn -- --server` hosts
+## with no own player; up to max_peers client bots join, each gets `enemies` pirates in A
+## and again when it arrives in B.
 ## Test-only server tweaks: no warp combat lock, warp charge not interrupted by damage,
 ## player hull x hull_boost, test pirates without shields and with a hull-sized
 ## collision box, short disconnect grace.
@@ -34,6 +37,7 @@ var _last_attacker: Dictionary = {}    # victim id → attacker owner peer
 var _kills: Dictionary = {}            # owner peer → kills
 var _hits: Dictionary = {}             # owner peer → damage events dealt
 var _b_seeded := false
+var _seeded: Dictionary = {}   # dedicated: "peer@location" → true
 var _impacts: Dictionary = {}   # owner peer → projectile impacts on AI ships
 # Client counters
 var _ev: Dictionary = {}               # event name → count
@@ -68,7 +72,8 @@ func _ready() -> void:
 				_t0 = _now()
 			_log("[HST] peer %d joined at %.1f s" % [p, _now()]))
 		GameEventBus.peer_left.connect(func(p: int) -> void: _log("[HST] peer %d left" % p))
-		bot_plan = [[host_warp_at, _b_id]]
+		if not Session.dedicated:
+			bot_plan = [[host_warp_at, _b_id]]
 		_tweak_server.call_deferred()
 	if not bot_plan.is_empty():
 		_bot = Bot.new()
@@ -146,6 +151,12 @@ func _on_spawned(bus: LocationEventBus, ship: Node) -> void:
 	if inst == null:
 		return
 	var here := inst.definition.id
+	if Session.dedicated:
+		var key := "%d@%s" % [s.owner_peer, here]
+		if not _seeded.has(key):
+			_seeded[key] = true
+			_spawn_pirates(inst, s.position)
+		return
 	if s.owner_peer == Session.local_peer and (here != _b_id or not _b_seeded):
 		if here == _b_id:
 			_b_seeded = true
