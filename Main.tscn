@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://ui/system_map/SystemMap.tscn" id="9_sysmap"]
 [ext_resource type="Script" path="res://ui/pilot/BoundaryIndicator.gd" id="10_boundary"]
 [ext_resource type="PackedScene" uid="uid://c8yvxg3ulq3a" path="res://ui/debug/PerformanceOverlay.tscn" id="7_perfoverlay"]
+[ext_resource type="Script" path="res://ui/net/NetPanel.gd" id="11_netpanel"]
 
 [sub_resource type="Environment" id="Environment_blackspace"]
 background_mode = 1
@@ -74,6 +75,9 @@ mouse_filter = 2
 script = ExtResource("10_boundary")
 
 [node name="SystemMap" parent="UILayer" unique_id=346043283 instance=ExtResource("9_sysmap")]
+
+[node name="NetPanel" type="PanelContainer" parent="UILayer"]
+script = ExtResource("11_netpanel")
 
 [node name="GalacticMapLayer" type="CanvasLayer" parent="UILayer" unique_id=833133692]
 layer = 10
