@@ -34,7 +34,15 @@ graphify update .
 - `test/LocationSeedCheck.tscn` — headless check that authored locations do not change seeded generation
 - `test/HostedSessionTest.tscn` — 2-player hosted session: run the host in the editor, then start a client with `/Applications/Godot_mono.app/Contents/MacOS/Godot --path . res://test/HostedSessionTest.tscn -- --join 127.0.0.1 --bot`
 
-**Multiplayer:** command-line flags `--host`, `--join <ip>`, `--port`, `--sim-latency`, `--sim-jitter`, `--sim-loss` (after `--`). In game, F2 shows the session panel (HOST / JOIN by direct IP).
+- `test/StressTest.tscn` — budget run (1000 entities, 250 AI ships): `--server` on one process, `--join 127.0.0.1 --bot` on the others
+
+**Multiplayer:** command-line flags `--host`, `--server` (dedicated, no local player), `--join <ip>`, `--port` (default 7777), `--scene <res://…>`, `--sim-latency`, `--sim-jitter`, `--sim-loss` (after `--`). Server and clients must run the same scene. In game, F2 shows the session panel (HOST / JOIN by direct IP).
+
+**Dedicated server export:**
+```
+/Applications/Godot_mono.app/Contents/MacOS/Godot --headless --path . --export-release "macOS Dedicated Server" build/server/AllSpaceServer.app
+"build/server/AllSpaceServer.app/Contents/MacOS/All Space" --headless -- --server
+```
 
 ## Architecture
 
@@ -86,6 +94,7 @@ assets/         Shaders, fonts, Blender source files
 - **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)
 - **`Ship.gd` never writes velocity/position for motion** — Jolt forces only; only exception is zeroing `position.y`
 - **C# only for `ProjectileManager`** — everything else is GDScript
+- **Resource paths in exported builds** — use `ResourceLoader.exists` / `ResourceLoader.list_directory` for `res://` resources, never `FileAccess.file_exists` / `DirAccess` (exports remap files)
 - **Never save project settings from an editor session that predates a `project.godot` change** — restart the editor first, or it writes its stale in-memory settings back
 
 ## Protocols
