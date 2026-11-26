@@ -66,7 +66,7 @@ func spawn_ship(
 		child.free()
 
 	var parts_path: String = _content_registry.get_asset_path(class_data, "parts")
-	if not parts_path.is_empty() and FileAccess.file_exists(parts_path):
+	if not parts_path.is_empty() and ResourceLoader.exists(parts_path):
 		_assemble_parts(ship, ship_visual, variant_data, parts_path)
 	else:
 		push_warning("ShipFactory: no parts.glb found for %s" % class_id)
@@ -106,6 +106,7 @@ func spawn_ship(
 	if is_player:
 		ship.add_to_group("player")
 		ship.add_to_group("player_fleet")
+		ship.collision_layer |= AIController.PLAYER_DETECT_LAYER
 	else:
 		ship.add_to_group("ai_ships")
 	if replica:
@@ -155,7 +156,9 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 		var detection := Area3D.new()
 		detection.name = "DetectionVolume"
 		detection.collision_layer = 0
-		detection.collision_mask = 1  # detect player physics layer
+		# Player ships only (P7 budget: a mask of 1 overlapped every body in a battle);
+		# AIController widens it for escort fleet ships (system-ai_behavior.md §9).
+		detection.collision_mask = AIController.PLAYER_DETECT_LAYER
 		detection.monitoring = true
 		detection.monitorable = false
 
@@ -331,7 +334,7 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 
 	# Load weapon model
 	var model_path: String = _content_registry.get_asset_path(weapon_data, "model")
-	if model_path.is_empty() or not FileAccess.file_exists(model_path):
+	if model_path.is_empty() or not ResourceLoader.exists(model_path):
 		push_warning("ShipFactory: weapon model not found for '%s'" % weapon_id)
 		return
 

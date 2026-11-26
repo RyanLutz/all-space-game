@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://e2f3gtjsnk1h"
 path.s3tc="res://.godot/imported/model_Fighter Base Color.png-f7a3c2379016977f0e9d12bd684dac92.s3tc.ctex"
+path.etc2="res://.godot/imported/model_Fighter Base Color.png-f7a3c2379016977f0e9d12bd684dac92.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://content/ships/axum-fighter-1/model_Fighter Base Color.png"
-dest_files=["res://.godot/imported/model_Fighter Base Color.png-f7a3c2379016977f0e9d12bd684dac92.s3tc.ctex"]
+dest_files=["res://.godot/imported/model_Fighter Base Color.png-f7a3c2379016977f0e9d12bd684dac92.s3tc.ctex", "res://.godot/imported/model_Fighter Base Color.png-f7a3c2379016977f0e9d12bd684dac92.etc2.ctex"]
 
 [params]
 

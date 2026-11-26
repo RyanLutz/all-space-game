@@ -54,8 +54,11 @@ func _start() -> void:
 	if inst == null:
 		push_error("[LocationManager] Starting system '%s' has no arrival location." % _start_system)
 		return
-	var entry := _pick_entry(inst.definition, Vector3.ZERO)
 	var rec := Session.local_record()   # new game: the local peer's identity
+	if rec == null:   # dedicated server (P7): no local player; peers spawn on join
+		print("[LocationManager] Dedicated server: %s ready, waiting for players" % inst.definition.id)
+		return
+	var entry := _pick_entry(inst.definition, Vector3.ZERO)
 	var ship := _factory.spawn_ship(rec.ship_class, rec.ship_variant,
 		_scatter(inst, entry), rec.faction, true, rec.loadout,
 		"default", inst)

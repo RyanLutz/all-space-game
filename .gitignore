@@ -13,3 +13,6 @@ graphify-out/
 # OS / editor noise
 .DS_Store
 *.csproj.old*
+
+# Export builds (P7)
+/build/

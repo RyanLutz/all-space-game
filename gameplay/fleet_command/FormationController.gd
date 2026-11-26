@@ -43,7 +43,7 @@ func _ready() -> void:
 
 func _load_default_formation() -> void:
 	var path := "res://content/formations/v_wing/formation.tres"
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):   # N-09: works in exports (.remap)
 		push_error("[FormationController] Default formation not found: %s" % path)
 		return
 

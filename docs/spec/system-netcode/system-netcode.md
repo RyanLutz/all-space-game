@@ -93,6 +93,17 @@ instances (`Session`, `RequestRouter`, `SnapshotServer`) connect to the bus sign
 | Occupied instances (Option A) | The server simulates every instance a peer is in (`PlayerRecord.bus`). `LocationManager` wakes an instance when a peer enters it and puts it to sleep when its last peer leaves (system-locations.md §5.4). Each player's view shows its own location |
 | View switch | `SnapshotServer.on_peer_moved` sends `LocationManager.client_enter(location_id)` to the peer. On the host's own peer it renders that server instance (`_show`); on a remote client it builds a **replica instance** (§5.3) |
 
+### 3.1.2 Dedicated server (P7, 2026-11-25)
+
+| Part | Implementation |
+|---|---|
+| Start | `-- --server`: `Session.dedicated` = true, `mode` = `HOST`, no peer-1 `PlayerRecord` (no local player, no ship). ENet allows `max_peers` clients (a listen host allows `max_peers − 1`: it is a player itself) |
+| World | `LocationManager._start` activates the starting arrival location (asleep) and spawns no ship. The first joining peer gets its ship there (entry point 0) and wakes it (Option A); empty instances sleep and are freed as before |
+| Client nodes | The scene is the normal `Main.tscn` (or a test scene with `--scene`). Client-side nodes (camera, HUD, `SnapshotClient`) stay and idle: no instance is shown on the server. `SnapshotClient` is kept because its node path is the RPC target of the snapshots |
+| `--scene <res://….tscn>` | Runs that scene instead of the main scene (exported release templates refuse Godot's own scene argument). Server and clients must run the **same** scene: RPC targets are node paths (§3.2) |
+| Export | `export_presets.cfg` preset "macOS Dedicated Server": `dedicated_server` = true (visual resources stripped), universal binary, code signing off (the built-in ad-hoc signer with hardened runtime made macOS kill the .NET binary at start), output `build/server/AllSpaceServer.app` (git-ignored). `application/run/flush_stdout_on_print` = true so server logs reach a redirected stdout. Requires the 4.7.2 .NET export templates and `import_etc2_astc` (an arm64/universal macOS export needs it) |
+| Content in exports (N-09) | Resource paths are listed and checked with `ResourceLoader.list_directory` / `ResourceLoader.exists`, never `DirAccess` / `FileAccess.file_exists`: in an export, `.tres` become `.remap` entries and imported files (`.glb`) exist only as `.import` |
+
 ### 3.2 Transport (P5)
 
 All client ↔ server traffic goes through `Session`:
@@ -181,7 +192,10 @@ rate (`snapshot_far_divisor`). Per-frame state signals (`ship_*_changed`) are no
 values come from the snapshot (N-10).
 
 Encoding (P5): one header (`u32` server time ms, `u16` entry count) and fixed 23-byte entries
-in the order above. The power byte is 0 except for the receiving peer's controlled ship, so
+in the order above. **P7:** each snapshot goes out in parts of at most `SnapshotServer.PART_ENTRIES`
+(52) entries, each with its own copy of the header (same time, part count), so every part fits
+one ENet MTU with the rpc overhead and a lost fragment loses one part, not the whole snapshot.
+The client accepts parts with the same time as the newest (`t < last` is dropped). The power byte is 0 except for the receiving peer's controlled ship, so
 the stride stays fixed. Ships and asteroids are sent. `snapshot_far_divisor` applies beyond
 `snapshot_far_distance` from the peer's controlled ship.
 
@@ -218,7 +232,7 @@ from spawn events and driven by `SnapshotClient` come with the first remote clie
 | Replica instance | `LocationManager` on a client builds one `LocationInstance` (replica mode) for the location it is told to enter: own `World3D`, registry, bus, `ProjectileManager`, `GuidedProjectilePool`, backdrop and stations; **no** `DamageResolver`, no `LocationBoundary`, no spawn tables (asteroids and ships come from the server). The previous replica instance is freed |
 | Spawn / despawn | `SnapshotServer` sends `LocationManager.client_spawn(kind, net_id, data)` to every remote peer in the instance: when the peer enters (all ships and asteroids) and at each `ship_spawned`; and `client_despawn(net_id)` when a sent entity leaves the tree (destroyed, warped out, mined). Ship data: class, variant, faction, `is_player`, `owner_peer`, loadout, enemy / fleet groups, position, yaw. Asteroid data: size tier, position. Asteroids created after a peer entered are not replicated (none are in this revision) |
 | Replicas | `ShipFactory.spawn_ship(..., replica = true)`: same visual assembly and `net_id`, `Ship.replica` true, body frozen (kinematic), no AI, no detection volume, ship physics process off. Asteroids are built by `LocationSpawner.spawn_asteroid` with the server `net_id`, frozen |
-| Driving | `SnapshotClient` sets every replica's transform to `sample(net_id)` each frame, and hull / shield (and power for the controlled ship) from the newest entry. The own ship is a replica too and is interpolated like the others (§7) |
+| Driving | `SnapshotClient` sets every replica's transform to `sample(net_id)` each frame, and hull / shield (and power for the controlled ship) from the newest entry. The own ship is a replica too and is interpolated like the others (§7). **P7:** once render time has passed an entity's newest sample and that pose is set, the entity is held (skipped) until a new sample arrives, so sleeping asteroids cost nothing per frame (client apply 5 ms → 1.6 ms per physics frame at 1000 entities). A replica ship also turns its physics processing off in `Ship._ready` (READY turned it back on after `ShipFactory` turned it off) |
 | Fire events (D7, as built) | `SnapshotServer` forwards `request_spawn_dumb`, `request_spawn_guided` and `hitscan_resolved` of the instance to its remote peers (unreliable) as `LocationManager.client_fire(signal, args)`. The client emits them on the replica instance bus: its own projectile pools fly the visual projectiles and the replica `WeaponComponent` draws the beam. Client-side impacts do nothing (no `DamageResolver`, and the client bus is not mirrored); hits, damage and impact effects come from the server (`projectile_impact` on the server, `projectile_hit` / `effect_requested` / `ship_destroyed` through the event stream). This replaces the planned "net_id, hardpoint id, tick, seed" form: the spawn request already holds the muzzle position and velocity, so no client weapon state is needed |
 | Local ids | A client's local-only entities (backdrop, stars) take ids from `EntityRegistry.CLIENT_LOCAL_ID_BASE` (2^30) up, so they never collide with server ids |
 | Controlled ship | `PlayerState.client_set_controlled(net_id)` keeps the id and resolves it when the replica exists and is in the tree (it may arrive before the replica) |
@@ -294,7 +308,7 @@ Network messages (commands, snapshots, spawn events, fire events) are RPCs, not 
 | `Net.peer_count` | Connected peers |
 | `Net.rtt_ms` | Client round-trip time to the server |
 
-P7 records server ms, client ms and bandwidth per client at the D8 budget.
+P7 records server ms, client ms and bandwidth per client at the D8 budget (§13).
 
 ---
 
@@ -315,6 +329,9 @@ gameplay/fleet_command/StanceController.gd, EscortQueue.gd, FormationController.
 test/NetLagTest.tscn                  new (P5 exit run)
 ui/net/NetPanel.gd                    new (P6 host / join UI)
 test/HostedSessionTest.tscn / .gd     new (P6 exit run; client bot with --bot)
+                                      P7: also the dedicated-server exit run (`--server`)
+test/StressTest.tscn / .gd            new (P7 budget run: 250 AI ships + 1000 entities)
+export_presets.cfg                    new (P7: macOS Dedicated Server preset)
 ```
 
 ---
@@ -342,4 +359,33 @@ test/HostedSessionTest.tscn / .gd     new (P6 exit run; client bot with --bot)
       same ship ids and positions within ~15 m on both sides; see decisions_log P6).
 - [x] A client can never move or damage a ship it does not own (commands apply to the sender's controlled
       ship only; RequestRouter checks owners; the server runs only `server_*` methods from remote peers).
-- [ ] P7: dedicated server hosts a 4-player session; measured numbers logged.
+- [x] P7: dedicated server hosts a 4-player session; measured numbers logged (§13, decisions_log
+      2026-11-25 P7).
+
+---
+
+## 13. Budget Measurement (P7, 2026-11-25)
+
+`test/StressTest.tscn` (same scene in every process): the server fills the starting arrival location
+to 250 AI ships (two sides, attack orders on each other, hull ×50 so counts stay) and 1000 physics
+entities (750 asteroids), centred on the entry point where players join. Probe nodes at physics /
+process priority ±10⁶ split each physics frame into scripts and the engine step;
+`PerformanceMonitor.get_total_ms` gives per-frame sums. Apple M4 Pro, 14 cores. Means of 5 s windows,
+t = 20–70 s (steady bandwidth: median, t = 30–70 s).
+
+| Run | Server ms / physics frame (scripts + step) | AI | Thrust | Weapons | Proj. collisions | Snapshot build | Server out | Per client |
+|---|---|---|---|---|---|---|---|---|
+| Editor binary, 0 clients, before the detection fix | 14.4 (3.3 + 11.1), max 17.7 | 0.8 | 0.5 | 0.4 | — | — | — | — |
+| Editor binary, 0 clients | 5.1 (4.5 + 0.6) | 1.1 | 0.6 | 0.5 | 0.5 | — | — | — |
+| Editor binary, 1 client | 5.3 | 0.8 | 0.5 | 0.5 | 0.6 | 0.5 | 178 kB/s | 178 kB/s |
+| Editor binary, 3 clients | 7.3 (max 14.7 at join) | 0.9 | 0.5 | 0.7 | 1.2 | 1.3 | 563 kB/s | 188 kB/s |
+| **Exported release server, 1 client** | **4.2** (3.5 + 0.7), max 4.5 | 0.6 | 0.4 | 0.3 | 0.5 | 0.4 | 183 kB/s | 183 kB/s |
+| **Exported release server, 3 clients** | **5.5** (4.6 + 0.9), max 5.8 | 0.6 | 0.4 | 0.5 | 0.6 | 1.0 | 543 kB/s | 181 kB/s |
+
+Clients (editor binary, 1000 replicas, bot pilot): windowed 1280×720 with vsync off 115–118 fps;
+physics-frame scripts 2.8–3.5 ms; `Net.snapshot_apply` 1.9–2.1 ms per physics frame (5 ms before
+the held-replica change, §5.3); wire in 200–220 kB/s, out 7.5 kB/s (60 Hz commands). Snapshot:
+5.8 kB per peer at 250 moving ships (sleeping asteroids sent once), in 5 MTU parts.
+Opening volley: 250 ships firing together fill 3000–4000 dumb projectiles; collision sweeps then cost
+13–16 ms per frame for a few seconds (≈ 4 µs per projectile) and the server drops to 45 Hz briefly.
+

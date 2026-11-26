@@ -15,6 +15,8 @@ const _PLAYER_RECORD := preload("res://gameplay/net/PlayerRecord.gd")
 
 var net: NetConfig
 var mode: Mode = Mode.OFFLINE
+## Dedicated server (`-- --server`, P7): HOST mode with no local player (no peer-1 record).
+var dedicated: bool = false
 ## Shown by the net UI after a session ends (e.g. "Host left the session").
 var last_message: String = ""
 var local_peer: int = 1
@@ -51,7 +53,9 @@ func _ready() -> void:
 	_orchestrator = world_cfg.orchestrator
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	local_peer = multiplayer.get_unique_id()
-	_add_record(local_peer)
+	dedicated = OS.get_cmdline_user_args().has("--server")
+	if not dedicated:
+		_add_record(local_peer)
 
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -108,7 +112,9 @@ func is_local(peer_id: int) -> bool:
 
 # ─── Hosting (system-netcode.md §3.1.1) ───────────────────────────────────────
 
-## Command line after "--": --host, --join <ip>, --port <n>, --sim-latency/-jitter/-loss.
+## Command line after "--": --host, --server (dedicated), --join <ip>, --port <n>,
+## --sim-latency/-jitter/-loss, --scene <res://….tscn> (run that scene instead of the main
+## scene; exported release builds refuse Godot's own scene argument, P7).
 func _parse_args() -> void:
 	var a := OS.get_cmdline_user_args()
 	var port := net.default_port
@@ -120,8 +126,13 @@ func _parse_args() -> void:
 			"--sim-latency": net.sim_latency_ms = int(v)
 			"--sim-jitter": net.sim_jitter_ms = int(v)
 			"--sim-loss": net.sim_loss_pct = float(v)
+			"--scene":
+				if v.begins_with("res://") and v.ends_with(".tscn") and ResourceLoader.exists(v):
+					get_tree().change_scene_to_file.call_deferred(v)
+				else:
+					push_error("[Session] --scene: no scene at '%s'" % v)
 		i += 1
-	if a.has("--host"):
+	if a.has("--host") or dedicated:
 		host(port)
 	elif a.has("--join"):
 		var ip: String = a[a.find("--join") + 1] if a.find("--join") + 1 < a.size() else "127.0.0.1"
@@ -133,14 +144,17 @@ func host(port: int = -1) -> Error:
 	if mode != Mode.OFFLINE:
 		return ERR_ALREADY_IN_USE
 	var p := ENetMultiplayerPeer.new()
-	var err := p.create_server(net.default_port if port < 0 else port, maxi(net.max_peers - 1, 1))
+	# max_peers counts players; a listen host is one of them, a dedicated server is not.
+	var clients := net.max_peers if dedicated else maxi(net.max_peers - 1, 1)
+	var err := p.create_server(net.default_port if port < 0 else port, clients)
 	if err != OK:
 		last_message = "Could not host (error %d)" % err
 		return err
 	multiplayer.multiplayer_peer = p
 	mode = Mode.HOST
 	last_message = ""
-	print("[Session] Hosting on port %d" % (net.default_port if port < 0 else port))
+	print("[Session] %s on port %d" % ["Dedicated server" if dedicated else "Hosting",
+		net.default_port if port < 0 else port])
 	return OK
 
 
