@@ -2745,3 +2745,16 @@ Exit evidence (exported release server `All Space --headless -- --server --scene
   0 AI hits in two P7 runs, 3 in the same run on HEAD (git worktree) — bot aim with 3 pirates, not a
   regression; the 4-bot dedicated run above hit and killed AI.
 Spec updated: yes
+
+## 2026-11-26 — Playtest fixes: starting escorts, belt pirates, ship pips, UI scale
+
+User playtest: no escorts or enemies found, ships invisible when zoomed out, UI too small.
+- New game spawns `world_config.orchestrator.player_starting_escorts` (3 axum fighters, offsets in
+  ship space behind the player) and adds them to the escort queue (LocationManager._spawn_starting_escorts).
+- Belt default spawn table: 3 pirates, `entry_inset` 1500 m, `chance` 0.6 (system-locations.md §4.4).
+- `ui/pilot/ShipPips.gd`: dot per ship in the shown location, fades in from camera height 350 to 900 m.
+  Colours: own ship GREY_100, fleet TAC_ACCENT, enemies HOSTILE, others GREY_80.
+- `UITokens.UI_SCALE` 2.0 sets the root `content_scale_factor` at startup (no project.godot change).
+  GameCamera sizes its celestial SubViewport from the pixel size, so the backdrop keeps full resolution.
+- EscortPanel moved below the session (F2) panel; they overlapped at the top right.
+Spec updated: yes (system-locations.md §4.4)

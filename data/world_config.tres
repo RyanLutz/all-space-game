@@ -48,6 +48,22 @@ orchestrator = {
 "sharps_hp_wing_stbd": "pulse_laser"
 }
 },
+"player_starting_escorts": [{
+"ai_profile": "fleet_default",
+"offset": [-60.0, 60.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}, {
+"ai_profile": "fleet_default",
+"offset": [60.0, 60.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}, {
+"ai_profile": "fleet_default",
+"offset": [0.0, 120.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}],
 "starting_system_id": "sol_start"
 }
 net = ExtResource("5")

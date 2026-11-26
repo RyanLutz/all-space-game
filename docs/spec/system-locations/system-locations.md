@@ -159,6 +159,12 @@ The warp cinematic keys of `orchestrator` and the `origin_shift_threshold` / `wa
 | `ships` | `count`, `radius`, `center` ([x, z]), `ship_class`, `variant`, `faction`, `ai_profile` | AI ships through `ShipFactory`, added to the `enemies` group (same rule as the old `spawn_zones`; faction hostility is not modelled yet) |
 | `station` | `station_type` | A visual `StationPlacement` at the origin (no collision in P3) |
 
+Optional keys on any generated entry (2026-11-26): `entry_inset` (m) places the entry's `center`
+that far inside one entry point, picked at random; `chance` (0–1) keeps the entry only with that
+probability. Both resolve at generation with an RNG seeded from the location id, so the system's
+generation sequence does not change. Belt count scaling by density applies to `asteroids` only.
+Default: `belt` locations get 3 pirates 1500 m inside an entry point with `chance` 0.6.
+
 ### 4.5 Backdrop dictionary (P3)
 
 `{ "center": [x, z], "stars": <manifest stars>, "planets": <manifest planets> }`. `center` is the

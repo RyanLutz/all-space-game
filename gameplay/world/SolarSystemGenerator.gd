@@ -287,7 +287,7 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 	for loc in out:
 		for entry: Dictionary in cfg.default_spawn_tables.get(String(loc.kind), []):
 			var e := entry.duplicate(true)
-			if loc.has_meta(&"density") and e.has("count"):
+			if loc.has_meta(&"density") and e.has("count") and e.get("type") == "asteroids":
 				e["count"] = int(round(float(e["count"]) * float(loc.get_meta(&"density"))))
 			loc.spawn_tables.append(e)
 		if loc.has_meta(&"density"):
@@ -317,7 +317,26 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		}
 		loc.radius = minf(cfg.default_radius, cfg.max_radius)
 		loc.entry_points = make_entry_points(loc.radius * cfg.entry_ring_fraction)
+		_place_at_entry(loc)
 	return out
+
+
+## Entries with `entry_inset` sit that many metres inside a random entry point, and
+## only appear with probability `chance` (system-locations.md §4.4). Own RNG per
+## location so the system's generation sequence does not change.
+static func _place_at_entry(loc: LocationDefinition) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(loc.id))
+	var kept: Array[Dictionary] = []
+	for e: Dictionary in loc.spawn_tables:
+		if e.has("entry_inset") and not loc.entry_points.is_empty():
+			if rng.randf() >= float(e.get("chance", 1.0)):
+				continue
+			var ep: Vector3 = loc.entry_points[rng.randi() % loc.entry_points.size()]["position"]
+			var c := ep.move_toward(Vector3.ZERO, float(e["entry_inset"]))
+			e["center"] = [c.x, c.z]
+		kept.append(e)
+	loc.spawn_tables = kept
 
 
 ## Four entry points on a ring, each facing the origin (system-locations.md §5.2).

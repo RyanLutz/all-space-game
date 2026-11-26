@@ -62,11 +62,19 @@ const COMPACT_PAD_W   := 18   # Compact panel padding — horizontal
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.
 # Both are Google Fonts (OFL licensed). Download from fonts.google.com.
 
+# ─── Scale ─────────────────────────────────────────────────────────────────────
+# Global UI scale (root content_scale_factor). The 3D view keeps full resolution.
+const UI_SCALE := 2.0
+
 const _FONT_LABEL_PATH := "res://assets/fonts/Orbitron-VariableFont_wght.ttf"
 const _FONT_DATA_PATH  := "res://assets/fonts/ShareTechMono-Regular.ttf"
 
 var _font_label_cache: Font = null
 var _font_data_cache: Font  = null
+
+
+func _ready() -> void:
+	get_tree().root.content_scale_factor = UI_SCALE
 
 
 func get_font_label() -> Font:

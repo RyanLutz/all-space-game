@@ -67,6 +67,31 @@ func _start() -> void:
 		ship.owner_peer = rec.peer_id
 	inst.set_state(LocationInstance.State.ACTIVE)
 	print("[LocationManager] New game at %s" % inst.definition.id)
+	if ship:
+		_spawn_starting_escorts(ship, rec, inst)
+
+
+## New game: the escorts from world_config `player_starting_escorts` appear in
+## formation behind the player ship and join its escort queue.
+func _spawn_starting_escorts(player: Ship, rec: PlayerRecord, inst: LocationInstance) -> void:
+	var ids: Array[int] = []
+	for e: Dictionary in _world_cfg.orchestrator.get("player_starting_escorts", []):
+		var o: Array = e.get("offset", [0.0, 0.0])
+		var pos := player.position + Vector3(float(o[0]), 0.0, float(o[1])).rotated(Vector3.UP, player.rotation.y)
+		var w := _factory.spawn_ship(String(e.get("ship_class", rec.ship_class)),
+			String(e.get("variant", rec.ship_variant)), pos, rec.faction, false, {},
+			String(e.get("ai_profile", "fleet_default")), inst) as Ship
+		if w == null:
+			continue
+		w.rotation.y = player.rotation.y
+		w.owner_peer = rec.peer_id
+		w.add_to_group("player_fleet")
+		ids.append(w.net_id)
+	# Ships enter the tree and register on the next frames (deferred add).
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for id in ids:
+		GameEventBus.request_tactical_add_to_escort.emit(id)
 
 
 ## A remote peer joined (P6): its ship appears in the host's current location, at the

@@ -31,6 +31,16 @@ default_spawn_tables = {
 "small": 0.5
 },
 "type": "asteroids"
+}, {
+"ai_profile": "default",
+"chance": 0.6,
+"count": 3,
+"entry_inset": 1500.0,
+"faction": "pirate",
+"radius": 400.0,
+"ship_class": "axum-fighter-1",
+"type": "ships",
+"variant": "axum_fighter_patrol"
 }],
 "planet_orbit": [{
 "area_radius": 2500.0,

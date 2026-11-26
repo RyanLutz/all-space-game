@@ -168,7 +168,7 @@ func _create_celestial_pass() -> void:
 	_celestial_viewport.transparent_bg = true
 	_celestial_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_celestial_viewport.handle_input_locally = false
-	_celestial_viewport.size = get_viewport().get_visible_rect().size
+	_celestial_viewport.size = get_viewport().size   # pixels, not the scaled UI rect
 	# No world_3d of its own: it inherits the root viewport's world, so it follows the
 	# shown instance when the root world changes (system-instance_isolation.md §2.1).
 	add_child(_celestial_viewport)
@@ -210,7 +210,7 @@ func _update_celestial_pass() -> void:
 		return
 
 	# Keep the SubViewport matched to the window so SCREEN_UV aligns 1:1.
-	var vp_size := get_viewport().get_visible_rect().size
+	var vp_size: Vector2i = get_viewport().size   # pixels, not the scaled UI rect (UITokens.UI_SCALE)
 	if _celestial_viewport.size != Vector2i(vp_size):
 		_celestial_viewport.size = Vector2i(vp_size)
 		_update_backdrop_quad()
