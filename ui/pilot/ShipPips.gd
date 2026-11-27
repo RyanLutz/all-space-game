@@ -4,19 +4,47 @@ class_name ShipPips
 ## Client ship pips: a small dot on every ship in the shown location when the camera
 ## is zoomed out far enough that ship models become hard to see. Colour by relation:
 ## own ship, own fleet, hostile, other. Polls the "ships" group (client view only).
+## Q6: a ring around the pip of each tactical-selected ship (tactical_selection_changed),
+## and the tactical drag box with preview rings (tactical_drag_box_changed).
 
 ## Camera height (m) where pips start to fade in, and where they are fully opaque.
 @export var fade_start_height: float = 350.0
 @export var fade_full_height: float = 900.0
 @export var pip_radius: float = 3.0
 @export var own_pip_radius: float = 4.0
+## Selection / preview ring radius and line width (UI px).
+@export var ring_radius: float = 7.0
+@export var ring_width: float = 1.5
+@export var drag_box_border_width: float = 1.0
 
 var _alpha := 0.0
+var _selected := {}         # ship id -> true (tactical selection)
+var _preview := {}          # ship id -> true (inside the drag box)
+var _drag_rect := Rect2()   # zero size = no drag
+var _additive := false      # Shift-drag: the current selection stays
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	GameEventBus.tactical_selection_changed.connect(_on_selection_changed)
+	GameEventBus.tactical_drag_box_changed.connect(_on_drag_box_changed)
+
+
+func _on_selection_changed(ids: Array) -> void:
+	_selected.clear()
+	for id: int in ids:
+		_selected[id] = true
+	queue_redraw()
+
+
+func _on_drag_box_changed(rect: Rect2, ids: Array, additive: bool) -> void:
+	_drag_rect = rect
+	_additive = additive
+	_preview.clear()
+	for id: int in ids:
+		_preview[id] = true
+	queue_redraw()
 
 
 func _process(_delta: float) -> void:
@@ -30,6 +58,10 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	var dragging := _drag_rect.has_area()
+	if dragging:
+		draw_rect(_drag_rect, UITokens.DRAG_BOX_FILL)
+		draw_rect(_drag_rect, UITokens.DRAG_BOX_BORDER, false, drag_box_border_width)
 	if _alpha <= 0.0:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -54,4 +86,15 @@ func _draw() -> void:
 		else:
 			col = UITokens.GREY_80
 		col.a *= _alpha
-		draw_circle(cam.unproject_position(ship.global_position), r, col)
+		var p := cam.unproject_position(ship.global_position)
+		draw_circle(p, r, col)
+		# Ring: selected (kept while dragging only if Shift adds), else preview if in the box.
+		var id := EntityRegistry.id_of(ship)
+		var ring := Color.TRANSPARENT
+		if _selected.has(id) and (not dragging or _additive or _preview.has(id)):
+			ring = UITokens.PIP_SELECT_RING
+		elif dragging and _preview.has(id):
+			ring = UITokens.PIP_PREVIEW_RING
+		if ring.a > 0.0:
+			ring.a *= _alpha
+			draw_arc(p, ring_radius, 0.0, TAU, 32, ring, ring_width, true)

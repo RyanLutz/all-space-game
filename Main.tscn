@@ -5,13 +5,14 @@
 [ext_resource type="Script" uid="uid://br53bbsj2k3ro" path="res://ui/galactic_map/GalaxyContainer.gd" id="3_galaxycontainer"]
 [ext_resource type="PackedScene" path="res://ui/PilotHUD.tscn" id="3_pilothud"]
 [ext_resource type="PackedScene" path="res://ui/ModeSwitch.tscn" id="4_modeswitch"]
-[ext_resource type="Script" path="res://gameplay/world/LocationManager.gd" id="6_locmgr"]
-[ext_resource type="Script" path="res://gameplay/effects/WarpEffect.gd" id="8_warpfx"]
-[ext_resource type="PackedScene" path="res://ui/system_map/SystemMap.tscn" id="9_sysmap"]
-[ext_resource type="Script" path="res://ui/pilot/BoundaryIndicator.gd" id="10_boundary"]
+[ext_resource type="Script" uid="uid://dk3vthclvy523" path="res://gameplay/world/LocationManager.gd" id="6_locmgr"]
 [ext_resource type="PackedScene" uid="uid://c8yvxg3ulq3a" path="res://ui/debug/PerformanceOverlay.tscn" id="7_perfoverlay"]
-[ext_resource type="Script" path="res://ui/net/NetPanel.gd" id="11_netpanel"]
-[ext_resource type="Script" path="res://ui/pilot/ShipPips.gd" id="12_pips"]
+[ext_resource type="Script" uid="uid://2ca5q2aes22d" path="res://gameplay/effects/WarpEffect.gd" id="8_warpfx"]
+[ext_resource type="PackedScene" path="res://ui/system_map/SystemMap.tscn" id="9_sysmap"]
+[ext_resource type="Script" uid="uid://dqnerh2svli6o" path="res://ui/pilot/BoundaryIndicator.gd" id="10_boundary"]
+[ext_resource type="Script" uid="uid://bg4y61x5285aw" path="res://ui/pilot/ArrivalBanner.gd" id="11_c6i3y"]
+[ext_resource type="Script" uid="uid://bar6h2ug4x805" path="res://ui/net/NetPanel.gd" id="11_netpanel"]
+[ext_resource type="Script" uid="uid://do0egy4a7g25s" path="res://ui/pilot/ShipPips.gd" id="12_pips"]
 
 [sub_resource type="Environment" id="Environment_blackspace"]
 background_mode = 1
@@ -75,7 +76,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("10_boundary")
 
-[node name="ShipPips" type="Control" parent="UILayer"]
+[node name="ShipPips" type="Control" parent="UILayer" unique_id=1064893156]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -86,12 +87,20 @@ mouse_filter = 2
 script = ExtResource("12_pips")
 
 [node name="SystemMap" parent="UILayer" unique_id=346043283 instance=ExtResource("9_sysmap")]
+layout_mode = 3
+anchors_preset = 15
 
-[node name="NetPanel" type="PanelContainer" parent="UILayer"]
+[node name="NetPanel" type="PanelContainer" parent="UILayer" unique_id=1120345696]
 script = ExtResource("11_netpanel")
 
 [node name="GalacticMapLayer" type="CanvasLayer" parent="UILayer" unique_id=833133692]
 layer = 10
+
+[node name="ArrivalBanner" type="Control" parent="UILayer" unique_id=289275825]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("11_c6i3y")
 
 [node name="WarpEffect" type="CanvasLayer" parent="." unique_id=2146917366]
 script = ExtResource("8_warpfx")

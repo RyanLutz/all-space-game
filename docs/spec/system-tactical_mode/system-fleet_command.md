@@ -180,6 +180,20 @@ the camera re-follows the player ship.
 Detailed signal emission order and state machine transitions live in
 `phase-selection_system.md` (tier 3 — not yet written).
 
+**Drag box and preview (Q6).** A left press becomes a drag when the mouse moves
+`_drag_threshold` (8 px) from the press point with the button held. While dragging,
+`TacticalInputHandler` emits `tactical_drag_box_changed(rect, ship_ids, additive)` on each
+motion and on a Shift press/release: `rect` = the screen rectangle (viewport canvas
+coordinates, the same space as `InputEvent.position` and `Camera3D.unproject_position`;
+with the 2x `content_scale_factor` both are in UI units), `ship_ids` = the `player_fleet`
+ships whose projected position is inside it (the same test as the release), `additive` =
+Shift held. On release (or mode change) it emits once with `Rect2()` (zero size = ended),
+then applies the selection as before (Shift adds, else replace; empty box without Shift
+clears). `ShipPips` draws the box (`UITokens.DRAG_BOX_FILL` / `DRAG_BOX_BORDER`) and a
+preview ring (`UITokens.PIP_PREVIEW_RING`) on each ship in the box. Preview of the result:
+without Shift, current selected rings are hidden for ships outside the box (they will be
+dropped); with Shift they stay, and box ships not yet selected get the preview ring.
+
 ### 5.2 Drag-Box Selection
 
 Drag-box selection projects the screen rectangle into world space and selects all
@@ -278,7 +292,8 @@ All signals route through `GameEventBus`. Local Godot signals between parent/chi
 | Signal | Payload | Emitted By | Listened By |
 |---|---|---|---|
 | `game_mode_changed` | `old_mode: String, new_mode: String` | `PlayerState` | `GameCamera`, `FormationController`, `SelectionState`, `TacticalUI`, any system that is mode-aware |
-| `tactical_selection_changed` | `ship_ids: Array[int]` | `SelectionState` | `TacticalUI` (selection indicators) |
+| `tactical_selection_changed` | `ship_ids: Array[int]` | `SelectionState` | `ShipPips` (selected rings) |
+| `tactical_drag_box_changed` | `rect: Rect2, ship_ids: Array, additive: bool` | `TacticalInputHandler` | `ShipPips` (drag box, preview rings) |
 | `context_menu_requested` | `ship_id: int, screen_pos: Vector2` | `TacticalInputHandler` | `TacticalUI` |
 | `request_tactical_move` | `ship_ids: Array[int], destination: Vector3, queue_mode: String` | `TacticalInputHandler` | `AIPilot`, `EscortQueue` |
 | `request_tactical_attack` | `ship_ids: Array[int], target_id: int, queue_mode: String` | `TacticalInputHandler`, `StanceController` | `AIPilot`, `EscortQueue` |
@@ -413,6 +428,9 @@ Files modified by this system:
 - [ ] Selection clears on every mode transition.
 - [ ] `tactical_selection_changed(ship_ids)` fires on every change, including when cleared.
 - [ ] Selected ships are visually distinct from unselected ships.
+- [ ] A drag draws a visible box from the press point to the cursor until release.
+- [ ] Ships inside the box show a preview ring before release; Shift-drag keeps the current selection rings.
+- [ ] Selected ships show a ring around their pip (system-ui_design.md, Ship Pips).
 - [ ] A destroyed ship is removed from the selection automatically.
 
 ### Right-Click Dispatch

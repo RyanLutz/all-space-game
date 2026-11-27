@@ -78,6 +78,17 @@ const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of 
 const MAP_CANVAS_LAYER    := 7      # CanvasLayer of the map window: above the HUD (1), TacticalUI (5) and the warp view (6)
 const WARP_CANVAS_LAYER   := 6      # Warp view: covers the HUD (1) and TacticalUI (5); below the map window (7)
 
+# ─── Pips, selection and arrival banner (system-ui_design.md, Q6) ───────────
+
+const PIP_SELECT_RING     := TAC_ACCENT        # Ring around the pip of a selected ship
+const PIP_PREVIEW_RING    := TAC_ACCENT_DIM    # Fainter ring on ships inside the drag box
+const DRAG_BOX_FILL       := TAC_ACCENT_FAINT  # Tactical drag-select box fill
+const DRAG_BOX_BORDER     := TAC_ACCENT_DIM    # Tactical drag-select box border
+const BANNER_FADE_IN_SEC  := 0.6    # Arrival banner fade in
+const BANNER_HOLD_SEC     := 3.0    # Arrival banner full-opacity hold
+const BANNER_FADE_OUT_SEC := 1.0    # Arrival banner fade out
+const BANNER_TOP_MARGIN   := 40.0   # Arrival banner offset from the top, UI px
+
 # ─── Font Paths ────────────────────────────────────────────────────────────────
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.
 # Both are Google Fonts (OFL licensed). Download from fonts.google.com.

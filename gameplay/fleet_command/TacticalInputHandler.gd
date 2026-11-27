@@ -3,11 +3,14 @@ class_name TacticalInputHandler
 
 ## Handles mouse and keyboard input in Tactical mode: click-select, shift-click
 ## toggle, drag-box select, right-click dispatch, and Stop key.
+## While dragging, emits tactical_drag_box_changed (box + preview ids) for ShipPips to draw.
 ## Inactive in Pilot mode.
 
 var _active: bool = false
-var _dragging: bool = false
+var _pressed: bool = false   # left button held since a press in Tactical
+var _dragging: bool = false  # press moved past _drag_threshold
 var _drag_start: Vector2 = Vector2.ZERO
+var _drag_end: Vector2 = Vector2.ZERO
 var _drag_threshold: float = 8.0  # pixels before a click becomes a drag
 
 var _selection_state: SelectionState
@@ -29,7 +32,8 @@ func set_selection_state(state: SelectionState) -> void:
 
 func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
 	_active = (new_mode == "tactical")
-	_dragging = false
+	_pressed = false
+	_end_drag_box()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -43,24 +47,36 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		_handle_mouse_button(event as InputEventMouseButton)
-	elif event is InputEventMouseMotion and _dragging:
-		# Drag is tracked but visual selection box is a UI concern (deferred)
-		pass
+	elif event is InputEventMouseMotion and _pressed:
+		var motion := event as InputEventMouseMotion
+		if not (motion.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_pressed = false   # release went to a GUI control: drop the drag
+			_end_drag_box()
+			return
+		var pos := motion.position
+		if _dragging or pos.distance_to(_drag_start) >= _drag_threshold:
+			_dragging = true
+			_drag_end = pos
+			_emit_drag_box()
+	elif event is InputEventKey and _dragging and (event as InputEventKey).keycode == KEY_SHIFT:
+		_emit_drag_box()   # Shift changes the preview (add vs replace)
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_drag_start = event.position
+			_pressed = true
 			_dragging = false
-		else:
+		elif _pressed:
 			# Release — was it a click or a drag?
+			_pressed = false
+			_end_drag_box()
 			var drag_distance := event.position.distance_to(_drag_start)
 			if drag_distance < _drag_threshold:
 				_on_left_click(event.position)
 			else:
 				_on_drag_select(_drag_start, event.position)
-			_dragging = false
 
 	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		_on_right_click(event.position)
@@ -81,18 +97,7 @@ func _on_left_click(screen_pos: Vector2) -> void:
 
 
 func _on_drag_select(start: Vector2, end: Vector2) -> void:
-	var rect := Rect2(start, end - start).abs()
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-
-	var selected: Array[int] = []
-	for ship in EntityRegistry.of(self).query(&"ship"):
-		if not ship.is_in_group("player_fleet"):
-			continue
-		var screen_point := camera.unproject_position(ship.global_position)
-		if rect.has_point(screen_point):
-			selected.append(EntityRegistry.id_of(ship))
+	var selected := _fleet_ids_in(Rect2(start, end - start).abs())
 
 	if selected.is_empty() and not Input.is_key_pressed(KEY_SHIFT):
 		_selection_state.clear()
@@ -105,6 +110,31 @@ func _on_drag_select(start: Vector2, end: Vector2) -> void:
 		_selection_state.select_multiple(current)
 	else:
 		_selection_state.select_multiple(selected)
+
+
+## Player-fleet ship ids whose projected position is inside rect (screen space).
+func _fleet_ids_in(rect: Rect2) -> Array[int]:
+	var ids: Array[int] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return ids
+	for ship in EntityRegistry.of(self).query(&"ship"):
+		if not ship.is_in_group("player_fleet") or camera.is_position_behind(ship.global_position):
+			continue
+		if rect.has_point(camera.unproject_position(ship.global_position)):
+			ids.append(EntityRegistry.id_of(ship))
+	return ids
+
+
+func _emit_drag_box() -> void:
+	var rect := Rect2(_drag_start, _drag_end - _drag_start).abs()
+	_event_bus.tactical_drag_box_changed.emit(rect, _fleet_ids_in(rect), Input.is_key_pressed(KEY_SHIFT))
+
+
+func _end_drag_box() -> void:
+	if _dragging:
+		_dragging = false
+		_event_bus.tactical_drag_box_changed.emit(Rect2(), [], false)
 
 
 func _on_right_click(screen_pos: Vector2) -> void:

@@ -73,6 +73,7 @@ signal request_tactical_remove_from_escort(ship_id: int)                        
 # ─── Tactical UI (client) ──────────────────────────────────────────────────────
 signal tactical_selection_changed(ship_ids: Array)                                # [G]
 signal context_menu_requested(ship_id: int, screen_pos: Vector2)                  # [G] screen-space
+signal tactical_drag_box_changed(rect: Rect2, ship_ids: Array, additive: bool) # [G] Q6; screen-space; empty rect = drag ended
 
 # ─── Player / Session ──────────────────────────────────────────────────────────
 signal player_ship_changed(ship: Node)                                            # [G]

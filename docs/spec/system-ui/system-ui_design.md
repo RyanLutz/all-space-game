@@ -221,6 +221,35 @@ constant rate.
 
 Full-screen color rect that flashes on hull impact and decays linearly over time.
 
+### Ship Pips (both modes)
+
+`ShipPips` (`ui/pilot/ShipPips.gd`, a full-rect Control under `UILayer`) draws a dot on every
+ship in the shown location when the camera is high (alpha from `fade_start_height` 350 m to
+`fade_full_height` 900 m). Colour by relation: own ship (`GREY_100`, larger), own fleet
+(`TAC_ACCENT`), hostile (`HOSTILE`), other (`GREY_80`).
+
+- **Selected (Q6):** a ring (`PIP_SELECT_RING`, radius `ring_radius`) around the pip of each
+  ship in the tactical selection. Selection comes from `tactical_selection_changed` (local id
+  set). The ring fades with the pips (visible whenever the pips are visible; the tactical
+  zoom floor keeps them visible in Tactical).
+- **Drag preview (Q6):** from `tactical_drag_box_changed`, a box (`DRAG_BOX_FILL`, border
+  `DRAG_BOX_BORDER`) and a fainter ring (`PIP_PREVIEW_RING`) on each ship in the box. The box
+  is drawn at full opacity at any zoom. Preview rules: system-fleet_command.md §5.2.
+- These rings are the only selection indicator: the 3D "Selection Rings" overlay below is not
+  built, so there is nothing to disagree with.
+
+### Arrival Banner (both modes)
+
+`ArrivalBanner` (`ui/pilot/ArrivalBanner.gd`, under `UILayer`) shows, top centre, the
+location name (line 1, `SIZE_MODE_NAME`, `GREY_100`) and `SYSTEM_ID · kind` (line 2,
+`SIZE_DATA_LABEL`, `GREY_80`; kind `_` → space), e.g. `BELT 1` / `SOL_START · belt`.
+Trigger: `shown_location_changed` (game start, in-system warp, jump). If a cinematic is
+active (`cinematic_active_changed(true)`, the warp view), the banner waits for
+`cinematic_active_changed(false)`, which `WarpEffect` emits after its arrival fade, so it
+never shows over the warp view or its "WARP / JUMP" label. Timing: fade in
+`BANNER_FADE_IN_SEC`, hold `BANNER_HOLD_SEC`, fade out `BANNER_FADE_OUT_SEC`; offset
+`BANNER_TOP_MARGIN` from the top (all UITokens). A new arrival restarts it.
+
 Full panel dimensions, font sizes, and radar plotting details live in `phase-ui_layout.md`
 (tier 3 — not yet written).
 
@@ -278,6 +307,8 @@ projected to screen space.
 ### Selection Rings
 
 Animated circle around each selected ship with opacity pulse and rotating tick marks.
+Not built. Q6 decision: the pip ring (Ship Pips, above) is the selection indicator. If this
+overlay is built later it must use the same selection set and colour (`PIP_SELECT_RING`).
 
 ### Attack Vectors
 
@@ -338,6 +369,10 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 | `ship_hull_changed`      | `EscortPanel`   | Updates roster HP bar for the relevant ship      |
 | `order_issued`           | `ContextMenu`   | Updates active state on order toolbar buttons    |
 | `mode_changed`           | Both HUDs       | Switches visibility; resets transient UI state   |
+| `tactical_selection_changed` | `ShipPips` | Selected rings (Q6)                            |
+| `tactical_drag_box_changed`  | `ShipPips` | Drag box and preview rings (Q6)                |
+| `shown_location_changed`     | `ArrivalBanner` | Arrival banner (Q6)                       |
+| `cinematic_active_changed`   | `ArrivalBanner` | Delay the banner until the warp view ends |
 
 ---
 

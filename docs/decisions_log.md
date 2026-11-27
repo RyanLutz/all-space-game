@@ -3017,3 +3017,34 @@ Plan: `docs/plan/pre_merge_polish.md` §4. Spec: system-warp_transition.md (§1,
   `test_fold_slowdown` (screenshots). HostedSessionTest: the host jumps `host_jump_after` s after the
   client's warp into the same location; the client logs the fold charge and the glow it sees.
 Spec updated: yes
+
+## 2026-11-27 — Q6 (pre-merge polish): arrival banner, pip selection rings, drag-select box
+
+Plan: `docs/plan/pre_merge_polish.md` §6, §7. Spec: system-ui_design.md (new Ship Pips and Arrival Banner
+sections, Selection Rings note, events table), system-fleet_command.md §5.2, §6, §11,
+system-game_event_bus.md, SIGNAL_CATALOG.md.
+- New signal `tactical_drag_box_changed(rect: Rect2, ship_ids: Array, additive: bool)` [G], client only,
+  from `TacticalInputHandler` on each drag motion and on a Shift press/release; `Rect2()` = drag ended.
+  Chosen over a get_node from ShipPips into the fleet-command layer (signal rule). Screen space, like
+  `context_menu_requested`.
+- Coordinates: `InputEvent.position` and `Camera3D.unproject_position` are both viewport canvas
+  coordinates (UI units under the 2x `content_scale_factor`: banner node size 1718×966 in a 3436×1932
+  window). Verified live: the box corners land under the injected mouse positions.
+- Drag start was never set (`_dragging` stayed false, so motion was ignored). Now `_pressed` on press,
+  `_dragging` once past the 8 px threshold. A motion without the left button held drops the drag (a
+  release eaten by a GUI control). The box-hit test is shared by the preview and the release
+  (`_fleet_ids_in`), so the preview matches the result; it also skips ships behind the camera.
+- Preview rule: without Shift, current selected rings outside the box are hidden (they will be dropped);
+  with Shift they stay; box ships not yet selected get the fainter preview ring.
+- Rings are drawn by `ShipPips` (own local id set from `tactical_selection_changed`) and fade with the pips.
+  Tactical zoom floor 500 m keeps pip alpha > 0 in Tactical. No 3D selection rings exist (the ui spec's
+  overlay was never built), so the pip ring is the only selection indicator; spec notes it.
+- Colours: `PIP_SELECT_RING` = TAC_ACCENT, `PIP_PREVIEW_RING` = TAC_ACCENT_DIM, box fill TAC_ACCENT_FAINT,
+  border TAC_ACCENT_DIM. Sizes as ShipPips exports (`ring_radius` 7, `ring_width` 1.5, border 1).
+- Banner: `ArrivalBanner` Control under `UILayer` in Main.tscn (added through the editor, scene saved by
+  it). On `shown_location_changed` it shows at once unless a cinematic is active; then it waits for
+  `cinematic_active_changed(false)`, which WarpEffect emits after its arrival fade, so it never overlaps
+  the warp view or its WARP/JUMP label. A cinematic start hides it. Line 2 uses the system id upper case
+  (same as the system map title) and the kind id with `_` → space. Timings 0.6 / 3.0 / 1.0 s, top margin
+  40 UI px (UITokens).
+Spec updated: yes

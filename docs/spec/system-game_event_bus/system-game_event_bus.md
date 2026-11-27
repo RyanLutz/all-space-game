@@ -111,6 +111,7 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `request_tactical_remove_from_escort` | G→I | Keep |
 | `tactical_selection_changed` | G | Keep. Client UI state |
 | `context_menu_requested` | G | Keep. Client UI |
+| `tactical_drag_box_changed` | G | New (Q6). Client UI: drag box and preview |
 | `escort_queue_changed` | G (owner, P5) | Keep. Per-player queue (N-14): sent by the server `PlayerRecord` to its owner peer and emitted on `GameEventBus`; no longer on `LocationEventBus` |
 | `escort_stance_changed` | G (owner, P5) | Same as `escort_queue_changed` |
 | `request_formation_destination` | I (P5) | Keep. Emitted by the server `FormationController` directly on the instance bus that holds the ship; removed from `GameEventBus` |
@@ -340,8 +341,9 @@ and call `instance_from_id()`.
 | `request_tactical_set_escort_stance` | `stance: int` | EscortPanel | EscortQueue |
 | `request_tactical_add_to_escort` | `ship_id: int` | ContextMenu | EscortQueue |
 | `request_tactical_remove_from_escort` | `ship_id: int` | ContextMenu | EscortQueue |
-| `tactical_selection_changed` | `ship_ids: Array` | SelectionState | Future: Tactical UI (status panels), GameCamera |
+| `tactical_selection_changed` | `ship_ids: Array` | SelectionState | ShipPips (selected rings, Q6) |
 | `context_menu_requested` | `ship_id: int, screen_pos: Vector2` | TacticalInputHandler | ContextMenu |
+| `tactical_drag_box_changed` | `rect: Rect2, ship_ids: Array, additive: bool` | TacticalInputHandler | ShipPips (drag box, preview rings) |
 
 **`queue_mode` note:** Added in Phase 13. Values: `"replace"` (clear existing orders),
 `"append"` (queue after current). Default is `"replace"`. Used by EscortQueue to
@@ -352,6 +354,12 @@ from a mouse-to-world ray-plane intersection against Y = 0 before emitting.
 
 **`tactical_selection_changed` note:** Emitted on every selection change, including
 clearing the selection (empty `ship_ids` array). UI must handle empty arrays gracefully.
+
+**`tactical_drag_box_changed` note (Q6):** Emitted on each mouse motion while a left drag is
+past the drag threshold, and once with `Rect2()` (zero size) when the drag ends (release or mode
+change). `rect` is in viewport canvas coordinates (same space as `InputEvent.position` and
+`Camera3D.unproject_position`). `ship_ids` = the `player_fleet` ships whose projected position is
+inside `rect`; `additive` = Shift is held (the release will add to the selection).
 
 **`context_menu_requested` — `screen_pos`:** `Vector2` is permitted here because this
 is a screen-space coordinate, not a world-space position.
