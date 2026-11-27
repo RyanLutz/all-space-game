@@ -321,7 +321,12 @@ func _on_warp_requested(peer_id: int, ship_node: Node, location_id: StringName) 
 		_reject(peer_id, reason)
 		return
 	_pending[ship.net_id] = [location_id, peer_id]
-	warp.begin_charge()
+	var here := (ship.get_parent() as LocationInstance).definition
+	var target := LocationDirectory.get_definition(location_id)
+	if target.system_id == here.system_id:
+		warp.begin_charge()
+	else:
+		warp.begin_charge(_jump_charge_time(here, target), true)   # fold (Q5): distance sets the charge
 
 
 func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
@@ -394,7 +399,7 @@ func _depart(ship: Ship, target_id: StringName, peer_id: int) -> void:
 	if to_def.system_id == from.definition.system_id:
 		_start_transit(ship, records, from.definition, to_def, peer_id)
 		return
-	var travel := _travel_time(from.definition, to_def)
+	var travel := _warp_cfg.jump_flash_sec + _warp_cfg.jump_dark_sec   # fold: fixed (Q5)
 	print("[LocationManager] %s jumping %s → %s (%d ships, %.1f s)" % [
 		ship.display_name, from.definition.id, target_id, records.size(), travel])
 	Session.to_peer(peer_id, Session.client_emit, [&"warp_transition_started", [target_id, travel]], true, 24)
@@ -530,12 +535,13 @@ func _restore_heat(ship: Ship, heat: Dictionary) -> void:
 		hp.heat_current = float(heat.get(hp.hardpoint_id, 0.0))
 
 
-## Interstellar jump time (in-system travel time: WarpTransit.travel_time).
-func _travel_time(from_def: LocationDefinition, to_def: LocationDefinition) -> float:
+## Interstellar jump charge (Q5, system-warp_transition.md §6): the only part the galaxy
+## distance changes. In-system travel time: WarpTransit.travel_time.
+func _jump_charge_time(from_def: LocationDefinition, to_def: LocationDefinition) -> float:
 	var a := _star_record(from_def.system_id)
 	var b := _star_record(to_def.system_id)
 	var t := clampf(a.galaxy_position.distance_to(b.galaxy_position) / maxf(b.warp_range, 1.0), 0.0, 1.0)
-	return lerpf(_warp_cfg.jump_min_sec, _warp_cfg.jump_max_sec, t)
+	return lerpf(_warp_cfg.jump_charge_min_sec, _warp_cfg.jump_charge_max_sec, t)
 
 
 ## Direction of travel on the map (in-system) or in the galaxy (jump), XZ.

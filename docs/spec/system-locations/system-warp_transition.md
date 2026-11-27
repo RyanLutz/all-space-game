@@ -1,8 +1,8 @@
 # Warp Transition
 *Tier 2 — System Spec. Status: written 2026-11-24 (revision P1). Implemented in P3 (single
 player); remote players in P6. Q4 (2026-11-26): in-system flip-and-burn transit, retarget, streak
-view, transit markers (§2.1–§2.3, §4.1, §6). Source: `docs/plan/revision_plan.md` §5,
-`docs/plan/pre_merge_polish.md` §3.*
+view, transit markers (§2.1–§2.3, §4.1, §6). Q5 (2026-11-26): interstellar fold transition (§2.4, §6).
+Source: `docs/plan/revision_plan.md` §5, `docs/plan/pre_merge_polish.md` §3, §4.*
 
 Supersedes `system-solar_system.md §6.6` (in-system warp as a speed mode) and the
 `GameOrchestrator` exit / fly-in cinematic.
@@ -20,8 +20,9 @@ the owner's client hides the instance swap and the load. There are two kinds:
 | Interstellar jump | The arrival location of a reachable system (existing `warp_range` rule) | Galaxy map |
 
 Both kinds use the same charge and transfer (§2, §5). An in-system warp travels as a
-flip-and-burn transit with a map position (§2.1); an interstellar jump keeps the fixed travel
-timer and the tunnel effect until Q5 (fold).
+flip-and-burn transit with a map position (§2.1); an interstellar jump is a **fold** (§2.4): a
+charge whose length depends on the galaxy distance, a white flash, a fixed dark pause, and an
+arrival ring. The jump has no map position and no transit.
 
 ---
 
@@ -37,12 +38,12 @@ emit request_warp(id) ───────────▶  validate (§4)
                                     charge_time elapses (interruptible)
                                     capture ShipTransferRecord, free ship in A
 warp_transition_started ◀────────── WarpDrive IN_TRANSIT; start travel timer
-play tunnel, lock input             activate B if DORMANT / SLEEPING
+flash + dark (jump), lock input     activate B if DORMANT / SLEEPING
                                     travel_time elapses
                                     spawn ship in B at entry point ────────▶ B: ship_spawned
 InstanceRelay swaps A → B           WarpDrive IDLE
 shown_location_changed(B)
-arrival effect, unlock input        if A has no players → A SLEEPING
+arrival ring (jump), unlock input   if A has no players → A SLEEPING
 ```
 
 1. The player selects a location on the system map (or a system on the galaxy map; the client
@@ -50,9 +51,10 @@ arrival effect, unlock input        if A has no players → A SLEEPING
 2. The client emits `request_warp(location_id)`. Before P5 this is a bus signal; from P5 it is a
    reliable RPC to the server. The server knows the sender peer.
 3. The server validates (§4). On failure it sends `warp_request_rejected(reason)` to that client.
-4. The ship's `WarpDrive` enters `CHARGING` for `charge_time`. The existing charge, power-drain
-   and interrupt logic is kept. An interrupt returns the drive to `IDLE` and emits
-   `warp_interrupted`.
+4. The ship's `WarpDrive` enters `CHARGING`: in-system for the ship's `charge_time`, a jump for
+   the distance-scaled jump charge (§6). It emits `warp_charge_started(ship, charge_time, jump)`
+   (I+M) for the charge visual. The existing charge, power-drain and interrupt logic is kept for
+   both. An interrupt returns the drive to `IDLE` and emits `warp_interrupted`.
 5. On charge complete, the server captures a `ShipTransferRecord` (§5), frees the ship in
    instance A, sets the drive state `IN_TRANSIT`, and sends `warp_transition_started` to the
    owner's client.
@@ -60,7 +62,8 @@ arrival effect, unlock input        if A has no players → A SLEEPING
    covers this work.
    The owner's `PlayerRecord.bus` is set to null (the player is in no instance; A can sleep, and
    a return to A re-enters A). In-system warps continue in §2.1.
-7. When `travel_time` elapses (jump) or the transit arrives (in-system, §2.1), the server spawns
+7. When the jump pause (`jump_flash_sec + jump_dark_sec`, §6) elapses or the transit arrives
+   (in-system, §2.1), the server spawns
    the ship in B at an entry point (§5), with the same `net_id`, hull, shield, power, heat and
    loadout. The drive returns to `IDLE`.
 8. The client's `InstanceRelay` swaps to B and emits `shown_location_changed(B)`. The camera
@@ -106,7 +109,7 @@ camera height frames the formation: `max(camera_min_height, (max offset + camera
 camera_frame_factor)`. The view fades in (`fade_in_sec`); on arrival (`shown_location_changed`)
 the streaks are at rest and the view fades out (`arrival_fade_sec`) over the new location. The
 view is hidden while the galaxy map is open. Works the same on the host and on remote clients.
-Q5 adds the fold view as a second transition type beside it in `WarpEffect`.
+The fold (§2.4, Q5) is the second transition type in `WarpEffect`.
 
 **Input during transit:** `cinematic_active_changed(true)`: InputManager sends neutral commands
 (weapons locked); `PlayerState` refuses Tactical (and leaves it if active). The system map (Y)
@@ -121,6 +124,22 @@ until it is passed. Own fleet `MAP_TRANSIT_OWN`, others `MAP_TRANSIT_OTHER`. Dur
 transit every location dot and list entry (the one left too) is a valid destination: a click sends
 `request_warp_retarget(id)` and the map stays open. Peers that join during a transit get the
 active transits on join.
+
+### 2.4 Fold (interstellar jump, Q5)
+
+| Phase | Server | Client (`WarpEffect` + `FoldCharge`) |
+|---|---|---|
+| 1. Charge | `WarpDrive` `CHARGING` for the jump charge (§6); interrupts as §3 | Every peer that shows the instance: a glow that grows on the lead ship and on the owner's fleet ships (`player_fleet`, same `owner_peer`) within `escort_warp_radius`, and a screen-space distortion disc around each. Stops when the drive leaves `CHARGING` (interrupt: fades out; `IN_TRANSIT`: a short bright pop at each ship as it leaves) |
+| 2. Flash | Charge complete: capture, free the ships in A, `warp_transition_started(to, jump_flash_sec + jump_dark_sec)` to the owner | Owner: full-screen white (`fold_flash_color`) that fades to black over `jump_flash_sec`; input locked (`cinematic_active_changed(true)`) |
+| 3. Dark | Timer `jump_flash_sec + jump_dark_sec` (fixed, distance does not change it) | Owner: black screen with the destination name |
+| 4. Arrival | Spawn the fleet in formation at B's entry point (§5) | Owner: black fades out over `arrival_fade_sec`; an expanding ring of light (`arrival_ring_*`) centred on the player ship, radius 0 → `arrival_ring_radius` over `arrival_ring_sec` |
+
+The glow and distortion are client visuals attached to the ship nodes (server ships on the host,
+replicas on remote clients). A remote peer in instance A sees the glow and pop of another player's
+fleet (decided Q5); the arrival ring plays for the jumping owner only (other peers in B see the
+ships appear). The jump sends no `warp_transit_changed`, so no system map shows a transit path for
+it. The galaxy map shows the route to the selected reachable star (`system-galaxy_map.md §11`); no
+route animation plays during the jump.
 
 The existing galaxy-map camera transition (`feature_spec-pilot_galaxy_transition.md`) stays as
 a client visual before step 2 of an interstellar jump.
@@ -138,7 +157,7 @@ IDLE ──accepted request──▶ CHARGING ──charged──▶ IN_TRANSIT 
 | State | Meaning |
 |---|---|
 | `IDLE` | No warp activity |
-| `CHARGING` | Charging after an accepted request. Weapons stay enabled. Interruptible |
+| `CHARGING` | Charging after an accepted request (in-system: `charge_time`; jump: §6 jump charge). Weapons stay enabled. Interruptible |
 | `IN_TRANSIT` | Ship is in no instance. Only its `ShipTransferRecord` exists (in-system: plus the server's `WarpTransit`, §2.1, whose leg phase is accelerate / decelerate) |
 
 Removed: `READY`, `ACTIVE`, `DECELERATING`, plotted / manual modes, boosted thrust, damping
@@ -218,8 +237,16 @@ or the stop point after a retarget) and the destination's `system_position`. Def
 `sec_per_au` 5, `map_units_per_au` 10,000 (1 AU = 5 s), `min_travel_sec` 2 (very short hops).
 No cap. The flip is at `T / 2`. A retarget adds a brake leg and a new burn (§2.1).
 
-Interstellar jump: `jump_travel_sec` scaled the same way by galaxy distance over `warp_range`,
-inside `[jump_min_sec, jump_max_sec]`.
+Interstellar jump (Q5): distance changes only the charge.
+
+```
+jump charge = lerp(jump_charge_min_sec, jump_charge_max_sec, clamp(galaxy_distance / warp_range, 0, 1))
+departure → arrival = jump_flash_sec + jump_dark_sec   (fixed)
+```
+
+`warp_range` is the destination's. Defaults: `jump_charge_min_sec` 4, `jump_charge_max_sec` 10,
+`jump_flash_sec` 0.4, `jump_dark_sec` 2.5. The ship's `charge_energy_rate` is drained for the
+whole charge. Removed: `jump_min_sec`, `jump_max_sec` (travel time no longer depends on distance).
 
 **Combat lock (P3):** `LocationManager` records the time of every `ship_damaged` for the victim
 and the attacker. A request fails with `"combat"` when that time is within `combat_lock_sec`.
@@ -227,16 +254,19 @@ and the attacker. A request fails with `"combat"` when that time is within `comb
 All values live in a `WarpConfig` resource referenced from `data/world_config.tres` (replaces
 the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_rate`,
 `interrupt_damage`, `combat_lock_sec`, `sec_per_au`, `map_units_per_au`, `min_travel_sec`,
-`jump_min_sec`, `jump_max_sec`, `entry_scatter`, `entry_clearance`, `escort_warp_radius`, and the
+`jump_charge_min_sec`, `jump_charge_max_sec`, `jump_flash_sec`, `jump_dark_sec`, `entry_scatter`, `entry_clearance`, `escort_warp_radius`, and the
 streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `streak_width` 1.5,
 `streak_min_length` 2, `streak_length_per_speed` 0.06, `streak_speed_scale` 20,
 `streak_field_scale` 2.5, `streak_depth_scale` 1, `camera_min_height` 60, `camera_frame_factor`
 2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `flip_sec` 1.2, `fade_in_sec` 0.4,
-`arrival_fade_sec` 0.8.
+`arrival_fade_sec` 0.8, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
+`fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
+`fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
+`arrival_ring_color`, `arrival_ring_energy` 5, `arrival_ring_radius` 250, `arrival_ring_width` 20,
+`arrival_ring_sec` 1.4.
 Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) override the
 `WarpConfig` values for that ship. Defaults: `charge_time` 2.5, `charge_energy_rate` 15,
-`interrupt_damage` 20, `combat_lock_sec` 5, `jump_min_sec` 8,
-`jump_max_sec` 30, `entry_scatter` 300, `entry_clearance` 150, `escort_warp_radius` 3000.
+`interrupt_damage` 20, `combat_lock_sec` 5, `entry_scatter` 300, `entry_clearance` 150, `escort_warp_radius` 3000.
 
 ---
 
@@ -248,7 +278,8 @@ Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) 
 | `warp_request_rejected` | `reason: String` | G | LocationManager → requester | HUD |
 | `warp_state_changed` | `ship, old_state, new_state` | I+M | WarpDrive | HUD, effects |
 | `warp_interrupted` | `ship, reason` | I+M | WarpDrive | HUD, effects |
-| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner (interstellar jump only, Q4) | WarpEffect (tunnel) |
+| `warp_charge_started` | `ship, charge_time: float, jump: bool` | I+M | WarpDrive (begin_charge, Q5) | WarpEffect → FoldCharge (jump only) |
+| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner (interstellar jump only, Q4); `travel_time` = flash + dark (Q5) | WarpEffect (fold flash + dark) |
 | `warp_transit_changed` | `transit: Dictionary` (`WarpTransit.to_dict`) | G (all peers) | LocationManager → every peer, on start and retarget (Q4) | WarpEffect (owner: streak view), SystemMap (markers) |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | LocationManager → every peer, on arrival (Q4) | SystemMap |
 | `request_warp_retarget` | `location_id: StringName` | G→I | SystemMap (click during own transit) | RequestRouter → `warp_retarget_requested` |
@@ -277,7 +308,8 @@ Deleted in P3: `warp_destination_plotted`, `system_transition_complete`, `system
 gameplay/world/WarpDrive.gd             states reduced (§3) (P3)
 gameplay/world/LocationManager.gd       warp transfer, validation (P3)
 core/resources/WarpConfig.gd            new (P3)
-gameplay/effects/WarpEffect.gd          client transition controller: streak view (in-system) + tunnel (jump) (P3, Q4)
+gameplay/effects/WarpEffect.gd          client transition controller: streak view (in-system) + fold (jump) (P3, Q4, Q5)
+gameplay/effects/FoldCharge.gd          jump charge glow + distortion on ship nodes, departure pop, arrival ring (Q5)
 gameplay/effects/WarpStreakView.gd      in-system streak view, own World3D, stand-ins (Q4)
 gameplay/world/WarpTransit.gd           flip-and-burn transit state + kinematics (Q4)
 test/WarpTransitCheck.tscn              headless kinematics check (Q4)
@@ -291,7 +323,7 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 
 - [ ] Warp between 3 locations in one system works; hull, shield, power and loadout carry over.
 - [ ] A jump to a second system lands at its arrival location.
-- [ ] Travel time follows §6 and never exceeds the cap.
+- [ ] Travel time follows §6.
 - [ ] Damage above `interrupt_damage` during `CHARGING` cancels the warp.
 - [ ] The ship never exists in two instances at once; `net_id` is unchanged after transfer.
 - [ ] The source instance sleeps when its last player leaves.
@@ -300,5 +332,10 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 - [ ] (Q4) Retarget before and after the flip, and back to the location left: speed never jumps,
       the fleet arrives at the new destination (WarpTransitCheck, LocationWarpTest).
 - [ ] (Q4) Only the warping ships and streaks are shown; streaks follow speed and stop at arrival.
+- [ ] (Q5) Jump charge = lerp(4, 10 s) by galaxy distance / warp_range; departure → arrival is
+      `jump_flash_sec + jump_dark_sec` whatever the distance (LocationWarpTest).
+- [ ] (Q5) Escorts within `escort_warp_radius` arrive with the owner, in formation (LocationWarpTest).
+- [ ] (Q5) Damage above `interrupt_damage` during a jump charge cancels it and the glow stops.
+- [ ] (Q5) Glow grows during the charge; white flash; dark pause; ring at arrival. No tunnel code.
 - [ ] (Q4) The system map shows the moving marker, ETA and flip point; another player's transit is
       shown on every peer's map (HostedSessionTest). Tactical is locked; maps open.

@@ -61,6 +61,8 @@ var spawn_check_interval: float = 0.25
 # Pilot offset + tilt (from world_config.galaxy_camera — §4)
 var pilot_offset_distance: float = 50.0
 var system_tilt_max_degrees: float = 20.0
+var route_width: float = 0.004
+var _route: MeshInstance3D = null   # line current star → selected reachable star (Q5)
 
 # ─── Services ─────────────────────────────────────────────────────────────────
 var _perf: Node = null
@@ -94,6 +96,7 @@ func _ready() -> void:
 		_billboard_field.populate(_catalog, Vector3.ZERO)
 
 	_build_marker()
+	_build_route()
 	set_state_pilot_lock()
 
 
@@ -110,6 +113,7 @@ func _process(delta: float) -> void:
 			set_current_star_crossfade(0.0)
 			_alphas_reset_for_pilot = true
 	# MAP_FREE: GameCamera navigation input drives the transform.
+	_update_route()
 
 	_spawn_check_timer += delta
 	if _spawn_check_timer >= spawn_check_interval:
@@ -142,6 +146,7 @@ func _load_config() -> void:
 	if cam_cfg != null:
 		pilot_offset_distance = cam_cfg.pilot_offset_distance
 		system_tilt_max_degrees = cam_cfg.system_tilt_max_degrees
+		route_width = cam_cfg.route_width
 
 
 # ─── Catalog ──────────────────────────────────────────────────────────────────
@@ -541,6 +546,40 @@ func _recompute_system_tilt() -> void:
 		_system_tilt_basis = Basis.IDENTITY
 		return
 	_system_tilt_basis = GalaxyContainer.compute_tilt_basis(sf.current_system.id, system_tilt_max_degrees)
+
+
+# ─── Route line (system-galaxy_map.md §11, Q5) ────────────────────────────────
+
+func _build_route() -> void:
+	_route = MeshInstance3D.new()
+	_route.name = "Route"
+	_route.mesh = BoxMesh.new()   # 1 × 1 × 1, stretched along the route each frame
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = UITokens.MAP_ROUTE
+	mat.no_depth_test = true
+	_route.material_override = mat
+	_route.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_route.layers = 1 << 1
+	_route.visible = false
+	add_child(_route)
+
+
+## Visible only in the map with a reachable star other than the current one selected.
+func _update_route() -> void:
+	var sel := _active_selection
+	var cur: SFStarRecord = StarField.current_system
+	_route.visible = _state == State.MAP_FREE and sel != null and cur != null \
+		and sel.id != cur.id and _is_reachable(sel)
+	if not _route.visible:
+		return
+	var a := _current_star_local()
+	var z := _scaled_pos(sel) - a
+	var mid := a + z * 0.5
+	var w := route_width * (to_local(_camera.global_position).distance_to(mid) if _camera else 1.0)
+	var fwd := z.normalized()
+	var b := Basis.looking_at(fwd, Vector3.UP if absf(fwd.y) < 0.99 else Vector3.RIGHT)
+	_route.transform = Transform3D(Basis(b.x * w, b.y * w, b.z * z.length()), mid)
 
 
 # ─── Current-system marker (§8) + crossfade (§10) ──────────────────────────────

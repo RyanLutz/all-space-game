@@ -12,7 +12,7 @@ const MIRRORED: Array[StringName] = [
 	&"projectile_hit", &"missile_detonated", &"ship_destroyed", &"weapon_fired",
 	&"hardpoint_state_changed", &"hardpoint_destroyed", &"shield_hit", &"effect_requested",
 	&"ship_spawned", &"shield_depleted", &"hull_critical", &"explosion_triggered",
-	&"ship_damaged", &"warp_state_changed", &"warp_interrupted",
+	&"ship_damaged", &"warp_state_changed", &"warp_interrupted", &"warp_charge_started",
 	&"dock_complete", &"loadout_changed", &"location_boundary_warning",
 ]
 ## Sent only to the owner of the ship in the first argument.

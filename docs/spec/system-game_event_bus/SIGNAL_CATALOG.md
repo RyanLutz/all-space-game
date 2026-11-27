@@ -38,6 +38,7 @@ signal explosion_triggered(position: Vector3, radius: float, intensity: float)  
 signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M]
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
+signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5; WarpDrive.begin_charge → fold charge visual
 signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]
@@ -149,6 +150,7 @@ signal navigation_order_completed(ship_id: int)                                 
 # ─── Warp drive ────────────────────────────────────────────────────────────────
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
+signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5
 
 # ─── Location ──────────────────────────────────────────────────────────────────
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]

@@ -17,8 +17,14 @@ class_name WarpConfig
 @export var sec_per_au: float = 5.0
 @export var map_units_per_au: float = 10000.0
 @export var min_travel_sec: float = 2.0
-@export var jump_min_sec: float = 8.0
-@export var jump_max_sec: float = 30.0
+
+@export_group("Jump (fold, Q5)")
+## Jump charge = lerp(min, max, galaxy distance / destination warp_range). Distance changes only this.
+@export var jump_charge_min_sec: float = 4.0
+@export var jump_charge_max_sec: float = 10.0
+## Departure → arrival = jump_flash_sec + jump_dark_sec (fixed).
+@export var jump_flash_sec: float = 0.4
+@export var jump_dark_sec: float = 2.5
 
 @export_group("Arrival")
 @export var entry_scatter: float = 300.0
@@ -51,3 +57,23 @@ class_name WarpConfig
 @export var flip_sec: float = 1.2
 @export var fade_in_sec: float = 0.4
 @export var arrival_fade_sec: float = 0.8
+
+@export_group("Fold view (client, jump)")
+@export var fold_glow_color: Color = Color(0.55, 0.8, 1.0, 1.0)
+## HDR multiplier on the glow colour at full charge.
+@export var fold_glow_energy: float = 6.0
+## Glow halo radius at full charge, × the ship's radius.
+@export var fold_glow_radius: float = 1.6
+## Screen UV offset of the distortion ripple at full charge.
+@export var fold_distortion_strength: float = 0.04
+## Distortion disc radius, × the ship's radius.
+@export var fold_distortion_radius: float = 4.0
+## Seconds of the bright pop where a ship leaves (and of the fade on interrupt).
+@export var fold_pop_sec: float = 0.35
+@export var fold_flash_color: Color = Color(1, 1, 1, 1)
+@export var arrival_ring_color: Color = Color(0.7, 0.88, 1.0, 1.0)
+@export var arrival_ring_energy: float = 5.0
+## Final ring radius (m) around the arriving player ship.
+@export var arrival_ring_radius: float = 250.0
+@export var arrival_ring_width: float = 20.0
+@export var arrival_ring_sec: float = 1.4

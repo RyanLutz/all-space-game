@@ -10,6 +10,9 @@ extends Node
 ## Q4: each in-system warp checks the sqrt travel time (transit start → arrival) and logs the
 ## flip moment; warp 2 retargets before the flip (to the arrival location), warp 3 retargets
 ## after the flip back to the location it left (going back).
+## Q5: before the jump, a first jump charge is interrupted by damage (glow must stop); after the
+## combat lock the jump runs and checks the distance-scaled charge, the fixed flash + dark pause,
+## and the escort arriving in formation with the owner.
 ## Every step prints a [LocationWarpTest] line; screenshots are taken by hand.
 
 @export var test_radius: float = 6000.0
@@ -17,8 +20,10 @@ extends Node
 @export var test_sleep_timeout_sec: float = 20.0
 @export var wingman_offset: Vector3 = Vector3(120.0, 0.0, 120.0)
 @export var step_delay_sec: float = 3.0
-## Test-only jump cap so the run finishes quickly (real values: data/warp_config.tres).
-@export var test_max_travel_sec: float = 6.0
+## Q5: fraction of the first jump charge at which the test damages the player (interrupt check).
+@export var interrupt_at: float = 0.5
+## > 1: test-only slow motion of the fold visuals (charge and ring) for screenshots; 1 = data.
+@export var test_fold_slowdown: float = 1.0
 ## Q4 retargets: fraction of the first burn at which the destination changes.
 @export var retarget_before_flip: float = 0.25
 @export var retarget_after_flip: float = 0.75
@@ -34,6 +39,13 @@ var _transit: WarpTransit = null      # own in-system transit (from warp_transit
 var _transit_t0: int = 0
 var _flipped := false
 var _retarget: Array = []             # [fraction of the burn, location id] for the next warp
+var _charge_t0: int = 0               # Q5 jump: warp_charge_started time
+var _charge_sec: float = 0.0
+var _fold_t0: int = 0                 # Q5 jump: warp_transition_started time
+var _fold_sec: float = 0.0
+var _interrupt_next: bool = false
+var _jump_target: SFStarRecord = null
+var _wingman_offset_local := Vector3.ZERO
 @export var push_speed: float = 600.0
 
 
@@ -54,9 +66,21 @@ func _ready() -> void:
 	var warp: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
 	if test_sec_per_au > 0.0:
 		warp.sec_per_au = test_sec_per_au
-	warp.jump_min_sec = minf(warp.jump_min_sec, test_max_travel_sec)
-	warp.jump_max_sec = test_max_travel_sec
+	if test_fold_slowdown > 1.0:
+		warp.jump_charge_min_sec *= test_fold_slowdown
+		warp.jump_charge_max_sec *= test_fold_slowdown
+		warp.arrival_ring_sec *= test_fold_slowdown
 	add_child(_MAIN.instantiate())
+	GameEventBus.warp_charge_started.connect(_on_charge_started)
+	GameEventBus.warp_interrupted.connect(_on_interrupted)
+	GameEventBus.warp_transition_started.connect(func(_to: StringName, t: float) -> void:
+		_fold_t0 = Time.get_ticks_msec()
+		_fold_sec = t
+		var took := (_fold_t0 - _charge_t0) / 1000.0
+		var wcfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+		_log("%s fold charge took %.2f s (charge %.2f s); pause %.2f s (flash %.2f + dark %.2f, fixed)" % [
+			"ok  " if absf(took - _charge_sec) < 0.3 and is_equal_approx(t, wcfg.jump_flash_sec + wcfg.jump_dark_sec) else "FAIL",
+			took, _charge_sec, t, wcfg.jump_flash_sec, wcfg.jump_dark_sec]))
 	GameEventBus.shown_location_changed.connect(_on_shown)
 	GameEventBus.warp_transit_changed.connect(_on_transit)
 	GameEventBus.warp_request_rejected.connect(func(r: String) -> void: _log("REJECTED %s" % r))
@@ -101,7 +125,68 @@ func _process(_delta: float) -> void:
 			_transit.now(), float(l.flip), st.speed])
 
 
+func _on_charge_started(ship: Node, charge_time: float, jump: bool) -> void:
+	if ship != PlayerState.get_active_ship() or not jump:
+		return
+	_charge_t0 = Time.get_ticks_msec()
+	_charge_sec = charge_time
+	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	var here: SFStarRecord = StarField.current_system
+	var k := clampf(here.galaxy_position.distance_to(_jump_target.galaxy_position) / maxf(_jump_target.warp_range, 1.0), 0.0, 1.0)
+	var want := lerpf(cfg.jump_charge_min_sec, cfg.jump_charge_max_sec, k)
+	_log("%s jump charge %.2f s for distance %.0f / range %.0f (lerp %.1f..%.1f → %.2f s)" % [
+		"ok  " if absf(charge_time - want) < 0.01 else "FAIL", charge_time,
+		here.galaxy_position.distance_to(_jump_target.galaxy_position), _jump_target.warp_range,
+		cfg.jump_charge_min_sec, cfg.jump_charge_max_sec, want])
+	var w := _wingman()
+	if w:
+		var p := ship as Ship
+		_wingman_offset_local = p.basis.inverse() * (w.position - p.position)
+	if _interrupt_next:
+		_interrupt_next = false
+		await get_tree().create_timer(charge_time * interrupt_at).timeout
+		_log("glow parts on player before hit: %d" % _glow_parts(ship))
+		var bus := LocationEventBus.of(ship)
+		var cfg2: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+		bus.ship_damaged.emit(ship, null, cfg2.interrupt_damage + 5.0)   # test: a hit above the threshold
+
+
+func _on_interrupted(ship: Node, reason: String) -> void:
+	_log("warp_interrupted %s reason %s" % [ship.get("display_name"), reason])
+	if ship != PlayerState.get_active_ship():
+		return
+	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	await get_tree().create_timer(cfg.fold_pop_sec + 0.2).timeout
+	var left := _glow_parts(ship)
+	_log("%s glow after interrupt: %d parts on the player ship (want 0)" % ["ok  " if left == 0 else "FAIL", left])
+	_log("waiting out the combat lock (%.1f s), then the real jump" % cfg.combat_lock_sec)
+	await get_tree().create_timer(cfg.combat_lock_sec + 1.0).timeout
+	_jump()
+
+
+## Fold visual nodes (halo / light / distortion) under a ship.
+func _glow_parts(ship: Node) -> int:
+	var n := 0
+	for c in ship.get_children():
+		if c is OmniLight3D or (c is MeshInstance3D and (c as MeshInstance3D).material_override is ShaderMaterial):
+			n += 1
+	return n
+
+
+func _wingman() -> Ship:
+	for s in EntityRegistry.of(self).query(&"ship"):
+		if s.is_in_group("player_fleet") and not s.is_player:
+			return s
+	return null
+
+
 func _on_shown(id: StringName) -> void:
+	if _fold_t0 != 0:
+		var took := (Time.get_ticks_msec() - _fold_t0) / 1000.0
+		_log("%s jump arrival %s %.2f s after departure (pause %.2f s + delivery)" % [
+			"ok  " if took >= _fold_sec - 0.1 and took < _fold_sec + 1.0 else "FAIL", id, took, _fold_sec])
+		_fold_t0 = 0
+		_check_formation.call_deferred()
 	if _transit != null:
 		var took := (Time.get_ticks_msec() - _transit_t0) / 1000.0
 		_log("%s arrival %s after %.2f s (transit end %.2f s + delivery)" % [
@@ -125,6 +210,7 @@ func _on_shown(id: StringName) -> void:
 			_retarget = [retarget_after_flip, id]   # going back to the location just left
 			_warp(StringName("%s/station_1" % sys))
 		4:
+			_interrupt_next = true
 			_jump()
 		5:
 			_fly_out()
@@ -146,8 +232,23 @@ func _jump() -> void:
 	if best == null:
 		_log("FAIL no reachable system")
 		return
+	_jump_target = best
 	_log("jump target %s" % best.system_id)
 	GameEventBus.warp_destination_selected.emit(best.system_id)   # SystemMap → request_warp(arrival)
+
+
+## Q5: the escort arrived with the owner, at its pre-jump offset (rotated to the arrival heading).
+func _check_formation() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var p := PlayerState.get_active_ship() as Ship
+	var w := _wingman()
+	if p == null or w == null:
+		_log("FAIL escort after jump: player %s wingman %s" % [p != null, w != null])
+		return
+	var off := p.basis.inverse() * (w.position - p.position)
+	_log("%s escort arrived with the owner: offset now %s, before %s (%.0f m apart)" % [
+		"ok  " if off.distance_to(_wingman_offset_local) < 60.0 else "FAIL", off.round(), _wingman_offset_local.round(),
+		off.distance_to(_wingman_offset_local)])
 
 
 func _fly_out() -> void:

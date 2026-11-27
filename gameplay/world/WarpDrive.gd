@@ -16,6 +16,7 @@ var interrupt_damage: float = 20.0
 
 var _state: State = State.IDLE
 var _charge: float = 0.0
+var _charge_needed: float = 2.5   # this charge's length (jump: distance-scaled, Q5)
 var _ship: Ship = null
 var _event_bus: Node = null
 
@@ -45,17 +46,21 @@ func get_state_name() -> String:
 
 
 func get_charge_ratio() -> float:
-	if charge_time <= 0.0:
+	if _charge_needed <= 0.0:
 		return 0.0
-	return clampf(_charge / charge_time, 0.0, 1.0)
+	return clampf(_charge / _charge_needed, 0.0, 1.0)
 
 
-## Start charging. Returns false when the drive is busy.
-func begin_charge() -> bool:
+## Start charging for `duration` seconds (< 0: the ship's charge_time). `jump` marks an
+## interstellar fold charge (system-warp_transition.md §2.4). Returns false when busy.
+func begin_charge(duration: float = -1.0, jump: bool = false) -> bool:
 	if _state != State.IDLE:
 		return false
 	_charge = 0.0
+	_charge_needed = duration if duration >= 0.0 else charge_time
 	_set_state(State.CHARGING)
+	if _event_bus:
+		_event_bus.warp_charge_started.emit(_ship, _charge_needed, jump)
 	return true
 
 
@@ -78,7 +83,7 @@ func _physics_process(delta: float) -> void:
 		interrupt("power")
 		return
 	_charge += delta
-	if _charge >= charge_time:
+	if _charge >= _charge_needed:
 		_set_state(State.IN_TRANSIT)
 
 

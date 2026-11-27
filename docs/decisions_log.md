@@ -2973,3 +2973,47 @@ Spec updated: yes
 - Found bug (HostedSessionTest, host arrival): `Radar._draw` read `global_position` of ships that
   are registered on spawn but added to the tree a frame later (deferred add) → "!is_inside_tree()"
   errors. Radar now skips ships not in the tree. Spec updated: no (no behaviour change).
+
+## 2026-11-26 — Q5 (pre-merge polish): interstellar fold transition and galaxy route
+
+Plan: `docs/plan/pre_merge_polish.md` §4. Spec: system-warp_transition.md (§1, §2, new §2.4, §3, §6, §7,
+§9, §10), system-galaxy_map.md §11, SIGNAL_CATALOG.md, system-game_event_bus.md.
+- Timing: the galaxy distance changes only the charge: `lerp(jump_charge_min_sec 4, jump_charge_max_sec 10,
+  distance / destination warp_range)` (same scaling as the old travel timer). Departure → arrival is fixed:
+  `jump_flash_sec` 0.4 + `jump_dark_sec` 2.5 (server timer; `warp_transition_started.travel_time` carries
+  it). `jump_min_sec` / `jump_max_sec` and `_travel_time` removed.
+- `WarpDrive.begin_charge(duration, jump)`: the jump charge length is set by `LocationManager`; the in-system
+  charge keeps the ship's `charge_time`. `get_charge_ratio` uses the actual charge length. Interrupts
+  (damage, cancel, power) are unchanged and apply for the whole longer charge. Power: every shipped hull
+  regenerates more than `charge_energy_rate` 15/s, so the longer charge does not trip `"power"`.
+- New signal `warp_charge_started(ship, charge_time, jump)` [I+M] from `begin_charge`, added to
+  `InstanceRelay.MIRRORED` so remote peers get it in the event stream. Needed because the charge length
+  and the jump flag are not in `warp_state_changed`.
+- Who sees the charge glow: every peer that shows the instance (host and remote clients), for any
+  player's jump, on the lead and on the owner's `player_fleet` ships (same `owner_peer`) within
+  `escort_warp_radius` at charge start. The server takes the escort queue at charge completion; the client
+  approximation is a visual only. The glow ends when the lead leaves CHARGING: IDLE = fade out
+  (`fold_pop_sec`), IN_TRANSIT = halo reparented to the instance and flared (departure pop).
+- `FoldCharge` (client, child of `WarpEffect`): per ship a additive halo disc under the hull, an
+  OmniLight3D, and a screen-texture distortion disc (spatial shader, `hint_screen_texture`), grown with
+  charge progress (light and halo ∝ k²). Ship radius from the mesh AABBs once per charge. The arrival ring
+  is a world-space additive ring under the player ship in the new instance (waits until the player ship is
+  in the tree), radius 0 → `arrival_ring_radius` 250 m over `arrival_ring_sec` 1.4. Only the jumping owner
+  sees the ring; other peers in B see the ships appear (no signal says "arrived by jump"; not worth one).
+- The existing `warp_field` shell effect (EffectsService on CHARGING) also plays during a jump charge;
+  kept, it reads as part of the glow.
+- `WarpEffect`: tunnel shader, `tunnel_color` and its ColorRect deleted. Jump: white (`fold_flash_color`)
+  at once, colour tween to black over `jump_flash_sec`, black holds with "JUMP → name  n s", arrival fades
+  it out (`arrival_fade_sec`) and starts the ring.
+- System map during a jump: jumps send no `warp_transit_changed`, so no transit marker or path is drawn for
+  them (checked; no code change needed).
+- Galaxy route: `GalaxyContainer` draws an unshaded BoxMesh stretched from the current star to the selected
+  star (layer 2, no depth test) while the map is open and the selection is reachable and not the current
+  system. Width = `GalaxyMapCameraConfig.route_width` 0.004 × camera distance (constant on screen at any
+  zoom). Colour `UITokens.MAP_ROUTE` (ACCENT). Reachable stars were already marked (`set_reachable`).
+- Tests: LocationWarpTest jump step now first interrupts a jump charge by a test hit above
+  `interrupt_damage` (checks the glow is gone), waits out the combat lock, then jumps and checks the charge
+  by distance, the fixed flash + dark, and the escort's formation offset after arrival. Export
+  `test_fold_slowdown` (screenshots). HostedSessionTest: the host jumps `host_jump_after` s after the
+  client's warp into the same location; the client logs the fold charge and the glow it sees.
+Spec updated: yes

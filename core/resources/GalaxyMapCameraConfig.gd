@@ -36,3 +36,6 @@ class_name GalaxyMapCameraConfig
 ## Momentum decay rate (1/seconds; higher = faster stop). Applied to translation
 ## and rotation independently after input ends: velocity *= exp(-damping * delta).
 @export var container_drag_damping: float = 4.0
+## Route line (Q5) width as a fraction of the camera's distance to the line's midpoint
+## (keeps a near-constant width on screen at every zoom).
+@export var route_width: float = 0.004

@@ -17,6 +17,7 @@ focus_distance_max = 600.0
 focus_default_distance = 100.0
 pilot_offset_distance = 50.0
 system_tilt_max_degrees = 20.0
+route_width = 0.004
 container_drag_speed = 1.0
 container_rotation_speed = 0.005
 container_zoom_speed = 0.1

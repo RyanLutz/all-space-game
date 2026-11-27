@@ -20,6 +20,9 @@ extends Node3D
 @export var enemies := 3
 @export var host_warp_at := 45.0
 @export var client_warp_after := 30.0
+## Q5: seconds after the client's warp at which the host jumps to the nearest reachable system
+## (the client, in the same location, must see the fold charge glow; 0 = no jump).
+@export var host_jump_after := 20.0
 @export var hull_boost := 20.0
 @export var grace_sec := 10.0
 @export var report_sec := 2.0
@@ -68,6 +71,7 @@ func _ready() -> void:
 	if Session.is_client():
 		for sig in [&"ship_destroyed", &"projectile_hit", &"weapon_fired", &"ship_spawned", &"effect_requested"]:
 			GameEventBus.connect(sig, func(..._a: Array) -> void: _ev[sig] = int(_ev.get(sig, 0)) + 1)
+		GameEventBus.warp_charge_started.connect(_on_remote_charge)
 		if args.has("--bot"):
 			bot_plan = [[host_warp_at + client_warp_after, _b_id]]
 	else:
@@ -80,6 +84,8 @@ func _ready() -> void:
 		GameEventBus.peer_left.connect(func(p: int) -> void: _log("[HST] peer %d left" % p))
 		if not Session.dedicated:
 			bot_plan = [[host_warp_at, _b_id]]
+			if host_jump_after > 0.0:
+				bot_plan.append([host_warp_at + client_warp_after + host_jump_after, &"<jump>"])
 		_tweak_server.call_deferred()
 	if not bot_plan.is_empty():
 		_bot = Bot.new()
@@ -297,6 +303,37 @@ func _process(delta: float) -> void:
 		_report_host()
 
 
+## Q5 (client): another player's fold charge in this location shows the glow here too.
+func _on_remote_charge(ship: Node, charge_time: float, jump: bool) -> void:
+	if ship == PlayerState.get_active_ship() or not jump:
+		return
+	_log("[CLI] fold charge seen on ship %d (owner peer %d), %.2f s" % [EntityRegistry.id_of(ship), ship.get("owner_peer"), charge_time])
+	await get_tree().create_timer(charge_time * 0.8).timeout
+	var parts := 0
+	var glowing := 0
+	for s in EntityRegistry.of(self).query(&"ship"):
+		var n := 0
+		for c in s.get_children():
+			if c is OmniLight3D:
+				n += 1
+		parts += n
+		glowing += 1 if n > 0 else 0
+	_log("[CLI] %s fold glow on %d ships here (lights %d)" % ["ok  " if glowing > 0 else "FAIL", glowing, parts])
+	shot("fold_charge")
+
+
+## Q5: the nearest reachable system's arrival location.
+static func jump_target() -> StringName:
+	var here: SFStarRecord = StarField.current_system
+	var best: SFStarRecord = null
+	for st: SFStarRecord in StarField.get_destinations():
+		var d := here.galaxy_position.distance_to(st.galaxy_position)
+		if st.system_id != here.system_id and d <= st.warp_range \
+				and (best == null or d < here.galaxy_position.distance_to(best.galaxy_position)):
+			best = st
+	return LocationDirectory.arrival_of(best.system_id) if best else &""
+
+
 # ─── Scripted pilot (client side; also drives the host's own ship) ─────────────
 
 class Bot extends Node:
@@ -322,6 +359,8 @@ class Bot extends Node:
 		if not plan.is_empty() and t >= float(plan[0][0]):
 			var to: StringName = plan[0][1]
 			plan.pop_front()
+			if to == &"<jump>":
+				to = test.jump_target()
 			test._log("[%s] bot requests warp to %s" % [test._tag(), to])
 			test.shot("before_warp")
 			_shot_fight = false

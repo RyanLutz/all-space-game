@@ -218,6 +218,14 @@ Selection is performed by raycast from the camera through the click position aga
 is reachable, emits `warp_destination_selected(system_id)` and closes the map. The client turns
 it into `request_warp(&"<system_id>/arrival")` (`system-locations/system-warp_transition.md`).
 
+**Route line (Q5, 2026-11-26):** while a reachable star other than the current system is
+selected, `GalaxyContainer` draws a straight line from the current system's star to it (a thin
+unshaded box child of the container, so it follows the map pan and tilt). Colour
+`UITokens.MAP_ROUTE`, width `GalaxyMapCameraConfig.route_width` (container-local units). No line
+for an unreachable star or with no selection; the line is removed when the map closes.
+Reachable stars are already marked by `GalaxyStar.set_reachable` (ring colour). No route
+animation plays during the jump (the fold plays instead, `system-warp_transition.md §2.4`).
+
 A double-click or confirm input on a reachable, focused system emits `warp_destination_selected(system_id)` via `GameEventBus`. `GameOrchestrator` already listens for this signal; no changes to `GameOrchestrator` are required.
 
 ---

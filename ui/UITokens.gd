@@ -65,6 +65,7 @@ const MAP_FIT_FRACTION    := 0.92   # Outermost body / location sits at this fra
 const MAP_STAR            := Color(1.0, 0.85, 0.4, 1.0)            # Star(s) at the system centre
 const MAP_TRANSIT_OWN     := ACCENT                                 # Own fleet in transit: marker, path, flip point
 const MAP_TRANSIT_OTHER   := TAC_ACCENT                             # Other players' fleets in transit
+const MAP_ROUTE           := ACCENT                                 # Galaxy map route line to the selected reachable star (Q5)
 const MAP_ORBIT           := GREY_20                                # Planet orbit circles
 const MAP_BELT            := Color(0.784, 0.604, 0.157, 0.16)      # Belt rings (STATUS_POWER hue, faint)
 const MAP_STAR_RADIUS     := 6.0    # Star disc radius, px

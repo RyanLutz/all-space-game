@@ -127,6 +127,7 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `exclusion_zone_exited` | — | **Delete in P3** |
 | `warp_state_changed` | I+M | Keep. States change (`system-warp_transition.md §3`) |
 | `warp_interrupted` | I+M | Keep |
+| `warp_charge_started` | I+M | New (Q5): `ship, charge_time, jump`; WarpDrive on charge start → WarpEffect fold charge visual |
 | `warp_destination_plotted` | — | **Delete in P3**. Replaced by `request_warp` |
 | `dock_requested` | I | Keep, reserved (docking planned) |
 | `dock_complete` | I+M(owner) | Keep, reserved |
@@ -147,7 +148,7 @@ Defined here before implementation (spec-before-code). Owners are the listed spe
 | `system_map_toggled` | `open: bool` | G | P3 | SystemMap UI | InputManager, GameCamera, HUD |
 | `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter from P5). An empty id cancels the requester's charge (`warp_interrupted` reason `"input"`) |
 | `warp_request_rejected` | `reason: String` | G | P3 | LocationManager (to the requesting client) | HUD (message) |
-| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner; interstellar jumps only from Q4) | WarpEffect (tunnel) |
+| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner; interstellar jumps only from Q4; `travel_time` = fold flash + dark, Q5) | WarpEffect (fold) |
 | `warp_transit_changed` | `transit: Dictionary` | G (all peers) | Q4 | LocationManager (to every peer, in-system transit start / retarget) | WarpEffect (owner), SystemMap |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | Q4 | LocationManager (to every peer, on arrival) | SystemMap |
 | `request_warp_retarget` | `location_id: StringName` | G→I | Q4 | SystemMap (click during own transit) | RequestRouter → LocationManager |
