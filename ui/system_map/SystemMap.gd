@@ -19,6 +19,8 @@ var _btn_system: Button
 var _btn_galaxy: Button
 var _galaxy_open: bool = false
 var _layer: CanvasLayer   # own layer so the window draws above HUD and tactical panels
+var _transits: Dictionary = {}   # lead net_id → WarpTransit (every player's in-system transit, Q4)
+var _hint: Label
 
 
 func _ready() -> void:
@@ -34,6 +36,16 @@ func _ready() -> void:
 		_current = id
 		if _panel.visible:
 			_refresh())
+	GameEventBus.warp_transit_changed.connect(func(d: Dictionary) -> void:
+		var w := WarpTransit.from_dict(d)
+		var had_own := _own_transit() != null
+		_transits[w.net_id] = w
+		if _panel.visible and had_own != (_own_transit() != null):
+			_refresh())
+	GameEventBus.warp_transit_ended.connect(func(net_id: int) -> void:
+		_transits.erase(net_id)
+		for k in [&"path", &"flip", &"fleet"]:
+			_map.clear_overlay(StringName("tr_%d_%s" % [net_id, k])))
 	GameEventBus.warp_destination_selected.connect(func(system_id: StringName) -> void:
 		GameEventBus.request_warp.emit(LocationDirectory.arrival_of(system_id)))
 	GameEventBus.game_mode_changed.connect(func(_o: String, n: String) -> void:
@@ -58,6 +70,47 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	var ship = PlayerState.get_active_ship()
 	_cancel.visible = is_instance_valid(ship) and ship.warp_state == "CHARGING"
+	if _panel.visible:
+		_draw_transits()
+
+
+## Own fleet's transit, or null.
+func _own_transit() -> WarpTransit:
+	for w: WarpTransit in _transits.values():
+		if w.owner_peer == Session.local_peer:
+			return w
+	return null
+
+
+## Transit markers (system-warp_transition.md §2.3): fleet marker with ETA, remaining path, and the
+## flip point until it is passed. Positions come from the transit state, no network per frame.
+func _draw_transits() -> void:
+	var system_id := LocationDirectory.system_of(_current)
+	for w: WarpTransit in _transits.values():
+		var key := "tr_%d_" % w.net_id
+		if w.system_id != system_id:
+			for k in ["path", "flip", "fleet"]:
+				_map.clear_overlay(StringName(key + k))
+			continue
+		var t := w.now()
+		var own := w.owner_peer == Session.local_peer
+		var col := UITokens.MAP_TRANSIT_OWN if own else UITokens.MAP_TRANSIT_OTHER
+		var pos: Vector3 = w.sample(t).pos
+		var path := PackedVector3Array([pos])
+		for l: Dictionary in w.legs:
+			if float(l.t0) > t:
+				path.append(l.p0)
+		path.append(w.destination())
+		_map.set_overlay(StringName(key + "path"), path, Color(col, 0.5))
+		var last: Dictionary = w.legs[-1]
+		if t < float(last.t0) + float(last.flip):
+			_map.set_overlay(StringName(key + "flip"), PackedVector3Array([w.flip_point()]),
+				Color(col, 0.6), "FLIP")
+		else:
+			_map.clear_overlay(StringName(key + "flip"))
+		var eta := maxf(0.0, w.end_time() - t)
+		_map.set_overlay(StringName(key + "fleet"), PackedVector3Array([pos]), col,
+			("ETA %.1f s" if own else "P%d  ETA %%.1f s" % w.owner_peer) % eta)
 
 
 func _set_open(open: bool) -> void:
@@ -133,23 +186,30 @@ func _style_switch_button(b: Button, active: bool) -> void:
 func _refresh() -> void:
 	var system_id := LocationDirectory.system_of(_current)
 	_title.text = "SYSTEM MAP — %s" % String(system_id).to_upper()
-	_map.set_system(system_id, _current)
+	# In transit every location (the one left too) is a valid new destination.
+	var here := &"" if _own_transit() != null else _current
+	_hint.text = "Click a location to change destination.  Y / Esc to close." if here == &"" \
+		else "Click a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
+	_map.set_system(system_id, here)
 	for c in _list.get_children():
 		c.queue_free()
 	for d in LocationDirectory.get_system(system_id):
 		var b := Button.new()
 		b.text = "%s   [%s]%s" % [d.display_name, String(d.kind).replace("_", " "),
-			"   (here)" if d.id == _current else ""]
+			"   (here)" if d.id == here else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", UITokens.get_font_data())
 		b.add_theme_font_size_override("font_size", UITokens.SIZE_DATA_VALUE)
-		b.disabled = d.id == _current
+		b.disabled = d.id == here
 		b.pressed.connect(_on_location_pressed.bind(d.id))
 		_list.add_child(b)
 
 
 func _on_location_pressed(id: StringName) -> void:
+	if _own_transit() != null:
+		GameEventBus.request_warp_retarget.emit(id)   # map stays open to show the new course
+		return
 	GameEventBus.request_warp.emit(id)
 	_set_open(false)
 
@@ -199,8 +259,7 @@ func _build() -> void:
 	_cancel.pressed.connect(func() -> void: GameEventBus.request_warp.emit(&""))
 	vb.add_child(_cancel)
 
-	var hint := Label.new()
-	hint.text = "Click a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
-	UITokens.apply_font_data(hint, UITokens.SIZE_COORD)
-	hint.add_theme_color_override("font_color", UITokens.GREY_50)
-	vb.add_child(hint)
+	_hint = Label.new()
+	UITokens.apply_font_data(_hint, UITokens.SIZE_COORD)
+	_hint.add_theme_color_override("font_color", UITokens.GREY_50)
+	vb.add_child(_hint)

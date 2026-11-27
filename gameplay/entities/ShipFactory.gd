@@ -143,6 +143,25 @@ func spawn_ship(
 	return ship
 
 
+## Visual-only hull (parts + faction colours; no body, weapons, stats or registry entry), for
+## client stand-ins such as the warp streak view (system-warp_transition.md §2.2).
+func build_visual(class_id: String, variant_id: String, faction: String) -> Node3D:
+	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
+	if class_data == null or not class_data.variants.has(variant_id):
+		return null
+	var root := Node3D.new()
+	var visual := Node3D.new()
+	visual.name = "ShipVisual"
+	root.add_child(visual)
+	var parts_path: String = _content_registry.get_asset_path(class_data, "parts")
+	if not parts_path.is_empty() and ResourceLoader.exists(parts_path):
+		var tmp := RigidBody3D.new()   # receives the -colonly collision shapes; dropped
+		_assemble_parts(tmp, visual, class_data.variants[variant_id], parts_path)
+		tmp.free()
+	_apply_color_material(root, class_data, faction)
+	return root
+
+
 # ─── AI Component Attachment ────────────────────────────────────────────────
 
 func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: bool) -> void:

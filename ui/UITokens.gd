@@ -63,6 +63,8 @@ const COMPACT_PAD_W   := 18   # Compact panel padding — horizontal
 const MAP_WINDOW_FRACTION := 0.8    # System map window size, fraction of the screen
 const MAP_FIT_FRACTION    := 0.92   # Outermost body / location sits at this fraction of the map half-size
 const MAP_STAR            := Color(1.0, 0.85, 0.4, 1.0)            # Star(s) at the system centre
+const MAP_TRANSIT_OWN     := ACCENT                                 # Own fleet in transit: marker, path, flip point
+const MAP_TRANSIT_OTHER   := TAC_ACCENT                             # Other players' fleets in transit
 const MAP_ORBIT           := GREY_20                                # Planet orbit circles
 const MAP_BELT            := Color(0.784, 0.604, 0.157, 0.16)      # Belt rings (STATUS_POWER hue, faint)
 const MAP_STAR_RADIUS     := 6.0    # Star disc radius, px
@@ -72,7 +74,8 @@ const MAP_RING_RADIUS     := 9.0    # Current-location ring radius, px
 const MAP_HIT_RADIUS      := 10.0   # Mouse pick radius around a location dot, px
 const MAP_LINE_WIDTH      := 1.0    # Orbit, ring and overlay line width, px
 const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of the drawn map (1.0)
-const MAP_CANVAS_LAYER    := 6      # CanvasLayer of the map window: above the HUD (1) and TacticalUI (5)
+const MAP_CANVAS_LAYER    := 7      # CanvasLayer of the map window: above the HUD (1), TacticalUI (5) and the warp view (6)
+const WARP_CANVAS_LAYER   := 6      # Warp view: covers the HUD (1) and TacticalUI (5); below the map window (7)
 
 # ─── Font Paths ────────────────────────────────────────────────────────────────
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.

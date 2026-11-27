@@ -18,6 +18,7 @@ func _ready() -> void:
 	sigs.append_array(ORDERS)
 	sigs.append_array(FLEET)
 	sigs.append(&"request_warp")
+	sigs.append(&"request_warp_retarget")
 	for sig: StringName in sigs:
 		GameEventBus.connect(sig, func(...args: Array) -> void: _forward(sig, args))
 
@@ -33,6 +34,11 @@ func _forward(sig: StringName, args: Array) -> void:
 func server_route(peer_id: int, sig: StringName, args: Array) -> void:
 	var rec: PlayerRecord = Session.records.get(peer_id)
 	if rec == null:
+		return
+	if sig == &"request_warp_retarget":
+		# The ship is in no instance during a transit: LocationManager checks that the
+		# sender owns an active transit (system-warp_transition.md §4.1).
+		GameEventBus.warp_retarget_requested.emit(peer_id, args[0])
 		return
 	if sig == &"request_warp":
 		var ship := rec.controlled_ship()

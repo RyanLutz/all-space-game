@@ -43,6 +43,7 @@ var _impacts: Dictionary = {}   # owner peer → projectile impacts on AI ships
 var _ev: Dictionary = {}               # event name → count
 var _fire_seen := 0
 var _hooked_bus: LocationEventBus = null
+var _transits: Dictionary = {}         # Q4: lead net_id → WarpTransit seen on this side
 
 
 func _ready() -> void:
@@ -58,6 +59,11 @@ func _ready() -> void:
 			break
 	if Session.mode == Session.Mode.OFFLINE:
 		Session.host()
+	# Q4: every peer sees every in-system transit (system map markers).
+	GameEventBus.warp_transit_changed.connect(_on_transit)
+	GameEventBus.warp_transit_ended.connect(func(id: int) -> void:
+		_transits.erase(id)
+		_log("[%s] transit of %d ended" % [_tag(), id]))
 	var bot_plan: Array = []
 	if Session.is_client():
 		for sig in [&"ship_destroyed", &"projectile_hit", &"weapon_fired", &"ship_spawned", &"effect_requested"]:
@@ -92,6 +98,28 @@ func _log(line: String) -> void:
 	if f:
 		f.seek_end()
 		f.store_line("%d %s" % [Time.get_ticks_msec(), line])
+
+
+func _on_transit(d: Dictionary) -> void:
+	var w := WarpTransit.from_dict(d)
+	var mine := w.owner_peer == Session.local_peer
+	_transits[w.net_id] = w
+	_log("[%s] transit seen: %s fleet (peer %d, %d ships) %s → %s, arrive in %.2f s" % [_tag(),
+		"OWN" if mine else "OTHER", w.owner_peer, w.ships.size(), w.from_id, w.to_id, w.end_time() - w.now()])
+	if not mine and Session.is_client():
+		# Show the marker on this client's system map (screenshot with --shots).
+		await get_tree().create_timer(1.5).timeout
+		_toggle_map()
+		await get_tree().create_timer(0.5).timeout
+		shot("host_transit_on_map")
+		_toggle_map()
+
+
+func _toggle_map() -> void:
+	var ev := InputEventAction.new()
+	ev.action = &"toggle_system_map"
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 
 func _tag() -> String:
@@ -258,6 +286,11 @@ func _process(delta: float) -> void:
 	if _report_t < report_sec:
 		return
 	_report_t = 0.0
+	for w: WarpTransit in _transits.values():
+		var st := w.sample(w.now())
+		_log("[%s] transit %d (peer %d) at map (%.0f, %.0f) speed %.0f %s, eta %.1f s" % [_tag(), w.net_id,
+			w.owner_peer, st.pos.x, st.pos.z, st.speed, "braking" if st.decelerating else "accelerating",
+			maxf(0.0, w.end_time() - w.now())])
 	if Session.is_client():
 		_report_client()
 	elif Session.mode == Session.Mode.HOST:

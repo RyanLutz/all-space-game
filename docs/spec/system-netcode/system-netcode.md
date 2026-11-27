@@ -152,8 +152,8 @@ process (ENet host statistics); offline they stay the P5 server-view estimate. M
 
 | Half | Work |
 |---|---|
-| Client | Listens to the `G→I` requests on `GameEventBus` (`request_tactical_move` / `_attack` / `_mine` / `_dock` / `_stop` / `_set_stance` / `_set_escort_stance` / `_add_to_escort` / `_remove_from_escort`, `request_warp`) and sends each to the server (reliable) |
-| Server | Checks that the sender owns every named ship (order targets such as `target_id` are not checked). A failed check is logged and dropped; a rejected warp also sends `warp_request_rejected("not_owner")` to the sender. Orders are noted on the sender's `PlayerRecord` (escort away-on-orders, the controlled ship's pending order for N-20) and emitted on each instance bus with only the ids that bus's registry holds (the P4 per-bus routing moved here). Stance and escort requests go to the sender's `PlayerRecord`. `request_warp` becomes `warp_requested(peer_id, ship, location_id)` on `GameEventBus` (G, server-only) for `LocationManager`, with the sender's controlled ship |
+| Client | Listens to the `G→I` requests on `GameEventBus` (`request_tactical_move` / `_attack` / `_mine` / `_dock` / `_stop` / `_set_stance` / `_set_escort_stance` / `_add_to_escort` / `_remove_from_escort`, `request_warp`, `request_warp_retarget` (Q4)) and sends each to the server (reliable) |
+| Server | Checks that the sender owns every named ship (order targets such as `target_id` are not checked). A failed check is logged and dropped; a rejected warp also sends `warp_request_rejected("not_owner")` to the sender. Orders are noted on the sender's `PlayerRecord` (escort away-on-orders, the controlled ship's pending order for N-20) and emitted on each instance bus with only the ids that bus's registry holds (the P4 per-bus routing moved here). Stance and escort requests go to the sender's `PlayerRecord`. `request_warp` becomes `warp_requested(peer_id, ship, location_id)` on `GameEventBus` (G, server-only) for `LocationManager`, with the sender's controlled ship. `request_warp_retarget` names no ship (the sender's ship is in transit, in no instance): it becomes `warp_retarget_requested(peer_id, location_id)`; `LocationManager` checks that the sender has a transit (system-warp_transition.md §4.1) |
 
 Server systems that issue orders themselves (escort fan-out, escort add → stop, formation,
 N-20 cancel) use the router's server-side emit, which skips the ownership check.
@@ -214,7 +214,15 @@ longer mirrored (N-10; the HUD polls the local ship).
 
 Per-player events go from the server to the owner peer and are re-emitted on `GameEventBus`:
 `escort_queue_changed`, `escort_stance_changed`, the controlled ship (`PlayerState` then emits
-`player_ship_changed`), `warp_request_rejected`, `warp_transition_started`.
+`player_ship_changed`), `warp_request_rejected`, `warp_transition_started` (jumps).
+
+Transit events (Q4) go from the server to **every** peer and are re-emitted on `GameEventBus`:
+`warp_transit_changed(transit)` on an in-system transit's start and on each retarget, and
+`warp_transit_ended(net_id)` on arrival. `transit` is `WarpTransit.to_dict()` (~250 bytes: ids,
+system, destination, stand-in list, legs, `elapsed`); clients sample positions from it on their
+own clock (start = receive time − `elapsed`), so a moving map marker costs no per-frame traffic.
+A peer that joins during a transit gets the active ones on join. While its fleet is in transit a
+player's `PlayerRecord.bus` is null (no snapshots, no instance); the arrival spawn places it again.
 
 ### 5.1.2 Single-player presentation (P5, risk R8)
 
@@ -287,6 +295,7 @@ others. Acceptable for co-op at LAN or low ping. A separate spec covers it after
 | `session_started` | `is_server: bool` | G | P5 |
 | `instance_bus_ready` | `bus: Node` | G (server) | P5 |
 | `warp_requested` | `peer_id: int, ship: Node, location_id: StringName` | G (server) | P5 |
+| `warp_retarget_requested` | `peer_id: int, location_id: StringName` | G (server) | Q4 |
 | `session_ended` | `reason: String` | G | P5 |
 | `peer_joined` | `peer_id: int` | G (server) | P6 |
 | `peer_left` | `peer_id: int` | G (server) | P6 |

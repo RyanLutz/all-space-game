@@ -7,6 +7,9 @@ extends Node
 ##   2. jumps to a reachable system's arrival location,
 ##   3. flies the player past radius (camera hold + edge arrow) and past
 ##      radius + lost_margin (ship lost).
+## Q4: each in-system warp checks the sqrt travel time (transit start → arrival) and logs the
+## flip moment; warp 2 retargets before the flip (to the arrival location), warp 3 retargets
+## after the flip back to the location it left (going back).
 ## Every step prints a [LocationWarpTest] line; screenshots are taken by hand.
 
 @export var test_radius: float = 6000.0
@@ -14,14 +17,23 @@ extends Node
 @export var test_sleep_timeout_sec: float = 20.0
 @export var wingman_offset: Vector3 = Vector3(120.0, 0.0, 120.0)
 @export var step_delay_sec: float = 3.0
-## Test-only travel caps so the run finishes quickly (real values: data/warp_config.tres).
+## Test-only jump cap so the run finishes quickly (real values: data/warp_config.tres).
 @export var test_max_travel_sec: float = 6.0
+## Q4 retargets: fraction of the first burn at which the destination changes.
+@export var retarget_before_flip: float = 0.25
+@export var retarget_after_flip: float = 0.75
+## > 0: test-only seconds per AU (longer trips for screenshots); 0 = data value.
+@export var test_sec_per_au: float = 0.0
 
 const _MAIN := preload("res://Main.tscn")
 
 var _arrivals: int = 0
 var _push_ship: Ship = null
 var _push_dir := Vector3.ZERO
+var _transit: WarpTransit = null      # own in-system transit (from warp_transit_changed)
+var _transit_t0: int = 0
+var _flipped := false
+var _retarget: Array = []             # [fraction of the burn, location id] for the next warp
 @export var push_speed: float = 600.0
 
 
@@ -40,18 +52,62 @@ func _ready() -> void:
 	cfg.sleep_timeout_sec = test_sleep_timeout_sec
 	LocationDirectory._config = cfg
 	var warp: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
-	warp.max_travel_sec = test_max_travel_sec
-	warp.min_travel_sec = minf(warp.min_travel_sec, test_max_travel_sec)
+	if test_sec_per_au > 0.0:
+		warp.sec_per_au = test_sec_per_au
 	warp.jump_min_sec = minf(warp.jump_min_sec, test_max_travel_sec)
 	warp.jump_max_sec = test_max_travel_sec
 	add_child(_MAIN.instantiate())
 	GameEventBus.shown_location_changed.connect(_on_shown)
+	GameEventBus.warp_transit_changed.connect(_on_transit)
 	GameEventBus.warp_request_rejected.connect(func(r: String) -> void: _log("REJECTED %s" % r))
 	GameEventBus.ship_destroyed.connect(func(s: Node, _p: Vector3, _f: String) -> void:
 		_log("ship_destroyed %s cause=%s" % [s.get("display_name"), s.get_meta(&"death_cause", "weapon")]))
 
 
+func _on_transit(d: Dictionary) -> void:
+	var w := WarpTransit.from_dict(d)
+	var first := _transit == null
+	_transit = w
+	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	var legs := ""
+	for l: Dictionary in w.legs:
+		legs += " [t0 %.2f dur %.2f %s v0 %.0f]" % [l.t0, l.dur, "brake" if float(l.flip) <= 0.0 else "burn", l.v0]
+	_log("TRANSIT %s → %s, %d ships, arrive at %.2f s, legs%s" % [w.from_id, w.to_id, w.ships.size(), w.end_time(), legs])
+	if first:
+		_transit_t0 = Time.get_ticks_msec()
+		_flipped = false
+		var l0: Dictionary = w.legs[0]
+		var d0 := (l0.p0 as Vector3).distance_to(w.destination())
+		var want := WarpTransit.travel_time(d0, cfg)
+		_log("%s sqrt time: d %.0f map units → %.2f s (5 s × sqrt(d/10000) = %.2f s, min %.1f)" % [
+			"ok  " if absf(w.end_time() - want) < 0.01 else "FAIL", d0, w.end_time(),
+			cfg.sec_per_au * sqrt(d0 / cfg.map_units_per_au), cfg.min_travel_sec])
+		if not _retarget.is_empty():
+			var r: Array = _retarget
+			_retarget = []
+			await get_tree().create_timer(w.end_time() * float(r[0])).timeout
+			_log("retarget at %.2f s (%s flip) → %s" % [_transit.now(), "before" if r[0] < 0.5 else "after", r[1]])
+			GameEventBus.request_warp_retarget.emit(r[1])
+
+
+func _process(_delta: float) -> void:
+	if _transit == null:
+		return
+	var st := _transit.sample(_transit.now())
+	if st.decelerating and not _flipped:
+		_flipped = true
+		var l: Dictionary = _transit.legs[0]
+		_log("FLIP at %.2f s (first burn T/2 = %.2f s) speed %.0f map u/s" % [
+			_transit.now(), float(l.flip), st.speed])
+
+
 func _on_shown(id: StringName) -> void:
+	if _transit != null:
+		var took := (Time.get_ticks_msec() - _transit_t0) / 1000.0
+		_log("%s arrival %s after %.2f s (transit end %.2f s + delivery)" % [
+			"ok  " if id == _transit.to_id and took >= _transit.end_time() - 0.1 and took < _transit.end_time() + 1.0 else "FAIL",
+			id, took, _transit.end_time()])
+		_transit = null
 	_arrivals += 1
 	await get_tree().create_timer(1.0).timeout
 	_report(id)
@@ -63,8 +119,10 @@ func _on_shown(id: StringName) -> void:
 			await get_tree().create_timer(1.0).timeout
 			_warp(StringName("%s/planet_1" % sys))
 		2:
+			_retarget = [retarget_before_flip, LocationDirectory.arrival_of(sys)]
 			_warp(StringName("%s/belt_1" % sys))
 		3:
+			_retarget = [retarget_after_flip, id]   # going back to the location just left
 			_warp(StringName("%s/station_1" % sys))
 		4:
 			_jump()

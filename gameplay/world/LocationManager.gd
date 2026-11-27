@@ -25,6 +25,9 @@ var _perf: Node
 var _boot_world: World3D = null   # the root's original world, kept referenced
 var _occupied: Dictionary = {}    # LocationInstance → true (had a peer at the last check)
 var _world_cfg: WorldConfig
+## In-system transits (Q4, system-warp_transition.md §2.1): owner peer → { transit: WarpTransit,
+## records: Array of ShipTransferRecord }. Arrival when transit.now() passes end_time().
+var _transits: Dictionary = {}
 
 
 func _ready() -> void:
@@ -45,6 +48,7 @@ func _ready() -> void:
 
 	# Warp requests arrive from RequestRouter after its ownership check (P5).
 	GameEventBus.warp_requested.connect(_on_warp_requested)
+	GameEventBus.warp_retarget_requested.connect(_on_warp_retarget_requested)
 	GameEventBus.peer_joined.connect(_on_peer_joined)
 
 	_start.call_deferred()
@@ -125,6 +129,9 @@ func _on_peer_joined(peer_id: int) -> void:
 		ship.owner_peer = peer_id
 	inst.set_state(LocationInstance.State.ACTIVE)
 	print("[LocationManager] Peer %d spawned at %s" % [peer_id, inst.definition.id])
+	for t: Dictionary in _transits.values():   # fleets already in transit (map markers)
+		Session.to_peer(peer_id, Session.client_emit,
+			[&"warp_transit_changed", [(t.transit as WarpTransit).to_dict()]], true, 256)
 
 
 # ─── Lifecycle ───────────────────────────────────────────────────────────────
@@ -259,9 +266,17 @@ func _process(delta: float) -> void:
 	if Session.is_client():
 		return
 	_update_occupancy()
+	for peer in _transits.keys():
+		var tr: Dictionary = _transits[peer]
+		var w: WarpTransit = tr.transit
+		if w.now() >= w.end_time():
+			_transits.erase(peer)
+			_broadcast(&"warp_transit_ended", [w.net_id], 8)
+			var dir: Vector3 = w.legs[-1].dir
+			_arrive(tr.records, w.to_id, dir)
 	for id in _instances.keys():
 		var inst: LocationInstance = _instances[id]
-		if inst == _shown or inst.state != LocationInstance.State.SLEEPING:
+		if inst == _shown or inst.state != LocationInstance.State.SLEEPING or _is_transit_target(id):
 			continue
 		inst.sleep_elapsed += delta
 		if inst.sleep_elapsed >= _cfg.sleep_timeout_sec:
@@ -370,16 +385,83 @@ func _depart(ship: Ship, target_id: StringName, peer_id: int) -> void:
 	for r: Dictionary in records:
 		(r["node"] as Node).queue_free()
 		r.erase("node")
+	if owner:
+		owner.bus = null   # in no instance until it spawns in B (also lets a return to A re-enter A)
 	_perf.end("LocationManager.warp_transfer")
 
 	var to_def := LocationDirectory.get_definition(target_id)
+	_activate(target_id)   # created asleep; the travel time hides the load
+	if to_def.system_id == from.definition.system_id:
+		_start_transit(ship, records, from.definition, to_def, peer_id)
+		return
 	var travel := _travel_time(from.definition, to_def)
-	print("[LocationManager] %s warping %s → %s (%d ships, %.1f s)" % [
+	print("[LocationManager] %s jumping %s → %s (%d ships, %.1f s)" % [
 		ship.display_name, from.definition.id, target_id, records.size(), travel])
 	Session.to_peer(peer_id, Session.client_emit, [&"warp_transition_started", [target_id, travel]], true, 24)
-	_activate(target_id)   # created asleep; the travel time hides the load
 	get_tree().create_timer(travel, false).timeout.connect(
-		_arrive.bind(records, target_id, from.definition), CONNECT_ONE_SHOT)
+		_arrive.bind(records, target_id, _travel_dir(from.definition, to_def)), CONNECT_ONE_SHOT)
+
+
+## In-system flip-and-burn (Q4, system-warp_transition.md §2.1): the server keeps the transit
+## state; every peer gets it on start and retarget and computes the map position itself.
+func _start_transit(ship: Ship, records: Array, from_def: LocationDefinition,
+		to_def: LocationDefinition, peer_id: int) -> void:
+	var w := WarpTransit.create(from_def.system_position, to_def.system_position, _warp_cfg)
+	w.net_id = ship.net_id
+	w.owner_peer = peer_id
+	w.system_id = from_def.system_id
+	w.from_id = from_def.id
+	w.to_id = to_def.id
+	for r: Dictionary in records:
+		w.ships.append([r["class_id"], r["variant_id"], r["faction"], r["offset"]])
+	_transits[peer_id] = { "transit": w, "records": records }
+	print("[LocationManager] %s warping %s → %s (%d ships, %.2f s, flip at %.2f s)" % [
+		ship.display_name, from_def.id, to_def.id, records.size(), w.end_time(), w.end_time() * 0.5])
+	_broadcast(&"warp_transit_changed", [w.to_dict()], 256)
+
+
+## A new destination during a transit (system-warp_transition.md §4.1). Rejected once the
+## transit has arrived (the fleet is being spawned or is in the new location).
+func _on_warp_retarget_requested(peer_id: int, location_id: StringName) -> void:
+	var tr: Dictionary = _transits.get(peer_id, {})
+	if tr.is_empty():
+		_reject(peer_id, "not_in_transit")
+		return
+	var w: WarpTransit = tr.transit
+	var target := LocationDirectory.get_definition(location_id)
+	var reason := ""
+	if target == null:
+		reason = "unknown_location"
+	elif target.system_id != w.system_id:
+		reason = "out_of_range"
+	elif target.id == w.to_id:
+		reason = "same_location"
+	else:
+		var inst: LocationInstance = _instances.get(target.id)
+		if inst != null and inst.registry.query(&"ship").size() + (tr.records as Array).size() > _cfg.max_active_ships:
+			reason = "full"
+	if reason != "":
+		_reject(peer_id, reason)
+		return
+	var t := w.now()
+	w.retarget(t, target.id, target.system_position, _warp_cfg)
+	_activate(target.id)
+	print("[LocationManager] Transit of %d retargeted at %.2f s → %s (arrive at %.2f s)" % [
+		w.net_id, t, target.id, w.end_time()])
+	_broadcast(&"warp_transit_changed", [w.to_dict()], 256)
+
+
+func _is_transit_target(id: StringName) -> bool:
+	for t: Dictionary in _transits.values():
+		if (t.transit as WarpTransit).to_id == id:
+			return true
+	return false
+
+
+## A GameEventBus event to every peer (transit markers are shown to all players).
+func _broadcast(sig: StringName, args: Array, size: int) -> void:
+	for peer in Session.records.keys():
+		Session.to_peer(int(peer), Session.client_emit, [sig, args], true, size)
 
 
 ## ShipTransferRecord (a Dictionary in P3). `offset` is the escort's position
@@ -414,10 +496,10 @@ func _loadout_of(ship: Ship) -> Dictionary:
 	return owner.loadout if owner else {}
 
 
-func _arrive(records: Array, target_id: StringName, from_def: LocationDefinition) -> void:
+## `dir`: direction of travel (map / galaxy, XZ); the fleet arrives on the side it came from.
+func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
 	var inst := _activate(target_id)
 	_perf.begin("LocationManager.warp_transfer")
-	var dir := _travel_dir(from_def, inst.definition)
 	var entry := _pick_entry(inst.definition, -dir)
 	var pos := _scatter(inst, entry)
 	var arrive_basis := Basis(Vector3.UP, deg_to_rad(float(entry.get("heading_deg", 0.0))))
@@ -448,11 +530,8 @@ func _restore_heat(ship: Ship, heat: Dictionary) -> void:
 		hp.heat_current = float(heat.get(hp.hardpoint_id, 0.0))
 
 
+## Interstellar jump time (in-system travel time: WarpTransit.travel_time).
 func _travel_time(from_def: LocationDefinition, to_def: LocationDefinition) -> float:
-	if from_def.system_id == to_def.system_id:
-		var d := from_def.system_position.distance_to(to_def.system_position)
-		return clampf(_warp_cfg.min_travel_sec + d * _warp_cfg.sec_per_map_unit,
-			_warp_cfg.min_travel_sec, _warp_cfg.max_travel_sec)
 	var a := _star_record(from_def.system_id)
 	var b := _star_record(to_def.system_id)
 	var t := clampf(a.galaxy_position.distance_to(b.galaxy_position) / maxf(b.warp_range, 1.0), 0.0, 1.0)

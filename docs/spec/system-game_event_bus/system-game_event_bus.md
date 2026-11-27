@@ -118,6 +118,7 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `ship_stance_changed` | I (new, P5) | `ship_id: int, stance: int`. Emitted by the owner's server `StanceController` on the ship's instance bus; `AIController` keeps the value (replaces the `StanceController` autoload lookup) |
 | `instance_bus_ready` | G server (new, P5) | `bus: Node`. Emitted by each `LocationEventBus` in `_ready`; server systems outside instances connect to it |
 | `warp_requested` | G server (new, P5) | `peer_id: int, ship: Node, location_id: StringName`. `RequestRouter` → `LocationManager` after the ownership check |
+| `warp_retarget_requested` | G server (new, Q4) | `peer_id: int, location_id: StringName`. `RequestRouter` → `LocationManager`; it checks that the sender has a transit |
 | `ship_damaged` | I+M | Keep |
 | `system_loaded` | — | **Delete in P3**. Replaced by `shown_location_changed` |
 | `system_unloaded` | — | **Delete in P3** |
@@ -146,7 +147,10 @@ Defined here before implementation (spec-before-code). Owners are the listed spe
 | `system_map_toggled` | `open: bool` | G | P3 | SystemMap UI | InputManager, GameCamera, HUD |
 | `request_warp` | `location_id: StringName` | G→I | P3 | SystemMap UI, galaxy-map warp flow | LocationManager (through RequestRouter from P5). An empty id cancels the requester's charge (`warp_interrupted` reason `"input"`) |
 | `warp_request_rejected` | `reason: String` | G | P3 | LocationManager (to the requesting client) | HUD (message) |
-| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner) | Warp effect, InputManager, HUD, StarField |
+| `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner; interstellar jumps only from Q4) | WarpEffect (tunnel) |
+| `warp_transit_changed` | `transit: Dictionary` | G (all peers) | Q4 | LocationManager (to every peer, in-system transit start / retarget) | WarpEffect (owner), SystemMap |
+| `warp_transit_ended` | `net_id: int` | G (all peers) | Q4 | LocationManager (to every peer, on arrival) | SystemMap |
+| `request_warp_retarget` | `location_id: StringName` | G→I | Q4 | SystemMap (click during own transit) | RequestRouter → LocationManager |
 | `shown_location_changed` | `location_id: StringName` | G | P3 | `LocationManager` (after it switches `InstanceRelay` and the root world) | HUD, Radar, GameCamera, StarField, EffectsService (clear pools) |
 | `location_boundary_warning` | `ship: Node, distance_outside: float` | I+M(owner) | P3 | LocationBoundary | HUD (edge warning) |
 | `session_started` | `is_server: bool` | G | P5 | Session | Main, UI |
@@ -416,7 +420,7 @@ new ship. A `null` value is valid — signals that the player has no active ship
 | `system_transition_started` | `destination_id: String` | GameOrchestrator | UI, Audio (future) |
 | `system_transition_complete` | `system_id: String` | GameOrchestrator | UI, AI spawners (future) |
 
-**`cinematic_active_changed` note:** `WarpEffect` emits `true` when `warp_transition_started` arrives and `false` after the arrival effect. While `true`, InputManager sends neutral commands. (P2: the `GameOrchestrator` cinematic emitted it and the command applier paused; both deleted in P3.)
+**`cinematic_active_changed` note:** `WarpEffect` emits `true` when `warp_transition_started` (jump) or the own `warp_transit_changed` (in-system, Q4) arrives and `false` after the arrival effect. While `true`, PlayerState refuses Tactical (Q4). While `true`, InputManager sends neutral commands. (P2: the `GameOrchestrator` cinematic emitted it and the command applier paused; both deleted in P3.)
 
 ---
 

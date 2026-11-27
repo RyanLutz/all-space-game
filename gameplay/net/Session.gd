@@ -461,7 +461,8 @@ func _on_bus_ready(bus: Node) -> void:
 	b.ship_damaged.connect(_on_ship_damaged)
 	b.navigation_order_completed.connect(_on_order_completed)
 	var rec := local_record()
-	if rec != null and (rec.bus == null or not is_instance_valid(rec.bus)):
+	# Boot only: a player in warp transit has no bus either (system-warp_transition.md §2).
+	if rec != null and rec.controlled_id == 0 and (rec.bus == null or not is_instance_valid(rec.bus)):
 		_place(rec, b)
 
 

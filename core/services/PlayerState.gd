@@ -16,12 +16,18 @@ var game_mode: String = "pilot"
 var _event_bus: Node
 ## net_id the server named; on a remote client the replica may arrive later (P6).
 var _want_id: int = 0
+## During a warp cinematic Tactical is locked; the maps stay open (Q4).
+var _cinematic: bool = false
 
 func _ready() -> void:
 	_event_bus = GameEventBus
 	_event_bus.ship_spawned.connect(func(ship: Node) -> void:
 		if _want_id != 0 and ship != active_ship and EntityRegistry.id_of(ship) == _want_id:
 			client_set_controlled(_want_id))
+	_event_bus.cinematic_active_changed.connect(func(active: bool) -> void:
+		_cinematic = active
+		if active and game_mode == "tactical":
+			request_mode("pilot"))
 
 
 ## Mode keys: Tab toggles Pilot ↔ Tactical, the galaxy-map key opens / closes the
@@ -37,7 +43,7 @@ func _input(event: InputEvent) -> void:
 ## Change the game mode. Other systems call this instead of emitting
 ## game_mode_changed themselves.
 func request_mode(mode: String) -> void:
-	if mode == game_mode:
+	if mode == game_mode or (mode == "tactical" and _cinematic):
 		return
 	var old_mode := game_mode
 	game_mode = mode

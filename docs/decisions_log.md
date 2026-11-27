@@ -2912,3 +2912,64 @@ Spec updated: yes
   had been cleared on close. `activate_map_rendering` resets `_last_cam_pos`.
 - Arrival while the galaxy map is open (warp ends under the map): the new location's backdrop is
   hidden too (`GameCamera._on_shown_location_changed`).
+
+## 2026-11-26 — Q4 (pre-merge polish): in-system flip-and-burn warp
+
+Plan: `docs/plan/pre_merge_polish.md` §3. Spec: system-warp_transition.md (§1, §2, §2.1–§2.3, §3,
+§4.1, §6, §7, §9, §10), SIGNAL_CATALOG.md, system-game_event_bus.md, system-netcode.md §4, §5.1.1, §8.
+- Transit state: new `WarpTransit` (RefCounted) holds a list of legs `{t0, p0, dir, v0, a, flip, dur}`
+  on the system map. One leg formula covers both kinds: burn (v0 0, flip T/2) and brake (v0 > 0,
+  flip 0). Deterministic: the server owns it; clients rebuild it from `to_dict()` (with `elapsed`,
+  start = receive time − elapsed) and sample on their own clock. Sent only on start and retarget.
+- Travel time: `T = max(min_travel_sec, sec_per_au × sqrt(d / map_units_per_au))`, 5 s / 10,000
+  units, `min_travel_sec` 2. `max_travel_sec` and `sec_per_map_unit` removed (no cap; nothing else
+  read them). Jumps keep `jump_min_sec` / `jump_max_sec` until Q5.
+- Retarget: a burn is cut and replaced by a brake at the burn's own acceleration (before the flip
+  the fleet brakes to a stop ahead; after the flip it keeps braking and stops at the old
+  destination at the old arrival time), then a new burn from the stop point. A retarget during a
+  brake keeps the brake. Speed is continuous in every case (checked). The flip itself is visual
+  (`flip_sec` turn); the brake starts at once so the kinematics stay simple and exact.
+- Retarget path: new `request_warp_retarget(location_id)` [G→I] through RequestRouter →
+  `warp_retarget_requested(peer_id, id)` [G server]. It names no ship (the ship is freed), so the
+  check is "the sender has a transit" (`not_in_transit` otherwise — also covers a retarget during
+  or after the arrival spawn: the transit is removed in the same frame the spawn starts).
+- Arrival is polled in `LocationManager._process` (now ≥ end_time), not a timer, so a retarget
+  just changes the end time. Arrival entry point is chosen from the last leg's direction.
+- While a fleet is in transit the owner's `PlayerRecord.bus` is null. Found bug: without it, going
+  back to the location left never re-entered it (Session._place saw the same bus, no client_enter,
+  the warp view never ended). `Session._on_bus_ready` now places the local record only at boot
+  (`controlled_id == 0`), so a destination instance created during a transit does not grab the host.
+  Side effect (wanted): A sleeps as soon as its last player departs.
+- A transit's destination instance is skipped by the sleep-timeout free (was freed during the
+  flight when it had been asleep for `sleep_timeout_sec`, then rebuilt on arrival).
+- Broadcast: `warp_transit_changed` / `warp_transit_ended` go to every peer (any system); the map
+  filters by system. Peers joining mid-transit get the active transits. Cost ~250 B per event.
+- Streak view: `WarpStreakView` (SubViewportContainer + SubViewport with its own World3D) inside
+  `WarpEffect`; stand-ins from a new `ShipFactory.build_visual(class, variant, faction)` (parts +
+  colours, no body, no weapons, no registry). `WarpEffect` owns a private ShipFactory node for this
+  (no cross-system call). Streaks: one MultiMesh of additive quads (260), per-streak positions
+  advanced each frame and wrapped in a box around the fleet (a direction change at rest does not
+  pop them); view speed = `streak_speed_scale × sqrt(map speed)` (sqrt so short and long hops both
+  read well); length grows with speed. Camera height from formation radius (data).
+- `WarpEffect` = controller: in-system streak view (own `warp_transit_changed`) and the jump tunnel
+  (`warp_transition_started`, kept as-is until Q5 replaces it with a fold view next to the streak
+  view). Layers: `WARP_CANVAS_LAYER` 6 covers HUD and the escort panel (TacticalUI 5);
+  `MAP_CANVAS_LAYER` moved 6 → 7 so the system map opens over the warp view. The view hides while
+  the galaxy map is open.
+- Tactical lock: `PlayerState` refuses "tactical" while `cinematic_active_changed(true)` and leaves
+  Tactical when a cinematic starts. Weapons: InputManager neutral (unchanged). Maps open.
+- System map: overlays per transit (marker + ETA, remaining path through a pending stop point,
+  flip point until passed); colours `MAP_TRANSIT_OWN` (ACCENT) / `MAP_TRANSIT_OTHER` (TAC_ACCENT).
+  During the own transit no location is "here", so the location left can be chosen (going back);
+  clicks send `request_warp_retarget` and the map stays open.
+- Known look: stand-ins render lighter than the real ships (their own neutral light, not the
+  location's star light). Acceptable for a streak view.
+- Tests: new headless `test/WarpTransitCheck.tscn` (sqrt time, flip at T/2, retarget before/after
+  flip, going back, retarget while braking, continuity, dict round trip). LocationWarpTest: sqrt
+  check per warp, flip time log, retarget before flip (warp 2), after flip back to the left
+  location (warp 3); `test_sec_per_au` export for slow screenshot runs. HostedSessionTest logs
+  transits seen on both sides and the client screenshots its system map during the host's transit.
+Spec updated: yes
+- Found bug (HostedSessionTest, host arrival): `Radar._draw` read `global_position` of ships that
+  are registered on spawn but added to the tree a frame later (deferred add) → "!is_inside_tree()"
+  errors. Radar now skips ships not in the tree. Spec updated: no (no behaviour change).

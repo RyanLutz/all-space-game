@@ -94,6 +94,8 @@ func _draw() -> void:
 		if not node is Node3D:
 			continue
 		var target := node as Node3D
+		if not target.is_inside_tree():
+			continue   # registered on spawn, added to the tree a frame later (deferred add)
 		var delta_world := target.global_position - player_pos
 		# Cull before coordinate conversion
 		var dist_sq := delta_world.x * delta_world.x + delta_world.z * delta_world.z

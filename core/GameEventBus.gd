@@ -36,6 +36,9 @@ signal warp_request_rejected(reason: String)                                    
 signal warp_transition_started(to_location_id: StringName, travel_time: float)    # [G]
 signal shown_location_changed(location_id: StringName)                            # [G]
 signal cinematic_active_changed(active: bool)                                     # [G]
+signal request_warp_retarget(location_id: StringName)                             # [G→I] Q4; owner changes an in-system transit's destination
+signal warp_transit_changed(transit: Dictionary)                                  # [G all] Q4; server → every peer on transit start / retarget (WarpTransit.to_dict)
+signal warp_transit_ended(net_id: int)                                            # [G all] Q4; server → every peer when the transit arrives
 
 # ─── Tactical requests (client → server, routed by RequestRouter) ─────────────
 signal request_tactical_move(ship_ids: Array, destination: Vector3, queue_mode: String) # [G→I]
@@ -64,6 +67,7 @@ signal peer_left(peer_id: int)                                                  
 # ─── Server-only (P5) ──────────────────────────────────────────────────────────
 signal instance_bus_ready(bus: Node)                                              # [G server] each LocationEventBus
 signal warp_requested(peer_id: int, ship: Node, location_id: StringName)          # [G server] RequestRouter → LocationManager
+signal warp_retarget_requested(peer_id: int, location_id: StringName)             # [G server] Q4; RequestRouter → LocationManager
 
 # ─── Debug ─────────────────────────────────────────────────────────────────────
 signal debug_toggled(visible: bool)                                               # [G]
