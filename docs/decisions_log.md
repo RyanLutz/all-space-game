@@ -3048,3 +3048,41 @@ system-game_event_bus.md, SIGNAL_CATALOG.md.
   (same as the system map title) and the kind id with `_` → space. Timings 0.6 / 3.0 / 1.0 s, top margin
   40 UI px (UITokens).
 Spec updated: yes
+
+## 2026-11-27 — Q7 (pre-merge polish): remote replica polish (speed, turret aim, heat, muzzle flashes)
+
+Plan: `docs/plan/pre_merge_polish.md` §9 (last bullet). Spec: system-netcode.md §5.1.3 (new), §5.3 (fire
+events, known limits), system-weapons_and_projectiles.md (turret tracking as built).
+- Found missing: replica bodies are frozen, so `linear_velocity` read 0 (HUD speed 0 on a client) although
+  the snapshot already carried velocity; replica heat never changed; muzzle flashes played only on the
+  host; turret aim was not replicated — and weapon models never turned on the host either (the weapons
+  spec says gimbals and turrets turn the model; it was never built). Projectile visuals existed, but a
+  fire event spawned the shot where the ship is "now" while the replica is drawn `interp_delay_ms` in the
+  past, so shots started ~v × 0.1 s ahead of the gun.
+- Speed: the snapshot velocity is kept per sample; `Ship.replica_velocity` set from the newest one;
+  `Ship.get_display_velocity()` used by PilotHUD speed and GameCamera lead. No new bytes.
+- Turret aim: built for all peers. `HardpointComponent.aim_yaw` = signed angle from the hardpoint base
+  forward to `get_aim_direction()`; the weapon model turns by it about the hardpoint's local world-up axis
+  (rest basis kept). No traverse speed (snaps to the arc-clamped aim) — kept minimal; a traverse rate can
+  be added later as a weapon stat. Replicas take it from the network and do not aim or cool by themselves.
+- Weapon state = a separate unreliable message per snapshot tick to remote peers only (the snapshot entry
+  stride stays 23 bytes, asteroids pay nothing): `u32` time, then per ship `net_id u32 | len u8 | s8 yaw
+  per turning hardpoint | u8 heat per weapon (own ship only)`. Unchanged payloads skipped except a 1 s
+  refresh; far ships follow the snapshot far rule; parts at 1200 B. Hardpoint order = `Ship.get_hardpoints()`
+  (weaponed, sorted by id). s8 = 1.4° per step (gimbal arc 25° → ~18 steps), good enough for a visual.
+- Muzzle flashes: `client_fire` now carries server time and the firing hardpoint index (dumb/guided: found
+  on the server as the nearest muzzle to the spawn position, exact in the same frame). Pulse/beam flashes
+  come from `hitscan_resolved` in the replica WeaponComponent (beam flash stops with the beam timer).
+  Chosen over a per-hardpoint fire counter in the weapon-state message so the flash, the projectile and
+  the beam share one event and one time.
+- Fire events are delayed on the client by clamp(server_ms − render_time, 0, interp_delay_ms), so shots
+  start at the drawn gun.
+- Bandwidth: weapon state ≤ 5 + turning hardpoints (+ weapons for the own ship) bytes per changed ship per
+  tick; in the 2-player test (8 fighters, 2 gimbals each) ≤ ~1.2 kB/s worst case per client; fire events
+  +~16 B each (two ints). Snapshot unchanged.
+- Found, not fixed (gameplay, outside Q7): a weapon whose trigger stays held after an overheat never cools
+  (`HardpointComponent` does not cool during the lockout, and the first shot after it re-overheats at
+  100 %), so it stays locked until the trigger is released. Seen in HostedSessionTest (bots hold fire).
+- Test: HostedSessionTest logs `[CLI] replica speed / heat / turret_yaw_deg / flashes` and `[HST] peer …
+  speed / heat / turret_yaw_deg` for comparison; `MuzzleFlashPlayer.plays` static counter (diagnostics).
+Spec updated: yes

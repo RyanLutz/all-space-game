@@ -233,6 +233,31 @@ snapshot, keeps a per-entity buffer and offers `sample(net_id)` (pose at
 render time − `interp_delay_ms`); in P5 it feeds the metrics and the lag test. Replicas built
 from spawn events and driven by `SnapshotClient` come with the first remote client (P6).
 
+### 5.1.3 Weapon state (Q7)
+
+At each snapshot tick `SnapshotServer` also sends every **remote** peer one weapon-state message
+(unreliable, `SnapshotClient.client_weapons`): a `u32` server time ms header, then per ship:
+
+| Field | Encoding |
+|---|---|
+| `net_id` | `u32` |
+| payload length | `u8` |
+| turret yaw, per turning hardpoint (not `fixed`, with a weapon) | `s8`: yaw of the weapon model from the hardpoint's base forward, ±π → ±127 (1.4° steps) |
+| heat, per hardpoint with a weapon (receiving peer's controlled ship only) | `u8`: `heat_current / heat_capacity` (0–255) |
+
+Hardpoint order is `Ship.get_hardpoints()` (weaponed hardpoints sorted by `hardpoint_id`), the same
+on server and client because both build the ship from the same content. A ship with an empty
+payload (no turning hardpoint, not the peer's ship) is not sent. A ship whose payload is the same
+as the last one sent to that peer is skipped, except on every `snapshot_hz`-th tick (1 s refresh,
+covers a lost packet). Far ships follow the snapshot's `snapshot_far_divisor` rule. A message
+starts a new part above `SnapshotServer.WEAPON_PART_BYTES` (1200). Older messages (`t` < newest)
+are dropped. The client sets the replica's turret yaw and heat at once (no interpolation); a replica
+hardpoint does not cool or aim by itself.
+
+Replica speed: the snapshot's linear velocity (§5.1) is kept with each sample; `SnapshotClient`
+sets `Ship.replica_velocity` from the newest sample. `Ship.get_display_velocity()` returns it on a
+replica and `linear_velocity` otherwise; the HUD speed and the camera lead read it.
+
 ### 5.3 Remote clients (P6)
 
 | Concern | As built |
@@ -241,13 +266,14 @@ from spawn events and driven by `SnapshotClient` come with the first remote clie
 | Spawn / despawn | `SnapshotServer` sends `LocationManager.client_spawn(kind, net_id, data)` to every remote peer in the instance: when the peer enters (all ships and asteroids) and at each `ship_spawned`; and `client_despawn(net_id)` when a sent entity leaves the tree (destroyed, warped out, mined). Ship data: class, variant, faction, `is_player`, `owner_peer`, loadout, enemy / fleet groups, position, yaw. Asteroid data: size tier, position. Asteroids created after a peer entered are not replicated (none are in this revision) |
 | Replicas | `ShipFactory.spawn_ship(..., replica = true)`: same visual assembly and `net_id`, `Ship.replica` true, body frozen (kinematic), no AI, no detection volume, ship physics process off. Asteroids are built by `LocationSpawner.spawn_asteroid` with the server `net_id`, frozen |
 | Driving | `SnapshotClient` sets every replica's transform to `sample(net_id)` each frame, and hull / shield (and power for the controlled ship) from the newest entry. The own ship is a replica too and is interpolated like the others (§7). **P7:** once render time has passed an entity's newest sample and that pose is set, the entity is held (skipped) until a new sample arrives, so sleeping asteroids cost nothing per frame (client apply 5 ms → 1.6 ms per physics frame at 1000 entities). A replica ship also turns its physics processing off in `Ship._ready` (READY turned it back on after `ShipFactory` turned it off) |
-| Fire events (D7, as built) | `SnapshotServer` forwards `request_spawn_dumb`, `request_spawn_guided` and `hitscan_resolved` of the instance to its remote peers (unreliable) as `LocationManager.client_fire(signal, args)`. The client emits them on the replica instance bus: its own projectile pools fly the visual projectiles and the replica `WeaponComponent` draws the beam. Client-side impacts do nothing (no `DamageResolver`, and the client bus is not mirrored); hits, damage and impact effects come from the server (`projectile_impact` on the server, `projectile_hit` / `effect_requested` / `ship_destroyed` through the event stream). This replaces the planned "net_id, hardpoint id, tick, seed" form: the spawn request already holds the muzzle position and velocity, so no client weapon state is needed |
+| Fire events (D7, as built) | `SnapshotServer` forwards `request_spawn_dumb`, `request_spawn_guided` and `hitscan_resolved` of the instance to its remote peers (unreliable) as `LocationManager.client_fire(signal, args)`. The client emits them on the replica instance bus: its own projectile pools fly the visual projectiles and the replica `WeaponComponent` draws the beam. Client-side impacts do nothing (no `DamageResolver`, and the client bus is not mirrored); hits, damage and impact effects come from the server (`projectile_impact` on the server, `projectile_hit` / `effect_requested` / `ship_destroyed` through the event stream). This replaces the planned "net_id, hardpoint id, tick, seed" form: the spawn request already holds the muzzle position and velocity, so no client weapon state is needed | **Q7:** `client_fire(signal, args, server_ms, hp_index)`. The client delays each fire event by `clamp(server_ms − render_time, 0, interp_delay_ms)` (local clock at receipt), so the projectile, beam and flash start where the replica is drawn (without it a shot started `interp_delay_ms` of ship motion ahead of the gun). `hp_index` (dumb and guided spawns; −1 otherwise) is the firing hardpoint in `Ship.get_hardpoints()` order, found on the server as the hardpoint whose muzzle is nearest the spawn position; the client plays that hardpoint's muzzle flash. Pulse and beam flashes play from `hitscan_resolved` in the replica `WeaponComponent` (it already matches the hardpoint id); a replica beam flash stops when its beam timer runs out |
 | Local ids | A client's local-only entities (backdrop, stars) take ids from `EntityRegistry.CLIENT_LOCAL_ID_BASE` (2^30) up, so they never collide with server ids |
 | Controlled ship | `PlayerState.client_set_controlled(net_id)` keeps the id and resolves it when the replica exists and is in the tree (it may arrive before the replica) |
 | Host | The host's own player still draws the shared server world (§5.1.2). It gets no spawn, despawn or fire messages |
 
-Known limits (P6): replica hardpoint heat and turret aim are not replicated; replica bodies report
-zero velocity (HUD speed reads 0 on a client); muzzle flashes play only on the host.
+Known limits (P6), fixed in Q7: replica hardpoint heat and turret aim were not replicated; replica
+bodies reported zero velocity (HUD speed read 0 on a client); muzzle flashes played only on the host.
+Q7 adds the weapon-state message (§5.1.3), `Ship.replica_velocity` and the delayed fire events above.
 
 ### 5.2 `MultiplayerSynchronizer`
 

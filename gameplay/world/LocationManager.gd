@@ -28,6 +28,8 @@ var _world_cfg: WorldConfig
 ## In-system transits (Q4, system-warp_transition.md §2.1): owner peer → { transit: WarpTransit,
 ## records: Array of ShipTransferRecord }. Arrival when transit.now() passes end_time().
 var _transits: Dictionary = {}
+## Client: fire events waiting for render time, [local due ms, signal, args, hardpoint index] (Q7).
+var _fire_queue: Array = []
 
 
 func _ready() -> void:
@@ -197,6 +199,7 @@ func client_enter(location_id: StringName) -> void:
 		return String(e.get("type", "")) == "station"), RandomNumberGenerator.new(), null, 0, 0)
 	inst.set_state(LocationInstance.State.ACTIVE)
 	_instances = { location_id: inst }
+	_fire_queue.clear()
 	_show(inst)
 	if old != null:
 		old.viewport.queue_free()
@@ -231,10 +234,26 @@ func client_despawn(net_id: int) -> void:
 		e.queue_free()
 
 
-## Fire events (system-netcode.md §5.3): re-emitted on the replica bus for visuals.
-func client_fire(sig: StringName, args: Array) -> void:
-	if _shown != null and sig in SnapshotServer.FIRE:
-		_shown.bus.emit_signal.callv([sig] + args)
+## Fire events (system-netcode.md §5.3): re-emitted on the replica bus for visuals once
+## render time reaches the server time of the shot (at most interp_delay_ms later), so
+## shots start where the replica is drawn. `hp` = firing hardpoint (muzzle flash) or -1.
+func client_fire(sig: StringName, args: Array, server_ms: int, hp: int) -> void:
+	if _shown == null or not sig in SnapshotServer.FIRE:
+		return
+	var wait := clampf(server_ms - Session.client_snapshots.render_time(), 0.0, Session.net.interp_delay_ms)
+	_fire_queue.append([Time.get_ticks_msec() + int(wait), sig, args, hp])
+
+
+func _flush_fire() -> void:
+	var now := Time.get_ticks_msec()
+	while not _fire_queue.is_empty() and int(_fire_queue[0][0]) <= now:
+		var f: Array = _fire_queue.pop_front()
+		if _shown == null:
+			continue
+		_shown.bus.emit_signal.callv([f[1]] + f[2])
+		var ship := _shown.registry.get_entity(int(f[2][4])) as Ship if f[3] >= 0 else null
+		if ship != null and f[3] < ship.get_hardpoints().size():
+			(ship.get_hardpoints()[f[3]] as HardpointComponent).get_weapon().play_muzzle_flash()
 
 
 # ─── Server lifecycle ────────────────────────────────────────────────────────
@@ -264,6 +283,7 @@ func _update_occupancy() -> void:
 
 func _process(delta: float) -> void:
 	if Session.is_client():
+		_flush_fire()
 		return
 	_update_occupancy()
 	for peer in _transits.keys():

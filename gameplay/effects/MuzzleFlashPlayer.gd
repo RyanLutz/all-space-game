@@ -18,6 +18,8 @@ var sustained: bool = false
 var _muzzle_marker: Node3D = null
 var _effects: Node = null
 var _sustained_handle: Variant = null
+## Flashes started in this process (diagnostics, HostedSessionTest).
+static var plays: int = 0
 
 
 func _ready() -> void:
@@ -28,6 +30,7 @@ func _ready() -> void:
 func play() -> void:
 	if effect_id.is_empty() or _effects == null:
 		return
+	plays += 1
 	var effect := ContentRegistry.get_composite(effect_id) as EffectResource
 	if effect == null:
 		return

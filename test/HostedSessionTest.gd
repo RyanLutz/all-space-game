@@ -236,6 +236,18 @@ func _report_host() -> void:
 		pm.get_count("Net.bytes_out_per_sec"), pm.get_count("Net.bytes_in_per_sec"),
 		pm.get_count("Net.snapshot_bytes"), pm.get_count("LocationManager.active_instances"),
 		pm.get_count("LocationManager.sleeping_instances"), _impacts, _hits, _kills])
+	# Q7: the client's ship as the server sees it (compare with the client's [CLI] replica line).
+	for rec: PlayerRecord in Session.records.values():
+		var cs := rec.controlled_ship() as Ship
+		if cs != null and not Session.is_local(rec.peer_id):
+			var heat: Array = []
+			var yaws: Array = []
+			for hp: HardpointComponent in cs.get_hardpoints():
+				heat.append("%.0f%%" % (100.0 * hp.heat_current / maxf(hp.heat_capacity, 0.001)))
+				if hp.turns():
+					yaws.append("%.0f" % rad_to_deg(hp.aim_yaw))
+			_log("[HST] peer %d ship %d speed=%.1f m/s heat=%s turret_yaw_deg=%s" % [rec.peer_id,
+				cs.net_id, cs.linear_velocity.length(), heat, yaws])
 
 
 # ─── Client ───────────────────────────────────────────────────────────────────
@@ -256,6 +268,18 @@ func _report_client() -> void:
 		pm.get_count("Net.rtt_ms"), pm.get_count("Net.bytes_in_per_sec"),
 		pm.get_count("Net.bytes_out_per_sec"), pm.get_avg_ms("Net.snapshot_apply"),
 		_fire_seen, _ev])
+	# Q7: replica speed, own heat, turret yaw (all replicas), muzzle flashes played here.
+	if me is Ship:
+		var heat: Array = []
+		for hp: HardpointComponent in me.get_hardpoints():
+			heat.append("%.0f%%" % (100.0 * hp.heat_current / maxf(hp.heat_capacity, 0.001)))
+		var yaws: Array = []
+		for s: Ship in reg.query(&"ship"):
+			for hp: HardpointComponent in s.get_hardpoints():
+				if hp.turns() and absf(hp.aim_yaw) > 0.001:
+					yaws.append("%d:%.0f" % [s.net_id, rad_to_deg(hp.aim_yaw)])
+		_log("[CLI] replica speed=%.1f m/s heat=%s turret_yaw_deg=%s flashes=%d" % [
+			me.get_display_velocity().length(), heat, yaws.slice(0, 8), MuzzleFlashPlayer.plays])
 
 
 func _hook_client_bus() -> void:

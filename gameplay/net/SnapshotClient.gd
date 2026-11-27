@@ -10,7 +10,8 @@ class_name SnapshotClient
 const KEEP := 12   # samples per entity
 
 var _pending: Array = []            # received, not yet applied
-var _hist: Dictionary = {}          # net_id → Array of [server_ms, Vector3, yaw, hull, shield, power]
+var _hist: Dictionary = {}          # net_id → Array of [server_ms, Vector3, yaw, hull, shield, power, velocity]
+var _wlast := -1                    # newest weapon-state time (§5.1.3)
 var _last_t: int = -1
 var _offsets: Array = []            # recent (server_ms - local receive ms)
 var _offset: float = 0.0
@@ -36,6 +37,7 @@ func reset() -> void:
 	_held.clear()
 	_offsets.clear()
 	_last_t = -1
+	_wlast = -1
 
 
 func forget(net_id: int) -> void:
@@ -80,6 +82,7 @@ func _drive_replicas() -> void:
 		if e is Ship:
 			var ship := e as Ship
 			ship.shield_hp = float(st[4]) * ship.shield_max
+			ship.replica_velocity = st[6]
 			if ship == mine:
 				ship.power_current = float(st[5]) * ship.power_capacity
 
@@ -104,7 +107,8 @@ func _apply(b: PackedByteArray, local_ms: int) -> void:
 		_held.erase(id)
 		h.append([t, Vector3(b.decode_float(o + 4), 0.0, b.decode_float(o + 8)),
 			b.decode_u16(o + 12) / 65536.0 * TAU,
-			b.decode_u8(o + 20) / 255.0, b.decode_u8(o + 21) / 255.0, b.decode_u8(o + 22) / 255.0])
+			b.decode_u8(o + 20) / 255.0, b.decode_u8(o + 21) / 255.0, b.decode_u8(o + 22) / 255.0,
+			Vector3(b.decode_half(o + 14), 0.0, b.decode_half(o + 16))])
 		if h.size() > KEEP:
 			h.pop_front()
 
@@ -137,4 +141,36 @@ func sample(net_id: int) -> Variant:
 ## Newest [hull, shield, power] fractions of `net_id`, or [] if unknown.
 func state_of(net_id: int) -> Array:
 	var h: Array = _hist.get(net_id, [])
-	return [] if h.is_empty() else (h[h.size() - 1] as Array).slice(3)
+	return [] if h.is_empty() else (h[h.size() - 1] as Array).slice(3, 6)
+
+
+## Weapon state (system-netcode.md §5.1.3): turret yaw of every listed replica, heat of the
+## own ship's weapons. Applied on receipt.
+func client_weapons(b: PackedByteArray) -> void:
+	if b.size() < 4 or not Session.is_client():
+		return
+	var t := b.decode_u32(0)
+	if t < _wlast:
+		return
+	_wlast = t
+	var scene := get_tree().current_scene
+	if scene == null or not scene.has_meta(EntityRegistry.INSTANCE_META):
+		return
+	var reg: EntityRegistry = scene.get_meta(EntityRegistry.INSTANCE_META)
+	var o := 4
+	while o + 5 <= b.size():
+		var ship := reg.get_entity(b.decode_u32(o)) as Ship
+		var n := b.decode_u8(o + 4)
+		o += 5
+		if ship != null:
+			var k := o
+			var hps := ship.get_hardpoints()
+			for hp: HardpointComponent in hps:
+				if hp.turns() and k < o + n:
+					hp.set_aim_yaw(b.decode_s8(k) / 127.0 * PI)
+					k += 1
+			for hp: HardpointComponent in hps:
+				if k < o + n:
+					hp.heat_current = b.decode_u8(k) / 255.0 * hp.heat_capacity
+					k += 1
+		o += n

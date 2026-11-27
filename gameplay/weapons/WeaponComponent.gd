@@ -92,6 +92,8 @@ func _weapon_update(delta: float) -> void:
 		if _pulse_beam_timer <= 0.0 and _beam_renderer != null:
 			_beam_renderer.stop()
 			_has_beam_endpoint = false
+		if _pulse_beam_timer <= 0.0 and _muzzle_flash != null and hardpoint.owner_ship.replica:
+			_muzzle_flash.stop()   # replica beam flash (sustained) ends with its beam
 
 	# Update continuous beam visual
 	if _is_firing_beam and _beam_renderer != null:
@@ -407,13 +409,22 @@ func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 	_has_beam_endpoint = true
 	if hardpoint.owner_ship.get(&"replica") == true:
 		# Client replica (system-netcode.md §5.3): draw the server's shot. A beam's
-		# per-tick events keep the timer up while it fires.
+		# per-tick events keep the timer up while it fires. A pulse flashes per shot, a
+		# beam once when it starts (system-netcode.md §5.3, Q7).
+		if archetype == "energy_pulse" or _pulse_beam_timer <= 0.0:
+			play_muzzle_flash()
 		_pulse_beam_timer = _pulse_beam_duration
 	if hit and _beam_renderer != null:
 		_beam_renderer.trigger_hit_flash()
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
+
+## Replica fire events (system-netcode.md §5.3) play the flash without firing.
+func play_muzzle_flash() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.play()
+
 
 func get_muzzle_pos() -> Vector3:
 	if _muzzle_node != null:

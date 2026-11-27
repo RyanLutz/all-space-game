@@ -17,6 +17,9 @@ var is_player: bool = false
 var owner_peer: int = 0
 ## Client copy driven by snapshots (system-netcode.md §5.3). Set by ShipFactory.
 var replica: bool = false
+## Replica only: newest snapshot velocity (system-netcode.md §5.1.3); a frozen body reports none.
+var replica_velocity: Vector3 = Vector3.ZERO
+var _hardpoints: Array = []
 
 # ─── Physics (populated from resolved stats) ─────────────────────────────────
 var thruster_force: float = 0.0
@@ -77,6 +80,23 @@ func _exit_tree() -> void:
 	_active_ship_count -= 1
 	if _perf:
 		_perf.set_count("Ships.active_count", _active_ship_count)
+
+
+## Velocity to show (HUD speed, camera lead): the snapshot velocity on a replica.
+func get_display_velocity() -> Vector3:
+	return replica_velocity if replica else linear_velocity
+
+
+## Hardpoints with a weapon, sorted by hardpoint_id: the same order on server and client
+## (weapon-state message, fire events; system-netcode.md §5.1.3). Cached after assembly.
+func get_hardpoints() -> Array:
+	if _hardpoints.is_empty():
+		for hp: HardpointComponent in find_children("*", "HardpointComponent", true, false):
+			if hp.has_weapon():
+				_hardpoints.append(hp)
+		_hardpoints.sort_custom(func(a: HardpointComponent, b: HardpointComponent) -> bool:
+			return a.hardpoint_id < b.hardpoint_id)
+	return _hardpoints
 
 
 ## Called by ShipFactory (or test scene) after instantiation.

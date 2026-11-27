@@ -15,10 +15,13 @@ const ENTRY := 23        # see _write_entry
 ## Entries per packet: a snapshot goes out in parts that fit one ENet MTU (1392 B, with the rpc overhead), so a
 ## lost fragment costs one part, not the whole snapshot (P7). All parts share the header time.
 const PART_ENTRIES := 52
+## Weapon-state message (§5.1.3): a new part starts above this many bytes.
+const WEAPON_PART_BYTES := 1200
 
 var _acc: float = 0.0
 var _count: int = 0
 var _asleep_sent: Dictionary = {}   # peer → { net_id: true } bodies sent once while asleep
+var _weapons_sent: Dictionary = {}  # peer → { net_id: PackedByteArray } last weapon payload sent
 var _perf: Node
 
 
@@ -46,10 +49,32 @@ func _remotes(bus: LocationEventBus) -> Array:
 
 
 func _on_fire(bus: LocationEventBus, sig: StringName, args: Array) -> void:
-	for rec: PlayerRecord in _remotes(bus):
-		var lm := _manager_of(bus)
-		if lm:
-			Session.to_peer(rec.peer_id, lm.client_fire, [sig, args], false, var_to_bytes(args).size() + 8)
+	var recs := _remotes(bus)
+	var lm := _manager_of(bus)
+	if recs.is_empty() or lm == null:
+		return
+	var hp := -1 if sig == &"hitscan_resolved" else _firing_hardpoint(bus, args[0], args[4])
+	var msg := [sig, args, Time.get_ticks_msec(), hp]
+	for rec: PlayerRecord in recs:
+		Session.to_peer(rec.peer_id, lm.client_fire, msg, false, var_to_bytes(args).size() + 14)
+
+
+## Index in Ship.get_hardpoints() of the hardpoint whose muzzle is nearest `muzzle` (the
+## spawn position, same frame: exact), or -1 (system-netcode.md §5.3, Q7).
+func _firing_hardpoint(bus: LocationEventBus, muzzle: Vector3, owner_id: int) -> int:
+	var ship := bus.registry.get_entity(owner_id) as Ship
+	if ship == null:
+		return -1
+	var best := -1
+	var best_d := INF
+	var hps := ship.get_hardpoints()
+	for i in hps.size():
+		var p: Vector3 = (hps[i] as HardpointComponent).get_weapon().get_muzzle_pos()
+		var d := Vector2(p.x - muzzle.x, p.z - muzzle.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
 
 
 func _on_ship_spawned(bus: LocationEventBus, ship: Node) -> void:
@@ -106,6 +131,7 @@ func _send_event(rec: PlayerRecord, sig: StringName, args: Array) -> void:
 ## peers), and announce the ships already there (spawn events).
 func on_peer_moved(rec: PlayerRecord) -> void:
 	_asleep_sent[rec.peer_id] = {}
+	_weapons_sent[rec.peer_id] = {}
 	var lm := _manager_of(rec.bus)
 	if lm != null:
 		var inst := rec.bus.get_parent() as LocationInstance
@@ -144,6 +170,8 @@ func _physics_process(delta: float) -> void:
 			at += k
 			if at >= n:
 				break
+		if not Session.is_local(rec.peer_id):
+			_send_weapons(rec, bytes.decode_u32(0))
 	_perf.end("Net.snapshot_build")
 
 
@@ -203,3 +231,42 @@ func _frac(e: Node, value: StringName, maximum: StringName) -> int:
 	if v == null or m == null or float(m) <= 0.0:
 		return 255
 	return clampi(int(round(float(v) / float(m) * 255.0)), 0, 255)
+
+
+## Weapon state (§5.1.3): per ship turret yaw (s8 each turning hardpoint) and, for the
+## peer's controlled ship, heat (u8 each weapon). Unchanged payloads are skipped except on
+## the 1 s refresh tick; far ships follow the snapshot's far rule.
+func _send_weapons(rec: PlayerRecord, t: int) -> void:
+	var me := rec.controlled_ship()
+	var last: Dictionary = _weapons_sent.get_or_add(rec.peer_id, {})
+	var refresh := _count % Session.net.snapshot_hz == 0
+	var far2 := Session.net.snapshot_far_distance * Session.net.snapshot_far_distance
+	var far_turn := _count % maxi(Session.net.snapshot_far_divisor, 1) == 0
+	var b := PackedByteArray()
+	for s: Ship in rec.bus.registry.query(&"ship"):
+		if me != null and not far_turn and s != me \
+				and s.global_position.distance_squared_to(me.global_position) > far2:
+			continue
+		var p := PackedByteArray()
+		for hp: HardpointComponent in s.get_hardpoints():
+			if hp.turns():
+				p.append(clampi(roundi(hp.aim_yaw / PI * 127.0), -127, 127) & 0xFF)
+		if s == me:
+			for hp: HardpointComponent in s.get_hardpoints():
+				p.append(clampi(roundi(hp.heat_current / maxf(hp.heat_capacity, 0.001) * 255.0), 0, 255))
+		if p.is_empty() or (not refresh and last.get(s.net_id) == p):
+			continue
+		last[s.net_id] = p
+		if b.is_empty():
+			b.resize(4)
+			b.encode_u32(0, t)
+		var o := b.size()
+		b.resize(o + 5)
+		b.encode_u32(o, s.net_id)
+		b.encode_u8(o + 4, p.size())
+		b.append_array(p)
+		if b.size() >= WEAPON_PART_BYTES:
+			Session.to_peer(rec.peer_id, Session.client_snapshots.client_weapons, [b], false, b.size())
+			b = PackedByteArray()
+	if not b.is_empty():
+		Session.to_peer(rec.peer_id, Session.client_snapshots.client_weapons, [b], false, b.size())

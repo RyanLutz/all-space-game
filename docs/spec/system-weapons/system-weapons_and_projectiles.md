@@ -145,6 +145,13 @@ local space toward `input_aim_target`, clamped to their respective arc limits. O
 ships, gimballed weapons can stay on target even when the ship's heading has not fully
 caught up. AI ships benefit from gimbal tracking identically to the player.
 
+As built (Q7): `HardpointComponent` (not on replicas) sets `aim_yaw` each physics tick for every
+non-`fixed` hardpoint with a weapon = signed angle (about world up) from the hardpoint's base forward
+to `get_aim_direction()`, and turns the weapon model by it about the hardpoint's local axis that
+points to world up (rest basis kept from assembly). The model has no traverse speed limit yet (it
+snaps to the arc-clamped aim). Replicas take `aim_yaw` from the weapon-state message
+(system-netcode.md §5.1.3).
+
 ### Fire Groups
 
 Weapons are organized into fire groups. The player fires an entire group simultaneously:

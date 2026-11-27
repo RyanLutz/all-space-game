@@ -370,7 +370,8 @@ func _update_coords() -> void:
 	if _coord_label == null:
 		return
 	var pos   := _player_ship.global_position
-	var speed := Vector3(_player_ship.linear_velocity.x, 0.0, _player_ship.linear_velocity.z).length()
+	var v := _player_ship.get_display_velocity()
+	var speed := Vector3(v.x, 0.0, v.z).length()
 	_coord_label.text = "X:%.0f  Z:%.0f  |  %.1f m/s" % [pos.x, pos.z, speed]
 
 

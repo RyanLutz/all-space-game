@@ -653,7 +653,8 @@ func _compute_desired_position() -> Vector3:
 		if _follow_target is RigidBody3D:
 			var rb := _follow_target as RigidBody3D
 			var max_spd: float = rb.get("max_speed") if rb.get("max_speed") != null else 300.0
-			speed_ratio = clampf(rb.linear_velocity.length() / maxf(max_spd, 1.0), 0.0, 1.0)
+			var vel: Vector3 = rb.get_display_velocity() if rb is Ship else rb.linear_velocity
+			speed_ratio = clampf(vel.length() / maxf(max_spd, 1.0), 0.0, 1.0)
 		var raw_offset := (cursor_world - ship_pos) * speed_ratio * cursor_blend_max
 		# Cap drift so the camera never wanders more than cursor_blend_cap from ship
 		if raw_offset.length() > cursor_blend_cap:
