@@ -14,6 +14,11 @@ var charge_time: float = 2.5
 var charge_energy_rate: float = 15.0
 var interrupt_damage: float = 20.0
 
+## Forming up (system-warp_transition.md §2.5): while set, a full charge waits in CHARGING
+## (no drain) instead of going IN_TRANSIT. LocationManager sets and clears it; leaving
+## CHARGING clears it.
+var hold: bool = false
+
 var _state: State = State.IDLE
 var _charge: float = 0.0
 var _charge_needed: float = 2.5   # this charge's length (jump: distance-scaled, Q5)
@@ -79,11 +84,12 @@ func interrupt(reason: String) -> void:
 func _physics_process(delta: float) -> void:
 	if _state != State.CHARGING:
 		return
-	if not _ship.drain_power(charge_energy_rate, delta):
-		interrupt("power")
-		return
-	_charge += delta
-	if _charge >= _charge_needed:
+	if _charge < _charge_needed:
+		if not _ship.drain_power(charge_energy_rate, delta):
+			interrupt("power")
+			return
+		_charge += delta
+	if _charge >= _charge_needed and not hold:
 		_set_state(State.IN_TRANSIT)
 
 
@@ -95,5 +101,7 @@ func _on_ship_damaged(victim: Node, _attacker: Node, amount: float) -> void:
 func _set_state(s: State) -> void:
 	var old := get_state_name()
 	_state = s
+	if s != State.CHARGING:
+		hold = false
 	if _event_bus:
 		_event_bus.warp_state_changed.emit(_ship, old, get_state_name())

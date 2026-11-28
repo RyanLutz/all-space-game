@@ -3086,3 +3086,41 @@ events, known limits), system-weapons_and_projectiles.md (turret tracking as bui
 - Test: HostedSessionTest logs `[CLI] replica speed / heat / turret_yaw_deg / flashes` and `[HST] peer …
   speed / heat / turret_yaw_deg` for comparison; `MuzzleFlashPlayer.plays` static counter (diagnostics).
 Spec updated: yes
+
+## 2026-11-27 — Pre-merge warp fixes: zoom kept after warp, fleet forms up before warp
+
+User reports: "zoom is reset when exiting warp"; "escorts must get into warp formation before the warp".
+Spec: system-warp_transition.md §2 step 4, §2.5 (new), §3, §5, §6, §7, §10; system-camera.md Zoom per mode;
+system-fleet_command.md Formation State; SIGNAL_CATALOG + system-game_event_bus.md; system-ui_design.md
+Warp Panel (new); feature_spec-pilot_galaxy_transition.md (map exit height).
+- Zoom cause: the streak view has its own camera and does not touch GameCamera. Two resets: (1) a warp
+  cinematic forces Tactical → Pilot (`_exit_tactical` set `default_zoom_height_pilot`) and never returned
+  to Tactical; (2) closing the galaxy map (the fold jump path) snapped to `default_zoom_height_pilot`.
+  An in-system warp in Pilot did not change the height.
+- Fix: GameCamera stores the last target height of Pilot and Tactical when a mode is left and restores it
+  when the mode is entered (defaults only the first time). This also applies to Tab: each mode keeps its
+  own zoom (was: default height on each Tab). PlayerState returns to Tactical at the end of a cinematic
+  that left it (only if the mode is still Pilot). The galaxy map still always returns to Pilot (unchanged).
+- Forming up: `WarpFormUp` (server RefCounted, driven by LocationManager `_update_forming`) runs from the
+  accepted request until the departure. The escort set is fixed at the request (3 km rule; was: at charge
+  end). Heading = `_travel_dir` (map dir in-system, galaxy dir for a jump). Slots = `WarpConfig.form_up_slots`
+  (heading frame, +X right, +Z behind; default 8-slot wedge, 60 m steps), tolerance 40 m (> AI
+  arrival_distance 25 m, else never "in slot"), align 12°, timeout 8 s.
+- Hold: `WarpDrive.hold` keeps a full charge in CHARGING (no drain, still interruptible) until formed up
+  or timeout, so the in-system burn starts at max(charge, forming up) and a jump waits only if the charge
+  ends first. Chosen over a new drive state: no state-name change for HUD / FoldCharge / EffectsService.
+- Escort flight: `request_formation_destination` gets a third arg `facing: Vector3` (ZERO = old behaviour);
+  AIController aims along it in FORMATION mode while it flies the existing (strafing) formation path.
+  Pushed every `formation_tick_interval`; FormationController pauses while `PlayerRecord.warp_heading` is
+  set. Away-on-orders coming escorts and the lead get `request_tactical_stop` at the request.
+- Lead: Session replaces the owner's command with a neutral command aimed along `PlayerRecord.warp_heading`
+  (no thrust, no fire) while forming up. Same path for every session player (server authority).
+- Same offsets everywhere: transfer records take the slot offset (escorts past the slot count keep their
+  measured offset), so the streak view stand-ins and the arrival use the warp formation.
+- UI: new I+M signal `warp_forming_changed(ship, forming)` (mirrored); PilotHUD warp panel shows
+  `UITokens.WARP_FORMING_TEXT` "WARP: FORMING UP". The warp panel was hidden under the session / escort
+  panels (top right) — moved to top left under the mode tag.
+- Live input note: godot-ai mouse button events did not reach the GUI in this session (hover worked), so
+  the live run used LocationWarpTest (Main.tscn + scripted requests), which now also checks forming up,
+  the arrival formation and the camera zoom / mode after each warp.
+Spec updated: yes

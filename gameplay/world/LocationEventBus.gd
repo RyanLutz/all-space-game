@@ -57,13 +57,14 @@ signal request_tactical_stop(ship_ids: Array)
 signal ship_stance_changed(ship_id: int, stance: int)                             # [I] P5; owner's StanceController → AIController
 
 # ─── Formation ─────────────────────────────────────────────────────────────────
-signal request_formation_destination(ship_id: int, destination: Vector3)          # [I] P5; server FormationController
+signal request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3)  # [I] P5; FormationController (facing ZERO); WarpFormUp (travel heading)
 signal navigation_order_completed(ship_id: int)                                   # [I] P5; heard by the server fleet layer
 
 # ─── Warp drive ────────────────────────────────────────────────────────────────
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
 signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5
+signal warp_forming_changed(ship: Node, forming: bool)                           # [I+M] pre-merge; forming up before a warp
 
 # ─── Location ──────────────────────────────────────────────────────────────────
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]

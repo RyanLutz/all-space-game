@@ -32,6 +32,19 @@ class_name WarpConfig
 ## Escort-queue ships this close to the owner at charge completion warp with it.
 @export var escort_warp_radius: float = 3000.0
 
+@export_group("Forming up (server, before a warp)")
+## Warp formation slots (system-warp_transition.md §2.5), escort-queue order. Lead-local offsets
+## in the travel-heading frame: +X right, +Z behind. Escorts past the count keep their offset.
+@export var form_up_slots: Array[Vector3] = [
+	Vector3(-60, 0, 60), Vector3(60, 0, 60), Vector3(-120, 0, 120), Vector3(120, 0, 120),
+	Vector3(-180, 0, 180), Vector3(180, 0, 180), Vector3(-240, 0, 240), Vector3(240, 0, 240)]
+## In slot = within this many metres of it (more than the AI arrival_distance).
+@export var form_up_slot_tolerance: float = 40.0
+## Aligned = forward within this many degrees of the travel heading.
+@export var form_up_align_deg: float = 12.0
+## The warp goes anyway this many seconds after the request, with the same escorts.
+@export var form_up_timeout_sec: float = 8.0
+
 @export_group("Streak view (client, in-system warp)")
 @export var streak_count: int = 260
 @export var streak_color: Color = Color(0.75, 0.88, 1.0, 1.0)

@@ -13,6 +13,9 @@ extends Node
 ## Q5: before the jump, a first jump charge is interrupted by damage (glow must stop); after the
 ## combat lock the jump runs and checks the distance-scaled charge, the fixed flash + dark pause,
 ## and the escort arriving in formation with the owner.
+## Pre-merge fixes: every warp logs the forming up (time, escorts in slot, lead aligned) and the
+## escort offsets at departure vs after arrival (same warp slots); the camera zoom is checked
+## after each cinematic: Pilot height kept (warps 1, jump), Tactical mode + height kept (warp 2).
 ## Every step prints a [LocationWarpTest] line; screenshots are taken by hand.
 
 @export var test_radius: float = 6000.0
@@ -47,6 +50,14 @@ var _interrupt_next: bool = false
 var _jump_target: SFStarRecord = null
 var _wingman_offset_local := Vector3.ZERO
 @export var push_speed: float = 600.0
+## Zoom check: test zoom heights set before the warps (pilot, tactical).
+@export var test_pilot_height: float = 420.0
+@export var test_tactical_height: float = 3000.0
+var _form_t0: int = 0
+var _form_took: float = 0.0            # last forming up time (the departure waits for it)
+var _depart_offsets: Dictionary = {}   # escort net_id → lead-local offset at the end of forming up
+var _want_mode: String = ""
+var _want_height: float = 0.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -78,10 +89,12 @@ func _ready() -> void:
 		_fold_sec = t
 		var took := (_fold_t0 - _charge_t0) / 1000.0
 		var wcfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
-		_log("%s fold charge took %.2f s (charge %.2f s); pause %.2f s (flash %.2f + dark %.2f, fixed)" % [
-			"ok  " if absf(took - _charge_sec) < 0.3 and is_equal_approx(t, wcfg.jump_flash_sec + wcfg.jump_dark_sec) else "FAIL",
-			took, _charge_sec, t, wcfg.jump_flash_sec, wcfg.jump_dark_sec]))
+		_log("%s fold charge took %.2f s (charge %.2f s, forming up %.2f s: the later one); pause %.2f s (flash %.2f + dark %.2f, fixed)" % [
+			"ok  " if absf(took - maxf(_charge_sec, _form_took)) < 0.3 and is_equal_approx(t, wcfg.jump_flash_sec + wcfg.jump_dark_sec) else "FAIL",
+			took, _charge_sec, _form_took, t, wcfg.jump_flash_sec, wcfg.jump_dark_sec]))
 	GameEventBus.shown_location_changed.connect(_on_shown)
+	GameEventBus.warp_forming_changed.connect(_on_forming)
+	GameEventBus.cinematic_active_changed.connect(_on_cinematic)
 	GameEventBus.warp_transit_changed.connect(_on_transit)
 	GameEventBus.warp_request_rejected.connect(func(r: String) -> void: _log("REJECTED %s" % r))
 	GameEventBus.ship_destroyed.connect(func(s: Node, _p: Vector3, _f: String) -> void:
@@ -123,6 +136,90 @@ func _process(_delta: float) -> void:
 		var l: Dictionary = _transit.legs[0]
 		_log("FLIP at %.2f s (first burn T/2 = %.2f s) speed %.0f map u/s" % [
 			_transit.now(), float(l.flip), st.speed])
+
+
+## Forming up (system-warp_transition.md §2.5): time, escorts in slot, lead aligned.
+func _on_forming(ship: Node, forming: bool) -> void:
+	if ship != PlayerState.get_active_ship():
+		return
+	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	if forming:
+		_form_t0 = Time.get_ticks_msec()
+		_log("FORMING UP started (%d escorts, camera %s %.0f)" % [_escorts().size(),
+			PlayerState.game_mode, _cam_height()])
+		return
+	var lead := ship as Ship
+	var took := (Time.get_ticks_msec() - _form_t0) / 1000.0
+	if lead.warp_state != "CHARGING":
+		_log("forming up ended by an interrupt after %.2f s" % took)
+		return
+	_form_took = took
+	var in_slot := 0
+	_depart_offsets.clear()
+	for e: Ship in _escorts():
+		var off := lead.basis.inverse() * (e.position - lead.position)
+		_depart_offsets[e.net_id] = off
+		var best := INF
+		for s: Vector3 in cfg.form_up_slots:
+			best = minf(best, off.distance_to(s))
+		if best <= cfg.form_up_slot_tolerance:
+			in_slot += 1
+	var w := _wingman()
+	if w:
+		_wingman_offset_local = lead.basis.inverse() * (w.position - lead.position)   # jump check baseline
+	_log("%s FORMED UP after %.2f s (timeout %.1f): %d/%d escorts within %.0f m of a slot" % [
+		"ok  " if in_slot == _escorts().size() or took >= cfg.form_up_timeout_sec - 0.1 else "FAIL",
+		took, cfg.form_up_timeout_sec, in_slot, _escorts().size(), cfg.form_up_slot_tolerance])
+
+
+## After a warp cinematic the zoom (and Tactical) the player had is back.
+func _on_cinematic(active: bool) -> void:
+	if active or _want_mode == "":
+		return
+	await get_tree().create_timer(0.1).timeout
+	var h := _cam_height()
+	_log("%s camera after warp: mode %s target height %.0f (want %s %.0f)" % [
+		"ok  " if PlayerState.game_mode == _want_mode and absf(h - _want_height) < 1.0 else "FAIL",
+		PlayerState.game_mode, h, _want_mode, _want_height])
+	_want_mode = ""
+
+
+func _cam_height() -> float:
+	return float(get_viewport().get_camera_3d().get("_target_height"))
+
+
+## Test zoom: set the mode and the target height as the scroll wheel would.
+func _set_view(mode: String, height: float) -> void:
+	PlayerState.request_mode(mode)
+	await get_tree().create_timer(0.2).timeout
+	get_viewport().get_camera_3d().set("_target_height", height)
+	_want_mode = mode
+	_want_height = height
+	_log("camera before warp: mode %s target height %.0f" % [mode, height])
+
+
+func _escorts() -> Array:
+	var out: Array = []
+	for s in EntityRegistry.of(self).query(&"ship"):
+		if s.is_in_group("player_fleet") and not s.is_player:
+			out.append(s)
+	return out
+
+
+## The escorts arrived at the offsets they had at departure (the warp slots).
+func _check_slots() -> void:
+	var p := PlayerState.get_active_ship() as Ship
+	if p == null or _depart_offsets.is_empty():
+		return
+	var worst := 0.0
+	var n := 0
+	for e: Ship in _escorts():
+		if _depart_offsets.has(e.net_id):
+			n += 1
+			worst = maxf(worst, (p.basis.inverse() * (e.position - p.position)).distance_to(_depart_offsets[e.net_id]))
+	_log("%s arrival formation: %d escorts, worst offset change %.0f m (departure slots → arrival)" % [
+		"ok  " if n == _depart_offsets.size() and worst < 60.0 else "FAIL", n, worst])
+	_depart_offsets.clear()
 
 
 func _on_charge_started(ship: Node, charge_time: float, jump: bool) -> void:
@@ -194,7 +291,9 @@ func _on_shown(id: StringName) -> void:
 			id, took, _transit.end_time()])
 		_transit = null
 	_arrivals += 1
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(0.3).timeout
+	_check_slots()
+	await get_tree().create_timer(0.7).timeout
 	_report(id)
 	await get_tree().create_timer(step_delay_sec).timeout
 	var sys := LocationDirectory.system_of(id)
@@ -202,16 +301,21 @@ func _on_shown(id: StringName) -> void:
 		1:
 			_spawn_wingman()
 			await get_tree().create_timer(1.0).timeout
+			await _set_view("pilot", test_pilot_height)
 			_warp(StringName("%s/planet_1" % sys))
 		2:
+			await _set_view("tactical", test_tactical_height)
 			_retarget = [retarget_before_flip, LocationDirectory.arrival_of(sys)]
 			_warp(StringName("%s/belt_1" % sys))
 		3:
+			await _set_view("pilot", test_pilot_height)
 			_retarget = [retarget_after_flip, id]   # going back to the location just left
 			_warp(StringName("%s/station_1" % sys))
 		4:
 			_interrupt_next = true
 			_jump()
+			_want_mode = "pilot"
+			_want_height = test_pilot_height
 		5:
 			_fly_out()
 

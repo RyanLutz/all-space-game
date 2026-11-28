@@ -99,6 +99,9 @@ func _ready() -> void:
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
 		_event_bus.warp_request_rejected.connect(_on_warp_request_rejected)
 		_event_bus.warp_interrupted.connect(_on_warp_interrupted)
+		_event_bus.warp_forming_changed.connect(func(ship: Node, forming: bool) -> void:
+			if ship == _player_ship:
+				_warp_forming = forming)
 
 	# Bind to the player ship if it already exists (HUD added after spawn)
 	var player_state: Node = PlayerState
@@ -381,6 +384,7 @@ func _on_player_ship_changed(ship: Node) -> void:
 	_player_ship = ship as Ship
 	_hardpoints.clear()
 	_last_warp_state = ""
+	_warp_forming = false
 	_last_polled = Vector3(-1.0, -1.0, -1.0)
 
 	if _player_ship == null:
@@ -587,16 +591,18 @@ var _warp_charge_bar: ColorRect
 var _warp_charge_track: Control
 var _warp_info_label: Label
 var _last_warp_state: String = ""
+var _warp_forming: bool = false   # own fleet forming up before the warp (warp_forming_changed)
 
 func _build_warp_panel() -> void:
 	_warp_panel = _make_panel(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-	_warp_panel.anchor_left   = 1.0
+	# Top left under the mode tag (top right is covered by the session and escort panels).
+	_warp_panel.anchor_left   = 0.0
 	_warp_panel.anchor_top    = 0.0
-	_warp_panel.anchor_right  = 1.0
+	_warp_panel.anchor_right  = 0.0
 	_warp_panel.anchor_bottom = 0.0
-	_warp_panel.offset_left   = -180 - MARGIN
+	_warp_panel.offset_left   = MARGIN
 	_warp_panel.offset_top    = MARGIN + TAG_H + 12
-	_warp_panel.offset_right  = -MARGIN
+	_warp_panel.offset_right  = MARGIN + 180
 	_warp_panel.offset_bottom = MARGIN + TAG_H + 12 + 64
 	_warp_panel.visible = false
 
@@ -645,7 +651,7 @@ func _update_warp_panel() -> void:
 
 	_warp_panel.visible = true
 	_last_warp_state = state
-	_warp_state_label.text = "WARP: CHARGING"
+	_warp_state_label.text = UITokens.WARP_FORMING_TEXT if _warp_forming else UITokens.WARP_CHARGING_TEXT
 	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
 		_warp_charge_bar.size.x = _warp_charge_track.size.x * charge_ratio

@@ -250,6 +250,14 @@ never shows over the warp view or its "WARP / JUMP" label. Timing: fade in
 `BANNER_FADE_IN_SEC`, hold `BANNER_HOLD_SEC`, fade out `BANNER_FADE_OUT_SEC`; offset
 `BANNER_TOP_MARGIN` from the top (all UITokens). A new arrival restarts it.
 
+### Warp Panel (Pilot HUD)
+
+`PilotHUD` warp panel, top left under the mode tag (moved from top right 2026-11-27: the
+session and escort panels covered it). Shown while the own ship's drive is `CHARGING` (charge bar
+and percent) and for 3 s after a rejection or interrupt. Header: `UITokens.WARP_FORMING_TEXT`
+("WARP: FORMING UP") between `warp_forming_changed(ship, true)` and `(ship, false)`
+(`system-warp_transition.md §2.5`), else `UITokens.WARP_CHARGING_TEXT`.
+
 Full panel dimensions, font sizes, and radar plotting details live in `phase-ui_layout.md`
 (tier 3 — not yet written).
 

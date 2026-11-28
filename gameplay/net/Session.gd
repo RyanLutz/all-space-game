@@ -426,6 +426,8 @@ func _physics_process(_delta: float) -> void:
 		var cmd: ShipCommand = _latest[peer]
 		if _server_tick - int(_last_rx_tick[peer]) > net.command_timeout_ticks:
 			cmd = ShipCommand.neutral(cmd.aim_point)
+		if rec.warp_heading != Vector3.ZERO:   # forming up: hold and turn to the heading (§2.5)
+			cmd = ShipCommand.neutral(ship.global_position + rec.warp_heading)
 		rec.pilot = cmd.pilot
 		ship.input_forward = cmd.thrust
 		ship.input_strafe = cmd.strafe

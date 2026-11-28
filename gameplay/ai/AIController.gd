@@ -24,6 +24,7 @@ var _flight_mode: FlightMode = FlightMode.NONE
 var _destination: Vector3 = Vector3.ZERO
 var _arrived: bool = false
 var _thrust_fraction: float = 1.0
+var _facing: Vector3 = Vector3.ZERO   # formation: aim along this (ZERO = face the destination)
 
 var _current_state: State = State.IDLE
 
@@ -141,7 +142,10 @@ func _physics_process(delta: float) -> void:
 				_flight_mode = FlightMode.NONE
 				_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(get_parent()))
 		FlightMode.FORMATION:
-			_face_destination()
+			if _facing != Vector3.ZERO:
+				(get_parent() as Ship).input_aim_target = get_parent().global_position + _facing
+			else:
+				_face_destination()
 			_flight_update()
 			# Formation refreshes destination each tick — no completion signal.
 		FlightMode.NONE:
@@ -418,7 +422,7 @@ func _on_request_tactical_stop(ship_ids: Array) -> void:
 		_transition_to(State.IDLE)
 
 
-func _on_request_formation_destination(ship_id: int, destination: Vector3) -> void:
+func _on_request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3) -> void:
 	if EntityRegistry.id_of(get_parent()) != ship_id:
 		return
 	if _flight_mode == FlightMode.TACTICAL_ORDER \
@@ -426,6 +430,7 @@ func _on_request_formation_destination(ship_id: int, destination: Vector3) -> vo
 		return    # higher-priority override active
 
 	_destination = Vector3(destination.x, 0.0, destination.z)
+	_facing = facing
 	_arrived = false
 	_flight_mode = FlightMode.FORMATION
 	_thrust_fraction = float(profile.formation_thrust_fraction)

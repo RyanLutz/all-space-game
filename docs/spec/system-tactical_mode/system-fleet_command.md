@@ -161,6 +161,13 @@ The `Stance` enum has three values:
 
 Slot destinations are derived each tick: the player ship's world position plus the slot's offset rotated by the player ship's current yaw.
 
+**Warp forming up (pre-merge fix, `system-warp_transition.md §2.5`):** while the owner's
+`PlayerRecord.warp_heading` is set (a warp request is forming up), `FormationController` does not
+tick. `WarpFormUp` pushes the warp formation slots (`WarpConfig.form_up_slots`, heading frame)
+instead, with `facing` = the travel heading. `request_formation_destination` carries
+`facing: Vector3`: `Vector3.ZERO` = face the destination (FormationController), otherwise the AI
+aims along `facing` while it flies to the slot.
+
 ---
 
 ## 5. Behavioral Descriptions
@@ -305,7 +312,7 @@ All signals route through `GameEventBus`. Local Godot signals between parent/chi
 | `request_tactical_remove_from_escort` | `ship_id: int` | `TacticalUI` (context menu) | `EscortQueue` |
 | `escort_queue_changed` | `ship_ids: Array[int]` | `EscortQueue` | `TacticalUI` (escort panel) |
 | `escort_stance_changed` | `stance: int` | `EscortQueue` | `TacticalUI` (escort panel) |
-| `request_formation_destination` | `ship_id: int, destination: Vector3` | `FormationController` | `AIPilot` |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | `FormationController` (`facing` ZERO), `WarpFormUp` (travel heading) | `AIPilot` |
 | `navigation_order_completed` | `ship_id: int` | `AIController` | `EscortQueue` |
 | `ship_damaged` | `victim: Node, attacker: Node` | Ship damage pipeline | `StanceController` |
 | `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship damage pipeline | `SelectionState`, `EscortQueue` |

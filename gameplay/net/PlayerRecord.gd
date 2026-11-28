@@ -19,6 +19,9 @@ var controlled_id: int = 0
 var owned: Dictionary = {}                 # net_id → true
 var bus: LocationEventBus = null           # instance the peer is in
 var pilot: bool = false                    # latest command was built in Pilot mode
+## Forming up before a warp (system-warp_transition.md §2.5): travel heading, ZERO = none.
+## Session aims the controlled ship along it (neutral command); FormationController pauses.
+var warp_heading: Vector3 = Vector3.ZERO
 
 var escort: EscortQueue
 var stance: Node                           # StanceController.gd

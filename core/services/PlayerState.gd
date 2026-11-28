@@ -16,8 +16,10 @@ var game_mode: String = "pilot"
 var _event_bus: Node
 ## net_id the server named; on a remote client the replica may arrive later (P6).
 var _want_id: int = 0
-## During a warp cinematic Tactical is locked; the maps stay open (Q4).
+## During a warp cinematic Tactical is locked; the maps stay open (Q4). A cinematic that
+## left Tactical returns to it at its end (pre-merge fix: the player keeps their view).
 var _cinematic: bool = false
+var _cinematic_left_tactical: bool = false
 
 func _ready() -> void:
 	_event_bus = GameEventBus
@@ -27,7 +29,12 @@ func _ready() -> void:
 	_event_bus.cinematic_active_changed.connect(func(active: bool) -> void:
 		_cinematic = active
 		if active and game_mode == "tactical":
-			request_mode("pilot"))
+			_cinematic_left_tactical = true
+			request_mode("pilot")
+		elif not active and _cinematic_left_tactical:
+			_cinematic_left_tactical = false
+			if game_mode == "pilot":
+				request_mode("tactical"))
 
 
 ## Mode keys: Tab toggles Pilot ↔ Tactical, the galaxy-map key opens / closes the

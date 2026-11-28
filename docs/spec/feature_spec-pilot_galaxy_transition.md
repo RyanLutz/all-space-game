@@ -289,7 +289,7 @@ Movement has momentum: when input ends, translation and rotation velocities deca
 `game_mode_changed("galaxy_map", *)` → `GameCamera._exit_galaxy_map()`, all in one frame:
 1. Clear map input state (drag, momentum, hover, selection); emit `galactic_map_toggled(false)`.
 2. Show the location backdrop again; lights back to full (`set_fade_alpha(1)`).
-3. Pilot zoom limits and `default_zoom_height_pilot`; `follow(player_ship)` with a snap (no spring
+3. Pilot zoom limits and the stored Pilot height (`system-camera.md` Zoom per mode; `default_zoom_height_pilot` the first time); `follow(player_ship)` with a snap (no spring
    across the jump); pilot tilt.
 4. `GalaxyContainer.set_state_pilot_lock()`: §6 follow pose, current star + marker hidden
    (`GalaxyContainer` also tears down the close-detail tier on the mode change).

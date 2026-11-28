@@ -17,7 +17,7 @@ var _start_location: StringName = &""   # resolved new-game location (_resolve_s
 var _instances: Dictionary = {}       # StringName id → LocationInstance
 var _shown: LocationInstance = null
 var _factory: ShipFactory = null
-var _pending: Dictionary = {}         # net_id → [StringName target location id, peer_id]
+var _pending: Dictionary = {}         # net_id → [StringName target location id, peer_id, WarpFormUp]
 var _last_combat: Dictionary = {}     # net_id → msec of last damage taken or dealt
 var _report_t: float = 0.0
 var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
@@ -30,6 +30,7 @@ var _world_cfg: WorldConfig
 var _transits: Dictionary = {}
 ## Client: fire events waiting for render time, [local due ms, signal, args, hardpoint index] (Q7).
 var _fire_queue: Array = []
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 
 func _ready() -> void:
@@ -286,6 +287,7 @@ func _process(delta: float) -> void:
 		_flush_fire()
 		return
 	_update_occupancy()
+	_update_forming(delta)
 	for peer in _transits.keys():
 		var tr: Dictionary = _transits[peer]
 		var w: WarpTransit = tr.transit
@@ -340,13 +342,56 @@ func _on_warp_requested(peer_id: int, ship_node: Node, location_id: StringName) 
 	if reason != "":
 		_reject(peer_id, reason)
 		return
-	_pending[ship.net_id] = [location_id, peer_id]
 	var here := (ship.get_parent() as LocationInstance).definition
 	var target := LocationDirectory.get_definition(location_id)
 	if target.system_id == here.system_id:
 		warp.begin_charge()
 	else:
 		warp.begin_charge(_jump_charge_time(here, target), true)   # fold (Q5): distance sets the charge
+	# Forming up during the charge (system-warp_transition.md §2.5): the drive holds at full
+	# charge until the coming escorts are in their warp slots and aligned, or the timeout.
+	var owner := Session.record_of_ship(ship.net_id)
+	var ids := _coming_escorts(ship, owner)
+	var stop: Array = [ship.net_id]   # the lead's own tactical order ends too
+	for id in ids:
+		if owner.escort.is_away(id):
+			stop.append(id)
+	Session.router.emit_server(&"request_tactical_stop", stop, [])
+	var fu := WarpFormUp.create(ship, owner, ids, _travel_dir(here, target), _warp_cfg,
+		_BALANCE.formation_tick_interval)
+	_pending[ship.net_id] = [location_id, peer_id, fu]
+	warp.hold = true
+	LocationEventBus.of(ship).warp_forming_changed.emit(ship, true)
+	print("[LocationManager] %s forming up (%d escorts)" % [ship.display_name, ids.size()])
+
+
+## Escort-queue ships of the owner within escort_warp_radius of the lead (§5): they warp with it.
+func _coming_escorts(ship: Ship, owner: PlayerRecord) -> Array:
+	var out: Array = []
+	if owner == null:
+		return out
+	var reg := EntityRegistry.of(ship)
+	for eid in owner.escort.get_queue():
+		var e := reg.get_entity(eid) as Ship
+		if e != null and e != ship and not e.is_queued_for_deletion() \
+				and e.position.distance_to(ship.position) <= _warp_cfg.escort_warp_radius:
+			out.append(eid)
+	return out
+
+
+## Server, each frame: push the warp slots and release the hold once formed up (§2.5).
+func _update_forming(delta: float) -> void:
+	for id in _pending.keys():
+		var fu: WarpFormUp = _pending[id][2]
+		if not is_instance_valid(fu.lead) or fu.lead.is_queued_for_deletion():
+			fu.end()
+			_pending.erase(id)
+			continue
+		var warp := fu.lead.get_node_or_null("WarpDrive") as WarpDrive
+		if fu.update(delta) and warp.hold:
+			warp.hold = false
+			LocationEventBus.of(fu.lead).warp_forming_changed.emit(fu.lead, false)
+			print("[LocationManager] %s formed up" % fu.lead.display_name)
 
 
 func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
@@ -388,25 +433,33 @@ func _on_warp_state_changed(ship: Node, old_state: String, new_state: String) ->
 	var id := EntityRegistry.id_of(ship)
 	if not _pending.has(id):
 		return
+	var fu: WarpFormUp = _pending[id][2]
 	if new_state == "IN_TRANSIT":
-		_depart(ship as Ship, _pending[id][0], _pending[id][1])
+		fu.end()
+		_depart(ship as Ship, _pending[id][0], _pending[id][1], fu)
 		_pending.erase(id)
 	elif old_state == "CHARGING" and new_state == "IDLE":
+		fu.end()
+		LocationEventBus.of(ship).warp_forming_changed.emit(ship, false)
 		_pending.erase(id)
 
 
 # ─── Transfer (system-warp_transition.md §5) ─────────────────────────────────
 
-func _depart(ship: Ship, target_id: StringName, peer_id: int) -> void:
+func _depart(ship: Ship, target_id: StringName, peer_id: int, fu: WarpFormUp) -> void:
 	_perf.begin("LocationManager.warp_transfer")
 	var from := ship.get_parent() as LocationInstance
 	var owner := Session.record_of_ship(ship.net_id)
 	var records: Array = [_capture(ship, ship)]
-	for eid in (owner.escort.get_queue() if owner else []):
-		var e := from.registry.get_entity(eid) as Ship
-		if e != null and e != ship and not e.is_queued_for_deletion() \
-				and e.position.distance_to(ship.position) <= _warp_cfg.escort_warp_radius:
-			records.append(_capture(e, ship))
+	# The escort set fixed at the request (§2.5), with its warp slot offsets: the streak view and
+	# the arrival show the same formation.
+	for e_: Array in fu.escorts:
+		var e := from.registry.get_entity(e_[0]) as Ship
+		if e != null and not e.is_queued_for_deletion():
+			var r := _capture(e, ship)
+			if e_[1] != null:
+				r["offset"] = e_[1]
+			records.append(r)
 	for r: Dictionary in records:
 		(r["node"] as Node).queue_free()
 		r.erase("node")

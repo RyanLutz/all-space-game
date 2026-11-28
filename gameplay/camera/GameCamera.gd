@@ -335,8 +335,22 @@ var _snap_next: bool = false
 
 # ─── Mode Switching ──────────────────────────────────────────────────────────
 
+## Last target height of Pilot and Tactical (system-camera.md Zoom per mode): a warp, a jump or
+## the galaxy map does not change the zoom the player chose.
+var _mode_height: Dictionary = {}
+
+
+## Stored height of a mode, clamped to its limits (the default the first time).
+func _height_for(mode: String) -> float:
+	if mode == "tactical":
+		return clampf(_mode_height.get(mode, default_zoom_height_tactical), zoom_height_min, zoom_height_max)
+	return clampf(_mode_height.get("pilot", default_zoom_height_pilot), zoom_height_min, zoom_height_max_pilot)
+
+
 func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
 	# Galaxy map open / close is instant (Q3); Pilot ↔ Tactical keeps its zoom ease.
+	if old_mode == "pilot" or old_mode == "tactical":
+		_mode_height[old_mode] = _target_height
 	if old_mode == "galaxy_map":
 		_exit_galaxy_map()
 	if new_mode == "galaxy_map":
@@ -351,7 +365,7 @@ func _enter_tactical() -> void:
 	_saved_pilot_target = _follow_target
 	release()
 	set_zoom_limits(zoom_height_min, zoom_height_max)
-	_target_height = clampf(default_zoom_height_tactical, zoom_height_min, zoom_height_max)
+	_target_height = _height_for("tactical")
 	_tactical_mode = true
 	print("[GameCamera] Entering tactical mode — free pan enabled")
 
@@ -359,7 +373,7 @@ func _enter_tactical() -> void:
 func _exit_tactical() -> void:
 	_tactical_mode = false
 	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
-	_target_height = clampf(default_zoom_height_pilot, zoom_height_min, zoom_height_max_pilot)
+	_target_height = _height_for("pilot")
 
 	var target := _saved_pilot_target
 	if target == null or not is_instance_valid(target):
@@ -415,9 +429,9 @@ func _exit_galaxy_map() -> void:
 
 	_set_backdrop_shown(true)
 
-	# Back over the ship at pilot zoom in this frame (snap, no spring across the jump).
+	# Back over the ship at the stored pilot zoom in this frame (snap, no spring across the jump).
 	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
-	_current_height = default_zoom_height_pilot
+	_current_height = _height_for("pilot")
 	_target_height = _current_height
 	var ship = _player_state.get_active_ship() if _player_state else null
 	if ship is Node3D:

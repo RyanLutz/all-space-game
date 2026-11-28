@@ -65,8 +65,8 @@ func _load_default_formation() -> void:
 # ─── Formation Tick ───────────────────────────────────────────────────────
 
 func _formation_tick() -> void:
-	if record == null or not record.pilot:
-		return
+	if record == null or not record.pilot or record.warp_heading != Vector3.ZERO:
+		return   # forming up before a warp: WarpFormUp pushes the slots
 	var player_ship := record.controlled_ship()
 	if player_ship == null:
 		return
@@ -111,6 +111,6 @@ func _formation_tick() -> void:
 		var destination := player_pos + world_offset
 		destination.y = 0.0
 
-		bus.request_formation_destination.emit(ship_id, destination)
+		bus.request_formation_destination.emit(ship_id, destination, Vector3.ZERO)
 
 	_perf.end("FleetCommand.formation_tick")

@@ -55,6 +55,9 @@ arrival ring (jump), unlock input   if A has no players → A SLEEPING
    the distance-scaled jump charge (§6). It emits `warp_charge_started(ship, charge_time, jump)`
    (I+M) for the charge visual. The existing charge, power-drain and interrupt logic is kept for
    both. An interrupt returns the drive to `IDLE` and emits `warp_interrupted`.
+   At the same time the fleet **forms up** (§2.5, pre-merge fix): the coming escorts fly to warp
+   formation slots and every ship turns to the travel heading. The drive holds at full charge
+   until the fleet is formed up or `form_up_timeout_sec` has elapsed.
 5. On charge complete, the server captures a `ShipTransferRecord` (§5), frees the ship in
    instance A, sets the drive state `IN_TRANSIT`, and sends `warp_transition_started` to the
    owner's client.
@@ -112,7 +115,9 @@ view is hidden while the galaxy map is open. Works the same on the host and on r
 The fold (§2.4, Q5) is the second transition type in `WarpEffect`.
 
 **Input during transit:** `cinematic_active_changed(true)`: InputManager sends neutral commands
-(weapons locked); `PlayerState` refuses Tactical (and leaves it if active). The system map (Y)
+(weapons locked); `PlayerState` refuses Tactical (and leaves it if active; pre-merge fix: it
+returns to Tactical on `cinematic_active_changed(false)` when the cinematic left it and the mode
+is still Pilot). The system map (Y)
 and the galaxy map (M) open as normal.
 
 ### 2.3 System map during transit
@@ -144,6 +149,42 @@ route animation plays during the jump.
 The existing galaxy-map camera transition (`feature_spec-pilot_galaxy_transition.md`) stays as
 a client visual before step 2 of an interstellar jump.
 
+### 2.5 Forming up (pre-merge fix, user decision 2026-11-27)
+
+Before any warp (in-system burn or fold jump) the fleet gets into warp formation, so the
+formation is the same before, during and after the warp.
+
+1. On an accepted request the server picks the coming escorts with the existing rule (owner's
+   escort queue, within `escort_warp_radius` of the lead, §5). This set is fixed: the departure
+   takes the same ships, also after a timeout. Coming escorts that are away on orders get
+   `request_tactical_stop` first.
+2. **Travel heading** = the travel direction (`_travel_dir`: map direction in-system, galaxy
+   direction for a jump), XZ. Slot `i` of the queue order is `form_up_slots[i]`, a lead-local
+   offset in the heading frame (+X right, +Z behind). Escorts past the slot count keep their
+   captured offset and are not waited for.
+3. `WarpFormUp` (server, `gameplay/world/WarpFormUp.gd`, driven by `LocationManager`) pushes
+   `request_formation_destination(ship_id, lead position + heading frame × slot, heading)` every
+   formation tick; the AI flies there with the existing formation flight and faces the heading.
+   The owner's `FormationController` pauses while the owner's record has a `warp_heading`. The
+   lead ship: the server replaces the owner's commands with a neutral command (no thrust, no
+   fire) that aims along the heading (`PlayerRecord.warp_heading`, applied by Session).
+4. **Formed up** = the lead is aligned and every coming escort with a slot is within
+   `form_up_slot_tolerance` (m) of its slot and aligned. Aligned = the angle between the ship's
+   forward and the heading is at most `form_up_align_deg`. When formed up, or when
+   `form_up_timeout_sec` (default 8 s) has elapsed since the request, `WarpDrive.hold` is
+   released. The departure happens when the charge is also complete: in-system the burn starts
+   at `max(charge_time, forming up)`; a jump waits for the forming up only if its charge ends
+   first. The slots stay pushed until the departure.
+5. The transfer records take the slot offset (not the measured one) for every escort with a slot.
+   The streak view stand-ins (§2.2) and the arrival placement (§5) use these offsets, so the
+   formation looks the same before, during and after the warp.
+6. The server emits `warp_forming_changed(lead, true)` (I+M) on the request and
+   `warp_forming_changed(lead, false)` when the hold is released or the charge ends (interrupt).
+   The owner's PilotHUD warp panel reads `UITokens.WARP_FORMING_TEXT` ("WARP: FORMING UP")
+   while forming up and `WARP: CHARGING` after.
+7. Multiplayer: server authority. Session players' fleets follow the same rule; remote clients
+   only see the replicas move.
+
 ---
 
 ## 3. WarpDrive States (amended)
@@ -157,7 +198,7 @@ IDLE ──accepted request──▶ CHARGING ──charged──▶ IN_TRANSIT 
 | State | Meaning |
 |---|---|
 | `IDLE` | No warp activity |
-| `CHARGING` | Charging after an accepted request (in-system: `charge_time`; jump: §6 jump charge). Weapons stay enabled. Interruptible |
+| `CHARGING` | Charging after an accepted request (in-system: `charge_time`; jump: §6 jump charge). Weapons stay enabled. Interruptible. With `hold` set (forming up, §2.5) the drive stays in `CHARGING` at full charge (no power drain) until `hold` is cleared; leaving `CHARGING` clears `hold` |
 | `IN_TRANSIT` | Ship is in no instance. Only its `ShipTransferRecord` exists (in-system: plus the server's `WarpTransit`, §2.1, whose leg phase is accelerate / decelerate) |
 
 Removed: `READY`, `ACTIVE`, `DECELERATING`, plotted / manual modes, boosted thrust, damping
@@ -218,9 +259,11 @@ If another body is within `entry_clearance`, the next offset is tried.
 
 **Escort ships (Q1 — decided, user approved 2026-11-24):** `LocationManager` keeps the latest
 `escort_queue_changed` list. Ships in the owner's escort queue within
-`escort_warp_radius` of the owner at charge completion warp with it, with the same travel time,
-and spawn in formation around the owner's entry point (each keeps its offset from the owner at
-charge completion, rotated to the arrival heading). Other fleet ships stay.
+`escort_warp_radius` of the owner at the request (pre-merge fix: the set is fixed when the
+forming up starts, §2.5) warp with it, with the same travel time, and spawn in formation around
+the owner's entry point (each keeps its warp formation slot offset, §2.5, rotated to the arrival
+heading; an escort past the slot count keeps its offset from the owner at departure). Other fleet
+ships stay.
 
 ---
 
@@ -263,7 +306,10 @@ streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `
 `fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
 `fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
 `arrival_ring_color`, `arrival_ring_energy` 5, `arrival_ring_radius` 250, `arrival_ring_width` 20,
-`arrival_ring_sec` 1.4.
+`arrival_ring_sec` 1.4. Forming up group (pre-merge fix, §2.5): `form_up_slots` (lead-local offsets in the heading
+frame, +X right, +Z behind; default an 8-slot wedge behind the lead at 60 m steps),
+`form_up_slot_tolerance` 40 (m; more than the AI `arrival_distance` 25), `form_up_align_deg` 12,
+`form_up_timeout_sec` 8.
 Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) override the
 `WarpConfig` values for that ship. Defaults: `charge_time` 2.5, `charge_energy_rate` 15,
 `interrupt_damage` 20, `combat_lock_sec` 5, `entry_scatter` 300, `entry_clearance` 150, `escort_warp_radius` 3000.
@@ -279,6 +325,8 @@ Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) 
 | `warp_state_changed` | `ship, old_state, new_state` | I+M | WarpDrive | HUD, effects |
 | `warp_interrupted` | `ship, reason` | I+M | WarpDrive | HUD, effects |
 | `warp_charge_started` | `ship, charge_time: float, jump: bool` | I+M | WarpDrive (begin_charge, Q5) | WarpEffect → FoldCharge (jump only) |
+| `warp_forming_changed` | `ship, forming: bool` | I+M | LocationManager (forming up start / end, §2.5) | PilotHUD (warp panel text) |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | I | FormationController (`facing` ZERO), WarpFormUp (`facing` = travel heading) | AIController |
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner (interstellar jump only, Q4); `travel_time` = flash + dark (Q5) | WarpEffect (fold flash + dark) |
 | `warp_transit_changed` | `transit: Dictionary` (`WarpTransit.to_dict`) | G (all peers) | LocationManager → every peer, on start and retarget (Q4) | WarpEffect (owner: streak view), SystemMap (markers) |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | LocationManager → every peer, on arrival (Q4) | SystemMap |
@@ -312,6 +360,7 @@ gameplay/effects/WarpEffect.gd          client transition controller: streak vie
 gameplay/effects/FoldCharge.gd          jump charge glow + distortion on ship nodes, departure pop, arrival ring (Q5)
 gameplay/effects/WarpStreakView.gd      in-system streak view, own World3D, stand-ins (Q4)
 gameplay/world/WarpTransit.gd           flip-and-burn transit state + kinematics (Q4)
+gameplay/world/WarpFormUp.gd            server forming up before a warp: slots, alignment, timeout (§2.5)
 test/WarpTransitCheck.tscn              headless kinematics check (Q4)
 ui/tactical/WarpPlotMenu.gd             deleted (P3): plotted warp removed
 gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
@@ -335,6 +384,11 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 - [ ] (Q5) Jump charge = lerp(4, 10 s) by galaxy distance / warp_range; departure → arrival is
       `jump_flash_sec + jump_dark_sec` whatever the distance (LocationWarpTest).
 - [ ] (Q5) Escorts within `escort_warp_radius` arrive with the owner, in formation (LocationWarpTest).
+- [ ] (§2.5) Before a warp the coming escorts fly to their warp slots and every ship faces the
+      heading; the burn / jump starts when formed up or after `form_up_timeout_sec`; the HUD
+      shows `WARP: FORMING UP`; the streak view and the arrival show the same slot formation.
+- [ ] (pre-merge fix) The camera zoom after a warp or a jump is the zoom before it, in Pilot and
+      in Tactical (Tactical returns after the cinematic, `system-camera.md`).
 - [ ] (Q5) Damage above `interrupt_damage` during a jump charge cancels it and the glow stops.
 - [ ] (Q5) Glow grows during the charge; white flash; dark pause; ring at arrival. No tunnel code.
 - [ ] (Q4) The system map shows the moving marker, ETA and flip point; another player's transit is

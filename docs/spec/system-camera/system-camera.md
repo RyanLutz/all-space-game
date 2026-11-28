@@ -99,6 +99,14 @@ Scroll input changes the target height. Current height interpolates toward targe
 
 The camera angle is not affected by zoom. Only Y position changes.
 
+**Zoom per mode (pre-merge fix 2026-11-27):** the camera remembers the last target height of
+Pilot and of Tactical. Leaving a mode stores its height; entering Pilot or Tactical (Tab, the
+galaxy map closing, a warp cinematic leaving and returning to Tactical) restores the stored height
+of that mode, clamped to its limits. `default_zoom_height_pilot` / `default_zoom_height_tactical`
+are used only the first time. So a warp or a jump does not change the zoom: in Pilot the height
+is untouched; in Tactical the cinematic forces Pilot and PlayerState returns to Tactical after it
+at the stored Tactical height. The galaxy map has its own zoom and always returns to Pilot.
+
 ### Mouse-to-World Conversion
 
 `GameCamera.gd` owns the canonical method for converting mouse screen position to a world-space XZ position. This is the project-wide utility — no other script duplicates this logic.

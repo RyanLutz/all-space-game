@@ -129,6 +129,7 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `warp_state_changed` | I+M | Keep. States change (`system-warp_transition.md §3`) |
 | `warp_interrupted` | I+M | Keep |
 | `warp_charge_started` | I+M | New (Q5): `ship, charge_time, jump`; WarpDrive on charge start → WarpEffect fold charge visual |
+| `warp_forming_changed` | I+M | New (pre-merge): `ship, forming`; LocationManager when the forming up before a warp starts / ends → PilotHUD warp panel |
 | `warp_destination_plotted` | — | **Delete in P3**. Replaced by `request_warp` |
 | `dock_requested` | I | Keep, reserved (docking planned) |
 | `dock_complete` | I+M(owner) | Keep, reserved |
@@ -375,7 +376,7 @@ is a screen-space coordinate, not a world-space position.
 |---|---|---|---|
 | `escort_queue_changed` | `ship_ids: Array` | EscortQueue | StanceController, EscortPanel |
 | `escort_stance_changed` | `stance: int` | EscortQueue | StanceController, EscortPanel |
-| `request_formation_destination` | `ship_id: int, destination: Vector3` | FormationController | AIController |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | FormationController (`facing` ZERO), WarpFormUp (travel heading) | AIController |
 | `navigation_order_completed` | `ship_id: int` | AIController | EscortQueue (return-to-escort check) |
 
 **`escort_queue_changed` note:** Emitted whenever ships are added to or removed from
@@ -429,7 +430,7 @@ new ship. A `null` value is valid — signals that the player has no active ship
 | `system_transition_started` | `destination_id: String` | GameOrchestrator | UI, Audio (future) |
 | `system_transition_complete` | `system_id: String` | GameOrchestrator | UI, AI spawners (future) |
 
-**`cinematic_active_changed` note:** `WarpEffect` emits `true` when `warp_transition_started` (jump) or the own `warp_transit_changed` (in-system, Q4) arrives and `false` after the arrival effect. While `true`, PlayerState refuses Tactical (Q4). While `true`, InputManager sends neutral commands. (P2: the `GameOrchestrator` cinematic emitted it and the command applier paused; both deleted in P3.)
+**`cinematic_active_changed` note:** `WarpEffect` emits `true` when `warp_transition_started` (jump) or the own `warp_transit_changed` (in-system, Q4) arrives and `false` after the arrival effect. While `true`, PlayerState refuses Tactical (Q4); if the cinematic left Tactical, PlayerState returns to it on `false` when the mode is still Pilot (pre-merge fix). While `true`, InputManager sends neutral commands. (P2: the `GameOrchestrator` cinematic emitted it and the command applier paused; both deleted in P3.)
 
 ---
 
