@@ -55,16 +55,15 @@ StarField skybox. The editor MCP autoloads are excluded from release and server 
 | Node / record | Side | Owns |
 |---|---|---|
 | `Session` | Server (and a thin client view) | Peer list, `PlayerRecord` per peer, ship ownership, join / leave |
-| `PlayerRecord` | Server | `peer_id`, display name, controlled ship `net_id`, owned ship `net_id`s, fleet data (escort queue, stances; N-14), current location id |
-| Local player view | Client | The local peer id and controlled ship `net_id`. Replaces `PlayerState` |
+| `PlayerRecord` | Server | `peer_id`, display name, ship identity, controlled ship `net_id`, owned ship `net_id`s, fleet layer (escort queue, stances, formation; N-14), current instance bus |
+| `PlayerState` | Client | The local player view: game mode (mode owner, N-13) and the controlled ship. Kept as an autoload (§3.1) |
 
 - Peer 1 is the server. In single player, peer 1 is also the only player.
-- `PlayerState` and `StanceController` stop being global singletons. Their data moves into the
-  `PlayerRecord` (plan §3.3, N-14).
+- `StanceController` is not a global singleton; it is a child of each `PlayerRecord` (N-14).
 - `session_started(is_server)` and `session_ended(reason)` are emitted on `GameEventBus`.
   `peer_joined(peer_id)` / `peer_left(peer_id)` are emitted on the server (P6).
-- On `peer_left`, the server keeps the peer's ships as AI-controlled for `disconnect_grace_sec`,
-  then despawns them.
+- On `peer_left`, the server keeps the peer's ships under their autopilot AI for
+  `disconnect_grace_sec`, then frees them (§3.1.1 Leave).
 
 ### 3.1 As built in P5 (2026-11-24)
 
@@ -98,7 +97,7 @@ instances (`Session`, `RequestRouter`, `SnapshotServer`) connect to the bus sign
 | Part | Implementation |
 |---|---|
 | Start | `-- --server`: `Session.dedicated` = true, `mode` = `HOST`, no peer-1 `PlayerRecord` (no local player, no ship). ENet allows `max_peers` clients (a listen host allows `max_peers − 1`: it is a player itself) |
-| World | `LocationManager._start` activates the starting arrival location (asleep) and spawns no ship. The first joining peer gets its ship there (entry point 0) and wakes it (Option A); empty instances sleep and are freed as before |
+| World | `LocationManager._start` activates the start location (`world_config.orchestrator.start_location_id`, `sol_start/station_1`; else the start system's arrival location) asleep and spawns no ship. The first joining peer gets its ship there (entry point 0) and wakes it (Option A); empty instances sleep and are freed as before |
 | Client nodes | The scene is the normal `Main.tscn` (or a test scene with `--scene`). Client-side nodes (camera, HUD, `SnapshotClient`) stay and idle: no instance is shown on the server. `SnapshotClient` is kept because its node path is the RPC target of the snapshots |
 | `--scene <res://….tscn>` | Runs that scene instead of the main scene (exported release templates refuse Godot's own scene argument). Server and clients must run the **same** scene: RPC targets are node paths (§3.2) |
 | Export | `export_presets.cfg` preset "macOS Dedicated Server": `dedicated_server` = true (visual resources stripped), universal binary, code signing off (the built-in ad-hoc signer with hardened runtime made macOS kill the .NET binary at start), output `build/server/AllSpaceServer.app` (git-ignored). `application/run/flush_stdout_on_print` = true so server logs reach a redirected stdout. Requires the 4.7.2 .NET export templates and `import_etc2_astc` (an arm64/universal macOS export needs it) |
@@ -145,7 +144,7 @@ process (ENet host statistics); offline they stay the P5 server-view estimate. M
 - AI writes `Ship.input_*` directly on the server.
 - Player ships get `Ship.input_*` from the latest `ShipCommand` of their owner
   (`system-command_input.md`). `Ship.gd` does not change.
-- Requests that name ships (tactical orders, warp, loadout) pass through `RequestRouter`. It
+- Requests that name ships (tactical orders, warp) pass through `RequestRouter`. It
   rejects any request whose sender does not own every named ship (N-16).
 
 **`RequestRouter` (P5, `gameplay/net/RequestRouter.gd`, child of `Session`):**
@@ -167,10 +166,10 @@ N-20 cancel) use the router's server-side emit, which skips the ownership check.
 | Concern | Approach |
 |---|---|
 | Client → server commands | One `ShipCommand` per physics tick, unreliable-ordered (`system-command_input.md`) |
-| Client → server requests | Warp, tactical orders, loadout: reliable RPC to the server. In single player, the same functions are called directly |
+| Client → server requests | Warp, warp retarget, tactical orders: reliable RPC to the server. In single player, the same functions are called directly. A loadout request is not built (station and loadout are planned) |
 | Server → client snapshots | Per instance, `snapshot_hz` (default 20). Sent only to peers in that instance |
 | Spawns / despawns | Reliable events: `net_id`, class id, variant id, faction, loadout, owner peer. The client builds the ship with `ShipFactory` as a visual-only replica (frozen body, no AI, no weapons logic) |
-| Projectiles | Fire events (D7): `weapon_fired` + `net_id`, hardpoint id, server tick, seed. Clients simulate projectile visuals locally. The server alone resolves hits → `projectile_impact` → damage → state in the next snapshot |
+| Projectiles | Fire events (D7): `SnapshotServer` forwards each `request_spawn_dumb`, `request_spawn_guided` and `hitscan_resolved` of the instance to its remote peers as `[signal, args, server time ms, firing hardpoint index]` (unreliable; hardpoint −1 for `hitscan_resolved`, Q7). The client delays it to render time and re-emits it in the replica instance, which simulates the projectile visuals locally. The server alone resolves hits → `projectile_impact` → damage → state in the next snapshot |
 | Instance events | `I+M` signals of the client's instance are sent as reliable events (or folded into the snapshot when per-frame) and re-emitted by `InstanceRelay` on `GameEventBus` |
 | Interpolation | Clients render remote entities `interp_delay_ms` (default 100) in the past, interpolated between the two surrounding snapshots |
 
@@ -179,7 +178,7 @@ N-20 cancel) use the router's server-side emit, which skips the ownership check.
 | Field | Encoding |
 |---|---|
 | `net_id` | `u32` |
-| position X, Z | `f32` each (location radius ≤ 20 km keeps float32 precise) |
+| position X, Z | `f32` each (at the 100 km location radius, float32 steps are below 1 cm) |
 | yaw | `u16` (2π / 65536) |
 | linear velocity X, Z | `f16` each |
 | angular velocity (Y) | `f16` |
@@ -188,8 +187,8 @@ N-20 cancel) use the router's server-side emit, which skips the ownership check.
 
 Bodies that are asleep in Jolt are sent once when they fall asleep and again when they wake.
 Far entities (beyond `snapshot_far_distance` from the receiving player) may be sent at a lower
-rate (`snapshot_far_divisor`). Per-frame state signals (`ship_*_changed`) are not sent; their
-values come from the snapshot (N-10).
+rate (`snapshot_far_divisor`). Hull, shield and power come from the snapshot (N-10); the
+per-frame `ship_*_changed` signals were deleted (R1a, A-2).
 
 Encoding (P5): one header (`u32` server time ms, `u16` entry count) and fixed 23-byte entries
 in the order above. **P7:** each snapshot goes out in parts of at most `SnapshotServer.PART_ENTRIES`
@@ -209,8 +208,7 @@ in the shown instance's registry and re-emits the signal on `GameEventBus` with 
 and arguments. An event whose first node argument no longer resolves is dropped, except
 `ship_destroyed`, which is re-emitted with a null ship; `InstanceRelay.event_net_ids` holds
 the raw ids of the event being re-emitted (EffectsService keys its explosion cache by
-`net_id`). `ship_hull_changed` / `_shield_` / `_power_` and `navigation_order_completed` are no
-longer mirrored (N-10; the HUD polls the local ship).
+`net_id`). `navigation_order_completed` is not mirrored (the HUD polls the local ship, N-10).
 
 Per-player events go from the server to the owner peer and are re-emitted on `GameEventBus`:
 `escort_queue_changed`, `escort_stance_changed`, the controlled ship (`PlayerState` then emits

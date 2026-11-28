@@ -143,7 +143,7 @@ The Camera system is the **authoritative owner** of this pass; `LocationBackdrop
 
 | Camera | Cull mask | Far plane |
 |---|---|---|
-| Gameplay camera (main viewport) | Layer 1 only | 2 000 000 in `GameCamera.tscn`; `Main.tscn` uses its own `Camera3D` node with the script and does not set `far` (Godot default 4000; near 0.5) |
+| Gameplay camera (main viewport) | Layer 1 only | 2 000 000 in `GameCamera.tscn`; `Main.tscn` uses its own `Camera3D` node with the script and does not set `far` (Godot default 4000; near 0.5). Intended: galaxy billboards are depth-pinned, and far map objects are on layer 2 (`feature_spec-pilot_galaxy_transition.md §15a`) |
 | Scene camera (celestial SubViewport) | Layer 2 only | `backdrop_far` (2 000 000), near `backdrop_near` (10) |
 
 **Per-frame mirroring.** The scene camera does not follow a target. Each frame it copies the gameplay camera's `global_transform`, `fov`, `projection`, and `keep_aspect`. It keeps its own `near` (`backdrop_near`, default 10) and `far` (`backdrop_far`, default 2 000 000). The ratio far / near must stay below about 1e6: at a larger ratio, `(far + near) / (far - near)` rounds to exactly 1 in float32, the far frustum plane has a zero normal, and the renderer light culler fails every frame (`rendering_light_culler.cpp create_frustum_points`). Backdrop bodies are always far from the camera, so the larger near plane hides nothing (fixed 2026-11-24, revision P2). This keeps the two passes perfectly aligned so the backdrop shows correct parallax as the gameplay camera moves and zooms. The celestial viewport's size tracks the main viewport's size.

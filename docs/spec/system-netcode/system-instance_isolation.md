@@ -55,8 +55,10 @@ LocationManager
   environment under the root then live in the shown instance's world and render it. They also
   share its physics space, so camera picking (`TacticalInputHandler`, `GameCamera`) queries the
   shown instance.
-- `GameCamera`'s celestial (backdrop) `SubViewport` has no `world_3d` of its own, so it
-  inherits the root world and follows the shown instance.
+- `GameCamera`'s celestial (backdrop) `SubViewport` has no `world_3d` of its own, but an
+  inheriting SubViewport keeps the world it entered the tree with. So on each
+  `shown_location_changed` `GameCamera` sets its `world_3d` to the root viewport's world
+  explicitly (Q2).
 - A dedicated server shows none and never touches the root world.
 
 ### 2.2 PROTOTYPE-VERIFY (first task of P4) — result 2026-11-24: PASS
@@ -136,7 +138,7 @@ One per instance. API (names are contract):
 | `register(node, kind: StringName) -> int` | Assign (server) or record (client) a `net_id`; returns it |
 | `unregister(net_id)` | Called on `tree_exiting` |
 | `get_entity(net_id) -> Node` | `null` if gone. Callers must null-check. (Named `get_node` until 2026-11-24; renamed because `Node.get_node()` cannot be overridden in GDScript — decisions_log P2) |
-| `query(kind: StringName) -> Array` | All live entities of a kind: `ship`, `asteroid`, `debris`, `station` |
+| `query(kind: StringName) -> Array` | All live entities of a kind: `ship`, `asteroid`, `station`, `backdrop` (debris is not registered) |
 | `query_radius(kind, center: Vector3, radius: float) -> Array` | Kind within an XZ distance |
 | `static of(context: Node) -> EntityRegistry` | The registry of the instance that holds `context` (the instance-root helper) |
 | `static id_of(node) -> int` | The node's `net_id`, or 0 |
@@ -148,14 +150,14 @@ registry on first use. Nodes outside the instance (autoloads such as `Projectile
 get the same registry. `SpaceBody` (ships, asteroids) stores `net_id` as a property; other
 registered nodes store it as the `net_id` meta.
 
-Extra kinds: `star` (backdrop star, faded by `GameCamera` during the galaxy-map transition) and
-`backdrop` (the instance backdrop root, hidden by `GameCamera` at the top of the ascent). From P3
-`solar_system` is gone; these two are client visuals and move to the client side in P5.
+Extra kind: `backdrop` (the instance `LocationBackdrop` root, registered by `LocationInstance`;
+`GameCamera` hides it and fades its star lights while the galaxy map is open). The `star` and
+`solar_system` kinds are gone (Q2, P3).
 From P3 several instances exist; see `system-locations.md §3.1` for how `of()` resolves the
 shown instance for nodes outside any instance.
 
 `EntityRegistry` replaces global group queries (`"ships"`, `"stars"`, `"world"`, `"player"`).
-Known uses: `Radar.gd`, `GuidedProjectilePool.gd`, `Star.gd`, `WarpDrive.gd`,
+Known uses: `Radar.gd`, `GuidedProjectilePool.gd`, `WarpDrive.gd`,
 `GameCamera.gd` (4 places), `ShipFactory.gd`, `TacticalInputHandler.gd`,
 `GameOrchestrator.gd` (plan §3.4). Client systems query the shown instance's registry through
 `InstanceRelay`.
