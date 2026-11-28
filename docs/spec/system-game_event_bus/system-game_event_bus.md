@@ -74,8 +74,8 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `ship_destroyed` | I+M | Keep |
 | `weapon_fired` | I+M | Keep. In P6 it also drives client projectile visuals (fire event) |
 | `beam_fired` | — | **Deleted in P4** (N-06; no emitter, no listener) |
-| `hardpoint_state_changed` | I+M | Keep |
-| `hardpoint_destroyed` | I+M | Keep |
+| `hardpoint_state_changed` | I+M | Keep. Not emitted yet: hardpoint damage not built (todo, D-4) |
+| `hardpoint_destroyed` | I+M | Keep. Not emitted yet: hardpoint damage not built (todo, D-4) |
 | `shield_hit` | I+M | Keep |
 | `projectile_spawned` | — | **Deleted in P4** (N-06; replaced by `weapon_fired` fire events, D7) |
 | `effect_requested` | I+M | Keep |
@@ -87,9 +87,9 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `shield_depleted` | I+M | Keep |
 | `hull_critical` | I+M | Keep |
 | `power_depleted` | — | **Deleted in P4** (N-06) |
-| `ship_hull_changed` | I (P5) | Keep. Emit only on change. Mirrored in P4 because PilotHUD listens; from P5 remote ships get values from the snapshot and the HUD polls the local ship (N-10); the mirror and the `GameEventBus` declaration are dropped (done P5) |
-| `ship_shield_changed` | I+M (P4) | Same as `ship_hull_changed` (N-10) |
-| `ship_power_changed` | I+M (P4) | Same as `ship_hull_changed`. The per-frame emit is removed in P5 (N-10) |
+| `ship_hull_changed` | — | **Deleted in R1a** (A-2, 2026-11-28): emitted every frame, no listener (the HUD polls the local ship, remote ships use the snapshot, N-10) |
+| `ship_shield_changed` | — | **Deleted in R1a** (A-2), as `ship_hull_changed` |
+| `ship_power_changed` | — | **Deleted in R1a** (A-2), as `ship_hull_changed` |
 | `ai_state_changed` | I | Keep |
 | `ai_target_acquired` | I | Keep |
 | `ai_target_lost` | I | Keep |
@@ -178,8 +178,8 @@ Argument contracts for these signals are in `system-locations/system-warp_transi
 | `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship | SelectionState, EscortQueue, StanceController, EffectsService, future: Audio |
 | `weapon_fired` | `ship: Node, weapon_id: String, position: Vector3` | WeaponComponent, ProjectileManager (hitscan) | Future: Audio |
 | `beam_fired` | `origin: Vector3, end: Vector3, weapon_id: String` | WeaponComponent | *(beam visual is local via BeamRenderer)* |
-| `hardpoint_state_changed` | `ship: Node, hardpoint_id: String, new_state: String` | HardpointComponent | Future: Ship (capability update), UI |
-| `hardpoint_destroyed` | `ship: Node, hardpoint_id: String` | HardpointComponent | UI, Audio |
+| `hardpoint_state_changed` | `ship: Node, hardpoint_id: String, new_state: String` | HardpointComponent (not emitted yet: hardpoint damage not built, todo) | Future: Ship (capability update), UI |
+| `hardpoint_destroyed` | `ship: Node, hardpoint_id: String` | DamageResolver (not emitted yet: hardpoint damage not built, todo) | UI, Audio |
 | `shield_hit` | `ship: Node3D, hit_position_local: Vector3` | Damage pipeline | ShieldEffectPlayer (per-ship) |
 | `projectile_spawned` | `position: Vector3, velocity: Vector3, weapon_data: Dictionary` | *(not yet emitted)* | Future: VFX (tracer), Debug overlay |
 | `effect_requested` | `effect_id: String, position: Vector3, params: Dictionary` | Any system | EffectsService |

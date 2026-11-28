@@ -128,9 +128,6 @@ signal request_spawn_guided(position: Vector3, velocity: Vector3,
 signal ship_spawned(ship: Node)                                                   # [I+M]
 signal shield_depleted(ship: Node)                                                # [I+M]
 signal hull_critical(ship: Node, percent: float)                                  # [I+M]
-signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I] on change only (P5: HUD polls)
-signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I] on change only (P5: HUD polls)
-signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I] on change only (P5: HUD polls)
 signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M] amount = shield absorbed + hull damage of one impact; also for shield-only hits (F5)
 
 # ─── AI ────────────────────────────────────────────────────────────────────────

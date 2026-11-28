@@ -58,14 +58,12 @@ func _physics_process(delta: float) -> void:
 	if turns():
 		var base := _base_forward()
 		set_aim_yaw(base.signed_angle_to(get_aim_direction(), Vector3.UP) if base != Vector3.ZERO else 0.0)
-	# Handle overheat lockout
+	# Passive cooling runs always, also during the overheat lockout (weapons spec §7, D-1).
+	heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 	if is_overheated:
 		_overheat_timer -= delta
 		if _overheat_timer <= 0.0:
 			is_overheated = false
-	else:
-		# Passive cooling
-		heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 
 
 # ─── Fire Group Check ───────────────────────────────────────────────────────

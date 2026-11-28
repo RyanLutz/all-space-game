@@ -68,6 +68,14 @@ to `projectile_impact`, it must be in the tree or no weapon damage resolves at a
 
 ## Algorithm
 
+> **As built, R1a 2026-11-28** (see `system-weapons_and_projectiles.md` §5, §6, §7):
+> - Steps 2, 6, 9 (hardpoint lookup, component split, `hardpoint_destroyed`): **not built yet
+>   (todo, D-4).** No hardpoint is found, so all hits are hull hits.
+> - Beam (`damage` 0): `raw_damage = damage_per_second × physics tick` (one hit per tick, D-3).
+> - Step 4: a hit the shield absorbs also resets the target's shield regen delay
+>   (`time_since_last_hit = 0`, D-2); a hull hit resets it in `Ship.apply_damage`.
+> - The whole handler is wrapped in `HitDetection.component_resolve` (D-26).
+
 When `projectile_impact` fires:
 
 ```gdscript

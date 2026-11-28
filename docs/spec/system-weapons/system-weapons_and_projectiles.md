@@ -184,6 +184,11 @@ the hardpoint's thermal capacity.
 
 ### Hardpoint Damage States
 
+> **Not built yet (todo, user 2026-11-28, review D-4).** All hits are hull hits now:
+> `DamageResolver` finds no hardpoint at the hit position, so no hardpoint takes damage,
+> no damage state changes and `hardpoint_destroyed` is never emitted. The rules below are the
+> design for the later item (`docs/todo.md`). The code paths stay in place for it.
+
 Hardpoints are damageable components with their own HP. When a hit position falls within
 a hardpoint's collision region, `component_damage_ratio` (from the weapon Resource) splits
 damage between hull HP and hardpoint HP.
@@ -233,7 +238,10 @@ Instant hitscan raycast, active while fire input is held.
 
 - **Damage profile:** Very high vs shields; low vs hull. Heat absorbed by armor plating.
 - High power draw per second and heat per second — the primary limiting factors
-- Ray cast from `Muzzle` marker in the weapon's forward direction
+- Ray cast from `Muzzle` marker in the weapon's forward direction, once per physics tick
+  while the trigger is held. Damage per hit = `damage_per_second` × physics tick
+  (`DamageResolver`, D-3 2026-11-28), so 1 s of beam deals `damage_per_second` before the
+  damage type multipliers
 - Beam VFX endpoints delivered to the VFX system via `GameEventBus`
 - Stops firing automatically when `power_current` reaches zero (brownout)
 
@@ -274,11 +282,13 @@ thermal state. The behavioral model:
 
 - Each firing event (or each second for beams) applies heat to the hardpoint's current
   level, scaled by the hardpoint's damage state modifier — damaged hardpoints run hotter
+  (damage states not built yet, §5: the modifier is always 1)
 - When heat reaches capacity, the hardpoint enters overheat lockout for `overheat_cooldown`
   seconds
-- Passive cooling drains heat during lockout; the weapon cannot fire again until heat
-  drops below capacity
-- A critical-state hardpoint can trigger spontaneous overheat mid-burst
+- Passive cooling drains heat at all times, also during the lockout (D-1, 2026-11-28). At
+  the end of the lockout the heat is below capacity, so the weapon fires again with the
+  trigger held
+- A critical-state hardpoint can trigger spontaneous overheat mid-burst (not built yet, §5)
 
 Heat capacity, passive cooling rate, and overheat cooldown are properties of
 `HardpointComponent.gd` and are sourced from the ship's `HardpointTypeResource` at
@@ -310,7 +320,9 @@ the shot if the draw cannot be satisfied.
 Shields are owned by `Ship.gd` as part of the ship's stat block. Their behavior:
 
 - Shield HP absorbs incoming damage before hull takes any
-- After taking a hit, a delay timer resets before regen can begin
+- After taking any hit, on the shield or on the hull, the delay timer resets before regen
+  can begin (D-2, user 2026-11-28: `DamageResolver` resets it for a shield hit, `Ship.apply_damage`
+  for a hull hit)
 - Regen draws from the ship's power pool per second; if power is insufficient,
   regen pauses
 - Continuous incoming damage keeps the delay timer reset, preventing recovery
@@ -403,7 +415,7 @@ range. The lock UI indicator is handled by the HUD (deferred to the UI spec).
 
 When a projectile or hitscan hit registers on a ship, damage flows through a
 resolution pipeline: shield absorption → hull multiplier → hardpoint component split
-→ HP application. The pipeline is signal-driven — `ProjectileManager` emits
+(not built yet, §5: all hits are hull hits) → HP application. The pipeline is signal-driven — `ProjectileManager` emits
 `projectile_impact`, and a `DamageResolver` listens and performs all math.
 
 **Implementation detail:** See `phase-damage_resolution.md` for the full algorithm,
@@ -436,7 +448,7 @@ All cross-system signals route through `GameEventBus`.
 | `request_spawn_guided` | position, velocity, guidance_mode, weapon_id, owner_id | `WeaponComponent` → `GuidedProjectilePool`. Spawns a guided missile. |
 | `beam_fired` | origin, endpoint, weapon_id | `ProjectileManager.cs` → VFX system. Provides beam visual endpoints. |
 | `projectile_impact` | position, weapon_id, owner_id, target | `ProjectileManager` → damage pipeline. Hit confirmed. |
-| `hardpoint_destroyed` | ship node, hardpoint_id | `HardpointComponent` → any listener. Emitted when hardpoint HP reaches 0. |
+| `hardpoint_destroyed` | ship node, hardpoint_id | `DamageResolver` → any listener. Emitted when hardpoint HP reaches 0. Not emitted yet (hardpoint damage not built, §5). |
 
 Local signals within a ship scene (between `Ship.gd` and its components) use Godot
 signals directly and do not route through the bus.
@@ -450,9 +462,13 @@ signals directly and do not route through the bus.
 | Dumb projectile pool update | `ProjectileManager.dumb_update` |
 | Guided projectile pool update | `ProjectileManager.guided_update` |
 | Projectile collision checks | `ProjectileManager.collision_checks` |
-| Active projectiles (count) | `ProjectileManager.active_count` |
+| Active dumb projectiles (count, summed over instances) | `ProjectileManager.dumb_active_count` |
+| Active guided projectiles (count, summed over instances) | `ProjectileManager.guided_active_count` |
 | Hit detection / component resolve | `HitDetection.component_resolve` |
 | Weapon component update (per weapon, P7) | `Weapons.update` |
+
+`HitDetection.component_resolve` wraps `DamageResolver._on_projectile_impact` (one call per
+hit; summed per frame, R1a 2026-11-28).
 
 `Weapons.update` wraps `WeaponComponent._physics_process` (cooldown, beam visuals, fire
 decision); summed per frame through `PerformanceMonitor.get_total_ms` (P7).
@@ -463,8 +479,8 @@ instance. Collision sweeps cost about 4 µs per active projectile (P7 measure).
 `ProjectileManager.dumb_update` wraps the full dumb pool update loop.
 `ProjectileManager.guided_update` wraps the full guided pool update loop.
 `ProjectileManager.collision_checks` wraps the collision sweep pass.
-`ProjectileManager.active_count` is set each frame to the total active projectile count
-across both pools.
+`ProjectileManager.dumb_active_count` and `ProjectileManager.guided_active_count` are kept by
+each pool with `add_count` (each instance adds its share, N-07).
 
 ---
 
@@ -532,7 +548,7 @@ across both pools.
   `overheat_cooldown` from `HardpointTypeResource` (Ship spec, Section 3)
 - `PlayerState` — `track_cursor` and `click_lock` missiles query `PlayerState`
   for aim point and lock target
-- `HitDetection` system (deferred spec) — provides component region lookup at
+- `HitDetection` system (deferred spec, not built; todo) — provides component region lookup at
   hit position for step 2 of the damage pipeline
 - VFX system (deferred spec) — receives beam endpoints and impact events via
   `GameEventBus`
@@ -547,7 +563,7 @@ across both pools.
 - Heat capacity defaults by hardpoint type are TBD — define in `HardpointTypeResource`
   with conservative values and tune in-editor before finalizing content
 - `component_damage_ratio` values are conservative defaults — increase if hardpoint
-  destruction feels too rare
+  destruction feels too rare (unused until hardpoint damage is built, §5)
 - Missile `turn_rate` of 90°/s is an initial estimate — too high makes missiles
   unavoidable, too low makes them useless; treat as the primary missile difficulty knob
 - `lock_cone_degrees` for `auto_lock` defaults to 60°; tune per missile type
@@ -580,8 +596,12 @@ across both pools.
 - [ ] Shield regen starts after delay, pauses when taking hits, competes for power
 - [ ] Guided missile tracks target using its Resource-defined guidance mode
 - [ ] `auto_lock` missile acquires the nearest enemy in its forward cone at launch
-- [ ] A hardpoint in damaged state exhibits reduced fire rate and increased heat
-- [ ] A destroyed hardpoint is non-functional; `hardpoint_destroyed` emitted
+- [ ] A hardpoint in damaged state exhibits reduced fire rate and increased heat (not built yet, §5)
+- [ ] A destroyed hardpoint is non-functional; `hardpoint_destroyed` emitted (not built yet, §5)
+- [x] Heat cools during the overheat lockout; the weapon fires again after it with the trigger
+      held (`test/CombatRulesCheck.tscn`, D-1)
+- [x] A shield-only hit resets the shield regen delay (`test/CombatRulesCheck.tscn`, D-2)
+- [x] 1 s of beam deals `damage_per_second` × vs_hull within 5 % (`test/CombatRulesCheck.tscn`, D-3)
 - [ ] All projectile positions and velocities maintain Y = 0 at all times
 - [ ] Projectiles inherit firing ship velocity at spawn
 - [ ] 200+ simultaneous dumb projectiles run within frame budget at 60 fps
@@ -590,5 +610,5 @@ across both pools.
       `.tres` and `model.glb` — no code changes required
 - [ ] Weapon Resources loaded via `ContentRegistry` — no hardcoded asset paths in
       GDScript
-- [ ] `ProjectileManager.dumb_update`, `guided_update`, `collision_checks`, and
-      `active_count` are visible in the performance overlay
+- [ ] `ProjectileManager.dumb_update`, `guided_update`, `collision_checks`,
+      `dumb_active_count` and `guided_active_count` are visible in the performance overlay

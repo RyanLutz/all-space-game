@@ -74,8 +74,10 @@ func _update_cooldown(delta: float) -> void:
 ```gdscript
 # In HardpointComponent._physics_process(delta)
 func _update_cooling(delta: float) -> void:
-    if heat_current > 0.0 and not _overheat_locked:
-        heat_current = maxf(0.0, heat_current - passive_cooling * delta)
+    # Cools always, also during the overheat lockout (weapons spec §7; D-1 2026-11-28:
+    # the old `and not _overheat_locked` left heat at capacity, so the weapon overheated
+    # again on its first shot after the lockout and never fired with the trigger held).
+    heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 
 # In WeaponComponent._physics_process(delta) — when firing
 func _apply_heat(amount: float) -> void:
@@ -90,6 +92,10 @@ func _apply_heat(amount: float) -> void:
 happens in `_physics_process`, so the heat is applied at the same tick.
 
 ### Beam Integration
+
+> **As built (D-3, 2026-11-28):** no accumulator. The beam sends one hitscan per physics tick
+> while it fires; `DamageResolver` deals `damage_per_second × physics tick` per hit. The
+> pseudo-code below is the earlier plan, kept for reference.
 
 ```gdscript
 # In WeaponComponent._physics_process(delta)

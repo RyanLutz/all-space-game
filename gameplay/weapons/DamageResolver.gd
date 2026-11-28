@@ -14,6 +14,12 @@ func _ready() -> void:
 		_event_bus.projectile_impact.connect(_on_projectile_impact)
 
 func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, target: Node) -> void:
+	PerformanceMonitor.begin("HitDetection.component_resolve")
+	_resolve(position, weapon_id, owner_id, target)
+	PerformanceMonitor.end("HitDetection.component_resolve")
+
+
+func _resolve(position: Vector3, weapon_id: String, owner_id: int, target: Node) -> void:
 	# A target already queued for deletion died earlier this frame. Skip it so
 	# extra impacts in the same frame cannot emit ship_destroyed again.
 	if target == null or not is_instance_valid(target) or target.is_queued_for_deletion():
@@ -28,9 +34,9 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 
 	var stats: Dictionary = weapon_data.stats
 	var raw_damage: float = float(stats.get("damage", 0.0))
-	# Beams use damage_per_second
+	# Beams hit once per physics tick: damage per hit = damage_per_second × tick (D-3).
 	if raw_damage == 0.0 and stats.has("damage_per_second"):
-		raw_damage = float(stats.get("damage_per_second", 0.0))
+		raw_damage = float(stats.get("damage_per_second", 0.0)) * get_physics_process_delta_time()
 
 	var component_ratio: float = float(stats.get("component_damage_ratio", 0.1))
 	var archetype: String = weapon_data.archetype
@@ -66,6 +72,10 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 			target.set_shield(new_shield_hp)
 		elif "shield_hp" in target:
 			target.shield_hp = new_shield_hp
+
+		# Any hit, shield or hull, resets the shield regen delay (weapons spec §7, D-2).
+		if "time_since_last_hit" in target:
+			target.time_since_last_hit = 0.0
 
 		# Emit shield hit for VFX
 		if _event_bus and target is Node3D:

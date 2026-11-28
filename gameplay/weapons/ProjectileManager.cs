@@ -459,7 +459,8 @@ public partial class ProjectileManager : Node3D
 					damage = stats.ContainsKey("damage")
 						? (float)stats["damage"].AsDouble() : 0f;
 
-					// Beams use damage_per_second — store as-is; caller adjusts per frame
+					// Beams: damage_per_second, stored as-is. Not used for damage: DamageResolver does the
+					// math (damage per hit = damage_per_second × physics tick, D-3).
 					if (damage == 0f && stats.ContainsKey("damage_per_second"))
 						damage = (float)stats["damage_per_second"].AsDouble();
 

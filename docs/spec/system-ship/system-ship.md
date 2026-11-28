@@ -280,7 +280,7 @@ Group assignments live in `WeaponAssignmentResource.fire_groups` inside `Default
 | Property | Type | Description |
 |---|---|---|
 | `hull_hp` | float | Hardpoint's own HP |
-| `damage_state` | String | `"nominal"`, `"damaged"`, `"critical"`, or `"destroyed"` |
+| `damage_state` | String | `"nominal"`, `"damaged"`, `"critical"`, or `"destroyed"`. Always `"nominal"` for now: hardpoint damage is not built yet (todo, weapons spec §5, D-4) |
 
 **Damage state thresholds:**
 

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/CombatRulesCheck.gd" id="1_crc"]
+
+[node name="CombatRulesCheck" type="Node3D"]
+script = ExtResource("1_crc")
