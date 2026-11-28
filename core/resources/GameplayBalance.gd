@@ -57,6 +57,8 @@ class_name GameplayBalance
 # ─── Fleet / Formation ───────────────────────────────────────────────────────
 @export_group("Fleet / Formation")
 @export var formation_tick_interval: float = 0.25
+## Tactical: a left press becomes a drag-select past this many pixels (UI units; R1b B-32).
+@export var tactical_drag_threshold_px: float = 8.0
 
 # ─── Fleet / Group Move (F4, system-fleet_command.md §5.10, system-ai_pilot.md §4.1) ─
 @export_group("Fleet / Group Move")

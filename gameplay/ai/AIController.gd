@@ -5,7 +5,9 @@ class_name AIController
 ## aim prediction and fire decisions. It produces one goal per frame on its sibling AIPilot,
 ## which flies the ship (system-ai_pilot.md). Every simulated ship has both. On the player
 ## ship this node is attack-only: no detection, no wander, only TACTICAL_ATTACK.
-## The state machine pauses while the pilot runs a Fleet Command goal (move, formation, brake).
+## Stance rules (system-ai_behavior.md §4.1): autonomous engagement (PURSUE / ENGAGE) only on
+## the stance's terms; while engaging, the pilot flies this node's goal instead of the move
+## order or formation slot, which it keeps and returns to when the engagement ends.
 
 # ─── State Machine ─────────────────────────────────────────────────────────
 enum State { IDLE, PURSUE, ENGAGE, FLEE, REGROUP, SEARCH, ORBIT, TACTICAL_ATTACK }
@@ -18,7 +20,8 @@ var _is_player: bool = false
 var _pilot: AIPilot = null
 
 # ─── Detection ─────────────────────────────────────────────────────────────
-var _target_detected: bool = false
+var _contacts: Array[Node3D] = []     # bodies in detection_groups inside DetectionVolume
+var _attackers: Dictionary = {}       # Node3D → true: hit this ship (Defensive self-defence)
 var _target: Node3D = null
 
 # ─── Tactical ─────────────────────────────────────────────────────────────
@@ -37,8 +40,9 @@ var _primary_muzzle_speed: float = 0.0
 var _perf: Node
 var _event_bus: Node
 ## Effective stance pushed by the owner's StanceController (ship_stance_changed).
-## 1 = DEFENSIVE (StanceController.DEFAULT_STANCE) for ships with no owner.
-var _stance: int = 1
+## A ship with no owner (hostile / neutral AI) has no stance and acts as AGGRESSIVE.
+enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }   # = StanceController.Stance
+var _stance: int = Stance.AGGRESSIVE
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 ## Physics layer 9 ("player_ships" in project.godot): player ships are on it as well as
@@ -77,6 +81,8 @@ func _ready() -> void:
 		_event_bus.ship_stance_changed.connect(func(id: int, stance: int) -> void:
 			if id == EntityRegistry.id_of(get_parent()):
 				_stance = stance)
+		if not _is_player:
+			_event_bus.ship_damaged.connect(_on_ship_damaged)
 
 	if ship != null:
 		_cache_primary_muzzle_speed(ship)
@@ -106,7 +112,9 @@ func has_tactical_order() -> bool:
 # ─── Physics Process ───────────────────────────────────────────────────────
 
 func _physics_process(delta: float) -> void:
-	if _pilot == null or _pilot.has_override():
+	if _pilot == null:
+		return
+	if _current_state == State.TACTICAL_ATTACK and _pilot.has_override():
 		return   # a Fleet Command goal flies the ship (system-ai_pilot.md §5)
 	if _is_player and _current_state != State.TACTICAL_ATTACK:
 		return
@@ -122,9 +130,13 @@ func _physics_process(delta: float) -> void:
 # ─── State: IDLE ───────────────────────────────────────────────────────────
 
 func _idle_process(delta: float) -> void:
-	if _target_detected:
+	var t := _pick_target()
+	if t != null:
+		_target = t
 		_transition_to(State.PURSUE)
 		return
+	if _pilot.has_override():
+		return   # move order / formation flies the ship; IDLE only watches for contacts
 
 	if _wander_pause_timer > 0.0 and _pilot.goal_arrived():
 		_wander_pause_timer -= delta
@@ -147,18 +159,12 @@ func _pick_new_wander_target() -> void:
 # ─── State: PURSUE ─────────────────────────────────────────────────────────
 
 func _pursue_process(_delta: float) -> void:
-	if not is_instance_valid(_target):
+	if not _keeps_target():
 		_transition_to(State.IDLE)
 		return
 
 	var ship := get_parent() as RigidBody3D
-	var dist_from_home := ship.global_position.distance_to(_spawn_position)
 	var dist_to_target := ship.global_position.distance_to(_target.global_position)
-
-	if dist_from_home > profile.leash_range:
-		_target_detected = false
-		_transition_to(State.IDLE)
-		return
 
 	if dist_to_target <= profile.engage_distance:
 		_transition_to(State.ENGAGE)
@@ -171,17 +177,45 @@ func _pursue_process(_delta: float) -> void:
 # ─── State: ENGAGE ──────────────────────────────────────────────────────────
 
 func _engage_process(_delta: float) -> void:
-	var ship := get_parent() as RigidBody3D
-
-	if not is_instance_valid(_target):
+	if not _keeps_target():
 		_transition_to(State.IDLE)
 		return
-
-	if ship.global_position.distance_to(_spawn_position) > profile.leash_range:
-		_transition_to(State.IDLE)
-		return
-
 	_attack(_target)
+
+
+# ─── Stance rules (system-ai_behavior.md §4.1) ─────────────────────────────
+
+## May the stance engage this contact on its own?
+func _allows(body: Node3D) -> bool:
+	match _stance:
+		Stance.AGGRESSIVE: return true
+		Stance.DEFENSIVE: return _attackers.has(body)
+	return false   # HOLD_FIRE
+
+
+## The nearest contact the stance allows, or null.
+func _pick_target() -> Node3D:
+	if _stance == Stance.HOLD_FIRE or _contacts.is_empty():
+		return null
+	var p := (get_parent() as Node3D).global_position
+	var best: Node3D = null
+	var best_d := INF
+	for c in _contacts:
+		if is_instance_valid(c) and _allows(c):
+			var d := p.distance_squared_to(c.global_position)
+			if d < best_d:
+				best_d = d
+				best = c
+	return best
+
+
+## PURSUE / ENGAGE go on while the target lives, is in contact (B-3), the stance allows it,
+## and the ship is inside its leash.
+func _keeps_target() -> bool:
+	if not is_instance_valid(_target) or _target not in _contacts or not _allows(_target):
+		return false
+	var ship := get_parent() as Node3D
+	return ship.global_position.distance_to(_spawn_position) <= profile.leash_range
 
 
 # ─── State: TACTICAL_ATTACK ───────────────────────────────────────────────
@@ -223,14 +257,27 @@ static func _velocity_of(n: Node3D) -> Vector3:
 # ─── Signal Handlers ──────────────────────────────────────────────────────
 
 func _on_request_tactical_stop(ship_ids: Array) -> void:
-	if EntityRegistry.id_of(get_parent()) in ship_ids and _current_state == State.TACTICAL_ATTACK:
+	var ship := get_parent() as Node3D
+	if EntityRegistry.id_of(ship) not in ship_ids:
+		return
+	# A stopped fleet ship (also an escort removed from the queue, B-4) holds where it is.
+	if ship.is_in_group("player_fleet"):
+		_spawn_position = Vector3(ship.global_position.x, 0.0, ship.global_position.z)
+		if _current_state == State.IDLE:
+			_pick_new_wander_target()
+	_end_tactical_attack()
+
+
+func _end_tactical_attack() -> void:
+	if _current_state == State.TACTICAL_ATTACK:
 		_tactical_target = null
 		_transition_to(State.IDLE)
 
 
 ## A move order replaces an attack order (system-ai_pilot.md §5 as built).
 func _on_request_tactical_move(ship_ids: Array, _destination: Vector3, _queue_mode: String) -> void:
-	_on_request_tactical_stop(ship_ids)
+	if EntityRegistry.id_of(get_parent()) in ship_ids:
+		_end_tactical_attack()
 
 
 ## F4: a fleet ship stays where its order ended (system-ai_behavior.md §5): the wander
@@ -251,8 +298,16 @@ func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: S
 	var target_node := EntityRegistry.of(self).get_entity(target_id)
 	if target_node == null:
 		return
+	if _current_state == State.TACTICAL_ATTACK and target_node == _tactical_target:
+		return   # B-2: repeat order (Defensive fan-out on every hit): keep state and circle
 	_tactical_target = target_node as Node3D
 	_transition_to(State.TACTICAL_ATTACK)
+
+
+## Defensive self-defence: remember who hit this ship (system-ai_behavior.md §4.1).
+func _on_ship_damaged(victim: Node, attacker: Node, _amount: float) -> void:
+	if victim == get_parent() and attacker is Node3D and _in_groups(attacker):
+		_attackers[attacker] = true
 
 
 # ─── Stance ───────────────────────────────────────────────────────────────
@@ -282,32 +337,22 @@ func _predict_aim_position(target: Node3D) -> Vector3:
 
 # ─── Detection ─────────────────────────────────────────────────────────────
 
+func _in_groups(body: Node) -> bool:
+	for g in profile.detection_groups:
+		if body.is_in_group(g):
+			return true
+	return false
+
+
 func _on_detection_volume_body_entered(body: Node3D) -> void:
-	var ship := get_parent()
-
-	# Fleet ships only target enemies, not the player or other fleet members
-	if ship.is_in_group("player_fleet"):
-		if body.is_in_group("enemies"):
-			_target_detected = true
-			_target = body
-			_event_bus.ai_target_acquired.emit(
-				EntityRegistry.id_of(ship),
-				EntityRegistry.id_of(body))
-		return
-
-	# Non-fleet (enemy) AI targets the player
-	if body.is_in_group("player"):
-		_target_detected = true
-		_target = body
-		_event_bus.ai_target_acquired.emit(
-			EntityRegistry.id_of(ship),
-			EntityRegistry.id_of(body))
+	if body != get_parent() and body not in _contacts and _in_groups(body):
+		_contacts.append(body)
 
 
 func _on_detection_volume_body_exited(body: Node3D) -> void:
-	if body == _target:
-		_target_detected = false
-		_event_bus.ai_target_lost.emit(EntityRegistry.id_of(get_parent()))
+	_contacts.erase(body)   # contact lost: PURSUE / ENGAGE end next frame (B-3)
+	if not is_instance_valid(body) or body.is_queued_for_deletion():
+		_attackers.erase(body)
 
 
 # ─── State Transitions ─────────────────────────────────────────────────────
@@ -317,6 +362,8 @@ func _transition_to(new_state: State) -> void:
 	_on_exit_state(_current_state)
 	_current_state = new_state
 	_on_enter_state(new_state)
+	if new_state == State.IDLE and (old_state == State.PURSUE or old_state == State.ENGAGE):
+		_event_bus.ai_target_lost.emit(EntityRegistry.id_of(get_parent()))
 	_event_bus.ai_state_changed.emit(
 		EntityRegistry.id_of(get_parent()),
 		State.keys()[old_state],
@@ -324,9 +371,14 @@ func _transition_to(new_state: State) -> void:
 
 
 func _on_enter_state(state: State) -> void:
+	# Engagement outranks the move order / formation slot, which the pilot keeps (§4.1).
+	if _pilot != null:
+		_pilot.engaging = state == State.PURSUE or state == State.ENGAGE
 	match state:
 		State.IDLE:
 			_pick_new_wander_target()
+		State.PURSUE:
+			_event_bus.ai_target_acquired.emit(EntityRegistry.id_of(get_parent()), EntityRegistry.id_of(_target))
 		State.ENGAGE:
 			_circle_direction = 1.0 if randf() > 0.5 else -1.0
 		State.TACTICAL_ATTACK:

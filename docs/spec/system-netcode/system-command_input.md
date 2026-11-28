@@ -10,12 +10,7 @@ Player input never writes into a ship. The client turns input into one `ShipComm
 physics tick and sends it to the server. The server copies the latest command of each
 owned ship into that ship's input fields before the physics step. `Ship.gd` does not change.
 
-Today (to be removed in P2):
-
-- `InputManager._route_pilot_input()` writes `input_forward`, `input_strafe`, `input_aim_target`.
-- `InputManager._unhandled_input()` writes `input_fire[]`.
-- `GameCamera.gd` and `TacticalInputHandler.gd` read `Input` directly.
-- `GameOrchestrator._execute_transition()` writes ship inputs for the warp cinematic (deleted in P3).
+(The pre-P2 direct writes listed here in P1 are gone; R1b B-27.)
 
 ---
 
@@ -42,8 +37,9 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
 ## 3. Flow
 
 1. `InputManager` (client) reads devices in pilot mode and builds one `ShipCommand` per
-   physics tick. If input is locked (`cinematic_active_changed(true)`, a map is open, or no
-   controlled ship), it sends a neutral command (all zero, no fire).
+   physics tick. If input is locked (`cinematic_active_changed(true)`, the galaxy map mode,
+   the system map open (`system_map_toggled(true)`, R1b B-11, user decision 2026-11-28), Tactical
+   mode, or no controlled ship), it sends a neutral command (all zero, no fire).
 2. `CommandSender` delivers it: a direct call in single player (P2–P4); from P5 it encodes
    the 16-byte wire form and sends it unreliable through the `Session` transport
    (`system-netcode.md §3.2`). The command names no ship: the server applies it to the
@@ -53,7 +49,10 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
 3. The server stores the latest command per controlled ship (keyed by `net_id`). Each physics
    tick, `Net.apply_commands` copies the fields into `Ship.input_*` before ships and AI run
    (`process_physics_priority`: `InputManager` −20 builds, `Session` −10 applies (P2–P4:
-   `CommandSender`), ships and AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
+   `CommandSender`), ships and AI 0). The order of writes alone does **not** let the AI override
+   the command (R1b, B-16): `Ship._physics_process` (the parent) applies its forces before its
+   `AIPilot` / `AIController` children write their inputs, so AI inputs act one physics frame
+   late and a copied command would replace them. Hence the rule below.
    **F4 fix (2026-11-27):** a command with `pilot` false is not copied while the ship has a
    tactical order (`AIController.has_tactical_order()`: move or attack) and is not forming up
    for a warp. Reason: the ship's own `_physics_process` (priority 0, parent) applies its forces
@@ -63,8 +62,9 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
 4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
 5. AI keeps writing `Ship.input_*` directly on the server.
 6. **Direct control cancels own orders (N-20, user decision 2026-11-24).** When the server
-   applies a command with `pilot` true to a ship that has a pending tactical order (move,
-   attack, mine, dock), it emits `request_tactical_stop([ship])` on that ship's instance bus
+   applies a command with `pilot` true to a ship that has a pending tactical order (move or
+   attack: `AIController.has_tactical_order()`; mine and dock orders have no receiver yet, so
+   there is nothing to cancel, R1b B-27), it emits `request_tactical_stop([ship])` on that ship's instance bus
    once. Every command built in Pilot mode counts as direct control, so no tactical order of
    the player's own ship survives in Pilot mode. Orders issued in Tactical mode run there
    (Tactical commands have `pilot` false). This replaces the AI's old listen to the client

@@ -3306,6 +3306,58 @@ core_spec §7; SYSTEMS.md.
 - Metric: `AIPilot.path_plan` (plan, re-plan checks, follower avoidance checks).
 Spec updated: yes
 
+## 2026-11-28 — R1b: AI and fleet findings of the spec review (stances, orders, selection, metrics)
+
+Source: `docs/plan/spec_review.md` Review B, user decisions 2026-11-28. Results per finding:
+spec_review.md "R1b results".
+- B-1 stances (user decision): built as `system-ai_behavior.md` §4.1. Hold Fire never engages on
+  its own. Defensive engages only an attacker of itself (self-defence; technical choice: a ship
+  outside the queue is its own group) and escorts fan out when a queue member **or the player
+  ship** is hit. Aggressive engages any contact, also en route and in formation. Idle fleet ships
+  follow the same rules. Mechanism: `AIController` keeps a contact list (bodies of the profile's
+  `detection_groups` inside DetectionVolume) and an attacker set (from `ship_damaged` on its
+  instance bus); in PURSUE / ENGAGE it sets `AIPilot.engaging`, and the pilot flies the behavior
+  goal instead of the order / formation slot (priority 1b) but keeps both, so the ship returns
+  after. Autonomous engagement is not an order (not "away"). Ships with no owner have no stance
+  and act as AGGRESSIVE (hostile AI as before). An explicit attack order still runs at every
+  stance; Hold Fire flies and aims without fire (as built since F3; open for the designer).
+  Spec updated: yes
+- B-2: a repeat `request_tactical_attack` on the current target is ignored (no re-entry, circle
+  held). Spec updated: yes
+- B-3: PURSUE / ENGAGE end when the target leaves DetectionVolume. `ai_target_acquired` now on
+  entering PURSUE, `ai_target_lost` on leaving PURSUE / ENGAGE (both reserved, no listeners).
+  Spec updated: yes
+- B-4: `EscortQueue.remove` sends `request_tactical_stop`; `AIPilot` stop also clears
+  HOLD\_FORMATION; `AIController` stop moves a fleet ship's anchor to its position.
+  Spec updated: yes
+- B-5: mine orders no longer mark a ship away. Spec updated: yes
+- B-9: `TacticalInputHandler` selects / drags / opens the menu only on fleet ships whose
+  `owner_peer` is the local peer (0 = the server's own peer on the server). Spec updated: yes
+- B-11 (user decision): `InputManager` sends a neutral command while the system map is open.
+  Spec updated: yes (command_input §3, fleet §5.1; UI spec line reported to the combat/UI agent)
+- B-12: `ShipDefinition.default_stance` (default 1). `StanceController` records it on spawn and
+  falls back to it; a ship leaving the queue clears its per-ship value (= class default; was
+  fixed DEFENSIVE, same value today). Spec updated: yes
+- B-14: `FleetCommand.mode_switch` (PlayerState.request_mode emission), `.selection_size`
+  (SelectionState), `.escort_queue_size` (EscortQueue of the local peer), `Physics.active_bodies`
+  (GameBootstrap, group `physics_bodies`, 1 Hz). Spec updated: yes (core_spec §7, SYSTEMS.md,
+  physics spec §12, fleet §7)
+- B-20: `AIProfile.detection_groups` (PackedStringArray; default `player`, fleet `enemies`); the
+  unbuilt `flee_*`, `faction`, `personality` lines removed from both `.tres` and the spec.
+  `InstanceIsolationTest` fleet ships now use `fleet_default` (with `default` they would target
+  the player ship). Spec updated: yes
+- B-8: Shift-append removed; every order is sent `"replace"`. B-7 / B-10 / B-15: spec text per the
+  user decisions. B-32: drag threshold → `GameplayBalance.tactical_drag_threshold_px` (8).
+  Spec updated: yes
+- B-19 deviation logged (server direct reads kept: EscortQueue / StanceController →
+  `Session.router`, FormationController / GroupMove ship reads, follower reads the leader node,
+  Session reads `AIController.has_tactical_order()`): same process, server only; a signal
+  round trip would add delay or a request/answer pair for a plain read. Spec updated: yes
+  (fleet spec §2 "Direct reads (deviation)")
+- Spec-only: B-13, B-16, B-17, B-18, B-21, B-22, B-24, B-25, B-27, B-28, B-29, B-30, B-31.
+- Test: new headless `test/StanceCheck.tscn` (numbers in spec_review.md R1b results).
+Spec updated: yes
+
 ## 2026-11-28 — R1a: weapons, core, world and UI findings of the spec review
 
 Findings from `docs/plan/spec_review.md` (D-1, D-2, D-3, D-4/A-1, A-2, A-5..A-9, D-26, C-13,

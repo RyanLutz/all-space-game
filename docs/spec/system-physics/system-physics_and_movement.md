@@ -318,8 +318,8 @@ scene branch via node reference. It is not broadcast.
 | Active physics bodies (count) | `Physics.active_bodies` |
 
 `Physics.thruster_allocation` wraps the full per-frame force and drag computation
-inside `Ship.gd`'s physics step. `Physics.active_bodies` is set once per frame by
-the scene manager from the `"space_bodies"` group.
+inside `Ship.gd`'s physics step. `Physics.active_bodies` is set once per second by
+`GameBootstrap` from the `"physics_bodies"` group (ships and asteroids of every instance; R1b B-14).
 
 Only instrument operations expected to take > 0.1ms. Never instrument inside inner
 loops — wrap the whole loop.

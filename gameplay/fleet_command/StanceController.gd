@@ -4,13 +4,15 @@ extends Node
 ## Per-ship stance for non-escort fleet ships; escort members use the queue stance.
 ## The effective stance of a ship is pushed to its AI as ship_stance_changed on the
 ## ship's instance bus (no global lookup). Also handles Defensive fan-out: when a
-## queue member is damaged and the queue stance is DEFENSIVE, all members attack.
+## queue member or the player ship is damaged and the queue stance is DEFENSIVE, all
+## members attack. With no per-ship value a ship uses its class default_stance (B-12).
 
 enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }
 
 const DEFAULT_STANCE := Stance.DEFENSIVE
 
 var _stances: Dictionary = {}    # { ship net_id: Stance } (non-escort ships)
+var _defaults: Dictionary = {}   # { ship net_id: ShipDefinition.default_stance }
 var _escort_ship_ids: Array[int] = []
 var _escort_stance: Stance = Stance.DEFENSIVE
 var _perf: Node
@@ -24,7 +26,16 @@ func get_effective_stance(ship_id: int) -> int:
 	# The player ship uses the queue stance for attack orders (system-fleet_command.md §5.9).
 	if ship_id in _escort_ship_ids or ship_id == get_parent().controlled_id:
 		return _escort_stance
-	return _stances.get(ship_id, DEFAULT_STANCE)
+	return _stances.get(ship_id, _defaults.get(ship_id, DEFAULT_STANCE))
+
+
+## An owned ship spawned (also after a warp rebuild): note its class default, push its stance.
+func on_ship_spawned(ship: Node) -> void:
+	var id := EntityRegistry.id_of(ship)
+	var def: ShipDefinition = ContentRegistry.get_ship(String(ship.get(&"class_id"))) if ship.get(&"class_id") != null else null
+	if def != null:
+		_defaults[id] = def.default_stance
+	push(id)
 
 
 ## Request from the owner (RequestRouter). -1 clears the per-ship value.
@@ -47,7 +58,7 @@ func on_queue_changed(ship_ids: Array) -> void:
 			push(id)
 	for id in old:
 		if id not in _escort_ship_ids:
-			_stances[id] = Stance.DEFENSIVE  # leaves: per-ship stance resets
+			_stances.erase(id)               # leaves: back to the class default
 			push(id)
 
 
@@ -67,10 +78,11 @@ func push(ship_id: int) -> void:
 # ─── Defensive Fan-Out ────────────────────────────────────────────────────
 
 func on_ship_damaged(victim: Node, attacker: Node) -> void:
-	if attacker == null or _escort_stance != Stance.DEFENSIVE:
+	if attacker == null or _escort_stance != Stance.DEFENSIVE or _escort_ship_ids.is_empty():
 		return
 	var victim_id := EntityRegistry.id_of(victim)
-	if victim_id not in _escort_ship_ids:
+	# Escorts defend each other and the player ship (B-1).
+	if victim_id not in _escort_ship_ids and victim_id != get_parent().controlled_id:
 		return
 	_perf.begin("FleetCommand.stance_response")
 	Session.router.emit_server(&"request_tactical_attack", _escort_ship_ids.duplicate(),
@@ -80,3 +92,4 @@ func on_ship_damaged(victim: Node, attacker: Node) -> void:
 
 func on_ship_destroyed(ship_id: int) -> void:
 	_stances.erase(ship_id)
+	_defaults.erase(ship_id)

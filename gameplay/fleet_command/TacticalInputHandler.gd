@@ -4,14 +4,16 @@ class_name TacticalInputHandler
 ## Handles mouse and keyboard input in Tactical mode: click-select, shift-click
 ## toggle, drag-box select, right-click dispatch, and Stop key.
 ## While dragging, emits tactical_drag_box_changed (box + preview ids) for ShipPips to draw.
-## Inactive in Pilot mode.
+## Inactive in Pilot mode. Only the local player's own fleet ships are selectable or get a
+## context menu (B-9). Every order is sent "replace" (no order queue, B-8).
 
 var _active: bool = false
 var _pressed: bool = false   # left button held since a press in Tactical
 var _dragging: bool = false  # press moved past _drag_threshold
 var _drag_start: Vector2 = Vector2.ZERO
 var _drag_end: Vector2 = Vector2.ZERO
-var _drag_threshold: float = 8.0  # pixels before a click becomes a drag
+var _drag_threshold: float = 8.0  # pixels before a click becomes a drag (GameplayBalance)
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 var _selection_state: SelectionState
 var _event_bus: Node
@@ -21,6 +23,7 @@ var _perf: Node
 func _ready() -> void:
 	_event_bus = GameEventBus
 	_perf = PerformanceMonitor
+	_drag_threshold = _BALANCE.tactical_drag_threshold_px
 
 	if _event_bus:
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
@@ -119,7 +122,7 @@ func _fleet_ids_in(rect: Rect2) -> Array[int]:
 	if camera == null:
 		return ids
 	for ship in EntityRegistry.of(self).query(&"ship"):
-		if not ship.is_in_group("player_fleet") or camera.is_position_behind(ship.global_position):
+		if not _is_own(ship) or camera.is_position_behind(ship.global_position):
 			continue
 		if rect.has_point(camera.unproject_position(ship.global_position)):
 			ids.append(EntityRegistry.id_of(ship))
@@ -157,7 +160,7 @@ func _on_right_click(screen_pos: Vector2) -> void:
 
 	if not hit.is_empty():
 		var node: Node = hit.collider
-		if node.is_in_group("player_fleet"):
+		if _is_own(node):
 			_event_bus.context_menu_requested.emit(
 				EntityRegistry.id_of(node), screen_pos)
 			_perf.end("FleetCommand.right_click_dispatch")
@@ -180,7 +183,7 @@ func _on_right_click(screen_pos: Vector2) -> void:
 func _dispatch_order(order_type: String, target_id: int) -> void:
 	if _selection_state.get_selection().is_empty():
 		return
-	var queue_mode := "append" if Input.is_key_pressed(KEY_SHIFT) else "replace"
+	var queue_mode := "replace"
 	var ship_ids := _selection_state.get_selection()
 	match order_type:
 		"attack":
@@ -192,7 +195,7 @@ func _dispatch_order(order_type: String, target_id: int) -> void:
 func _dispatch_move_order(destination: Vector3) -> void:
 	if _selection_state.get_selection().is_empty():
 		return
-	var queue_mode := "append" if Input.is_key_pressed(KEY_SHIFT) else "replace"
+	var queue_mode := "replace"
 	_event_bus.request_tactical_move.emit(
 		_selection_state.get_selection(), destination, queue_mode)
 
@@ -219,9 +222,17 @@ func _raycast_fleet_ship(screen_pos: Vector2) -> Node:
 
 	if not hit.is_empty():
 		var node: Node = hit.collider
-		if node.is_in_group("player_fleet"):
+		if _is_own(node):
 			return node
 	return null
+
+
+## B-9: a fleet ship the local player owns (owner_peer 0 = the server's own peer).
+static func _is_own(node: Node) -> bool:
+	if not node.is_in_group("player_fleet"):
+		return false
+	var peer := int(node.get(&"owner_peer")) if node.get(&"owner_peer") != null else 0
+	return peer == Session.local_peer or (peer == 0 and not Session.is_client())
 
 
 func _ray_plane_intersect(origin: Vector3, direction: Vector3, plane_y: float) -> Vector3:

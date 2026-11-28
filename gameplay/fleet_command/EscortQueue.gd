@@ -15,7 +15,9 @@ signal stance_changed(stance: int)
 
 enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }
 
-const _AWAY_ORDERS: Array[StringName] = [&"request_tactical_move", &"request_tactical_attack", &"request_tactical_mine"]
+## Mine / dock orders do not mark a ship away: nothing acts on them yet, so nothing would
+## clear the flag (B-5).
+const _AWAY_ORDERS: Array[StringName] = [&"request_tactical_move", &"request_tactical_attack"]
 
 var _queue: Array[int] = []
 var _away_on_orders: Dictionary = {}    # { ship net_id: bool }
@@ -59,7 +61,7 @@ func add(ship_id: int) -> void:
 	Session.router.emit_server(&"request_tactical_stop", [ship_id], [])
 	_queue.append(ship_id)
 	_away_on_orders[ship_id] = false
-	queue_changed.emit(_queue.duplicate())
+	_changed()
 	_perf.end("FleetCommand.escort_queue_op")
 
 
@@ -69,7 +71,9 @@ func remove(ship_id: int) -> void:
 	_perf.begin("FleetCommand.escort_queue_op")
 	_queue.erase(ship_id)
 	_away_on_orders.erase(ship_id)
-	queue_changed.emit(_queue.duplicate())
+	_changed()
+	# B-4: the ship drops its formation goal (and any order) and acts as a fleet ship.
+	Session.router.emit_server(&"request_tactical_stop", [ship_id], [])
 	_perf.end("FleetCommand.escort_queue_op")
 
 
@@ -100,4 +104,10 @@ func on_ship_destroyed(ship_id: int) -> void:
 	if ship_id in _queue:
 		_queue.erase(ship_id)
 		_away_on_orders.erase(ship_id)
-		queue_changed.emit(_queue.duplicate())
+		_changed()
+
+
+func _changed() -> void:
+	queue_changed.emit(_queue.duplicate())
+	if Session.is_local(get_parent().peer_id):
+		_perf.set_count("FleetCommand.escort_queue_size", _queue.size())

@@ -52,6 +52,7 @@ func clear() -> void:
 
 func _emit_changed() -> void:
 	_event_bus.tactical_selection_changed.emit(_selected_ids.duplicate())
+	PerformanceMonitor.set_count("FleetCommand.selection_size", _selected_ids.size())
 
 
 func _on_game_mode_changed(_old_mode: String, _new_mode: String) -> void:

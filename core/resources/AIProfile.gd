@@ -8,6 +8,8 @@ class_name AIProfile
 
 # ─── Detection & Engagement ───────────────────────────────────────────────────
 @export var detection_range: float = 800.0
+## Node groups this ship treats as targets (system-ai_behavior.md §3, §9).
+@export var detection_groups: PackedStringArray = PackedStringArray(["player"])
 @export var leash_range: float = 1500.0
 @export var engage_distance: float = 500.0
 @export var preferred_engage_distance: float = 350.0

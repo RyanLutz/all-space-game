@@ -26,7 +26,7 @@ The AI Pilot system (see `system-ai_pilot.md`) owns how the ship physically achi
 those goals. These two systems are siblings, not a hierarchy.
 
 **Design goals:**
-- Behavioral profiles are `AIBehaviorProfile` Resources — inspector-editable, assignable
+- Behavioral profiles are `AIProfile` Resources — inspector-editable, assignable
   per ship or faction without code changes
 - The state machine is data-driven — adding a new state does not require restructuring
   existing transitions
@@ -39,53 +39,50 @@ those goals. These two systems are siblings, not a hierarchy.
 ## 2. Scene Tree
 
 ```
-Any Autonomous Ship (RigidBody3D)
+Any Simulated Ship (RigidBody3D)
     ├── Ship.gd                   — physics, weapons, unified input interface
-    ├── AIBehavior.gd             — state machine, detection, goal production
-    ├── AIPilot.gd                — executes goals set by AIBehavior
-    └── DetectionVolume (Area3D)  — SphereShape3D; passive threat and target sensing
+    ├── DetectionVolume (Area3D)  — SphereShape3D; passive threat and target sensing (AI ships)
+    ├── AIController.gd           — behavior: state machine, detection, goal production
+    └── AIPilot.gd                — executes goals set by AIController
 ```
 
-`AIBehavior` is present only on ships with autonomous behavior. Player ships do not
-carry `AIBehavior` — the player's own input drives decisions. `AIPilot` is present on
-every ship including the player's.
-
-**As built (F3, 2026-11-27):** the behavior node is named `AIController`
-(`gameplay/ai/AIController.gd`), not `AIBehavior`: the name is used by Session (N-20), the
-location transfer records and several tests, and the canonical metric names start with it.
-It is on every simulated ship. On the player ship it is attack-only: no detection, no
-wander; it runs only the TACTICAL\_ATTACK state when the player ship gets an attack order
-(`system-fleet_command.md` §5.9). Its profile is `AIProfile` (pilot and behavior fields in
-one resource). It produces goals on its sibling `AIPilot` and pauses its state machine while
-the pilot runs a Fleet Command goal (priorities 1–3). `has_tactical_order()` is true while a
-tactical move (pilot) or a tactical attack (behavior) is active (N-20 cancel in Session).
+The behavior node is `AIController` (`gameplay/ai/AIController.gd`; earlier drafts called it
+`AIBehavior`: the name `AIController` is used by Session (N-20), the location transfer
+records, tests and the canonical metric names). `ShipFactory` adds it to every simulated ship
+(not to client replicas). On the player ship it is attack-only: no detection, no wander, no
+autonomous engagement; it runs only the TACTICAL\_ATTACK state when the player ship gets an
+attack order (`system-fleet_command.md` §5.9). Its profile is `AIProfile` (pilot and behavior
+fields in one resource). It produces goals on its sibling `AIPilot`.
+`has_tactical_order()` is true while a tactical move (pilot) or a tactical attack (behavior) is
+active (N-20 cancel in Session).
 
 **Node name contracts:**
-- `AIBehavior` — stable name; referenced by `ShipFactory`
-- `AIPilot` — stable name; referenced by `AIBehavior` to set goals
-- `DetectionVolume` — the `Area3D` sensor; stable name referenced by `AIBehavior`
+- `AIController` — stable name; referenced by `ShipFactory`, Session (N-20), tests
+- `AIPilot` — stable name; referenced by `AIController` to set goals
+- `DetectionVolume` — the `Area3D` sensor; stable name referenced by `AIController`
 
 ---
 
 ## 3. Behavioral Profiles
 
-A behavioral profile is an `AIBehaviorProfile` Resource assigned to `AIBehavior` via
-an `@export` property. It defines which states are available, what the detection range
+A behavioral profile is an `AIProfile` Resource (`core/resources/AIProfile.gd`, files in
+`data/ai_profiles/`) that `ShipFactory` assigns to `AIController` and `AIPilot` (one instance
+for both). It defines which states are available, what the detection range
 is, how aggressively the ship engages, and how accurately it aims.
 
 Creating a new behavioral archetype — a new faction style, a cautious merchant, an
 aggressive interceptor — means creating a new `.tres` file and assigning it. No code
 changes.
 
-The profile does not define *how* the ship flies. Thrust fractions and arrival tuning
-live in `AIPilotProfile` (see `system-ai_pilot.md`). A ship carries both resources.
+The same resource also holds the pilot fields (thrust fractions, arrival tuning;
+`system-ai_pilot.md` §7). There is no separate pilot profile.
 
 **Detection fields:**
 
 | Field | Purpose |
 |---|---|
 | `detection_range` | Radius of `DetectionVolume` SphereShape3D |
-| `detection_groups` | Which node groups this ship treats as threats or targets |
+| `detection_groups` | Node groups this ship treats as targets (`PackedStringArray`; `default`: `player`, `fleet_default`: `enemies`) |
 
 **Engagement fields:**
 
@@ -106,15 +103,9 @@ live in `AIPilotProfile` (see `system-ai_pilot.md`). A ship carries both resourc
 | `wander_pause_min` | Minimum idle pause duration at a wander destination |
 | `wander_pause_max` | Maximum idle pause duration at a wander destination |
 
-**Reserved fields** (defined in the Resource; inactive until corresponding states or
-systems are implemented):
-
-| Field | Purpose |
-|---|---|
-| `flee_enabled` | Whether FLEE state is permitted for this profile |
-| `flee_hp_threshold` | Hull integrity fraction that triggers FLEE |
-| `faction` | Faction tag for future faction-aware behavior |
-| `personality` | Behavioral variant within a faction |
+No reserved fields: FLEE tuning, a faction tag and a personality are not in the resource
+(R1b, B-20: they were set in the `.tres` files but the class never declared them). Add them
+with the state that reads them.
 
 ---
 
@@ -128,7 +119,7 @@ is the authoritative record of what causes each change.
 
 ```
          ┌──────────────────────────────────────────┐
-         │       relevant body enters DetectionVolume│
+         │   a target the stance allows is in contact │
   ┌──────▼─────┐                             ┌──────┴──────┐
   │    IDLE    │ ◄──────────────────────────  │   PURSUE   │
   │  (wander)  │   target beyond leash range  └──────┬──────┘
@@ -140,8 +131,8 @@ is the authoritative record of what causes each change.
                                               │   ENGAGE    │
                                               └──────┬──────┘
                                                      │
-                                              target lost or
-                                              target destroyed
+                                              contact lost, target
+                                              destroyed, or stance
                                                      │
                                               ┌──────▼──────┐
                                               │    IDLE     │
@@ -160,13 +151,48 @@ without restructuring the existing transition table:
 
 ### Transition Table
 
+| From | To | When |
+|---|---|---|
+| IDLE | PURSUE | A contact the stance allows exists (§4.1); the nearest one becomes the target |
+| PURSUE | ENGAGE | Target within `engage_distance` |
+| PURSUE, ENGAGE | IDLE | Target destroyed, contact lost (target left `DetectionVolume`), distance from the spawn point > `leash_range`, or the stance no longer allows the target |
+| any | TACTICAL\_ATTACK | `request_tactical_attack` for this ship (a new target; the same target again is ignored, §7) |
+| TACTICAL\_ATTACK | IDLE | Target destroyed (`navigation_order_completed`), `request_tactical_stop`, `request_tactical_move` |
+
 Adding a new state means adding its transitions to the table and writing its goal
 production. No existing state logic changes.
 
+### 4.1 Stance rules (R1b, user decision 2026-11-28)
+
+The effective stance of a fleet ship comes from its owner's `StanceController`
+(`ship_stance_changed`, `system-fleet_command.md` §4 Stance). A ship with no owner (hostile
+or neutral AI) has no stance and acts as AGGRESSIVE. Stance rules apply to autonomous
+engagement (PURSUE, ENGAGE). They apply the same way to an idle fleet ship, an escort in
+formation and a ship en route on a move order.
+
+| Stance | Autonomous engagement |
+|---|---|
+| HOLD\_FIRE | Never. No pursue, no orbit, no fire. The ship still follows its orders and formation |
+| DEFENSIVE | Only a contact that damaged this ship (self-defence). Escorts also get the queue fan-out (attack orders) when a queue member or the player ship is hit (`system-fleet_command.md` §5.8) |
+| AGGRESSIVE | Any contact |
+
+A contact = a body in one of the profile's `detection_groups` that is inside
+`DetectionVolume`. An attacker counts for DEFENSIVE when `ship_damaged` names this ship as
+the victim and the attacker is in `detection_groups`; it stays an attacker until it is freed.
+
+**Engagement outranks the order and formation.** While the ship is in PURSUE or ENGAGE,
+`AIPilot` flies the behavior goal instead of its tactical move order or its formation slot,
+but keeps both (`system-ai_pilot.md` §5). When the engagement ends (IDLE), the ship goes back
+to its order (a group leader re-checks its path; a follower to its slot) or its formation slot.
+An escort that engages on its own is not away on orders (it is not an order).
+
+An explicit attack order (TACTICAL\_ATTACK) is an order, not autonomous engagement: it runs at
+every stance; HOLD\_FIRE flies and aims but does not fire (as built since F3).
+
 ### State Change Events
 
-Every state transition emits `ai_state_changed` on `GameEventBus` with the ship
-identity, outgoing state name, and incoming state name. No external system should
+Every state transition emits `ai_state_changed` on the ship's `LocationEventBus` with the
+ship identity, outgoing state name, and incoming state name. No external system should
 poll AI state directly.
 
 ---
@@ -189,10 +215,16 @@ after a group move, `system-fleet_command.md §5.10`).
 - On arrival, pause for a random duration within `[wander_pause_min, wander_pause_max]`,
   then pick a new destination.
 - During the pause, no goal is set — the pilot idles with no thrust.
-- Each frame, check whether `DetectionVolume` has flagged a relevant target.
+- While the pilot runs a Fleet Command goal (move order, formation), IDLE sets no wander goal;
+  it only checks for contacts.
+- Each frame, check the contacts against the stance (§4.1).
 - Do not fire in IDLE.
 
-**Transition to PURSUE:** A relevant target is flagged by `DetectionVolume`.
+**Transition to PURSUE:** a contact the stance allows exists.
+
+**Stop holds the point (R1b, B-4):** on `request_tactical_stop` for a player fleet ship, the
+anchor moves to the ship's position (a stopped ship, or an escort removed from the queue,
+holds where it is instead of flying back to an old anchor).
 
 ---
 
@@ -214,7 +246,8 @@ A ship that strays beyond `leash_range` while pursuing abandons the chase — th
 prevents AI ships from being kited across the map.
 
 **Transition to ENGAGE:** Threat is within `engage_distance`.
-**Transition to IDLE:** Distance from spawn point exceeds `leash_range`.
+**Transition to IDLE:** Distance from spawn point exceeds `leash_range`, contact lost, target
+destroyed, or the stance no longer allows the target (§4.1).
 
 ---
 
@@ -238,17 +271,21 @@ target.
 - Circle the threat with lateral input to avoid presenting a static target.
   Circle direction is chosen randomly on entering ENGAGE and held for the duration
   of that engagement — this makes the circling feel intentional rather than jittery.
+  A repeat `request_tactical_attack` on the target the ship already attacks is ignored
+  (R1b, B-2): no state re-entry, the circle direction is held (the Defensive fan-out sends
+  the order again on every hit).
 - Fire when the ship's current facing is within `fire_angle_threshold` degrees of
   the predicted aim position. Set `input_fire` accordingly.
 - Each frame, verify the threat is still valid.
 
-**Transition to IDLE:** Threat is destroyed or contact is lost.
+**Transition to IDLE:** Threat is destroyed, contact is lost (R1b, B-3: the target left
+`DetectionVolume`), leash exceeded, or the stance no longer allows the target.
 
 ---
 
 ## 8. Aim Prediction
 
-When a target is active, `AIBehavior` computes a predicted aim position to account
+When a target is active, `AIController` computes a predicted aim position to account
 for target movement and projectile travel time. The ship aims where the target will
 be when the shot arrives, not where it is now.
 
@@ -270,12 +307,13 @@ tuning combat feel.
 
 `DetectionVolume` is an `Area3D` with a `SphereShape3D` whose radius is set from
 the profile's `detection_range`. It operates passively — the physics engine notifies
-`AIBehavior` when relevant bodies enter or exit the volume. The ship does not poll
+`AIController` when relevant bodies enter or exit the volume. The ship does not poll
 for targets.
 
-- On body enter: check whether the body belongs to a group listed in
-  `detection_groups`. If so, flag the target and cache a reference.
-- On body exit: clear the flag and the cached reference.
+- On body enter: if the body is in a group listed in `detection_groups`, add it to the
+  contact list.
+- On body exit: remove it from the contact list (contact lost for a target in PURSUE /
+  ENGAGE).
 
 Which groups are treated as threats is defined in the profile, not hardcoded. An enemy
 patrol ship detects the player group. A guard ship might detect both the player group
@@ -297,37 +335,42 @@ step grew from 0.6 ms to 11–14 ms per physics frame as the battle closed in
 
 ## 10. Spawning and Patrol Regions
 
-`AIBehavior` records the ship's world position at scene ready as its spawn point.
+`AIController` records the ship's world position at scene ready as its spawn point.
 This is the wander anchor and the leash center — it does not change after initialization
 (player fleet ships: see §5, F4).
 
-Ships are placed in scenes by a designer or a spawner. When chunk-based patrol regions
-are added, the spawner will set the spawn point explicitly before initialization. The
-architecture supports this without change.
+Ships are placed by the location spawn tables (`system-locations.md`) or by tests; the
+spawn point is where the ship enters the tree.
 
 ---
 
 ## 11. Signals Emitted
 
-All events are emitted on `GameEventBus`. No external system polls AI state directly.
+All events are emitted on the ship's `LocationEventBus` (instance scope, core_spec §5.1).
+No external system polls AI state directly.
 
 | Signal | When | Payload |
 |---|---|---|
-| `ai_state_changed` | Every state transition | Ship identity, outgoing state name, incoming state name |
-| `ai_target_acquired` | On entering PURSUE or ENGAGE | Ship identity, target identity |
-| `ai_target_lost` | On losing target contact | Ship identity |
+| `ai_state_changed` | Every state transition | Ship net_id, outgoing state name, incoming state name |
+| `ai_target_acquired` | On entering PURSUE (R1b: was on every body enter) | Ship net_id, target net_id |
+| `ai_target_lost` | On leaving PURSUE / ENGAGE for IDLE | Ship net_id |
 
 ---
 
 ## 12. Signals Consumed
 
-**As built:** `AIController` consumes `request_tactical_attack` (enter TACTICAL\_ATTACK),
-`request_tactical_stop` and `request_tactical_move` (leave TACTICAL\_ATTACK), and
-`ship_stance_changed` (effective stance from the owner's StanceController).
+All on the ship's `LocationEventBus`:
 
-`AIBehavior` does not consume Fleet Command signals directly. Those are handled by
-`AIPilot`'s override stack. `AIBehavior` produces goals; Fleet Command overrides them
-through the pilot system's priority stack.
+| Signal | Effect |
+|---|---|
+| `request_tactical_attack` | Enter TACTICAL\_ATTACK (ignored for the target already attacked) |
+| `request_tactical_stop` | Leave TACTICAL\_ATTACK; a player fleet ship's anchor moves to its position |
+| `request_tactical_move` | Leave TACTICAL\_ATTACK |
+| `navigation_order_completed` | Player fleet ship: anchor moves to the arrival point (§5) |
+| `ship_stance_changed` | Effective stance pushed by the owner's `StanceController` |
+| `ship_damaged` | This ship is the victim: the attacker counts for DEFENSIVE (§4.1) |
+
+Move and formation goals go to `AIPilot` directly (its override stack).
 
 ---
 
@@ -347,25 +390,34 @@ represent the total cost of running an autonomous ship and are not useful in iso
 
 ```
 /gameplay/ai/
-    AIBehavior.gd         — state machine, detection, goal production
-    AIBehavior.tscn       — reusable scene; instanced as child of Ship.tscn
-/content/
-    /ai_profiles/
-        default.tres      — AIBehaviorProfile Resource; standard patrol enemy
+    AIController.gd       — state machine, detection, stance rules, goal production
+    AIController.tscn     — scene instanced by ShipFactory
+/core/resources/
+    AIProfile.gd          — profile Resource (behavior + pilot fields)
+/data/ai_profiles/
+    default.tres          — standard patrol enemy (detection_groups: player)
+    fleet_default.tres    — player fleet ships (detection_groups: enemies)
+/test/
+    StanceCheck.tscn      — R1b headless check: stance rules, repeat attack, contact lost,
+                            removed escort
 ```
+
+Unused `GameplayBalance` fields (no reader since F3): `default_ai_engagement_ratio_close`,
+`default_ai_engagement_ratio_far`, `default_ai_retreat_distance`.
 
 ---
 
 ## 15. Dependencies
 
-- `AIPilot.gd` — `AIBehavior` sets goals on the pilot; pilot must be present on the
+- `AIPilot.gd` — `AIController` sets goals on the pilot; pilot must be present on the
   same ship
-- `Ship.gd` — `AIBehavior` writes `input_aim_target` and `input_fire` through the
+- `Ship.gd` — `AIController` writes `input_fire` (and the aim through the pilot) through the
   unified ship input interface
-- `GameEventBus.gd` — required before any autonomous ship enters the scene tree
+- `LocationEventBus` — the instance bus, found with `LocationEventBus.of(self)`
 - `PerformanceMonitor` — registered before any autonomous ship enters the scene tree
-- `ShipFactory.gd` — attaches `AIBehavior` to autonomous ships at spawn; does not
-  attach it to player ships
+- `ShipFactory.gd` — attaches `AIController` to every simulated ship at spawn (attack-only
+  on the player ship)
+- `StanceController` (Fleet Command, server) — pushes `ship_stance_changed` for owned ships
 
 ---
 
@@ -381,7 +433,13 @@ represent the total cost of running an autonomous ship and are not useful in iso
 - [ ] Ship leads shots using aim prediction — hits are plausible but not perfect
 - [ ] Ship fires only when facing within `fire_angle_threshold` of the predicted position
 - [ ] Ship abandons pursuit when leash range is exceeded and returns to IDLE
-- [ ] All state transitions emit `ai_state_changed` on `GameEventBus`
+- [ ] All state transitions emit `ai_state_changed` on the instance bus
+- [x] R1b: a Hold Fire escort does not engage an enemy in range (`test/StanceCheck.tscn`)
+- [x] R1b: a Defensive escort engages an enemy that hits the player ship, not one only in range
+- [x] R1b: an Aggressive escort engages an enemy in range while on a move order, then resumes the order
+- [x] R1b: a repeat attack order on the same target keeps the circle direction
+- [x] R1b: contact lost ends ENGAGE
+- [x] R1b: an escort removed from the queue no longer holds formation
 - [ ] Changing which groups a ship detects requires only a profile field change
 - [ ] Adding a new behavioral archetype requires only a new `.tres` file
 - [ ] 15+ simultaneous autonomous ships run within frame budget at 60 fps

@@ -59,14 +59,21 @@ func _on_shown(_id: StringName) -> void:
 	# Battle in B on top of the player's A position: fleet ships attack "enemies".
 	var factory := lm.get_node("ShipFactory") as ShipFactory
 	var c := player.position
+	var fleet: Array = []
 	for i in fleet_count:
 		var s := factory.spawn_ship(player.class_id, player.variant_id,
-			c + Vector3(-150.0, 0.0, (i - 1) * 80.0), "axum", false, {}, "default", b)
+			c + Vector3(-150.0, 0.0, (i - 1) * 80.0), "axum", false, {}, "fleet_default", b)
 		s.add_to_group("player_fleet")
+		fleet.append(s)
 	for i in enemy_count:
 		var e := factory.spawn_ship("axum-fighter-1", "axum_fighter_patrol",
 			c + Vector3(150.0, 0.0, (i - 1) * 80.0), "pirate", false, {}, "default", b)
 		e.add_to_group("enemies")
+	# R1b stances: fleet ships are owned (Defensive by default); Aggressive makes them attack.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for s: Ship in fleet:
+		GameEventBus.request_tactical_set_stance.emit(s.net_id, 2)
 	var hull0 := player.hull_hp + player.shield_hp
 	_log("battle spawned in B at player A position %s; player hull+shield %.0f" % [c, hull0])
 

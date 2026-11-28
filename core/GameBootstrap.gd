@@ -9,6 +9,16 @@ func _ready() -> void:
 	print("[GameBootstrap] Custom monitors registered.")
 
 
+var _bodies_t := 0.0
+
+## Physics.active_bodies (core_spec §7): nodes in group physics_bodies, all instances, 1 Hz.
+func _process(delta: float) -> void:
+	_bodies_t -= delta
+	if _bodies_t <= 0.0:
+		_bodies_t = 1.0
+		PerformanceMonitor.set_count("Physics.active_bodies", get_tree().get_nodes_in_group("physics_bodies").size())
+
+
 ## All Godot debugger custom monitors are registered here, once, to avoid
 ## duplicate-registration errors when systems with multiple instances each try
 ## to register their own monitor in _ready(). Per-call instrumentation

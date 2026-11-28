@@ -78,8 +78,8 @@ func set_controlled(ship: Ship) -> void:
 
 # ─── Events from every instance (through Session) ─────────────────────────────
 
-func on_ship_spawned(ship_id: int) -> void:
-	stance.push(ship_id)
+func on_ship_spawned(ship: Node) -> void:
+	stance.on_ship_spawned(ship)
 
 
 func on_ship_destroyed(ship_id: int) -> void:

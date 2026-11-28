@@ -245,7 +245,14 @@ Use exactly these strings. New systems must add their metric names to this table
 | Active AI ships (count) | `AIController.active_count` |
 | Group path planning + avoidance checks (F4) | `AIPilot.path_plan` |
 | Ship thruster allocation | `Physics.thruster_allocation` |
-| Active physics bodies (count) | `Physics.active_bodies` |
+| Active physics bodies (count; nodes in group `physics_bodies`, all instances, sampled 1 Hz by GameBootstrap) | `Physics.active_bodies` |
+| Mode switch (`game_mode_changed` emission with its listeners) | `FleetCommand.mode_switch` |
+| Tactical right-click classification and dispatch | `FleetCommand.right_click_dispatch` |
+| Escort queue add / remove / stance | `FleetCommand.escort_queue_op` |
+| Formation tick (one per-member pass) | `FleetCommand.formation_tick` |
+| Defensive fan-out response | `FleetCommand.stance_response` |
+| Selected ships (count, client) | `FleetCommand.selection_size` |
+| Escort queue size (count, local player) | `FleetCommand.escort_queue_size` |
 | Active ships (count) | `Ships.active_count` |
 | Hit detection / component resolve (wraps `DamageResolver._on_projectile_impact`, per hit, R1a) | `HitDetection.component_resolve` |
 | Weapon component update, per weapon (P7) | `Weapons.update` |

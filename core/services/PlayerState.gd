@@ -56,7 +56,9 @@ func request_mode(mode: String) -> void:
 	game_mode = mode
 	print("[PlayerState] Mode: %s → %s" % [old_mode, mode])
 	if _event_bus:
+		PerformanceMonitor.begin("FleetCommand.mode_switch")
 		_event_bus.game_mode_changed.emit(old_mode, mode)
+		PerformanceMonitor.end("FleetCommand.mode_switch")
 
 
 # ─── Server → client ─────────────────────────────────────────────────────────

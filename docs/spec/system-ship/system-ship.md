@@ -115,7 +115,7 @@ Full field schemas, defaults, and editor grouping live in `phase-ship_resource_s
 | `variants` | Array[ShipVariantResource] | All discoverable configurations of this class |
 | `parts_mesh` | PackedScene | The `parts.glb` packed scene for this class |
 | `icon` | Texture2D | Icon for UI display |
-| `default_stance` | int | Default fleet stance: `0 = HOLD_FIRE`, `1 = DEFENSIVE`, `2 = AGGRESSIVE`. Falls back to `DEFENSIVE` if absent. |
+| `default_stance` | int | Default fleet stance: `0 = HOLD_FIRE`, `1 = DEFENSIVE`, `2 = AGGRESSIVE`. Default `DEFENSIVE`. As built (R1b): `ShipDefinition.default_stance`, read by `StanceController` (`system-fleet_command.md` §3). |
 | `explosion_effect` | String | Content ID of the layered explosion effect used when this ship is destroyed. Null = use default. |
 | `shield_hit_effect` | String | Content ID of the shield ripple effect. Null = no shield VFX. |
 
@@ -149,7 +149,7 @@ is never a faction (a hull maker such as Axum builds ships for every faction).
             fighter_light.tres      ← ShipClassResource
             parts.glb               ← all part meshes for this class
             icon.png
-        /corvette_patrol/
+        /corvette_patrol/           ← test-only class (R1b B-28): ship.tres only, no parts.glb
             corvette_patrol.tres
             parts.glb
             icon.png
@@ -489,7 +489,7 @@ Local signals (within the ship scene itself) between `Ship.gd` and its child com
 - [ ] `ContentRegistry` loads all ship class, faction, weapon, and module Resources at startup with no JSON parsing
 - [ ] Adding a new ship class requires only a new content folder with a `.tres` and `parts.glb` — no code changes
 - [ ] Adding a new variant requires only a new `ShipVariantResource` in the class `.tres` and `PartStatsResources` for any new parts — no code changes
-- [ ] `spawn_ship("corvette_patrol", "corvette_patrol_heavy", pos, "pirate")` produces a ship named "Broadside" in < 5ms
+- [ ] `spawn_ship("corvette_patrol", "corvette_patrol_heavy", pos, "pirate")` produces a ship named "Broadside" in < 5ms (`corvette_patrol` is test-only, no `parts.glb`: naming and stats only)
 - [ ] The variant's `parts` Dictionary category keys are never read by assembly code — only values (part node names) matter
 - [ ] A variant using `wing_none` has no wing hardpoints in the assembled tree
 - [ ] A variant using `hull_wide` has its extra mid hardpoint; `hull_slim` does not

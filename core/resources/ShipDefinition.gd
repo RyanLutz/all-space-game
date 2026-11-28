@@ -17,6 +17,8 @@ class_name ShipDefinition
 @export var module_slots: Array = []
 @export var default_loadout: Dictionary = {}
 @export var color_scheme: Dictionary = {}
+## Default fleet stance (system-fleet_command.md §3): 0 Hold Fire, 1 Defensive, 2 Aggressive.
+@export_enum("Hold Fire", "Defensive", "Aggressive") var default_stance: int = 1
 
 # ─── Assets & Effects ─────────────────────────────────────────────────────────
 @export var assets: Dictionary = {}

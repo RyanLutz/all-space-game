@@ -4,7 +4,9 @@ class_name AIPilot
 ## Flight intelligence on every simulated ship (system-ai_pilot.md). Reads the ship's
 ## position, velocity and heading plus one goal, and writes input_forward / input_strafe /
 ## input_aim_target. Goal priority: EMERGENCY_BRAKE > tactical REACH_POSITION >
-## HOLD_FORMATION > behavior goal (set each frame by the sibling AIController).
+## HOLD_FORMATION > behavior goal (set each frame by the sibling AIController). While the
+## behavior engages on its own (`engaging`, system-ai_behavior.md §4.1) its goal outranks the
+## order and the formation slot, which are kept and resumed after.
 ## Algorithm: system-ai_pilot.md §6 "As built". Group moves (F4, §4.1): a tactical order can
 ## be a group leader path (waypoints around obstacles, speed limit) or a follower slot around
 ## the leader (with local avoidance).
@@ -14,6 +16,8 @@ enum Goal { NONE, REACH_POSITION, MAINTAIN_DISTANCE }
 enum Lead { ACTIVE, ARRIVED, ENDED }
 
 var profile: AIProfile = null
+## Set by AIController in PURSUE / ENGAGE (system-ai_pilot.md §5, priority 1b).
+var engaging := false
 
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
@@ -152,6 +156,8 @@ func _physics_process(delta: float) -> void:
 	_slot_age += delta
 	if _brake:
 		_brake_update()
+	elif engaging:
+		_behavior()
 	elif _order:
 		if _lead_id != 0:
 			_follow(delta)
@@ -169,18 +175,23 @@ func _physics_process(delta: float) -> void:
 			pos += _slot_vel * _slot_age
 		_fly(pos, vel, profile.formation_thrust_fraction, _slot_facing, null, -1.0)
 	else:
-		match _goal:
-			Goal.REACH_POSITION:
-				if _goal_arrived or _fly(_goal_pos, _goal_vel, _goal_frac, Vector3.ZERO, _goal_aim, _goal_arrival):
-					_goal_arrived = true
-					_hold()
-			Goal.MAINTAIN_DISTANCE:
-				_maintain()
-			Goal.NONE:
-				if not _ship.is_player:   # player ship: its own command drives it
-					_ship.input_forward = 0.0
-					_ship.input_strafe = 0.0
+		_behavior()
 	_perf.end("AIController.state_updates")
+
+
+## Priority 4 (and 1b while engaging): the behavior goal set by AIController.
+func _behavior() -> void:
+	match _goal:
+		Goal.REACH_POSITION:
+			if _goal_arrived or _fly(_goal_pos, _goal_vel, _goal_frac, Vector3.ZERO, _goal_aim, _goal_arrival):
+				_goal_arrived = true
+				_hold()
+		Goal.MAINTAIN_DISTANCE:
+			_maintain()
+		Goal.NONE:
+			if not _ship.is_player:   # player ship: its own command drives it
+				_ship.input_forward = 0.0
+				_ship.input_strafe = 0.0
 
 
 # ─── Flight ────────────────────────────────────────────────────────────────
@@ -456,11 +467,15 @@ func _on_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: Strin
 	_formation = false   # F4: no stale slot after the order; formation returns with the next push
 
 
+## Stop ends the order and the formation goal (B-4: an escort removed from the queue gets a
+## stop and no more pushes; a queue member gets its slot back with the next push).
 func _on_tactical_stop(ship_ids: Array) -> void:
-	if not _mine(ship_ids) or not _order:
+	if not _mine(ship_ids) or not (_order or _formation):
 		return
 	_end_order()
-	_hold()
+	_formation = false
+	if not engaging:
+		_hold()
 
 
 func _on_tactical_attack(ship_ids: Array, _target_id: int, _queue_mode: String) -> void:

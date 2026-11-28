@@ -57,8 +57,12 @@ the ship directly.
 the behavior node on every simulated ship (not on replicas). The behavior node keeps the
 name `AIController` (see `system-ai_behavior.md` §2). Sibling order matters: the behavior
 node runs first in the physics frame and sets its goal, then `AIPilot` writes the inputs.
-On the server the player's `ShipCommand` is applied before both (Session priority), so an
-active pilot goal overrides the neutral Tactical command.
+On the server the player's `ShipCommand` is applied before both (Session priority). It does
+**not** override a pilot goal by order of writes: `Ship._physics_process` (the parent) applies
+its forces before its children write their inputs, so AI inputs act one physics frame late,
+and a copied neutral command would replace them every frame. Session therefore does not copy a
+non-pilot command while the ship has a tactical order (F4 fix,
+`system-netcode/system-command_input.md` §3 step 3).
 
 ---
 
@@ -161,13 +165,20 @@ determines which wins. The pilot executes the highest-priority active goal each 
 
 | Priority | Goal | Trigger | Clears When |
 |---|---|---|---|
-| 1 (highest) | EMERGENCY\_BRAKE | `request_emergency_stop` signal | Velocity drops to near zero |
+| 1 (highest) | EMERGENCY\_BRAKE | `request_emergency_stop()` method (no caller yet) | Velocity drops to near zero |
+| 1b | Behavior goal while engaging | Behavior sibling in PURSUE / ENGAGE (R1b, `system-ai_behavior.md` §4.1) | The engagement ends; priorities 2 and 3 are kept, not cleared |
 | 2 | REACH\_POSITION (tactical) | `request_tactical_move` signal | Arrival; or `request_tactical_stop` signal |
-| 3 | HOLD\_FORMATION | `request_formation_destination` signal | Replaced by higher priority; never self-clears |
+| 3 | HOLD\_FORMATION | `request_formation_destination` signal | `request_tactical_move` / `_attack` / `_stop` for the ship (comes back with the next push) |
 | 4 (lowest) | Behavior system goal | Set directly by `AIPilot`'s behavior sibling | Behavior system manages its own goals |
 
 REACH\_POSITION from Fleet Command preempts HOLD\_FORMATION. EMERGENCY\_BRAKE
-preempts everything.
+preempts everything. Autonomous engagement (1b) preempts the order and the formation slot but
+does not end them: the ship flies back to them when it leaves PURSUE / ENGAGE. While engaging,
+formation pushes still update the stored slot.
+
+**Stop clears formation (R1b, B-4):** `request_tactical_stop` for the ship also clears its
+HOLD\_FORMATION goal. A queue member gets it back with the next push; an escort removed from
+the queue (EscortQueue sends a stop) gets no push and acts as a normal fleet ship.
 
 **As built:** an attack order (`request_tactical_attack`) for the ship clears its
 priority 2 and 3 goals; the behavior system then flies the attack (MAINTAIN\_DISTANCE goal).
@@ -249,12 +260,11 @@ thrust.
 
 ---
 
-## 7. AIPilotProfile Resource
+## 7. Pilot fields of AIProfile
 
-Flight tuning values are defined in an `AIPilotProfile` Resource assigned to `AIPilot`
-via an `@export` property. Each ship class can carry its own profile. A destroyer
-needs a larger arrival bubble and earlier braking than a fighter — separate profiles
-handle this without code changes.
+Flight tuning values are fields of the ship's `AIProfile` (see "As built" below). Each
+ship class can carry its own profile. A heavy ship needs a larger arrival bubble and earlier
+braking than a fighter — separate profiles handle this without code changes.
 
 | Field | Purpose |
 |---|---|
@@ -303,7 +313,7 @@ group "Fleet / Group Move"): `group_speed_fraction`, `group_obstacle_min_radius`
 | Signal | Source | Effect |
 |---|---|---|
 | `request_tactical_move` | `LocationEventBus` (TacticalInputHandler via RequestRouter) | Sets REACH\_POSITION goal at priority 2 |
-| `request_tactical_stop` | `LocationEventBus` | Clears priority 2 goal if active |
+| `request_tactical_stop` | `LocationEventBus` | Clears the priority 2 and 3 goals (R1b) |
 | `request_tactical_attack` | `LocationEventBus` | Clears priority 2 and 3 goals (the behavior flies the attack) |
 | `request_formation_destination` | `LocationEventBus` (FormationController, WarpFormUp) | Sets HOLD\_FORMATION goal at priority 3 (ignored while priority 1 or 2 is active) |
 | `request_group_move` | `LocationEventBus` (GroupMove, server) | Makes the priority 2 goal a group leader path or a follower slot (§4.1) |
@@ -362,7 +372,7 @@ or `Navigation.update`.
 
 - [ ] Ships rotate and thrust simultaneously — no sequential align-then-go behavior
 - [ ] Ships brake before arrival and do not overshoot the destination
-- [ ] A fighter and a destroyer arrive correctly using their respective profile values
+- [x] A fighter and the test-only corvette (`corvette_patrol`) arrive correctly (`test/FlightCheck.tscn`)
 - [ ] Heavier or faster ships begin braking earlier than light or slow ones
 - [ ] Ships with a lateral velocity component use strafe thrust to correct it, not
       only forward/backward thrust
@@ -372,7 +382,9 @@ or `Navigation.update`.
 - [ ] Autopilot disengages on arrival; player regains direct control immediately
 - [ ] `navigation_order_completed` emits on tactical arrival
 - [ ] Escort ships hold formation under HOLD\_FORMATION goal
-- [ ] Warp interrupt brakes the ship to a halt via EMERGENCY\_BRAKE goal
+- ~~Warp interrupt brakes the ship to a halt via EMERGENCY\_BRAKE goal~~ — removed (user
+      decision 2026-11-28, B-15): a warp interrupt does not brake; `request_emergency_stop()`
+      has no caller
 - [ ] All tuning values are editable in the Godot Inspector without recompile
 - [ ] Adding a new ship class profile requires only a new `.tres` file
 - [ ] No file references `NavigationController`, `nav_controller`, or `Navigation.update`

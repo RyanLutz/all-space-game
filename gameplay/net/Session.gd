@@ -500,7 +500,7 @@ func _on_ship_spawned(ship: Node, bus: LocationEventBus) -> void:
 		rec.set_controlled(ship as Ship)
 		_place(rec, bus)
 		to_peer(rec.peer_id, PlayerState.client_set_controlled, [id], true, 4)
-	rec.on_ship_spawned(id)
+	rec.on_ship_spawned(ship)
 
 
 func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:

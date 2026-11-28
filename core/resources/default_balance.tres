@@ -42,6 +42,7 @@ default_ai_aim_accuracy = 0.7
 default_ai_emergency_stop_speed = 1.0
 default_ai_primary_muzzle_speed = 600.0
 formation_tick_interval = 0.25
+tactical_drag_threshold_px = 8.0
 group_speed_fraction = 0.9
 group_obstacle_min_radius = 5.0
 group_path_clearance = 40.0
