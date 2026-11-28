@@ -9,7 +9,7 @@ The Ship System defines what a ship is, how it is assembled from data, and how i
 
 Three layered distinctions drive this entire system:
 
-- **Ship class** — the broad category (fighter, corvette, frigate). One content folder per class containing a `ShipClassResource` and a `parts.glb`.
+- **Ship class** — the broad category (fighter, corvette, frigate). One content folder per class containing a `ShipDefinition` (`ship.tres`) and a `parts.glb`.
 - **Ship variant** — a specific named configuration of parts within that class. Variants are discovered in the world, not selected from a menu. The combination of parts determines the variant's stats and name.
 - **Ship loadout** — what weapons and modules are currently installed. This is the only layer the player actively customizes.
 
@@ -17,7 +17,7 @@ Parts are not equipment. They are what the ship *is*. A player cannot swap hull 
 
 **Design Goals:**
 - One `Ship.tscn` for every ship type — configuration at spawn time from data
-- All ship data lives in `.tres` Resource files — no JSON parsers, no string-key typos, full Inspector editability
+- All ship data lives in `.tres` Resource files (typed fields; sub-data in Dictionaries) — no JSON parsers
 - Adding a new ship class means adding a content folder — no code changes
 - Parts carry stat deltas — no part is purely cosmetic; all contribute meaningfully
 - Variants are discovered, not selected — discovery is a gameplay loop
@@ -32,12 +32,12 @@ Parts are not equipment. They are what the ship *is*. A player cannot swap hull 
 ```
 ContentRegistry (autoload)
     └── Scans /content/ at startup
-        └── Loads ShipClassResource for each ship class folder
+        └── Loads the ShipDefinition (ship.tres) of each ship class folder
 
 ShipFactory.gd
     └── spawn_ship(class_id, variant_id, pos, faction, is_player, loadout_override)
-            ├── Reads ShipClassResource from ContentRegistry
-            ├── Resolves final stats: base_stats + part deltas from PartStatsResources
+            ├── Reads the ShipDefinition from ContentRegistry
+            ├── Resolves final stats: base_stats + part deltas from part_stats
             ├── Instantiates Ship.tscn
             ├── Loads parts.glb, instances named part nodes into ShipVisual
             ├── Discovers hardpoint empties from assembled part tree
@@ -84,53 +84,44 @@ Ship.gd never writes directly to position or velocity to produce motion. The onl
 
 ## 3. Resource Model
 
-Ship data uses a hierarchy of `.tres` Resource subclasses, all inspector-editable and
-hot-reloadable. Scripts live in `/core/resources/ships/`.
+As built (B-23, rewritten 2026-11-28 R3): one Resource class per ship class,
+`ShipDefinition` (`core/resources/ShipDefinition.gd`), saved as
+`/content/ships/<class_id>/ship.tres`. Sub-data are typed Dictionaries / Arrays inside it,
+not separate Resource classes.
 
-**Core data Resources:**
-- `ShipStatsResource` — stat floor before part deltas (hp, mass, thrust, shields, power)
-- `PartStatsResource` — per-part delta values (all additive; zero = no contribution)
-- `HardpointTypeResource` — hardpoint behavior type and fire arc constraints
-- `ModuleSlotResource` — non-weapon system slot definitions (deferred to Station phase)
-
-**Configuration Resources:**
-- `WeaponAssignmentResource` — maps hardpoint → weapon + fire groups
-- `ModuleAssignmentResource` — maps slot → module
-- `DefaultLoadoutResource` — spawn-time weapon/module configuration
-
-**Identity Resources:**
-- `FactionNameResource` — per-faction display name for a variant
-- `ShipVariantResource` — one named, discoverable configuration (parts list, rarity, names)
-- `ShipClassResource` — top-level class Resource tying everything together
-
-Full field schemas, defaults, and editor grouping live in `phase-ship_resource_schemas.md`
-(tier 3 — not yet written).
-| `class_type` | String | Broad category used for naming vocabulary lookup — e.g. `"corvette"` |
+| Field | Type | Content |
+|---|---|---|
+| `ship_class` | String | Class id = folder name (e.g. `axum-fighter-1`) |
+| `display_name` | String | Class display name |
+| `class_type` | String | Broad category for naming vocabulary — e.g. `"fighter"`, `"corvette"` |
 | `description` | String | Flavor text for UI display |
-| `base_stats` | ShipStatsResource | Stat floor — the foundation before part deltas |
-| `part_stats` | Array[PartStatsResource] | One entry per part node name that appears in any variant |
-| `hardpoint_types` | Array[HardpointTypeResource] | Type declarations for all hardpoints in this class |
-| `module_slots` | Array[ModuleSlotResource] | All module slot definitions for this class |
-| `default_loadout` | DefaultLoadoutResource | Weapon and module assignments applied at spawn |
-| `variants` | Array[ShipVariantResource] | All discoverable configurations of this class |
-| `parts_mesh` | PackedScene | The `parts.glb` packed scene for this class |
-| `icon` | Texture2D | Icon for UI display |
-| `default_stance` | int | Default fleet stance: `0 = HOLD_FIRE`, `1 = DEFENSIVE`, `2 = AGGRESSIVE`. Default `DEFENSIVE`. As built (R1b): `ShipDefinition.default_stance`, read by `StanceController` (`system-fleet_command.md` §3). |
-| `explosion_effect` | String | Content ID of the layered explosion effect used when this ship is destroyed. Null = use default. |
-| `shield_hit_effect` | String | Content ID of the shield ripple effect. Null = no shield VFX. |
+| `base_stats` | Dictionary | Stat floor before part deltas: `hp`, `mass`, `max_speed`, `linear_drag`, `angular_drag`, `alignment_drag_base`, `thruster_force`, `torque_thrust_ratio`, `max_torque`, `power_capacity`, `power_regen`, `shield_max`, `shield_regen_rate`, `shield_regen_delay`, `shield_regen_power_draw` |
+| `variants` | Dictionary | variant id → `{display_name, faction_display_names: {faction: name}, rarity, parts: {slot: part node name}}` |
+| `part_stats` | Dictionary | part node name → additive stat deltas (same keys as `base_stats`) |
+| `hardpoint_types` | Dictionary | hardpoint id → `fixed` / `gimbal` / `partial_turret` / `full_turret` (default `fixed`) |
+| `module_slots` | Array | `{id, type, size}` per slot (modules are planned: Station / Loadout) |
+| `default_loadout` | Dictionary | `weapons: {hardpoint id: weapon_id}`, `fire_groups: {hardpoint id: [group, …]}` (1-based in data), `modules: {slot id: module id}` |
+| `color_scheme` | Dictionary | Optional class colours |
+| `default_stance` | int (enum) | Default fleet stance: `0 = HOLD_FIRE`, `1 = DEFENSIVE` (default), `2 = AGGRESSIVE`. Read by `StanceController` (`system-fleet_command.md` §3, R1b) |
+| `assets` | Dictionary | `parts` (the `parts.glb` file), `icon` |
+| `effects` | Dictionary | Effect slots: `explosion` (id or `{id, scale}`), `shield_hit` (`system-vfx/system-effects.md §4`) |
+
+Modules: `ModuleDefinition` (`/content/modules/<id>/module.tres`: `display_name`, `type`, `size`,
+`stats`, `assets`). Factions: `FactionData` (below).
 
 ---
 
-### FactionColorSchemeResource
+### Faction colour scheme
 
-Holds the four vertex color channels used to colorize ships of a faction via the
-`ship_colorize.gdshader`. Full channel mapping lives in `phase-ship_visual_customization.md`
-(tier 3 — not yet written).
+`FactionData.color_scheme` holds the vertex colour channels used to colorize ships of a
+faction via `assets/shaders/ship_colorize.gdshader` (R = primary hull, G = accent,
+B = faction marking, A = glow).
 
-### FactionResource
+### FactionData
 
-One per faction. Lives in `/data/factions/`. Defines faction ID, display name,
-color scheme, and name vocabulary for procedural ship naming.
+`FactionData` (`core/resources/FactionData.gd`), one per faction in `/data/factions/<id>.tres`
+(`axum`, `independent`, `militia`, `pirate`): `id`, `name`, `color_scheme`, `culture`,
+`name_vocabulary` for procedural ship naming.
 
 Faction `independent` (`data/factions/independent.tres`, 2026-11-26 Q0) is the neutral faction:
 the player, the starting escorts (`world_config.orchestrator.player_faction`) and the start
@@ -145,41 +136,27 @@ is never a faction (a hull maker such as Axum builds ships for every faction).
 ```
 /content/
     /ships/
-        /fighter_light/
-            fighter_light.tres      ← ShipClassResource
+        /axum-fighter-1/
+            ship.tres               ← ShipDefinition
             parts.glb               ← all part meshes for this class
-            icon.png
+            model.glb               ← (extra model asset)
         /corvette_patrol/           ← test-only class (R1b B-28): ship.tres only, no parts.glb
-            corvette_patrol.tres
-            parts.glb
-            icon.png
-        /frigate_heavy/
-            frigate_heavy.tres
-            parts.glb
-            icon.png
-    /weapons/
-        /autocannon_light/
-            autocannon_light.tres   ← WeaponResource (Weapons spec)
-            model.glb
-            icon.png
+            ship.tres
+    /weapons/<id>/weapon.tres       ← WeaponDefinition (Weapons spec)
     /modules/
-        /shield_standard/
-            shield_standard.tres    ← ModuleResource (Loadout spec)
-            icon.png
+        /engine_standard/module.tres    ← ModuleDefinition
+        /shield_standard/module.tres
 
 /data/
     /factions/
-        militia.tres                ← FactionResource
-        pirate.tres
-        megacorp.tres
-        scavenger.tres
-    damage_types.tres
+        axum.tres, independent.tres, militia.tres, pirate.tres   ← FactionData
+    /damage_types/<id>.tres
     world_config.tres
 ```
 
 **Rule:** Something the player can see, equip, or interact with → `/content/`. System configuration tables → `/data/`.
 
-**Adding a new ship class requires only a new folder with a `.tres` and a `parts.glb`. No code changes.**
+**Adding a new ship class requires only a new folder with a `ship.tres` and a `parts.glb`. No code changes.**
 
 ---
 
@@ -211,8 +188,8 @@ the empty.
 configuration without wing hardpoints simply omits the empties — no enable/disable
 logic exists.
 
-Full naming convention, parsing rules, and assembly steps live in
-`phase-ship_part_assembly.md` (tier 3 — not yet written).
+`ShipFactory._parse_hardpoint_name()` parses the empty name; `_discover_hardpoints()` walks the
+assembled part tree.
 
 ### Weapon Model Scene Structure
 
@@ -249,7 +226,7 @@ Weapons are assigned to fire groups. The player fires groups, not individual har
 | Secondary | 1 | Right click |
 | Tertiary | 2 | TBD |
 
-Group assignments live in `WeaponAssignmentResource.fire_groups` inside `DefaultLoadoutResource`. Post-station-spec, the player reconfigures these at the loadout screen and they persist in save data.
+Group assignments live in `ShipDefinition.default_loadout.fire_groups` (1-based in data; `ShipFactory` stores them 0-based). Post-station-spec, the player reconfigures these at the loadout screen and they persist in save data.
 
 ---
 
@@ -257,7 +234,7 @@ Group assignments live in `WeaponAssignmentResource.fire_groups` inside `Default
 
 `HardpointComponent.gd` attaches to each discovered hardpoint empty after part assembly. The system reads these as the live runtime state of the hardpoint.
 
-**Identity and configuration** — set at spawn from the discovered node name and the class's `HardpointTypeResource` entries:
+**Identity and configuration** — set at spawn from the discovered node name and the class's `hardpoint_types` entries:
 
 | Property | Type | Description |
 |---|---|---|
@@ -300,7 +277,7 @@ Group assignments live in `WeaponAssignmentResource.fire_groups` inside `Default
 When a ship is spawned, its display name resolves in this priority order:
 
 1. **Explicit faction name** — if the variant's `faction_names` array has an entry for the spawned faction, use it. This is the preferred path for any variant that matters.
-2. **Faction vocabulary fallback** — if no explicit entry exists, select deterministically from `FactionResource.name_vocabulary` using the variant's dominant part stat theme as the category key. The same variant-and-faction combination always produces the same name.
+2. **Faction vocabulary fallback** — if no explicit entry exists, select deterministically from `FactionData.name_vocabulary` using the variant's dominant part stat theme as the category key. The same variant-and-faction combination always produces the same name.
 3. **Default display name** — if the faction has no vocabulary for this class type, use the variant's base `display_name`.
 
 ### Effect in the World
@@ -318,8 +295,7 @@ The same physical ship — same stats, same hardpoints — reads completely diff
 When no explicit faction name exists, the system inspects the variant's part stat
 deltas to determine its dominant theme (e.g., heavy hull, fast engine) and selects
 deterministically from that faction's vocabulary pool. Same variant + faction always
-produces the same name. Full algorithm and categorization thresholds live in
-`phase-ship_spawn_pipeline.md` (tier 3 — not yet written).
+produces the same name.
 
 ---
 
@@ -332,8 +308,8 @@ overridden at spawn.
 
 The spawn flow resolves stats from the class Resource, assembles the part tree,
 discovers hardpoints, mounts weapons, applies faction colors, and attaches AI or
-player components. Full step-by-step assembly logic lives in
-`phase-ship_spawn_pipeline.md` (tier 3 — not yet written).
+player components. `ShipFactory.build_visual(class_id, variant_id, faction)` builds the same
+visual without a body (warp stand-ins, Q4).
 
 ---
 
@@ -402,56 +378,25 @@ Local signals (within the ship scene itself) between `Ship.gd` and its child com
 ## 15. Files
 
 ```
-/core/
-    /resources/
-        /ships/
-            ShipClassResource.gd
-            ShipStatsResource.gd
-            PartStatsResource.gd
-            HardpointTypeResource.gd
-            ModuleSlotResource.gd
-            WeaponAssignmentResource.gd
-            ModuleAssignmentResource.gd
-            DefaultLoadoutResource.gd
-            ShipVariantResource.gd
-            FactionNameResource.gd
-        /factions/
-            FactionResource.gd
-            FactionColorSchemeResource.gd
-    /services/
-        ContentRegistry.gd
-        PlayerState.gd
+/core/resources/
+    ShipDefinition.gd, ModuleDefinition.gd, FactionData.gd
+/core/services/
+    ContentRegistry.gd, PlayerState.gd
 
-/gameplay/
-    /entities/
-        Ship.tscn               ← RigidBody3D — shared for all ship types
-        Ship.gd
-        ShipFactory.gd
-    /weapons/
-        HardpointComponent.gd
-        WeaponComponent.gd
+/gameplay/entities/
+    Ship.tscn               ← RigidBody3D — shared for all ship types
+    Ship.gd
+    ShipFactory.gd
+    ShieldMesh.gd / .tscn
+/gameplay/weapons/
+    HardpointComponent.gd, WeaponComponent.gd
 
-/content/
-    /ships/
-        /corvette_patrol/
-            corvette_patrol.tres
-            parts.glb
-            icon.png
-    /weapons/
-    /modules/
+/content/ships/<class_id>/ship.tres (+ parts.glb)
+/content/modules/<id>/module.tres
+/data/factions/<id>.tres
 
-/data/
-    /factions/
-        militia.tres
-        pirate.tres
-        megacorp.tres
-        scavenger.tres
-    damage_types.tres
-    world_config.tres
-
-/assets/
-    /shaders/
-        ship_colorize.gdshader
+/assets/shaders/
+    ship_colorize.gdshader
 ```
 
 ---
@@ -471,8 +416,8 @@ Local signals (within the ship scene itself) between `Ship.gd` and its child com
 
 ## 17. Assumptions
 
-- All `ShipStatsResource.base_stats` values are placeholders — tune after first playtest
-- Every part referenced in any variant must have a `PartStatsResource` entry; a warning is emitted for missing entries
+- All `base_stats` values are placeholders — tune after first playtest
+- Every part referenced in any variant must have a `part_stats` entry; a warning is emitted for missing entries
 - Dominant part category thresholds (for vocabulary fallback) are deferred — implement with conservative defaults and tune with content
 - Rarity values (`"common"`, `"uncommon"`, `"rare"`) are defined but spawn weighting is deferred to the world population spec
 - `max_angular_accel` derivation from thruster force and mass is deferred to implementation — validate that Fighter feels snappy and Destroyer feels sluggish
@@ -488,7 +433,7 @@ Local signals (within the ship scene itself) between `Ship.gd` and its child com
 
 - [ ] `ContentRegistry` loads all ship class, faction, weapon, and module Resources at startup with no JSON parsing
 - [ ] Adding a new ship class requires only a new content folder with a `.tres` and `parts.glb` — no code changes
-- [ ] Adding a new variant requires only a new `ShipVariantResource` in the class `.tres` and `PartStatsResources` for any new parts — no code changes
+- [ ] Adding a new variant requires only a new `variants` entry in the class `ship.tres` and `part_stats` for any new parts — no code changes
 - [ ] `spawn_ship("corvette_patrol", "corvette_patrol_heavy", pos, "pirate")` produces a ship named "Broadside" in < 5ms (`corvette_patrol` is test-only, no `parts.glb`: naming and stats only)
 - [ ] The variant's `parts` Dictionary category keys are never read by assembly code — only values (part node names) matter
 - [ ] A variant using `wing_none` has no wing hardpoints in the assembled tree

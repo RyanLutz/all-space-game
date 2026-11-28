@@ -269,8 +269,7 @@ default, §4), emits `escort_queue_changed`, and sends `request_tactical_stop` f
 and acts as a normal fleet ship at its stance.
 
 **Queue stance change** emits `escort_stance_changed`; `StanceController` is the single
-lookup point for effective stance. Full slot assignment and compaction logic live in
-`phase-escort_queue.md` (tier 3 — not yet written).
+lookup point for effective stance. Slot assignment and compaction are in `EscortQueue.gd`.
 
 ### 5.6 Away-on-Orders Tracking
 
@@ -288,8 +287,8 @@ mode while the player ship has a tactical move order (§5.1, F4). Each tick
 reads the escort queue, computes world-space slot destinations from the player ship's
 position and yaw, and emits `request_formation_destination` for present members. Ships
 past the slot count idle at their last position. `request_formation_destination` is a
-distinct signal that does not mark ships as away on orders. Full tick logic and slot
-math live in `phase-formation_controller.md` (tier 3 — not yet written).
+distinct signal that does not mark ships as away on orders. Slot math is in
+`FormationController.gd` with the slots of `content/formations/v_wing/formation.tres`.
 
 ### 5.8 Defensive Stance Fan-Out
 
