@@ -3415,3 +3415,33 @@ C-16, C-19, C-21, C-22, C-24, D-13, D-16, D-25).
 - **D-25:** old `ui/pilot/PilotHUD.gd` deleted; `test/PilotHudTest` uses `ui/PilotHUD.tscn`.
   Spec updated: no
 - New headless check `test/CombatRulesCheck.tscn` (D-1, D-2, D-3).
+
+## 2026-11-28 — R2 (reduced scope): physics-only audit, spawn heading, Hold Fire attack order, leftovers
+Scope cut by the user (close the branch): flown warp departure / arrival, middle drag retune and
+PhysicsOnlyCheck are not built; they are in `docs/todo.md` "Physics". Results per item:
+`docs/plan/spec_review.md` "R2 results".
+- Audit of ship motion writes (gameplay, core, ui): allowed = spawn placement (ShipFactory),
+  Y = 0 backstop, client replicas (SnapshotClient, client_spawn yaw), warp streak stand-ins (not
+  ships). Gap against the rule: warp arrival spawns the fleet at rest and pre-turned; departure has
+  no burn (todo). `SpaceBody.apply_impulse_at` has no caller (left). Rule and exception table:
+  `system-physics_and_movement.md` §2.1. Spec updated: yes
+- Spawn heading: `ShipFactory.spawn_ship(..., yaw)` (new last argument, default 0) sets the heading
+  with the position before the body enters the tree. LocationManager passes it for the new game,
+  the starting escorts (player heading; no rotation after spawn), peer join, client replicas and
+  warp arrival. No `rotation` write on a ship remains in LocationManager. Spec updated: yes
+- Hold Fire + explicit attack order (user decision 2026-11-28): the order overrides Hold Fire, the
+  ship attacks and fires (`AIController._attack` skips the hold-fire check in TACTICAL_ATTACK).
+  Hold Fire only stops autonomous engagement. StanceCheck case "hold fire attack order".
+  Spec updated: yes (system-ai_behavior.md §4.1; one-line pointer in system-fleet_command.md)
+- SnapshotServer `!is_inside_tree` errors (FlightCheck): entities registered on spawn but added to
+  the tree a frame later (deferred add) are skipped, also the controlled ship for the far rule.
+  FlightCheck now 0 errors. Spec updated: no (no behaviour change)
+- NetLagTest quits after DONE. The ProjectileManager `!is_inside_tree` errors at its end did not
+  appear in the R2 run (0 errors; they came from the battle running on after DONE); the C# was not
+  changed. Spec updated: no
+- Shield mesh radius heuristic moved to GameplayBalance (`shield_radius_min` 3, `_scale` 4,
+  `_mass_ref` 1000, `_exponent` 0.33; same result). Spec updated: no (placeholder visual tunable)
+- Spec drift in the owned specs: C-2 (camera-fly sentence deleted), C-5 (sky body `offset_deg`),
+  C-6 (entry point wording: the side the fleet came from), C-11 (`disable_mode` not used), C-15
+  (`warp_transition_started` jump only, `PlayerRecord.loadout`), C-26 (passed boxes ticked), B-6
+  (drag sets top speed and coast time; middle drag is a todo). Spec updated: yes

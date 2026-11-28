@@ -194,3 +194,25 @@ D-27 L heat params from default_balance not HardpointTypeResource; arc literals 
 - B-28 done (d526695): ship spec, corvette_patrol test-only
 - B-32 done (d526695): transition table, ai_target_* timing, drag threshold to data, wording; skipped: unused GameplayBalance AI fields (listed in the ai_behavior spec, not deleted), fire arcs (kept per N-19), shield radius (combat side)
 - B-6, B-23, B-26: not in R1b scope (physics / ship / dead-ref cleanup)
+
+# R2 results (physics-only audit, reduced scope) — 2026-11-28
+Scope cut by the user: tasks 2, 3, 6, 8 (flown warp departure / arrival, middle drag, PhysicsOnlyCheck) are in docs/todo.md "Physics".
+- Audit, ship motion writes (gameplay, core, ui):
+  - ShipFactory.spawn_ship position + yaw: allowed (spawn placement, before tree entry)
+  - LocationManager new game / peer join heading: allowed (now via spawn_ship yaw, 771cf47)
+  - LocationManager starting escorts `w.rotation.y = player.rotation.y`: fixed (spawn yaw, 771cf47)
+  - LocationManager client_spawn yaw: allowed (replica)
+  - LocationManager warp arrival heading (at rest, facing entry heading): spawn placement, but a gap against the rule (fleet appears pre-turned at rest); todo "Physics"
+  - LocationManager departure (ships freed with no burn): gap; todo "Physics"
+  - SnapshotClient replica global_transform: allowed (replicas)
+  - SpaceBody.enforce_play_plane: allowed (Y = 0)
+  - SpaceBody.apply_impulse_at: no caller (dead, left)
+  - WarpStreakView stand-in position / flip: allowed (visual stand-ins, not ships)
+  - Asteroid spin at spawn, asteroid replica yaw: not ships
+  - Tests teleport ships (setup only)
+- Task 4 done (771cf47): starting escorts spawn with the player heading
+- Task 7 done (771cf47): explicit attack order overrides Hold Fire; StanceCheck PASS
+- Task 9 (771cf47): SnapshotServer tree guard (FlightCheck 0 errors); NetLagTest quits; shield radius to GameplayBalance; ProjectileManager errors not reproduced (0 errors in the R2 run), no change
+- B-6 spec (771cf47): physics spec says drag sets top speed and coast time; middle drag is a todo
+- C-2, C-5, C-6, C-11, C-15, C-26 done (fa2bd08)
+- Checks: StanceCheck, FlightCheck, GroupMoveCheck, CombatRulesCheck PASS; WarpInterruptCheck PASS (0 failures); LocationWarpTest 33 ok, 0 FAIL, DONE; NetLagTest DONE and quits, pops 0
