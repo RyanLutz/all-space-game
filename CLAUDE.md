@@ -63,13 +63,14 @@ graphify update .
 - `GameBootstrap` — registers custom Performance monitors
 - `UITokens` — design tokens for UI
 - `StarField` — galaxy catalog, skybox, nebulae
+- `MCPRuntimeBridge`, `_mcp_game_helper` — editor-tooling autoloads from the `godot_ai` addon (live testing only; no game logic; the dedicated-server export leaves addons out)
 
 **Per-instance services** (nodes under each `LocationInstance`, not autoloads): `LocationEventBus`, `ProjectileManager` (C# dumb pool), `GuidedProjectilePool`, `DamageResolver` (sole subscriber to its instance bus's `projectile_impact`; without it nothing in that instance takes weapon damage). A scene with no `LocationInstance` (e.g. older test scenes) becomes a default instance and gets these services on first use.
 
 **Directory map:**
 ```
-core/           GameEventBus, GameBootstrap, PerformanceMonitor, StarField, ContentRegistry, PlayerState
-gameplay/       All game systems — ai/, camera/, entities/, fleet_command/, physics/, vfx/, weapons/, world/
+core/           GameEventBus, GameBootstrap, services/ (PerformanceMonitor, ContentRegistry, PlayerState), resources/ (Resource scripts), starfield/
+gameplay/       All game systems — ai/, camera/, effects/, entities/, fleet_command/, net/, physics/, weapons/, world/
 content/        Per-item content folders (ships, weapons, modules, effects, locations) — one folder per item, .tres files
 data/           Global config .tres files (factions, AI profiles, damage types, world_config)
 ui/             UI scenes and UITokens

@@ -17,38 +17,17 @@
 
 ## Scene Tree Position
 
-`PerformanceMonitor` is registered as a global service via `ServiceLocator` during `GameBootstrap`, before any other system initializes. It has no parent gameplay node and is never a child of a scene that can be unloaded.
+`PerformanceMonitor` is the first autoload in `project.godot`, so it is ready before any other system. It has no parent gameplay node and is never a child of a scene that can be unloaded. `GameBootstrap` (also an autoload) registers the Godot custom monitors.
 
-`PerformanceOverlay` is a `CanvasLayer` added as a direct child of the root scene. It is never parented to a gameplay node, so it survives scene transitions.
+`PerformanceOverlay` is a `CanvasLayer` scene. `Main.tscn` and some test scenes instance it at the scene root, never under a gameplay node.
 
 ---
 
 ## Canonical Metric Names
 
-All metric names use the format `"System.method"`. These exact strings must be used everywhere — in instrumentation calls, in the overlay display table, and in Godot custom monitor registrations. Consistency is required for overlay alignment and debugger graph continuity.
+All metric names use the format `"System.method"`. These exact strings must be used everywhere — in instrumentation calls, in the overlay display table, and in Godot custom monitor registrations.
 
-| System | Metric Name |
-|---|---|
-| Dumb projectile pool update | `ProjectileManager.dumb_update` |
-| Guided projectile pool update | `ProjectileManager.guided_update` |
-| Projectile collision checks | `ProjectileManager.collision_checks` |
-| AI state machine updates | `AIController.state_updates` |
-| Ship thruster allocation (integrate\_forces) | `Physics.thruster_allocation` |
-| Hit detection / component resolve | `HitDetection.component_resolve` |
-| ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ (removed in P3) |
-| ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ (removed in P3) |
-| Active dumb projectiles (count, summed over instances) | `ProjectileManager.dumb_active_count` |
-| Active guided projectiles (count, summed over instances) | `ProjectileManager.guided_active_count` |
-| Active AI ships (count) | `AIController.active_count` |
-| Active physics bodies (count) | `Physics.active_bodies` |
-| Active ships (count) | `Ships.active_count` |
-| ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ (removed in P3) |
-
-Revision metrics (`LocationManager.*`, `Net.*`, split projectile counts) are listed in
-`core_spec.md §7`, which is the canonical table.
-| Content registry startup scan | `ContentRegistry.load` |
-
-New systems must add their metric names to this table — with an accepted spec update — before implementation begins.
+The canonical table is `core_spec.md §7`. This spec does not repeat it. New systems must add their metric names to that table — with an accepted spec update — before implementation begins.
 
 ---
 
@@ -72,26 +51,37 @@ other system interacts with it.
   average cannot give (`test/StressTest.gd`)
 
 Rolling averages are computed over a 60-frame window. Peak values persist until
-explicitly reset. Full method signatures and implementation details live in
-`phase-performance_overlay.md` (tier 3 — not yet written).
+`reset_peaks()`. `get_all_metrics()` returns every timing and count for the overlay.
 
 ---
 
 ## Godot Custom Monitors
 
-On initialization, `PerformanceMonitor` registers a set of custom monitors with Godot's `Performance` singleton. These appear in the debugger's graph panel under the `AllSpace/` namespace and update every frame automatically.
+Custom monitors appear in the debugger's graph panel under the `AllSpace/` namespace. `GameBootstrap._register_custom_monitors()` registers 18 of them once at startup; `GalaxyContainer` registers the 3 galaxy-map monitors (guarded by `has_custom_monitor`).
 
 | Godot Monitor Name | Backing Metric |
 |---|---|
 | `AllSpace/projectiles_active` | `ProjectileManager.dumb_active_count` + `ProjectileManager.guided_active_count` |
 | `AllSpace/ai_ships_active` | `AIController.active_count` |
+| `AllSpace/ships_active` | `Ships.active_count` |
 | `AllSpace/location_entities` | `LocationManager.entity_count` |
 | `AllSpace/location_ships` | `LocationManager.ship_count` |
-| `AllSpace/location_instances_active` | `LocationManager.active_instances` |
-| `AllSpace/location_activate_ms` | `LocationManager.activate` (avg) |
 | `AllSpace/projectile_ms` | `ProjectileManager.dumb_update` (avg) |
 | `AllSpace/ai_ms` | `AIController.state_updates` (avg) |
 | `AllSpace/physics_ms` | `Physics.thruster_allocation` (avg) |
+| `AllSpace/ship_assembly_ms` | `ShipFactory.assemble` (avg) |
+| `AllSpace/content_load_ms` | `ContentRegistry.load` (avg) |
+| `AllSpace/fx_active_atoms` | `EffectsService.active_atoms` |
+| `AllSpace/fx_active_sustained` | `EffectsService.active_sustained` |
+| `AllSpace/fx_pool_build_ms` | `EffectsService.pool_build` (avg) |
+| `AllSpace/fx_pool_reclaim_ms` | `EffectsService.pool_reclaim` (avg) |
+| `AllSpace/fx_composite_spawn_ms` | `EffectsService.composite_spawn` (avg) |
+| `AllSpace/star_count` | `StarField.system_count` |
+| `AllSpace/location_instances_active` | `LocationManager.active_instances` |
+| `AllSpace/location_activate_ms` | `LocationManager.activate` (avg) |
+| `AllSpace/galaxy_mesh_stars` | `GalaxyMap.mesh_star_nodes` |
+| `AllSpace/galaxy_billboard_stars` | `GalaxyMap.billboard_instances` |
+| `AllSpace/galaxy_population_ms` | `GalaxyMap.population_update` (avg) |
 
 ---
 
@@ -105,8 +95,10 @@ time, and peak time per metric, plus a frame-budget summary line.
 - Must use a monospace font; proportional fonts break column alignment.
 - Every entry must have a unique display string to avoid ambiguous rows.
 
-Full overlay layout, font configuration, and column padding logic live in
-`phase-performance_overlay.md` (tier 3 — not yet written).
+The overlay lists every timing metric (average, plus peak when peak > 1.5 × average) and
+every count metric from `get_all_metrics()`. `METRIC_DISPLAY_NAMES` in
+`PerformanceOverlay.gd` gives the display string; a metric without an entry shows its raw name.
+The last line is the sum of the averages against the frame budget (1000 / `Engine.max_fps`, 60 when 0).
 
 ---
 
@@ -122,7 +114,7 @@ Full overlay layout, font configuration, and column padding logic live in
 - Only instrument operations expected to take more than 0.1ms
 - Wrap the entire critical loop — never instrument individual iterations inside it
 - `begin()` and `end()` calls must always be paired; ensure pairing holds under error conditions
-- Use only canonical metric names from the table above
+- Use only canonical metric names from `core_spec.md §7`
 
 ---
 
@@ -141,8 +133,7 @@ Full overlay layout, font configuration, and column padding logic live in
 
 ## Dependencies
 
-- `ServiceLocator` must exist and be ready before `GameBootstrap` registers `PerformanceMonitor`
-- No other system dependency — `PerformanceMonitor` initializes first
+- None. `PerformanceMonitor` is the first autoload and initializes first
 
 ---
 

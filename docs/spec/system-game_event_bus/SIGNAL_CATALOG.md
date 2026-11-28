@@ -1,18 +1,20 @@
 # GameEventBus Signal Catalog
-*Reference document — generated from `docs/spec/system-game_event_bus/system-game_event_bus.md`*
+*Reference document for `docs/spec/system-game_event_bus/system-game_event_bus.md`*
 
-**Status:** This file is auto-generated from the tier 2 spec. Do not edit directly — update the spec instead.
+**Status:** Hand-maintained. When a signal changes, update the bus spec, this file, and the
+bus script (`core/GameEventBus.gd` and/or `gameplay/world/LocationEventBus.gd`) together.
+The signal lines match the code; the trailing comments may be longer here.
 
 ---
 
 ## Signal Definitions
 
-**Target catalog (revision, 2026-11-24).** Scopes come from **Bus Scope** in
+Scopes come from **Bus Scope** in
 `system-game_event_bus.md`. Tags: `[I]` instance only, `[I+M]` instance with client mirror,
 `[I+M owner]` mirrored to the owning client only, `[G]` global, `[G→I]` client request routed
 to an instance.
 
-**Code status (P4, 2026-11-24):** block A is `core/GameEventBus.gd`, block B is
+Block A is `core/GameEventBus.gd`, block B is
 `gameplay/world/LocationEventBus.gd`. Signals tagged `[I+M]` / `[I+M owner]` are declared in
 **both** blocks with identical signatures. The *Removed* signals are gone from the code.
 
@@ -166,14 +168,14 @@ signal loadout_changed(ship: Node, slot_id: String, item_id: String)            
 ```
 
 Integer entity IDs (`owner_id`, `ship_id`, `target_id`, `asteroid_id`, `station_id`,
-`ship_ids`) carry `net_id` values from P2.
+`ship_ids`) carry `net_id` values.
 
 ### Removed
 
 | Signal | Removed in | Reason |
 |---|---|---|
 | `beam_fired` | P4 | N-06: no emitter, no listener |
-| `projectile_spawned` | P4 | N-06; fire events (`weapon_fired`) replace it |
+| `projectile_spawned` | P4 | N-06; fire events (`request_spawn_*`, `hitscan_resolved`) replace it |
 | `power_depleted` | P4 | N-06 |
 | `star_exclusion_entered` | P4 | N-06; duplicate |
 | `system_transition_started` | P4 | N-06 |
@@ -183,6 +185,7 @@ Integer entity IDs (`owner_id`, `ship_id`, `target_id`, `asteroid_id`, `station_
 | `system_transition_complete` | P3 | Replaced by `shown_location_changed` |
 | `exclusion_zone_entered`, `exclusion_zone_exited` | P3 | Stars are backdrop only |
 | `warp_destination_plotted` | P3 | Replaced by `request_warp` |
+| `ship_hull_changed`, `ship_shield_changed`, `ship_power_changed` | R1a | A-2: emitted every frame, no listener (HUD polls, N-10) |
 
 ---
 
@@ -190,9 +193,9 @@ Integer entity IDs (`owner_id`, `ship_id`, `target_id`, `asteroid_id`, `station_
 
 | Value | Name | Description |
 |---|---|---|
-| `0` | `HOLD_FIRE` | Ship does not initiate combat |
-| `1` | `DEFENSIVE` | Ship does not seek combat; defensive fan-out on queue member damage |
-| `2` | `AGGRESSIVE` | Ship engages enemies within detection range |
+| `0` | `HOLD_FIRE` | Ship never engages (B-1) |
+| `1` | `DEFENSIVE` | Ship engages only an attacker of its group or of the player ship (escort fan-out) |
+| `2` | `AGGRESSIVE` | Ship engages enemies within detection range, also en route and in formation |
 | `-1` | *(clear)* | Clear per-ship stance (used when joining escort queue) |
 
 ## Warp State Values
@@ -203,8 +206,7 @@ Integer entity IDs (`owner_id`, `ship_id`, `target_id`, `asteroid_id`, `station_
 | `"CHARGING"` | Charging after an accepted `request_warp`; interruptible |
 | `"IN_TRANSIT"` | Ship has left the source instance; warp effect plays on the owner's client. In-system (Q4): a `WarpTransit` (flip-and-burn legs) gives its map position, shared with every peer through `warp_transit_changed` |
 
-`"READY"`, `"ACTIVE"` and `"DECELERATING"` are removed in P3 (no in-location warp travel). See
-`system-locations/system-warp_transition.md §3`.
+See `system-locations/system-warp_transition.md §3`.
 
 ## AI State Values
 

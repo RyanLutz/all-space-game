@@ -14,12 +14,12 @@
 | Physics backend | Jolt (Godot default) | Full 3D physics; applies natively to all 3D nodes |
 | Ship physics node | `RigidBody3D` | Force/torque applied each frame; Jolt integrates |
 | Play plane | XZ (Y = 0) | All ships, projectiles, and gameplay at Y = 0 |
-| Camera | `Camera3D`, perspective | Top-down, fixed angle; height above XZ plane controls zoom |
+| Camera | `Camera3D`, perspective | Height above the XZ plane controls zoom; tilt follows a curve from 45° (close) to 90° top-down (far) |
 | Data format | `.tres` Resource files | Default for all tunable content; see Section 4 |
 | .NET | `net10.0` | C# target framework |
 | Inter-system comms | `GameEventBus.gd` (global) + `LocationEventBus` (per instance) | No direct cross-system references; see Section 5 |
 | Multiplayer | Godot high-level multiplayer | Integrated server. `OfflineMultiplayerPeer` (single player), `ENetMultiplayerPeer` (hosted). See Section 9 |
-| Implementation tool | OpenCode | Agent context via `docs/agents.md` and tier 2/3 specs |
+| Implementation tool | Claude Code | Agent context via `CLAUDE.md`, `docs/agent_brief.md` and the system specs |
 
 ---
 
@@ -39,7 +39,7 @@
 **These node types do not exist in this project:**
 `CharacterBody2D`, `RigidBody2D`, `Area2D`, `CollisionShape2D`, `Camera2D`, `Node2D`.
 
-`Vector2` and `Vector2i` are banned for any world-space position, velocity, or grid value. `Vector2` is permitted only for screen-space UI coordinates. (The former `Vector2i` chunk-grid exception is removed: chunk streaming no longer exists. Amended 2026-11-24, revision plan D2. The existing chunk code keeps `Vector2i` only until it is deleted in P3.)
+`Vector2` and `Vector2i` are banned for any world-space position, velocity, or grid value. `Vector2` is permitted only for screen-space UI coordinates. (The former `Vector2i` chunk-grid exception is removed: chunk streaming no longer exists. Amended 2026-11-24, revision plan D2.)
 
 ---
 
@@ -75,7 +75,7 @@ These rules apply to every system, every agent session, and every implementation
 
 14. **Instance isolation.** Gameplay state belongs to exactly one location instance. No signal, projectile, query, or node reference crosses from one instance to another (see `system-netcode/system-instance_isolation.md`).
 
-*Rollout:* the 2026-11-24 additions apply to new code at once. Existing code is migrated in the revision phases (`docs/plan/revision_plan.md` §8): rule 2 groups / `instance_from_id` and rule 13 in P2, rule 14 in P4, rule 12 in P5.
+*Rollout:* the 2026-11-24 additions (rules 12–14, rule 2 groups / `instance_from_id`) are live in the code since the revision phases P2–P5 (`docs/plan/revision_plan.md` §8).
 
 ---
 
@@ -129,93 +129,65 @@ Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the 
 ## 6. Project Structure
 
 ```
-/all_space/
+/all-space-game/
+    CLAUDE.md                              ← agent instructions (commands, architecture, hard constraints)
     /docs/
-        agents.md                          ← universal agent brief: build status, rules, deviation protocol
+        agent_brief.md                     ← build status, protocols, recent decisions
         decisions_log.md                   ← append-only decision and session history
-        spec_format.md                     ← spec authoring guide; read before writing any spec
+        SYSTEMS.md                         ← system lookup: build step → spec, data, metrics
+        todo.md                            ← deferred features
         /spec/
-            core_spec.md                               ← this file
-            system-performance_monitor/
-                system-performance_monitor.md
-            system-physics/
-                system-physics_and_movement.md
-            system-ship/
-                system-ship.md
-            system-weapons/
-                system-weapons_and_projectiles.md
-            system-camera/
-                system-camera.md
-            system-ai/
-                system-ai_behavior.md
-                system-ai_pilot.md
-            system-chunk_streamer/
-                system-chunk_streamer.md          ← superseded 2026-11-24
-            system-locations/
-                system-locations.md
-                system-warp_transition.md
-            system-netcode/
-                system-netcode.md
-                system-instance_isolation.md
-                system-command_input.md
-            system-tactical_mode/
-                system-fleet_command.md
-            system-game_event_bus/
-                system-game_event_bus.md
-            system-vfx/
-                system-combat_vfx.md
-            system-galaxy_map/
-                system-galaxy_map.md
-            system-solar_system/
-                system-solar_system.md
-            system-ui/
-                system-ui_design.md
+            core_spec.md                   ← this file
+            feature_spec-pilot_galaxy_transition.md
+            /.archive/                     ← superseded specs (historical only)
+            system-performance_monitor/    system-performance_monitor.md
+            system-physics/                system-physics_and_movement.md
+            system-ship/                   system-ship.md
+            system-weapons/                system-weapons_and_projectiles.md, phase-damage_resolution.md, phase-heat_power_timing.md
+            system-camera/                 system-camera.md
+            system-ai/                     system-ai_behavior.md, system-ai_pilot.md
+            system-locations/              system-locations.md, system-warp_transition.md
+            system-netcode/                system-netcode.md, system-instance_isolation.md, system-command_input.md
+            system-tactical_mode/          system-fleet_command.md
+            system-game_event_bus/         system-game_event_bus.md, SIGNAL_CATALOG.md
+            system-vfx/                    system-effects.md
+            system-galaxy_map/             system-galaxy_map.md
+            system-solar_system/           system-solar_system.md
+            system-ui/                     system-ui_design.md
     /core/
-        GameEventBus.gd
-        GameBootstrap.gd
-        /services/
-            ServiceLocator.cs
-            PerformanceMonitor.gd
+        GameEventBus.gd, GameBootstrap.gd
+        /services/                         PerformanceMonitor.gd, ContentRegistry.gd, PlayerState.gd
+        /resources/                        Resource scripts (ShipDefinition, WeaponDefinition, AIProfile, LocationDefinition, ...)
+        /starfield/                        StarField.gd, StarRecord.gd, NebulaVolume.gd
     /gameplay/
-        /physics/
-            SpaceBody.gd
-        /entities/
-            Ship.gd
-            Ship.tscn
-            ShipFactory.gd
-            Asteroid.gd
-            Debris.gd
-        /ai/
-            AIController.gd
-            AIController.tscn
-            AIPilot.gd
-        /weapons/
-            ProjectileManager.cs
-            GuidedProjectilePool.gd
-            WeaponComponent.gd
-            HardpointComponent.gd
-        /camera/
-            GameCamera.gd
-            GameCamera.tscn
-        /parts/
+        /physics/                          SpaceBody.gd
+        /entities/                         Ship.gd, Ship.tscn, ShipFactory.gd, ShieldMesh
+        /ai/                               AIController.gd/.tscn, AIPilot.gd, GroupPath.gd
+        /weapons/                          ProjectileManager.cs, GuidedProjectilePool.gd, WeaponComponent.gd, HardpointComponent.gd, DamageResolver.gd
+        /camera/                           GameCamera.gd/.tscn
+        /effects/                          EffectsService.gd, EffectPool.gd, atom nodes, effect players, WarpEffect, WarpStreakView, FoldCharge
+        /fleet_command/                    FleetCommandLayer, InputManager, TacticalInputHandler, SelectionState, EscortQueue, FormationController, StanceController, GroupMove
+        /net/                              Session.gd, PlayerRecord.gd, RequestRouter.gd, CommandSender.gd, ShipCommand.gd, SnapshotServer.gd, SnapshotClient.gd, InstanceRelay.gd
+        /world/                            LocationManager, LocationInstance, LocationEventBus, EntityRegistry, LocationDirectory, LocationSpawner, LocationBoundary, LocationBackdrop, WarpDrive, WarpTransit, WarpFormUp, SolarSystemGenerator, GameOrchestrator, Asteroid, Debris, Planet, Station
     /content/
-        /ships/                            ← one folder per ship
-        /weapons/                          ← one folder per weapon
-        /modules/                          ← one folder per module
-        /locations/                        ← one folder per hand-authored location
+        /ships/                            ← one folder per ship (ship.tres)
+        /weapons/                          ← one folder per weapon (weapon.tres)
+        /modules/                          ← one folder per module (module.tres)
+        /effects/                          ← atoms/<id>/atom.tres, composites/<id>/effect.tres
+        /formations/                       ← one folder per formation (formation.tres)
+        /systems/                          ← one folder per hand-authored star system (system.tres)
+        /locations/                        ← one folder per hand-authored location (location.tres)
         /location_kinds/                   ← one folder per location kind (kind.tres)
     /data/
-        damage_types.tres
-        world_config.tres
+        world_config.tres, locations_config.tres, warp_config.tres, net_config.tres, galaxy_*_config.tres, ...
+        /ai_profiles/  /damage_types/  /factions/
     /ui/
-        UITokens.gd
-        /debug/
-            PerformanceOverlay.tscn
-            PerformanceOverlay.gd
+        UITokens.gd, PilotHUD.gd/.tscn, ModeSwitch
+        /components/  /radar/  /pilot/  /tactical/  /system_map/  /galactic_map/  /net/
+        /debug/                            PerformanceOverlay.gd/.tscn
     /assets/
-        /shaders/
-    /test/
-        TestScene.tscn
+        /shaders/  /fonts/  /textures/  /blender/
+    /test/                                 standalone test scenes and headless checks
 ```
 
 **Content folder rule:** If it is something the player can see, equip, or interact with → `/content/`. If it is a system configuration table → `/data/`.
@@ -232,7 +204,7 @@ Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the 
 
 ### Canonical Metric Names
 
-Use exactly these strings. New systems must add their metric names to this table before implementation begins.
+This is the one canonical table. Use exactly these strings. New systems must add their metric names to this table before implementation begins. `system-performance_monitor.md` and `docs/SYSTEMS.md` point here and do not repeat it.
 
 | Metric | Name |
 |---|---|
@@ -256,13 +228,21 @@ Use exactly these strings. New systems must add their metric names to this table
 | Active ships (count) | `Ships.active_count` |
 | Hit detection / component resolve (wraps `DamageResolver._on_projectile_impact`, per hit, R1a) | `HitDetection.component_resolve` |
 | Weapon component update, per weapon (P7) | `Weapons.update` |
-| ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ — removed in P3 with ChunkStreamer |
-| ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ — removed in P3 |
-| ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ — removed in P3 |
 | Content registry startup scan | `ContentRegistry.load` |
 | Ship assembly | `ShipFactory.assemble` |
 | Camera update (wraps `GameCamera._physics_process`, R1a) | `Camera.update` |
 | Galaxy catalog systems (count) | `StarField.system_count` |
+| Galaxy catalog generation | `StarField.generate` |
+| Effect pool build (startup) | `EffectsService.pool_build` |
+| Effect pool reclaim pass (per frame) | `EffectsService.pool_reclaim` |
+| Composite effect spawn | `EffectsService.composite_spawn` |
+| Active effect atoms (count) | `EffectsService.active_atoms` |
+| Active sustained effects (count) | `EffectsService.active_sustained` |
+| Galaxy map star population update | `GalaxyMap.population_update` |
+| Galaxy map mesh-star crossfade pass | `GalaxyMap.crossfade_update` |
+| Galaxy map mesh stars (count) | `GalaxyMap.mesh_star_nodes` |
+| Galaxy map billboard stars (count) | `GalaxyMap.billboard_instances` |
+| Pilot HUD update (per frame) | `UI.pilot_hud_update` |
 | Location instance activation (generate + spawn) | `LocationManager.activate` |
 | Location instance sleep / free | `LocationManager.deactivate` |
 | Location backdrop build (lights + background layers, Q2) | `LocationBackdrop.build` |
@@ -301,7 +281,7 @@ All system specs live in `docs/spec/`. They are the authoritative source for eve
 | Camera System | `system-camera/system-camera.md` |
 | AI & Patrol Behavior | `system-ai/system-ai_behavior.md` |
 | AI Pilot | `system-ai/system-ai_pilot.md` |
-| ~~ChunkStreamer~~ | `.archive/system-chunk_streamer.md` — **superseded, archived P3** by Locations (2026-11-24); historical only |
+| Weapons: damage resolution, heat / power timing | `system-weapons/phase-damage_resolution.md`, `system-weapons/phase-heat_power_timing.md` |
 | Locations | `system-locations/system-locations.md` |
 | Warp Transition | `system-locations/system-warp_transition.md` |
 | Netcode / Integrated Server | `system-netcode/system-netcode.md` |
@@ -309,10 +289,13 @@ All system specs live in `docs/spec/`. They are the authoritative source for eve
 | Command Input | `system-netcode/system-command_input.md` |
 | Fleet Command & Tactical Mode | `system-tactical_mode/system-fleet_command.md` |
 | GameEventBus Signals | `system-game_event_bus/system-game_event_bus.md` |
-| Combat VFX | `system-vfx/system-combat_vfx.md` |
+| Effects (VFX) | `system-vfx/system-effects.md` |
 | Galaxy Map | `system-galaxy_map/system-galaxy_map.md` |
 | Solar System | `system-solar_system/system-solar_system.md` |
 | UI Design | `system-ui/system-ui_design.md` |
+| Pilot ↔ Galaxy Map transition | `feature_spec-pilot_galaxy_transition.md` |
+
+Superseded specs are in `docs/spec/.archive/` (historical only).
 
 ---
 

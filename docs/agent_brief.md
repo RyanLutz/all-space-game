@@ -6,7 +6,7 @@
 ## What This Project Is
 
 A top-down 3D space combat game built in Godot 4.7 / GDScript (C# for ProjectileManager
-and ServiceLocator only). Ships, projectiles, and debris are full 3D physics objects
+only). Ships, projectiles, and debris are full 3D physics objects
 constrained to the XZ plane (Y = 0). The camera is top-down perspective. There is no
 2D physics layer anywhere.
 
@@ -21,12 +21,12 @@ Full design intent: `docs/spec/core_spec.md`
 | Engine | Godot 4.7 |
 | Primary language | GDScript |
 | Performance-critical | C# — ProjectileManager only |
-| Physics | Jolt (Godot 4.6 default) — `RigidBody3D` |
+| Physics | Jolt (Godot 4.7 default) — `RigidBody3D` |
 | Play plane | XZ (Y = 0) — all ships, projectiles, gameplay |
 | Camera | `Camera3D`, perspective, top-down |
 | Data / tuning | `.tres` Resource files under `/content/` and `/data/` (JSON only with stated justification — see `core_spec.md` §4) |
-| Cross-system comms | `GameEventBus.gd` signals only |
-| Service registry | `ServiceLocator` (C# autoload) |
+| Cross-system comms | Signals only: `GameEventBus` (global) and `LocationEventBus` (per instance) |
+| Services | Autoloads (`project.godot`); per-instance services under each `LocationInstance` |
 
 ---
 
@@ -41,19 +41,19 @@ Non-negotiable rules for every system, every session:
 - Cross-system comms via event-bus signals only — `GameEventBus` (global) or the instance's `LocationEventBus` per the scope table (`core_spec.md` §5.1). No direct cross-system calls or `get_node()` across boundaries
 - Server authority, no gameplay `Input` reads, instance isolation — `core_spec.md` §3 rules 12–14 (rolled out in revision phases P2–P5)
 - `Ship.gd` never writes velocity/position for motion — forces to Jolt only; only exception: zero `position.y` backstop
-- C# only for `ProjectileManager` and `ServiceLocator` — everything else is GDScript
+- C# only for `ProjectileManager` — everything else is GDScript
 - `PerformanceMonitor` `begin()`/`end()` required on every system that does significant work
 
 ---
 
 ## Build Status
 
-From `docs/spec/core_spec.md` §19. Update this table at the end of every session.
+Update this table at the end of every session.
 
 | Step | System | Status |
 |---|---|---|
 | 1 | PerformanceMonitor | Implemented |
-| 2 | ServiceLocator + GameEventBus + GameBootstrap | Implemented |
+| 2 | GameEventBus + GameBootstrap (no ServiceLocator; autoloads instead) | Implemented |
 | 3 | ContentRegistry | Implemented |
 | 4 | SpaceBody + Ship (physics only, no weapons) | Implemented |
 | 5 | ~~NavigationController~~ | Dissolved — folded into AIController (see step 11) |
@@ -69,19 +69,12 @@ From `docs/spec/core_spec.md` §19. Update this table at the end of every sessio
 | 15 | ~~ChunkStreamer~~ (deleted P3) + Asteroid + Debris | Asteroid + Debris implemented; ChunkStreamer replaced by location spawn tables |
 | 16 | GameEventBus signal audit | Implemented |
 | 17 | Effects System (atoms + compositor; supersedes Combat VFX — EffectsService, atom/composite Resources, generated content, VFXManager retired) | Implemented — needs in-editor visual verification |
-| 18 | UI Foundation (UITokens, UITheme, StatBar, SegBar, HeatBar, WeaponSlot, RosterRow, ModeSwitch) | Implemented |
+| 18 | UI Foundation (UITokens, StatBar, SegBar, HeatBar, WeaponSlot, RosterRow, ModeSwitch) | Implemented |
 | 19 | Pilot HUD (PilotHUD, Radar — five panels, hit flash, event subscriptions) | Implemented |
-| 20 | Star System — Phase 1 (StarRecord, StarRegistry skeleton, catalog generation, LOD 0 MultiMesh point shader, `world_config.galaxy` block) | Implemented |
-| 21 | Star System — Phase 2 (LOD 1 fullscreen-quad screen-pass glow shader, `_update_shader_uniforms`, closest-N cap, camera-attach lifecycle) | Implemented |
-| 22 | Star System — Phase 3 (LOD 2 `StarMesh.tscn`, `star_surface.gdshader`, `star_corona.gdshader`, `_spawn_mesh` lifecycle, `StarRecord.light_range`, backdrop-clamp fix, `galaxy.star_mesh` tunables) | Implemented |
-| 23 | Star System — Phase 4 (`star_exclusion_entered` signal in GameEventBus, `StarMesh` ExclusionArea live, collision_mask=1, body_entered handler filters to Ship, emits signal) | Implemented |
-| 24 | Star System — Phase 5 (per-star `blend_alpha` + `lod_prev_state` on `StarRecord`; `mix()` crossfade in all four shaders; delayed LOD 2 despawn; frustum-cull stub; `distance_squared_to()` perf optimisation; all four `StarRegistry.*` metrics) | Implemented |
-
-> **Steps 20–24 reference code has been deleted.** `core/stars/` directory removed in spec correction pass. The superseded `feature_spec-star_system.md` remains in `docs/spec/` for historical reference only.
-
+| 20–24 | Star System phases 1–5 (StarRegistry) | Superseded — code deleted (`core/stars/`); spec in `docs/spec/.archive/` |
 | 25 | StarField S1–S4 complete: galaxy catalog, galactic map UI, galaxy sky shader, nebula map zoom wiring. All four PerformanceMonitor metrics in overlay. | Implemented |
-| 26 | SolarSystem A–D complete. | Implemented |
-| 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, warp transitions, hand-authored `sol_start` system. | Implemented |
+| 26 | SolarSystem A–D | Superseded — `SolarSystem` / `OriginShifter` deleted in P3; `SolarSystemGenerator` and the backdrop remain |
+| 27 | Main Scene Integration — `Main.tscn`, `GameOrchestrator.gd`, hand-authored `sol_start` system (its warp transitions replaced in P3) | Implemented |
 | 28 | Performance: removed superseded `StarRegistry` autoload, fixed `star_point.gdshader` `INSTANCE_CUSTOM` → `INSTANCE_CUSTOM_DATA`. | Implemented |
 | — | Galaxy Map — pilot↔map transition rework (`feature_spec-pilot_galaxy_transition.md`): world-pinned pilot offset + per-system tilt, container state machine (PILOT_LOCK/TRANSITION/MAP_FREE), delta-ride ascent + sun↔star crossfade, fixed top-down map camera with player-driven container drag/rotate/zoom + momentum. Focus-orbit nav removed; selection/warp deferred. | Implemented — needs in-editor visual verification |
 | — | Scene camera (celestial SubViewport, Layer 2 backdrop) + star rework (corona haze + proximity wall of fire, SDF removed) | Implemented — needs in-editor visual verification (backdrop blend_mix fix applied 2026-06-02) |
@@ -146,7 +139,7 @@ The spec update and the code change are one atomic unit — commit them together
 - If you change how a signal is emitted or what parameters it carries → update `docs/spec/system-game_event_bus/system-game_event_bus.md`
 - If you change a Resource (`.tres`) or JSON schema → update the owning spec (see `docs/SYSTEMS.md` data ownership column)
 - If you change physics behavior → update `docs/spec/system-physics/system-physics_and_movement.md`
-- If you add or remove a PerformanceMonitor metric → update both `docs/spec/system-performance_monitor/system-performance_monitor.md` and `docs/SYSTEMS.md`
+- If you add or remove a PerformanceMonitor metric → update `docs/spec/core_spec.md §7` (canonical table) and `docs/SYSTEMS.md`
 
 `Spec updated: no` in `decisions_log.md` is acceptable only for implementation details that are genuinely internal and invisible to other systems. When in doubt, update the spec.
 
@@ -195,7 +188,7 @@ Unused legacy code wastes tokens and causes confusion. Every session:
 - Before reading code, check if the file is actively referenced (imported, instantiated, or autoloaded)
 - If you encounter dead code (unreferenced files, commented-out legacy, superseded implementations), note it in the session summary — do not leave it silently
 - If you delete a file as part of cleanup, remove all references to it (imports, autoloads, scene dependencies) in the same commit
-- Superseded specs (e.g., `feature_spec-star_system.md`) may remain in `docs/spec/` with a header note but should never be treated as authoritative
+- Superseded specs move to `docs/spec/.archive/` and are never treated as authoritative
 
 ---
 
@@ -233,10 +226,10 @@ If a task feels architectural — it changes how systems relate, introduces a ne
 | `docs/agent_brief.md` | This file — build status, protocols, deviation handling |
 | `docs/decisions_log.md` | Full history of decisions and spec deviations |
 | `docs/spec/system-*/system-*.md` | Per-system specifications (authoritative) |
-| `docs/SYSTEMS.md` | Systems lookup — build step → spec, JSON ownership, PerformanceMonitor metrics |
+| `docs/SYSTEMS.md` | Systems lookup — build step → spec, data ownership, PerformanceMonitor metrics |
 | `data/` | Global config `.tres` files (damage types, AI profiles, world config, factions) |
 | `content/` | Per-item content folders (ships, weapons, modules, effects) — `.tres` files with `@export` properties, inspector-editable |
-| `core/` | Bootstrap, GameEventBus, ServiceLocator, StarField |
+| `core/` | Bootstrap, GameEventBus, services (PerformanceMonitor, ContentRegistry, PlayerState), resources, StarField |
 | `gameplay/` | All game systems |
 
 ---
@@ -247,6 +240,7 @@ The most recent decisions are summarised here for quick context. Full history in
 `docs/decisions_log.md`.
 
 <!-- RECENT-DECISIONS-START -->
+-2. **2026-11-24 … 2026-11-28 — P4–P7, Q0–Q8, F3–F5, R1a, R1b, R3** — see the Build Status rows above and `docs/decisions_log.md`.
 -1. **2026-11-24 — Revision P3** — Locations in a shared world (one active instance, others process-disabled), LocationDirectory definition cache, LocationManager warp transfer by ShipFactory rebuild (same net_id, escorts in formation), system map (Y), galaxy-map jump confirm (second click), boundary hold + loss, budget counters. ChunkStreamer, OriginShifter, SolarSystem, plotted warp deleted. N-11 thresholds and N-18 uniform_set spam fixed. See decisions_log.md.
 0. **2026-11-24 — Revision P0 + P1** — net10.0, dotnet MCP addon 1.3.0, audit N-01..N-17 approved. Specs written: bus scoping (`core_spec` §5.1), locations, warp transition, netcode, instance isolation, command input; chunk streamer superseded. Awaiting user approval of specs before P2. See decisions_log.md.
 1. **2026-06-06 — Pilot ↔ Galaxy Map transition (modify-and-extend) implemented** — World-pinned pilot offset + per-system tilt; GalaxyContainer PILOT_LOCK/TRANSITION/MAP_FREE state machine; delta-ride ascent with sun↔galaxy-star crossfade (`StarBody.set_fade_alpha`); fixed top-down map camera with container drag/rotate/zoom + momentum; focus-orbit removed, selection/warp deferred. Two spec refinements (exit interpolates container→pilot pose; ascent slerps orientation). Parses clean in live editor; needs desktop visual run. See decisions_log.md.
