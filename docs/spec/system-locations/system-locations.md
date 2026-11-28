@@ -79,8 +79,8 @@ From P4 each instance has its own `World3D` and physics space
   `location_event_bus` metas and holds the registry, bus, projectile pools and DamageResolver.
 - `ACTIVE`: the `SubViewport` processes and its physics space steps. Any instance can be active,
   shown or not (an AI battle runs in an instance nobody looks at). `SLEEPING`: the `SubViewport`
-  has `process_mode = DISABLED` and `PhysicsServer3D.space_set_active(space, false)`; bodies
-  also leave the space (`CollisionObject3D.disable_mode` `REMOVE`) and return with their state.
+  has `process_mode = DISABLED` and `PhysicsServer3D.space_set_active(space, false)`; the bodies
+  stay in the paused space and keep their state (R2, C-11: `disable_mode` is not used).
   In single player only the player's instance is made active by `LocationManager` (§5.4).
 - The shown instance is rendered by setting the root viewport's `world_3d` to its world.
 - The main scene root's `entity_registry` and `location_event_bus` metas point at the **shown**
@@ -198,16 +198,17 @@ the instance is the shown one, the root is placed at `camera_position × (1 − 
 parallax 0 = fixed to the camera (does not move on screen, like the sky), 1 = fixed in the
 world. Only this one transform write per layer runs per frame; meshes are built once.
 
-Sky bodies are placed on a sphere around the layer root: direction = map yaw toward the body,
-`elevation_deg` below the horizon (the camera looks down, so the visible sky is below the
-plane), at `distance` (params). Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
+Sky bodies are placed on a sphere around the layer root (the root carries the camera basis, so
+this is view space): `offset_deg` from the screen centre toward the screen side of the map yaw
+to the body, at `distance` (params). The body stays on screen at every zoom (R2, C-5: was
+`elevation_deg` below the horizon). Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
 distance to the body, clamped to `max_angular_radius_deg`.
 
 | `source` | Seeded by | Shows | Params |
 |---|---|---|---|
-| `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `elevation_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
-| `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `elevation_deg`, `distance`, `max_angular_radius_deg` |
-| `planet` | the planet's orbit (`PlanetBody`) | The anchor planet (`backdrop.planet`), procedural surface, lit from its star. Nothing when the location has no anchor | `elevation_deg`, `distance`, `max_angular_radius_deg` |
+| `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `offset_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
+| `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `offset_deg`, `distance`, `max_angular_radius_deg` |
+| `planet` | the planet's orbit (`PlanetBody`) | The anchor planet (`backdrop.planet`), procedural surface, lit from its star. Nothing when the location has no anchor | `offset_deg`, `distance`, `max_angular_radius_deg` |
 | `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color` |
 
 The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. Planets and star
@@ -504,12 +505,14 @@ gameplay/world/OriginShifter.gd          deleted (P3)
 
 ## 13. Success Criteria
 
-- [ ] `sol_start` has at least 3 locations; the player warps between them (P3 exit).
-- [ ] The player jumps to a second system and appears at its arrival location (P3 exit).
+Ticked (R2, C-26): passed in LocationWarpTest / LocationSeedCheck runs (2026-11-28).
+
+- [x] `sol_start` has at least 3 locations; the player warps between them (P3 exit).
+- [x] The player jumps to a second system and appears at its arrival location (P3 exit).
 - [ ] Same seed gives identical location ids and contents.
 - [ ] A new `content/locations/<folder>/location.tres` appears on the system map with no code change.
-- [ ] Past `radius` the camera holds on the circle and the edge arrow shows; past
+- [x] Past `radius` the camera holds on the circle and the edge arrow shows; past
   `radius + lost_margin` the ship is destroyed with cause `"lost"`.
 - [ ] Budget counters are visible in `PerformanceOverlay`.
-- [ ] No chunk code, chunk config, or `Vector2i` grid remains (P3 exit).
-- [ ] An empty instance sleeps, then frees after `sleep_timeout_sec`.
+- [x] No chunk code, chunk config, or `Vector2i` grid remains (P3 exit).
+- [x] An empty instance sleeps, then frees after `sleep_timeout_sec`.

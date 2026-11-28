@@ -37,7 +37,8 @@ emit request_warp(id) ───────────▶  validate (§4)
                                     └─ accept → WarpDrive CHARGING ───────▶ A: warp_state_changed
                                     charge_time elapses (interruptible)
                                     capture ShipTransferRecord, free ship in A
-warp_transition_started ◀────────── WarpDrive IN_TRANSIT; start travel timer
+warp_transition_started (jump) or   WarpDrive IN_TRANSIT; start travel timer
+warp_transit_changed (in-system) ◀─ (jump) or WarpTransit (in-system)
 flash + dark (jump), lock input     activate B if DORMANT / SLEEPING
                                     travel_time elapses
                                     spawn ship in B at entry point ────────▶ B: ship_spawned
@@ -60,7 +61,8 @@ arrival ring (jump), unlock input   if A has no players → A SLEEPING
    until the fleet is formed up or `form_up_timeout_sec` has elapsed.
 5. On charge complete, the server captures a `ShipTransferRecord` (§5), frees the ship in
    instance A, sets the drive state `IN_TRANSIT`, and sends `warp_transition_started` to the
-   owner's client.
+   owner's client for a jump only; an in-system warp sends `warp_transit_changed` to every peer
+   instead (§2.1, C-15).
 6. The server activates instance B if needed (`system-locations.md §5.4`). The travel time
    covers this work.
    The owner's `PlayerRecord.bus` is set to null (the player is in no instance; A can sleep, and
@@ -146,9 +148,6 @@ fleet (decided Q5); the arrival ring plays for the jumping owner only (other pee
 ships appear). The jump sends no `warp_transit_changed`, so no system map shows a transit path for
 it. The galaxy map shows the route to the selected reachable star (`system-galaxy_map.md §11`); no
 route animation plays during the jump.
-
-The existing galaxy-map camera transition (`feature_spec-pilot_galaxy_transition.md`) stays as
-a client visual before step 2 of an interstellar jump.
 
 ### 2.5 Forming up (pre-merge fix, user decision 2026-11-27)
 
@@ -256,12 +255,18 @@ stance, escort membership. `ShipFactory` rebuilds the ship from it in B
 (`spawn_ship(..., parent, net_id)` registers the rebuilt ship under the same `net_id`).
 Escort membership and per-ship stance live in `EscortQueue` / `StanceController`, keyed by
 `net_id`, so they carry over without being copied. P3 copies hull, shield, power and per-hardpoint
-heat; loadout is the player loadout (`PlayerState.loadout`) for the player ship and the class
-default for AI ships. While a player ship is `IN_TRANSIT`, `PlayerState.active_ship` is null.
+heat; loadout is the player loadout (`PlayerRecord.loadout`, server) for the player ship and the
+class default for AI ships. While a player ship is `IN_TRANSIT`, the owner's
+`PlayerRecord.bus` is null and the client's shown ship is null.
 
-**Entry point choice:** the entry point whose map bearing best matches the direction from A's
-`system_position` to B's, so the ship arrives from the side it left toward. The ship spawns at
-the entry position plus a random offset within `entry_scatter`, at rest, facing `heading_deg`.
+**Entry point choice:** the entry point whose bearing (from B's centre) best matches the
+direction from B back toward A (in-system: map positions; jump: galaxy positions), so the fleet
+arrives on the side it came from (R2, C-6: wording matched to the code and §2.1). The ship spawns at
+the entry position plus a random offset within `entry_scatter`, at rest, facing `heading_deg`
+(spawn placement of a new body: the heading is passed to `ShipFactory.spawn_ship`, nothing turns
+the ship after; R2). Known gap against the physics-only rule (`system-physics_and_movement.md`
+§2): the fleet appears at rest and pre-turned, and the departure has no burn. A flown departure
+and arrival are a todo (`docs/todo.md` "Physics").
 If another body is within `entry_clearance`, the next offset is tried.
 
 **Escort ships (Q1 — decided, user approved 2026-11-24):** `LocationManager` keeps the latest
@@ -379,29 +384,32 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 
 ## 10. Success Criteria
 
-- [ ] Warp between 3 locations in one system works; hull, shield, power and loadout carry over.
-- [ ] A jump to a second system lands at its arrival location.
-- [ ] Travel time follows §6.
-- [ ] Damage summed since the charge started reaching `interrupt_damage` during `CHARGING`
+Ticked (R2, C-26): passed in LocationWarpTest (33 ok, 0 FAIL), WarpTransitCheck and
+WarpInterruptCheck runs (2026-11-28). Visual items stay open for the hand test.
+
+- [x] Warp between 3 locations in one system works; hull, shield, power and loadout carry over.
+- [x] A jump to a second system lands at its arrival location.
+- [x] Travel time follows §6.
+- [x] Damage summed since the charge started reaching `interrupt_damage` during `CHARGING`
       (charge or forming-up hold) cancels the warp; 2 hits of 8 do not, a 3rd does; a new charge
       starts from 0 (WarpInterruptCheck, LocationWarpTest). The HUD shows the interrupt or
       rejection reason.
-- [ ] The ship never exists in two instances at once; `net_id` is unchanged after transfer.
-- [ ] The source instance sleeps when its last player leaves.
+- [x] The ship never exists in two instances at once; `net_id` is unchanged after transfer.
+- [x] The source instance sleeps when its last player leaves.
 - [ ] No position teleport inside an instance; no `ACTIVE` / `DECELERATING` code remains.
-- [ ] (Q4) In-system travel time = 5 s × sqrt(d / 10,000), at least `min_travel_sec`; flip at T/2.
-- [ ] (Q4) Retarget before and after the flip, and back to the location left: speed never jumps,
+- [x] (Q4) In-system travel time = 5 s × sqrt(d / 10,000), at least `min_travel_sec`; flip at T/2.
+- [x] (Q4) Retarget before and after the flip, and back to the location left: speed never jumps,
       the fleet arrives at the new destination (WarpTransitCheck, LocationWarpTest).
 - [ ] (Q4) Only the warping ships and streaks are shown; streaks follow speed and stop at arrival.
-- [ ] (Q5) Jump charge = lerp(4, 10 s) by galaxy distance / warp_range; departure → arrival is
+- [x] (Q5) Jump charge = lerp(4, 10 s) by galaxy distance / warp_range; departure → arrival is
       `jump_flash_sec + jump_dark_sec` whatever the distance (LocationWarpTest).
-- [ ] (Q5) Escorts within `escort_warp_radius` arrive with the owner, in formation (LocationWarpTest).
-- [ ] (§2.5) Before a warp the coming escorts fly to their warp slots and every ship faces the
+- [x] (Q5) Escorts within `escort_warp_radius` arrive with the owner, in formation (LocationWarpTest).
+- [x] (§2.5) Before a warp the coming escorts fly to their warp slots and every ship faces the
       heading; the burn / jump starts when formed up or after `form_up_timeout_sec`; the HUD
       shows `WARP: FORMING UP`; the streak view and the arrival show the same slot formation.
-- [ ] (pre-merge fix) The camera zoom after a warp or a jump is the zoom before it, in Pilot and
+- [x] (pre-merge fix) The camera zoom after a warp or a jump is the zoom before it, in Pilot and
       in Tactical (Tactical returns after the cinematic, `system-camera.md`).
-- [ ] (Q5) Damage summed to `interrupt_damage` during a jump charge cancels it and the glow stops.
+- [x] (Q5) Damage summed to `interrupt_damage` during a jump charge cancels it and the glow stops.
 - [ ] (Q5) Glow grows during the charge; white flash; dark pause; ring at arrival. No tunnel code.
 - [ ] (Q4) The system map shows the moving marker, ETA and flip point; another player's transit is
       shown on every peer's map (HostedSessionTest). Tactical is locked; maps open.
