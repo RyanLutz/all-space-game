@@ -171,3 +171,26 @@ D-27 L heat params from default_balance not HardpointTypeResource; arc literals 
 - D-13 done (7180196)
 - D-16 done (7180196): UITheme.tres deleted (only CombatTest applied it)
 - D-25 done (7180196)
+
+# R1b results (AI, fleet, input) — 2026-11-28
+- B-1 done (d526695): stance rules (system-ai_behavior.md §4.1); StanceCheck PASS
+- B-2 done (d526695): repeat attack on the same target ignored
+- B-3 done (d526695): PURSUE / ENGAGE end on contact lost
+- B-4 done (d526695): removal sends stop; stop clears formation; anchor at the stop point
+- B-5 done (d526695): mine orders not away
+- B-7 done (d526695): spec, context menu Tactical only (code already Tactical only)
+- B-8 done (d526695): spec + code, every order "replace"
+- B-9 done (d526695): own ships only (owner_peer) for click, drag, context menu
+- B-10 done (d526695): spec note, 0.9 x slowest kept
+- B-11 done (d526695): neutral command while the system map is open (UI spec line reported, not edited)
+- B-12 done (d526695): ShipDefinition.default_stance
+- B-13 done (d526695): spec, capability filter deferred
+- B-14 done (d526695): FleetCommand.mode_switch / selection_size / escort_queue_size, Physics.active_bodies
+- B-15 done (d526695): spec, no brake on warp interrupt
+- B-16, B-17, B-18 done (d526695): spec
+- B-19 done (d526695): deviation logged (fleet spec §2, decisions_log)
+- B-20 done (d526695): detection_groups added; flee_*, faction, personality cut
+- B-21, B-22, B-24, B-25, B-27, B-29, B-30, B-31 done (d526695): spec
+- B-28 done (d526695): ship spec, corvette_patrol test-only
+- B-32 done (d526695): transition table, ai_target_* timing, drag threshold to data, wording; skipped: unused GameplayBalance AI fields (listed in the ai_behavior spec, not deleted), fire arcs (kept per N-19), shield radius (combat side)
+- B-6, B-23, B-26: not in R1b scope (physics / ship / dead-ref cleanup)
