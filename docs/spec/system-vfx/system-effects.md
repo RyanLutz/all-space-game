@@ -1,7 +1,7 @@
 # Effects System
 *Tier 2 — System Spec. No code. No internal variable names.*
 
-*Supersedes `system-combat_vfx.md`. The combat VFX behaviors (muzzle flashes, beams,
+*Supersedes `system-combat_vfx.md` (archived in `docs/spec/.archive/`). The combat VFX behaviors (muzzle flashes, beams,
 impacts, shield ripples, explosions) become composite effects authored within this
 system rather than a separate subsystem.*
 
@@ -328,26 +328,16 @@ The Combat VFX fields fold into this model. Weapon and ship Resources reference
 > being beam *behaviour*, not appearance — moved into `WeaponDefinition.stats`
 > (read by `ShipFactory` when configuring `BeamRenderer`).
 
-**Weapon Resources:**
+The slot keys (as built):
 
-| Resource | Field | Type | Description |
-|---|---|---|---|
-| `WeaponResource` (base) | `muzzle_flash_effect` | EffectResource | Fired at every shot. Null = none. |
-| `BallisticWeaponResource` | `projectile_trail_effect` | EffectResource | Attached to each projectile at spawn by `ProjectileManager`. |
-| `EnergyBeamWeaponResource` | `beam_effect` | EffectResource | The continuous beam composite. Non-null for beam weapons. |
-| `MissileDumbWeaponResource` | `projectile_trail_effect` | EffectResource | Exhaust trail. |
-| `MissileDumbWeaponResource` | `detonation_effect` | EffectResource | Explosion at detonation. |
-| `MissileGuidedWeaponResource` | `projectile_trail_effect` | EffectResource | Exhaust trail. |
-| `MissileGuidedWeaponResource` | `detonation_effect` | EffectResource | Explosion at detonation. |
-
-**ShipClassResource:**
-
-| Field | Type | Description |
+| Resource | `effects` key | Use |
 |---|---|---|
-| `engine_plume_effect` | EffectResource | Sustained plume composite driven by throttle via `dynamic_params`. |
-| `explosion_effect` | EffectResource | Explosion tier spawned at destruction. |
-| `shield_hit_effect` | EffectResource | Shield ripple composite driven by `ShieldEffectPlayer`. |
-| `warp_field_effect` | EffectResource | Sustained world-space warp field shown during warp. |
+| `WeaponDefinition` | `muzzle_flash` | Fired at every shot (`MuzzleFlashPlayer`) |
+| `WeaponDefinition` | `beam` | Beam composite + colour / alpha (`BeamRenderer`) |
+| `WeaponDefinition` | `projectile_trail` | Declared; trails not wired (Migration status) |
+| `ShipDefinition` | `explosion` | Explosion at destruction (`{id, scale}` for size tiers) |
+| `ShipDefinition` | `shield_hit` | Shield ripple composite (`ShieldEffectPlayer`) |
+| `ShipDefinition` | `engine_plume`, `warp_field` | Reserved; no ship uses them yet |
 
 ---
 
@@ -393,49 +383,63 @@ weapon's `stats`. One generic `beam_laser` composite serves every beam colour.
 **Engine plume** — a sustained `ParticleAtom`, intensity driven by throttle through
 `dynamic_params`. Owned locally by `EnginePlumePlayer`, updated by `ThrusterComponent`.
 
-**Impact** — a one-shot `ParticleAtom` spark burst oriented to the surface normal. For
-shielded hits, `EffectsService` additionally routes to the ship's `ShieldEffectPlayer`.
+**Impact** — a one-shot spark burst oriented to the surface normal: `impact_hull` or
+`impact_shield` by `surface_type`.
 
 **Shield ripple** — a `MeshAtom`/shader effect on the ship's `ShieldMesh`, driven locally
-by `ShieldEffectPlayer` from a `ShaderMaterial`'s hit-origin uniforms. One generic
+by `ShieldEffectPlayer` from a `ShaderMaterial`'s hit-origin uniforms. `ShieldEffectPlayer`
+subscribes to `GameEventBus.shield_hit` itself and reacts only to its own ship;
+`EffectsService` does nothing for `shield_hit`. One generic
 `shield_ripple` composite (intensity/colour are caller params, not separate Resources).
 
 **Explosion** — a one-shot composite layering `LightAtom` flash, `ParticleAtom` fireball,
 `MeshAtom` shockwave ring, and `ParticleAtom` debris, each with its own delay and authored
 per-layer scale. A single generic `explosion` composite drives all size tiers: the ship's
-`explosion` effect slot passes a master `scale` param (e.g. `1.5` for the corvette) which
-`EffectsService` multiplies into every layer, preserving the authored per-layer ratios.
+`explosion` effect slot (`ShipDefinition.effects`) is a bare id or `{id, scale}` (the
+corvette uses `scale` 1.5). `EffectsService` caches the slot per `net_id` at `ship_spawned`
+and multiplies the master `scale` into every layer's authored scale on `ship_destroyed`.
 
-**Warp field** — a sustained composite layering a `MeshAtom` distortion shell and a
-`ParticleAtom` streak field, spawned at the ship by `EffectsService` on warp entry and
-stopped on warp exit. The screen-space companion (FOV pulse, distortion) is owned by
-`CameraEffects`, not here.
+**Warp field** — a sustained composite (`warp_field`: `MeshAtom` distortion shell +
+`ParticleAtom` streaks), spawned at the ship by `EffectsService` while `warp_state_changed`
+reports `CHARGING`, stopped on any other state and on `shown_location_changed`. Only a ship
+whose `effects` has a `warp_field` slot gets it; no ship has one now.
+
+**Warp transition visuals (Q4, Q5)** are not composites. They are client nodes owned by
+`WarpEffect` (`gameplay/effects/WarpEffect.gd`, `system-locations/system-warp_transition.md §2`):
+- `WarpStreakView` — in-system transit view in its own `World3D`: fleet stand-ins
+  (`ShipFactory.build_visual`), streaks that follow the sampled transit speed, the 180° flip.
+- `FoldCharge` — interstellar fold: halo + light + screen-space distortion on the charging lead
+  and the owner's fleet within `escort_warp_radius` (on `warp_charge_started` with `jump`), pop on
+  departure, fade on interrupt, arrival ring.
+- `WarpEffect` itself — the white flash and dark hold of a jump, `cinematic_active_changed`.
 
 ---
 
 ## 7. Signals
 
-All cross-system communication routes through `GameEventBus`.
+`EffectsService` is a client autoload. It listens only to `GameEventBus` (the client mirror
+of the shown instance, `core_spec.md §5.1`).
 
-| Signal | Payload | Source | Description |
+| Signal | Payload | Source | `EffectsService` action |
 |---|---|---|---|
-| `effect_requested` | `effect_id: String, position: Vector3, params: Dictionary` | Any system | Generic world-space one-shot request. `params` carries any `dynamic_params` values. The general entry point for effects without a dedicated signal. |
-| `projectile_hit` | `position: Vector3, normal: Vector3, surface_type: String` | Damage pipeline | `surface_type` is `"hull"` or `"shield"`. Drives impact and shield ripple. |
-| `shield_hit` | `ship: Node3D, hit_position_local: Vector3` | Damage pipeline | Routed to the ship's `ShieldEffectPlayer`. |
-| `ship_destroyed` | `ship: Node3D, position: Vector3, faction: String` | Ship damage pipeline | Existing signal. `EffectsService` reads `explosion_effect` from the ship's `ShipClassResource` before `queue_free`. |
-| `missile_detonated` | `position: Vector3, weapon_id: String` | `ProjectileManager` | `weapon_id` resolves `detonation_effect`. |
-| `warp_state_changed` | `ship: Node3D, warping: bool` | Movement/warp system | `EffectsService` starts/stops the ship's sustained `warp_field_effect`. `CameraEffects` independently handles the screen-space response. |
-
-`effect_requested`, `projectile_hit`, `shield_hit`, and `missile_detonated` are new
-additions to `GameEventBus.gd` and must be documented in `system-game_event_bus.md`.
-`ship_destroyed` and `warp_state_changed` already exist (Ship and Solar System specs);
-this system subscribes to them.
+| `effect_requested` | `effect_id: String, position: Vector3, params: Dictionary` | Any system (Asteroid) | Spawns the composite at `position` with `params` |
+| `projectile_hit` | `position: Vector3, normal: Vector3, surface_type: String` | ProjectileManager, GuidedProjectilePool | `impact_hull` / `impact_shield`, oriented to `normal` |
+| `shield_hit` | `ship: Node3D, hit_position_local: Vector3` | DamageResolver | None (the ship's `ShieldEffectPlayer` listens itself) |
+| `ship_spawned` | `ship: Node` | ShipFactory | Caches the ship's `explosion` slot by `net_id` |
+| `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | DamageResolver, LocationBoundary | Spawns the cached explosion; a null ship is found through `InstanceRelay.event_net_ids` |
+| `missile_detonated` | `position: Vector3, explosion_id: String` | GuidedProjectilePool | Spawns `explosion_id` |
+| `warp_state_changed` | `ship: Node, old_state: String, new_state: String` | WarpDrive | Starts the ship's `warp_field` on `CHARGING`, stops it on other states |
+| `shown_location_changed` | `location_id: StringName` | LocationManager | Stops every warp field |
 
 Local effects (muzzle flash, beam, engine plume) use direct calls, not bus signals.
 
 ---
 
 ## 8. The Effects Editor (dev tool)
+
+> **Not built yet** (D-22). There is no `tools/effects_editor/`; effect content is authored as
+> `.tres` (and generated by `tools/generate_effects_content.gd`). The design below stays for a
+> later item.
 
 A standalone in-editor authoring scene, in the pattern of the existing Ship Viewer. It
 is a development tool, not a shipped feature. It owns no game logic — it drives the same
@@ -475,13 +479,13 @@ its role and boundaries only.
 | Active sustained composites (count) | `EffectsService.active_sustained` |
 | Pool reclaim pass | `EffectsService.pool_reclaim` |
 | Composite spawn (per one-shot effect) | `EffectsService.composite_spawn` |
-| Beam renderer update (all active beams) | `BeamRenderer.update` |
+
 
 `EffectsService.pool_build` wraps pool construction in `_ready()`.
 `EffectsService.composite_spawn` wraps each one-shot composite dispatch.
 `EffectsService.pool_reclaim` wraps the periodic reclaim pass.
 `EffectsService.active_atoms` and `active_sustained` are set each frame.
-`BeamRenderer.update` wraps the per-frame beam update.
+There is no `BeamRenderer` metric (D-23).
 
 ---
 
@@ -501,65 +505,32 @@ its role and boundaries only.
 
 /gameplay/
     /effects/
-        EffectsService.gd                       ← autoload; bus subscriber; owns compositor + pools
+        EffectsService.gd                       ← autoload; GameEventBus subscriber; owns compositor + pools
         EffectPool.gd                           ← generic ring-buffer pool
         MuzzleFlashPlayer.gd                    ← local to WeaponModel; no bus
         BeamRenderer.gd                         ← local to WeaponModel; no bus
         EnginePlumePlayer.gd                    ← local to EngineEmpty; no bus; sustained
         ShieldEffectPlayer.gd                   ← local to ShieldMesh; called by EffectsService
         EffectsUtils.gd                         ← shared utilities; canonical mesh Y-axis correction
+        ParticleAtomNode.gd, MeshAtomNode.gd, LightAtomNode.gd   ← runtime atom nodes
+        WarpEffect.gd, WarpStreakView.gd, FoldCharge.gd          ← warp transition visuals (client)
 
 /tools/
-    /effects_editor/
-        EffectsEditor.tscn                      ← standalone dev tool scene
-        EffectsEditor.gd
+    generate_effects_content.gd                 ← writes the atom / composite .tres content
 
 /content/
     /effects/
-        /atoms/                                 ← shared atom .tres files
-            /particle_spark/
-                particle_spark.tres
-            /particle_fireball/
-                particle_fireball.tres
-            /particle_debris/
-                particle_debris.tres
-            /mesh_shockwave/
-                mesh_shockwave.tres
-            /light_explosion_flash/
-                light_explosion_flash.tres
-            ...
-        /composites/                            ← shared EffectResource .tres files
-            /muzzle_autocannon/
-                effect.tres
-            /beam_laser/                         ← generic; colour is a caller param
-                effect.tres
-            /engine_plume_standard/
-                effect.tres
-            /impact_hull/
-                effect.tres
-            /impact_shield/
-                effect.tres
-            /shield_ripple/                      ← generic; intensity/colour are caller params
-                effect.tres
-            /explosion/                          ← generic; size tiers via `scale` param
-                effect.tres
-            /warp_field/
-                effect.tres
-        /materials/                             ← VisualShader-authored ShaderMaterials
-            ...
+        /atoms/<id>/atom.tres                   ← 17 shared atoms: light_flash, light_muzzle_glow,
+                                                   light_point, mesh_beam, mesh_muzzle_glow, mesh_shockwave,
+                                                   mesh_sphere_flash, mesh_warp_shell, particle_debris,
+                                                   particle_engine_plume, particle_fireball, particle_muzzle_flame,
+                                                   particle_muzzle_puff, ... (ls content/effects/atoms)
+        /composites/<id>/effect.tres            ← 16 composites: beam_laser, engine_plume_standard, explosion,
+                                                   impact_hull, impact_shield, muzzle_autocannon, muzzle_beam_glow,
+                                                   muzzle_beam_ignite, muzzle_lazer, muzzle_missile_launch,
+                                                   muzzle_plasma_burst, muzzle_pulse_laser, shield_ripple,
+                                                   trail_ballistic, trail_missile_exhaust, warp_field
 ```
-
-**Files modified by this system:**
-
-- Weapon Resource scripts — add the `*_effect` fields listed in §4
-- `/core/resources/ships/ShipClassResource.gd` — add `engine_plume_effect`,
-  `explosion_effect`, `shield_hit_effect`, `warp_field_effect`
-- `/core/GameEventBus.gd` — add `effect_requested`, `projectile_hit`, `shield_hit`,
-  `missile_detonated`
-- `/docs/specs/system-game_event_bus.md` — document new signals
-- `/docs/specs/system-camera.md` — add the `CameraEffects` node and its
-  `warp_state_changed` subscription (screen-space companion)
-- Existing weapon and ship `.tres` files — point the new effect fields at composites
 
 **Files retired:** `system-combat_vfx.md` and its `VFXManager.gd` / category-specific
 effect Resources are superseded by this system.
@@ -567,7 +538,7 @@ effect Resources are superseded by this system.
 ### Migration status & follow-ups
 
 The architecture, runtime, content, and signal/autoload wiring are implemented and
-boot clean. `ContentRegistry` loads 11 atoms + 13 composites; `EffectsService` pools
+boot clean. `ContentRegistry` loads 17 atoms + 16 composites; `EffectsService` pools
 and the compositor are live; impacts, muzzle flashes, beams, shield ripples, and
 explosions route through the new model with behavior parity. The atom param contract
 (§4 Dynamic Parameters) collapsed former colour/size variant families into generic
@@ -584,8 +555,9 @@ follow-ups (flagged, not regressions):
 - **Projectile trails** — `trail_ballistic` / `trail_missile_exhaust` ship as disabled
   atoms (`pool_size = 0`), exactly as before. Enabling needs `ProjectileManager` to
   attach `projectile_trail` at spawn and manage trail lifetimes.
-- **Warp field** — `EffectsService` starts/stops it on `warp_state_changed == "ACTIVE"`,
-  but no ship references a `warp_field` composite yet; opt in via the ship `effects` key.
+- **Warp field** — `EffectsService` starts it on `warp_state_changed == "CHARGING"` and stops
+  it on any other state, but no ship references a `warp_field` composite yet; opt in via the
+  ship `effects` key.
 
 The screen-space companion (`CameraEffects`) remains out of scope for this system.
 
@@ -596,14 +568,14 @@ The screen-space companion (`CameraEffects`) remains out of scope for this syste
 - `PerformanceMonitor` registered before `EffectsService` initializes
 - `ContentRegistry` loaded before `EffectsService._ready()`; must scan
   `/content/effects/atoms/` and `/content/effects/composites/` at startup
-- `GameEventBus.gd` defining all signals in §7 before `EffectsService` enters the tree
+- `GameEventBus.gd` defining all signals in §7 before `EffectsService` enters the tree (client mirror)
 - `WeaponComponent.gd` — calls `MuzzleFlashPlayer` and `BeamRenderer` directly; caches
   references at `_ready()`
 - `ThrusterComponent.gd` — calls `EnginePlumePlayer.set_intensity()` on throttle change
 - `ShipFactory.gd` — attaches and initializes `EnginePlumePlayer`, `ShieldEffectPlayer`
   from the ship class's effect fields during assembly
-- `ProjectileManager.cs` — reads `projectile_trail_effect` at spawn; manages trail
-  lifetimes; emits `missile_detonated`
+- `ProjectileManager.cs` — projectile trails not wired (see Migration status);
+  `GuidedProjectilePool` emits `missile_detonated`
 - Camera system — must add `CameraEffects.gd` to own the screen-space side; out of scope
   for this spec beyond the contract that it subscribes to the same bus signals
 - `EffectsUtils.gd` — must exist before `BeamRenderer` or any oriented `MeshAtom` is built
@@ -635,7 +607,7 @@ The screen-space companion (`CameraEffects`) remains out of scope for this syste
 
 - [ ] A new look is added by authoring a `ShaderMaterial` in VisualShader and pointing a
       new or existing atom `.tres` at it — no code, no new atom type
-- [ ] A new effect is composed in the effects editor from existing atoms — no code
+- [ ] A new effect is composed from existing atoms in a new `effect.tres` — no code
 - [ ] A new atom *type* requires only a new `AtomResource` subclass and runtime node;
       the compositor is not modified
 - [ ] An inline atom in a composite can be promoted to a shared `.tres` and referenced
@@ -647,7 +619,7 @@ The screen-space companion (`CameraEffects`) remains out of scope for this syste
 - [ ] Engine plume intensity responds to throttle via `dynamic_params` with no hardcoded
       values
 - [ ] Multi-layer explosion fires each layer at its authored delay, scale, and offset
-- [ ] `explosion_small`, `_medium`, `_large` read visually distinct at gameplay distance
+- [ ] The `explosion` composite at `scale` 1.0 and 1.5 reads visually distinct at gameplay distance
 - [ ] Beam renders from `Muzzle` to hit point, updates each frame, disappears the same
       frame fire ceases or the weapon overheats
 - [ ] Shield ripple activates on the correct ship's shield mesh on a shielded hit
@@ -655,7 +627,7 @@ The screen-space companion (`CameraEffects`) remains out of scope for this syste
       response is handled independently by `CameraEffects` from the same signal
 - [ ] All world-space spawn positions enforce `position.y = 0`
 - [ ] Setting `pool_size = 0` on any atom disables it with no errors
-- [ ] The effects editor previews a composite using the same compositor the game uses
+- [ ] (Not built) the effects editor previews a composite using the same compositor the game uses
 - [ ] 50+ simultaneous active atom instances run within frame budget at 60fps
 - [ ] `EffectsService.active_atoms` and `active_sustained` are visible in the PerformanceOverlay
 - [ ] All effect and atom parameters are editable in the Inspector without opening a script
