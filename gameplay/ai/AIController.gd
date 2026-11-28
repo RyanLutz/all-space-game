@@ -73,6 +73,7 @@ func _ready() -> void:
 		_event_bus.request_tactical_attack.connect(_on_request_tactical_attack)
 		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
 		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
+		_event_bus.navigation_order_completed.connect(_on_order_completed)
 		_event_bus.ship_stance_changed.connect(func(id: int, stance: int) -> void:
 			if id == EntityRegistry.id_of(get_parent()):
 				_stance = stance)
@@ -230,6 +231,17 @@ func _on_request_tactical_stop(ship_ids: Array) -> void:
 ## A move order replaces an attack order (system-ai_pilot.md §5 as built).
 func _on_request_tactical_move(ship_ids: Array, _destination: Vector3, _queue_mode: String) -> void:
 	_on_request_tactical_stop(ship_ids)
+
+
+## F4: a fleet ship stays where its order ended (system-ai_behavior.md §5): the wander
+## anchor moves there.
+func _on_order_completed(ship_id: int) -> void:
+	var ship := get_parent() as Node3D
+	if ship_id != EntityRegistry.id_of(ship) or not ship.is_in_group("player_fleet"):
+		return
+	_spawn_position = Vector3(ship.global_position.x, 0.0, ship.global_position.z)
+	if _current_state == State.IDLE:
+		_pick_new_wander_target()
 
 
 func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: String) -> void:

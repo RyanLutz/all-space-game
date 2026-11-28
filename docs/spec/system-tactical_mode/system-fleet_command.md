@@ -157,9 +157,16 @@ The `Stance` enum has three values:
 
 ### Formation State
 
-`FormationController` holds no persistent slot assignments. On each formation tick (Pilot mode only, approximately every 0.25 seconds), it reads the current escort queue, looks up each member's slot from its queue position, computes the slot destination in world space, and emits `request_formation_destination` for each member not currently away on orders.
+`FormationController` holds no persistent slot assignments. On each formation tick (Pilot mode, and Tactical mode while the player ship has a move order — F4; approximately every 0.25 seconds), it reads the current escort queue, looks up each member's slot from its queue position, computes the slot destination in world space, and emits `request_formation_destination` for each member not currently away on orders.
 
 Slot destinations are derived each tick: the player ship's world position plus the slot's offset rotated by the player ship's current yaw.
+
+**Slot frame (F4 fix):** the offset is rotated by the player ship's yaw as a basis (`+X` right,
+`+Z` behind, as §3 says), the same frame `WarpFormUp` uses. Before F4 the tick used
+`forward × z` and `UP × forward` (= left) as "right", which mirrored every slot through the
+player ship (the V-wing flew ahead of the player). Slot `i` past the formation slot count gets
+the offset of slot `i mod n` moved back by `(i div n) × group_extra_row_depth` (GameplayBalance);
+the formation tick still pushes only the first `n` slots (§3), group moves (§5.10) use all.
 
 **Warp forming up (pre-merge fix, `system-warp_transition.md §2.5`):** while the owner's
 `PlayerRecord.warp_heading` is set (a warp request is forming up), `FormationController` does not
@@ -179,7 +186,13 @@ Pressing Tab toggles between `"pilot"` and `"tactical"` and emits
 are signal-driven; no system polls the mode.
 
 **On entering Tactical:** player input is detached from the ship, selection clears,
-formation halts, camera releases to free-pan, and the tactical UI activates.
+camera releases to free-pan, and the tactical UI activates. Formation keeps running while
+the player ship has a tactical move order (F4, user decision 2026-11-27: escorts in the
+queue that are not away on orders follow the player ship as in Pilot mode). While the player
+ship is idle in Tactical, formation does not tick and escorts hold their last slot point
+(they do not move, the player ship does not move either). Decision F4: an escort that
+completed its own order in Tactical stays at its destination until the player ship moves
+again (move order or Pilot mode); with formation always on it would fly back at once.
 
 **On entering Pilot:** player input resumes, selection clears, formation resumes, and
 the camera re-follows the player ship.
@@ -256,7 +269,8 @@ fallback heuristics live in `phase-escort_queue.md` (tier 3 — not yet written)
 
 ### 5.7 Formation Tick
 
-`FormationController` ticks at approximately 0.25 seconds in Pilot mode only. Each tick
+`FormationController` ticks at approximately 0.25 seconds in Pilot mode, and in Tactical
+mode while the player ship has a tactical move order (§5.1, F4). Each tick
 reads the escort queue, computes world-space slot destinations from the player ship's
 position and yaw, and emits `request_formation_destination` for present members. Ships
 past the slot count idle at their last position. `request_formation_destination` is a
@@ -297,6 +311,67 @@ player ship; HOLD\_FIRE = fly and aim, no fire). The order ends when the target 
 **N-20 (user decision 2026-11-24):** the player's direct control in Pilot mode always cancels
 the player ship's own pending tactical orders. The server does it when it applies a Pilot-mode
 command (`system-netcode/system-command_input.md §3` step 6). Other fleet ships keep their orders.
+When the player ship led a group move (§5.10), the group's followers end their order at once
+(`navigation_order_completed`); escorts then fall back to normal formation on the player ship.
+
+### 5.10 Group Move (F4, user decisions 2026-11-27)
+
+A move order (`request_tactical_move`) moves its ships **as a unit**. The server builds the
+group after the ownership check (`RequestRouter`, then `GroupMove`, per instance: only the
+ships of the order that are in one instance form that instance's group). A player can only
+group ships they own (the ownership check rejects the whole order otherwise).
+
+**Leader.** The player ship if it is in the order; else the first ship of the escort queue
+that is in the order; else the first ship of the order (selection order).
+
+**Slots.** The other ships (followers) hold escort formation slots (`FormationResource`,
+§3) around the leader, in the leader's **path heading** frame (the direction of the leader's
+current path segment, so the frame turns only at waypoints and is the heading toward the
+destination on the last segment). Slot assignment: when the player ship leads, an escort
+follower keeps its own queue slot index (the same slot `FormationController` gives it, so
+escorts that follow by formation never share a slot with a group follower) and other
+followers take the indices after the queue length; otherwise followers take slots 0, 1, …
+in escort queue order first, then in order order. Slots past the slot count use extra rows
+(§4 Formation State).
+
+**Group speed.** The leader's speed is limited to `group_speed_fraction` × the lowest
+cruise speed of the group (GameplayBalance). Cruise speed of a ship = the lower of its
+`max_speed` and its real top speed under autopilot thrust (`autopilot_thrust_fraction` ×
+`thruster_force` / `mass` / `linear_damp`). The fraction leaves the slowest follower speed to
+close gaps. When the player ship alone gets a move order, the group speed also counts the
+escorts that will follow it in formation (in the queue, not away, in the instance, within
+the slot count). A one-ship order with no followers is not limited (its own cruise speed).
+
+**Path.** The leader plans one path when the order arrives: a straight-line check against
+the obstacle circles of the instance (asteroids, stations; only radius ≥
+`group_obstacle_min_radius`), inflated by `group_path_clearance`; a blocked segment gets a
+waypoint around the first blocking circle and both halves are checked again (to
+`group_path_max_depth`). The leader re-checks the segment ahead every `group_replan_sec`
+and plans again from its position when it is blocked. Details: `system-ai_pilot.md` §4.1.
+
+**Followers dodge by themselves.** A follower whose slot point, or its line to the slot,
+is blocked by any obstacle (inflated by `group_avoid_clearance`) flies to a point around that
+obstacle and then back to its slot. Only that ship computes it, every
+`group_avoid_check_sec`.
+
+**Arrival.** The leader stops at the destination; each follower stops at its slot around
+the stopped leader. Each ship emits `navigation_order_completed` on its own arrival
+(EscortQueue clears its away flag, §5.6). A fleet ship that is not an escort then holds at its
+arrival point (`system-ai_behavior.md` §5).
+
+**Ending early.** When the leader's order ends before arrival (stop, a new order, attack,
+N-20), every follower ends its order at once and emits `navigation_order_completed`.
+When the leader is destroyed, followers continue to their slot at the destination.
+`queue_mode` `"append"` is handled as `"replace"` (as before F4: there is no order queue).
+Stop, attack, warp forming up (`system-warp_transition.md §2.5`) are unchanged.
+
+**Path display.** While a group order is active, the leader's `AIPilot` emits
+`group_path_changed(leader, path)` on its instance bus ([I+M owner]: mirrored to the
+leader's owner) with the remaining waypoints (last = destination) when it plans, passes a
+waypoint or re-plans, and an empty path when the order ends. In Tactical mode `ShipPips` draws
+a line from the leader through the waypoints (`UITokens.GROUP_PATH_LINE`,
+`GROUP_PATH_WIDTH`), a dot on each waypoint (`GROUP_PATH_WAYPOINT`, `GROUP_PATH_DOT_RADIUS`)
+and a ring on the destination (`GROUP_PATH_DEST_RADIUS`).
 
 ---
 
@@ -321,7 +396,9 @@ All signals route through `GameEventBus`. Local Godot signals between parent/chi
 | `escort_queue_changed` | `ship_ids: Array[int]` | `EscortQueue` | `TacticalUI` (escort panel) |
 | `escort_stance_changed` | `stance: int` | `EscortQueue` | `TacticalUI` (escort panel) |
 | `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | `FormationController` (`facing` = leader heading, F3), `WarpFormUp` (travel heading) | `AIPilot` |
-| `navigation_order_completed` | `ship_id: int` | `AIController` | `EscortQueue` |
+| `request_group_move` | `group_id: int, ship_ids: Array[int], offsets: Array[Vector3], speed: float` | `GroupMove` (server, after `request_tactical_move`; `ship_ids[0]` = leader, `offsets[i]` = slot offset of `ship_ids[i]`, leader frame; `speed` = leader speed limit) | `AIPilot` |
+| `group_path_changed` | `leader: Node, path: Array[Vector3]` | `AIPilot` of the leader ([I+M owner]; empty = order ended) | `ShipPips` (Tactical path line) |
+| `navigation_order_completed` | `ship_id: int` | `AIPilot` (move, group follower), `AIController` (attack) | `EscortQueue`, `AIController` (hold point) |
 | `ship_damaged` | `victim: Node, attacker: Node` | Ship damage pipeline | `StanceController` |
 | `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship damage pipeline | `SelectionState`, `EscortQueue` |
 | `player_ship_changed` | `ship: Node` | `PlayerState` | `InputManager`, `FormationController` |
@@ -340,6 +417,7 @@ Fleet Command is input-triggered and low-frequency. Instrument the following spa
 | Right-click classification and dispatch | `FleetCommand.right_click_dispatch` |
 | Escort queue add/remove operation | `FleetCommand.escort_queue_op` |
 | Formation tick (full per-member pass) | `FleetCommand.formation_tick` |
+| Group path planning, re-plan and follower avoidance checks (F4) | `AIPilot.path_plan` |
 | Defensive fan-out response | `FleetCommand.stance_response` |
 
 Counters sampled on relevant signals:
@@ -368,7 +446,10 @@ Counters sampled on relevant signals:
         EscortQueue.gd
         FormationController.gd
         StanceController.gd
+        GroupMove.gd             ← F4: server, builds the group of a move order (leader, slots, speed)
         FleetCommand.tscn        ← scene root; composes the above nodes
+    /ai/
+        GroupPath.gd             ← F4: obstacle circles, straight-line check, waypoint planning
 
 /ui/
     /tactical/

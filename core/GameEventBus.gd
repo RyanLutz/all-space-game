@@ -22,6 +22,7 @@ signal warp_state_changed(ship: Node, old_state: String, new_state: String)     
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
 signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5
 signal warp_forming_changed(ship: Node, forming: bool)                           # [I+M] pre-merge; forming up before a warp
+signal group_path_changed(ship: Node, path: Array)                               # [I+M owner] F4; own group leader's path → ShipPips
 signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]

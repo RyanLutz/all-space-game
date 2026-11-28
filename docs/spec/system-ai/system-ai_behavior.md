@@ -177,7 +177,11 @@ The ship has no active target. It wanders its patrol region.
 
 **Goal produced:** REACH\_POSITION, refreshed on each arrival with a new random
 point within `wander_radius` of the spawn point. The spawn point is the fixed wander
-anchor — it never drifts.
+anchor — it never drifts, except on player fleet ships (F4): when the ship's tactical order
+completes (`navigation_order_completed` for the ship), the anchor moves to the ship's
+position, so an ordered fleet ship stays where its order ended. `fleet_default` has
+`wander_radius` 0: an idle fleet ship holds its anchor point (a group stays in formation
+after a group move, `system-fleet_command.md §5.10`).
 
 **Behavior:**
 - On entering IDLE, pick a random wander destination within `wander_radius` of the
@@ -294,7 +298,8 @@ step grew from 0.6 ms to 11–14 ms per physics frame as the battle closed in
 ## 10. Spawning and Patrol Regions
 
 `AIBehavior` records the ship's world position at scene ready as its spawn point.
-This is the wander anchor and the leash center — it does not change after initialization.
+This is the wander anchor and the leash center — it does not change after initialization
+(player fleet ships: see §5, F4).
 
 Ships are placed in scenes by a designer or a spawner. When chunk-based patrol regions
 are added, the spawner will set the spawn point explicitly before initialization. The

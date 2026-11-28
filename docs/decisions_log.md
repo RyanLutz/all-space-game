@@ -3232,3 +3232,76 @@ Spec updated: yes
   not count, a new charge resets, the hold interrupts, a shield-only impact emits `ship_damaged`.
 Spec updated: yes (system-warp_transition.md §2.5, §3, §6, §10; system-ui_design.md Warp Panel;
 system-game_event_bus.md ship_damaged row; SIGNAL_CATALOG.md ship_damaged comment)
+
+## 2026-11-27 — F4: group movement as a unit
+
+User decisions (plan `docs/plan/pre_merge_polish.md` "F4 group movement"): a move order moves its
+ships as a unit (leader path + escort formation slots), group speed = slowest ship, leader path around
+large obstacles, a follower whose slot is blocked dodges by itself, player-only order in Tactical =
+escorts follow, all paths on the server.
+Spec: system-fleet_command.md §4 Formation State, §5.1, §5.7, §5.9, §5.10 (new), §6, §7, §8;
+system-ai_pilot.md §4.1 (new), §7, §8, §9, §10, §11; system-ai_behavior.md §5, §10;
+system-command_input.md §3 step 3; system-ui_design.md pips; SIGNAL_CATALOG; system-game_event_bus.md;
+core_spec §7; SYSTEMS.md.
+- Structure: server `GroupMove` (static, `gameplay/fleet_command/GroupMove.gd`) runs after the
+  RequestRouter ownership check, per instance, and emits the new [I] signal
+  `request_group_move(group_id, ship_ids, offsets, speed)` right after `request_tactical_move`.
+  AIPilot turns the order into a leader path or a follower slot. Path geometry: `GroupPath`
+  (`gameplay/ai/GroupPath.gd`, static). Followers read the leader node through the instance registry
+  each frame (no pushes; same instance by construction).
+- Every move order through the router is a group (a one-ship order = a leader with no followers: it
+  gets the obstacle path, no speed limit). Plain `request_tactical_move` on the bus (tests) stays a
+  straight REACH_POSITION.
+- Leader rule as the plan; slots: with the player leading, an escort follower keeps its queue slot
+  index (the slot FormationController gives it), so a follower never shares a slot with an escort
+  that follows by formation; otherwise slots 0.. in queue order then order order. Extra rows past the
+  slot count: `group_extra_row_depth`.
+- Formation frame = the leader's current path segment (turns only at waypoints; on the last segment it
+  is the heading toward the destination). Chosen over the ship nose (turns during braking and
+  corrections) and over "leader → destination" (undefined at arrival).
+- Group speed: `group_speed_fraction` (0.9) × the lowest cruise speed, cruise = min(max_speed,
+  autopilot_thrust_fraction × thrust / mass / linear_damp) (the real terminal speed, not a
+  constant). The fraction leaves the slowest follower speed to close gaps. A player-only order also
+  counts the escorts that will follow it.
+- Obstacles: asteroids (`nav_radius` = collision radius) and stations (registered in the instance
+  registry as kind `station`, radius = half the mesh XZ diagonal around the mesh, which sits 800 m off
+  the node). Leader: radius ≥ `group_obstacle_min_radius` 5 m, clearance `group_path_clearance` 40 m;
+  waypoint = crossing of the tangent lines from both segment ends (side: shorter, not inside another
+  circle), split recursively to `group_path_max_depth` 4; built for a 2 % larger circle
+  (`GroupPath.TANGENT_SLACK`) — without it the tangent segments read as blocked again and the live
+  belt path had near-duplicate waypoints. Re-check of the segment ahead every `group_replan_sec` 0.5 s.
+  Intermediate waypoints are flown at the speed limit (no braking), passed within
+  `group_waypoint_radius` 40 m.
+- Follower avoidance: every `group_avoid_check_sec` 0.25 s, all obstacles, clearance
+  `group_avoid_clearance` 25 m, checks the line to the slot `group_avoid_lookahead_sec` 1.5 s ahead
+  (without lookahead a ship in its slot saw the obstacle only when it was on it: 4 m from the edge in
+  GroupMoveCheck; with it 14 m).
+- Ending: leader arrives → followers fix their slot around the stopped leader and complete on arrival;
+  leader order ends early (stop, new order, attack, N-20) → followers complete at once (escorts are
+  then not away and fall back to formation on the player); leader destroyed → followers go to their
+  slot at the destination. `queue_mode` "append" = "replace" as before F4 (no order queue exists).
+- Formation in Tactical (user decision + this decision): FormationController ticks in Pilot mode and
+  in Tactical while the player ship has a move order. Not when the player ship is idle in Tactical
+  (deviates from the plan's recommendation "both modes"): with formation always on, an escort sent to
+  a point in Tactical would fly back to the player the moment it arrives. Now it stays until the
+  player ship moves again. The plan left this to me.
+- Fixes found on the way:
+  1. FormationController slot transform mirrored every slot through the player ship (`UP × forward`
+     is left, and `forward × z` put "+Z behind" in front): the V-wing flew ahead of the player. Now the
+     same basis as WarpFormUp (`FormationController.frame`).
+  2. A new move order did not clear the pilot's HOLD_FORMATION goal: after arrival an escort flew
+     back to its stale slot point. `_on_tactical_move` clears it (formation returns with the next
+     push, as after an attack order).
+  3. Fleet ships wandered back to their spawn point after an order (wander anchor fixed at spawn,
+     `fleet_default.wander_radius` 50). Now the anchor moves to the arrival point on
+     `navigation_order_completed` (player_fleet only) and `fleet_default.wander_radius` = 0 (hold).
+  4. **The player ship never moved under a tactical order in a running game** (pre-existing since the
+     P2 command path, not seen by headless checks that have no command stream): Session (priority −10)
+     copied the neutral Tactical command into the ship inputs, `Ship._physics_process` (parent) applied
+     the forces, and only then the child AIPilot wrote its inputs, which the next copy replaced. Seen live
+     (leader at input_forward 0.82, speed 0). Session no longer copies a non-pilot command while the
+     ship has a tactical order (and is not forming up for a warp).
+- Path display: new [I+M owner] `group_path_changed(ship, path)` (remaining points; empty = end),
+  mirrored to the leader's owner; ShipPips draws it in Tactical (UITokens GROUP_PATH_*).
+- Metric: `AIPilot.path_plan` (plan, re-plan checks, follower avoidance checks).
+Spec updated: yes

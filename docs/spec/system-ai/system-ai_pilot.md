@@ -100,8 +100,53 @@ pause), `AIPilot` writes zero thrust on AI ships and nothing on the player ship.
 
 HOLD\_FORMATION reads only the destinations it is sent: it estimates the slot velocity
 from two pushes in a row and extrapolates the slot between pushes. When no push arrives for
-two push intervals (the leader went to Tactical mode), the slot is held still. This
-goal is also the base for a later leader + formation-offset goal (group movement, F4).
+two push intervals (the leader went to Tactical mode), the slot is held still.
+
+### 4.1 Group move (F4, 2026-11-27)
+
+A tactical REACH\_POSITION can belong to a group (`system-fleet_command.md §5.10`).
+`request_group_move(group_id, ship_ids, offsets, speed)` arrives on the bus right after the
+`request_tactical_move` of the same order and turns the priority 2 goal of each listed ship
+into one of two forms:
+
+**Leader (`ship_ids[0]`) — path.** On the signal the leader plans a path from its position
+to the destination (`GroupPath`): obstacle circles = asteroids (`Asteroid.nav_radius`) and
+stations (`StationPlacement.nav_radius` around its mesh) of the instance with radius ≥
+`group_obstacle_min_radius`, each inflated by `group_path_clearance`. A segment is blocked
+when its closest point to a circle centre is inside the circle (circles that contain an end
+of the segment are skipped). For the first blocking circle along the segment the detour
+waypoint is the crossing point of the two tangent lines from the segment ends, on the side
+with the shorter path that is not inside another circle (no crossing in front of both ends:
+the point at √2 × the radius on that side); both halves are checked again, to
+`group_path_max_depth` levels. It flies the waypoints in order: toward an intermediate
+waypoint with a target velocity of the speed limit along the segment (no braking), passing it
+within `group_waypoint_radius`; the last point is a normal REACH\_POSITION with arrival. The
+desired velocity is limited to the group `speed` (and the ship's `max_speed`). Every
+`group_replan_sec` it checks the segment ahead and plans again from its position when the
+segment is blocked. Path heading = direction of the current segment (from the last passed
+point). It emits `group_path_changed` (§8) on plan, waypoint pass, re-plan and order end.
+
+**Follower — slot.** Target = leader position + leader path-heading frame × `offset`
+(`+X` right, `+Z` behind), target velocity = leader velocity, nose = path heading near the
+slot (as HOLD\_FORMATION, `formation_thrust_fraction`). It reads the leader node through the
+instance registry each frame (no pushes). Every `group_avoid_check_sec` it checks the slot
+point and the line to it against all obstacle circles (no minimum radius) inflated by
+`group_avoid_clearance`; the checked slot point is the slot `group_avoid_lookahead_sec` ahead
+(slot + leader velocity × lookahead), so a ship in its slot sees an obstacle before it reaches it: a slot point inside a circle is moved to the circle edge; a blocked
+line gives a dodge point (same detour rule) that it flies to at the leader velocity until the
+line is clear, then it flies to the slot again. Only a follower does this, only for itself.
+- Leader arrived: the slot around the stopped leader becomes fixed; the follower arrives
+  there (arrival rule §6) and emits `navigation_order_completed`.
+- Leader's order ended before arrival (stop, new order, attack, N-20): the follower ends at
+  once and emits `navigation_order_completed`.
+- Leader destroyed: the follower flies to destination + path-heading frame × `offset`.
+
+A new `request_tactical_move` (plain or group) also clears the ship's HOLD\_FORMATION goal
+(F4 fix: an escort that completed an order flew back to its stale slot point); formation
+returns with the next push, as after an attack order.
+
+A plain `request_tactical_move` with no `request_group_move` (tests that emit on the bus)
+stays a straight REACH\_POSITION with no speed limit.
 
 Goals are mutually exclusive. A new goal replaces the current one. Priority is
 determined by the override stack (Section 5), not by the pilot itself — the pilot
@@ -236,13 +281,20 @@ Added fields:
 | `velocity_response_sec` | Time to correct a velocity error; also sets the final-approach slope |
 | `station_keep_distance` | Distance to the target inside which the nose holds the goal facing (blend up to 2×; free strafe inside 2×) |
 
+Group move values (F4) are global, in `GameplayBalance` (`core/resources/default_balance.tres`,
+group "Fleet / Group Move"): `group_speed_fraction`, `group_obstacle_min_radius`,
+`group_path_clearance`, `group_avoid_clearance`, `group_path_max_depth`,
+`group_waypoint_radius`, `group_replan_sec`, `group_avoid_check_sec`, `group_avoid_lookahead_sec`,
+`group_extra_row_depth`.
+
 ---
 
 ## 8. Signals Emitted
 
 | Signal | When | Payload |
 |---|---|---|
-| `navigation_order_completed` | Arrival from a tactical REACH\_POSITION goal (on the ship's `LocationEventBus`) | Ship identity |
+| `navigation_order_completed` | Arrival from a tactical REACH\_POSITION goal (on the ship's `LocationEventBus`); group follower arrival or early end (§4.1) | Ship identity |
+| `group_path_changed` | Group leader plans, passes a waypoint, re-plans, or its order ends (empty path) | Leader ship node, remaining waypoints (last = destination) |
 
 ---
 
@@ -254,6 +306,7 @@ Added fields:
 | `request_tactical_stop` | `LocationEventBus` | Clears priority 2 goal if active |
 | `request_tactical_attack` | `LocationEventBus` | Clears priority 2 and 3 goals (the behavior flies the attack) |
 | `request_formation_destination` | `LocationEventBus` (FormationController, WarpFormUp) | Sets HOLD\_FORMATION goal at priority 3 (ignored while priority 1 or 2 is active) |
+| `request_group_move` | `LocationEventBus` (GroupMove, server) | Makes the priority 2 goal a group leader path or a follower slot (§4.1) |
 
 EMERGENCY\_BRAKE is a method call, `request_emergency_stop()`, not a signal (no system
 calls it yet; the warp interrupt does not brake).
@@ -270,6 +323,7 @@ ship, and they are instrumented as one.
 |---|---|
 | `AIController.state_updates` | Total behavior + pilot processing time across all ships per frame (both nodes time their work under this one name) |
 | `AIController.active_count` | Number of ships with active behavior or autopilot this frame |
+| `AIPilot.path_plan` | F4: group path planning, re-plan checks and follower avoidance checks (inside the state update time) |
 
 ---
 
@@ -278,12 +332,15 @@ ship, and they are instrumented as one.
 ```
 /gameplay/ai/
     AIPilot.gd          — physics-aware input reasoning; goal execution (added with new())
+    GroupPath.gd        — F4: obstacle circles, straight-line check, detour waypoints
 /data/
     /ai_profiles/
         default.tres    — AIProfile Resource (pilot + behavior fields)
 /test/
     FlightCheck.tscn    — headless check: move from rest / sideways, cruise lateral speed,
                           overshoot, formation follow, emergency stop
+    GroupMoveCheck.tscn — F4 headless check: group speed and formation, path around an
+                          obstacle, follower dodge, player-only order with escorts
 ```
 
 No file in the project may reference `NavigationController`, `nav_controller`,

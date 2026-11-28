@@ -243,6 +243,7 @@ Use exactly these strings. New systems must add their metric names to this table
 | Active guided projectiles (count) | `ProjectileManager.guided_active_count` |
 | AI state machine updates | `AIController.state_updates` |
 | Active AI ships (count) | `AIController.active_count` |
+| Group path planning + avoidance checks (F4) | `AIPilot.path_plan` |
 | Ship thruster allocation | `Physics.thruster_allocation` |
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |

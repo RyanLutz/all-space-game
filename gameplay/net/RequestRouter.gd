@@ -65,6 +65,19 @@ func server_route(peer_id: int, sig: StringName, args: Array) -> void:
 			rec.escort.remove(int(args[0]))
 		_:
 			emit_server(sig, ids, args.slice(1))
+			if sig == &"request_tactical_move":
+				_group(rec, ids)
+
+
+## F4: a move order moves its ships as a unit, one group per instance (GroupMove).
+func _group(rec: PlayerRecord, ids: Array) -> void:
+	for bus: LocationEventBus in Session.buses:
+		var mine: Array = []
+		for id in ids:
+			if bus.registry.get_entity(int(id)) != null:
+				mine.append(int(id))
+		if not mine.is_empty():
+			GroupMove.order(rec, bus, mine)
 
 
 func _reject(peer_id: int, sig: StringName, why: String) -> void:

@@ -54,6 +54,12 @@ Wire size target: 16 bytes (quantized in P5: `tick` u32, `thrust`/`strafe` s8, `
    tick, `Net.apply_commands` copies the fields into `Ship.input_*` before ships and AI run
    (`process_physics_priority`: `InputManager` −20 builds, `Session` −10 applies (P2–P4:
    `CommandSender`), ships and AI 0). AI and the P2 warp cinematic therefore override the command when they drive the ship.
+   **F4 fix (2026-11-27):** a command with `pilot` false is not copied while the ship has a
+   tactical order (`AIController.has_tactical_order()`: move or attack) and is not forming up
+   for a warp. Reason: the ship's own `_physics_process` (priority 0, parent) applies its forces
+   before its `AIPilot` / `AIController` children write their inputs, so a copied neutral
+   Tactical command replaced the order's inputs every frame and the player ship never moved
+   under a tactical order in a running game (headless checks have no command stream).
 4. If no command arrives for `command_timeout_ticks`, the server applies a neutral command.
 5. AI keeps writing `Ship.input_*` directly on the server.
 6. **Direct control cancels own orders (N-20, user decision 2026-11-24).** When the server

@@ -5,9 +5,13 @@ class_name AIPilot
 ## position, velocity and heading plus one goal, and writes input_forward / input_strafe /
 ## input_aim_target. Goal priority: EMERGENCY_BRAKE > tactical REACH_POSITION >
 ## HOLD_FORMATION > behavior goal (set each frame by the sibling AIController).
-## Algorithm: system-ai_pilot.md §6 "As built".
+## Algorithm: system-ai_pilot.md §6 "As built". Group moves (F4, §4.1): a tactical order can
+## be a group leader path (waypoints around obstacles, speed limit) or a follower slot around
+## the leader (with local avoidance).
 
 enum Goal { NONE, REACH_POSITION, MAINTAIN_DISTANCE }
+## Group leader state as a follower sees it (lead_state).
+enum Lead { ACTIVE, ARRIVED, ENDED }
 
 var profile: AIProfile = null
 
@@ -30,6 +34,19 @@ var _slot_facing := Vector3.ZERO
 var _slot_age := 0.0        # seconds since the last push
 var _push_interval := 0.0   # seconds between the last two pushes
 
+# ─── Group move (F4; part of the tactical order) ──────────────────────────
+var _gid := 0                         # group of the current order (0 = plain order)
+var _path := PackedVector3Array()     # leader: remaining points, last = destination
+var _seg_from := Vector3.ZERO         # leader: start of the current segment
+var _cap := INF                       # leader: speed limit
+var _arrived_gid := 0                 # leader: last group it brought to the destination
+var _lead_id := 0                     # follower: leader net_id (0 = leader or plain order)
+var _offset := Vector3.ZERO           # follower: slot offset, leader frame
+var _heading := Vector3.ZERO          # leader: path heading; follower: last read from the leader
+var _fixed := false                   # follower: the slot is fixed in _order_dest
+var _dodge := Vector3.INF             # follower: avoidance point (INF = none)
+var _check_t := 0.0                   # leader re-plan / follower avoidance timer
+
 # ─── Behavior goal (priority 4) ───────────────────────────────────────────
 var _goal: Goal = Goal.NONE
 var _goal_pos := Vector3.ZERO
@@ -51,6 +68,7 @@ func _ready() -> void:
 		_bus.request_tactical_stop.connect(_on_tactical_stop)
 		_bus.request_tactical_attack.connect(_on_tactical_attack)
 		_bus.request_formation_destination.connect(_on_formation_destination)
+		_bus.request_group_move.connect(_on_group_move)
 
 
 # ─── Public API ────────────────────────────────────────────────────────────
@@ -66,6 +84,26 @@ func has_override() -> bool:
 
 func has_tactical_order() -> bool:
 	return _order
+
+
+## Cruise speed under autopilot thrust: max_speed, or the speed where drag equals thrust.
+func cruise_speed() -> float:
+	var top := _ship.max_speed if _ship.max_speed > 0.0 else INF
+	if profile != null and _ship.linear_damp > 0.0 and _ship.mass > 0.0:
+		top = minf(top, profile.autopilot_thrust_fraction * _ship.thruster_force / _ship.mass / _ship.linear_damp)
+	return top
+
+
+## For followers: is this ship still leading group `gid`?
+func lead_state(gid: int) -> Lead:
+	if _order and _gid == gid and _lead_id == 0:
+		return Lead.ACTIVE
+	return Lead.ARRIVED if _arrived_gid == gid else Lead.ENDED
+
+
+## Direction of the leader's current path segment (ZERO = none yet).
+func path_heading() -> Vector3:
+	return _heading
 
 
 func request_emergency_stop() -> void:
@@ -115,11 +153,13 @@ func _physics_process(delta: float) -> void:
 	if _brake:
 		_brake_update()
 	elif _order:
-		if _fly(_order_dest, Vector3.ZERO, profile.autopilot_thrust_fraction, Vector3.ZERO, null,
+		if _lead_id != 0:
+			_follow(delta)
+		elif not _path.is_empty():
+			_lead(delta)
+		elif _fly(_order_dest, Vector3.ZERO, profile.autopilot_thrust_fraction, Vector3.ZERO, null,
 				profile.arrival_distance):
-			_order = false
-			_hold()
-			_bus.navigation_order_completed.emit(EntityRegistry.id_of(_ship))
+			_complete()
 	elif _formation:
 		var pos := _slot
 		var vel := _slot_vel
@@ -150,7 +190,7 @@ func _physics_process(delta: float) -> void:
 ## arrival >= 0: returns true when within arrival of the target and slower than arrival_speed
 ## relative to it. free_strafe: full projection of the acceleration (station keeping, orbit).
 func _fly(target: Vector3, target_vel: Vector3, frac: float, facing: Vector3, aim: Variant,
-		arrival: float, free_strafe := false) -> bool:
+		arrival: float, free_strafe := false, cap := INF) -> bool:
 	var p := _ship.global_position
 	p.y = 0.0
 	var v := _ship.linear_velocity
@@ -167,7 +207,7 @@ func _fly(target: Vector3, target_vel: Vector3, frac: float, facing: Vector3, ai
 	var a := a_full * frac
 	var u := to / d if d > 0.001 else Vector3.ZERO
 	var closing := minf(sqrt(2.0 * a * d / maxf(profile.brake_safety_margin, 1.0)), d / (4.0 * tau))
-	var want := (target_vel + u * closing).limit_length(_ship.max_speed if _ship.max_speed > 0.0 else INF)
+	var want := (target_vel + u * closing).limit_length(minf(_ship.max_speed if _ship.max_speed > 0.0 else INF, cap))
 	# + v · linear_damp: thrust that cancels the drag the ship will feel (no steady lag behind a
 	# moving slot); while braking it lets the drag do part of the work.
 	var acc := ((want - v) / tau + v * _ship.linear_damp).limit_length(a)
@@ -252,6 +292,144 @@ func _brake_update() -> void:
 	_ship.input_strafe = clampf(acc.dot(right) / a_full, -1.0, 1.0)
 
 
+# ─── Tactical order end and group move (F4, system-ai_pilot.md §4.1) ─────────
+
+func _complete() -> void:
+	if _gid != 0 and _lead_id == 0:
+		_arrived_gid = _gid
+	_end_order()
+	_hold()
+	_bus.navigation_order_completed.emit(EntityRegistry.id_of(_ship))
+
+
+## Clears the tactical order and its group state; a leader's path display ends.
+func _end_order() -> void:
+	if _order and _gid != 0 and _lead_id == 0:
+		_bus.group_path_changed.emit(_ship, [])
+	_order = false
+	_gid = 0
+	_path = PackedVector3Array()
+	_cap = INF
+	_lead_id = 0
+	_fixed = false
+	_dodge = Vector3.INF
+
+
+func _pos() -> Vector3:
+	var p := _ship.global_position
+	return Vector3(p.x, 0.0, p.z)
+
+
+## Leader: (re)plan from p to the destination around the large obstacles.
+func _plan(p: Vector3, obs: Variant = null) -> void:
+	_perf.begin("AIPilot.path_plan")
+	if obs == null:
+		obs = GroupPath.obstacles(EntityRegistry.of(self), _BALANCE.group_obstacle_min_radius)
+	_path = GroupPath.plan(p, _order_dest, obs, _BALANCE.group_path_clearance, _BALANCE.group_path_max_depth)
+	_perf.end("AIPilot.path_plan")
+	_seg_from = p
+	_next_segment()
+
+
+func _next_segment() -> void:
+	var h := _path[0] - _seg_from
+	h.y = 0.0
+	if h.length_squared() > 1.0:
+		_heading = h.normalized()
+	elif _heading == Vector3.ZERO:
+		_heading = (-_ship.global_transform.basis.z * Vector3(1, 0, 1)).normalized()
+	_bus.group_path_changed.emit(_ship, Array(_path))
+
+
+func _lead(delta: float) -> void:
+	var p := _pos()
+	_check_t -= delta
+	if _check_t <= 0.0:
+		_check_t = _BALANCE.group_replan_sec
+		_perf.begin("AIPilot.path_plan")
+		var obs := GroupPath.obstacles(EntityRegistry.of(self), _BALANCE.group_obstacle_min_radius)
+		var blocked := GroupPath.first_block(p, _path[0], obs, _BALANCE.group_path_clearance) >= 0
+		_perf.end("AIPilot.path_plan")
+		if blocked:
+			_plan(p, obs)
+	var frac := profile.autopilot_thrust_fraction
+	if _path.size() > 1:
+		var wp := _path[0]
+		if p.distance_to(wp) <= _BALANCE.group_waypoint_radius:
+			_seg_from = wp
+			_path.remove_at(0)
+			_next_segment()
+			wp = _path[0]
+		if _path.size() > 1:
+			# Through an intermediate waypoint at the speed limit (no braking).
+			var u := (wp - p).normalized()
+			_fly(wp, u * (_cap if is_finite(_cap) else 0.0), frac, Vector3.ZERO, null, -1.0, false, _cap)
+			return
+	if _fly(_path[0], Vector3.ZERO, frac, Vector3.ZERO, null, profile.arrival_distance, false, _cap):
+		_complete()
+
+
+func _follow(delta: float) -> void:
+	var lead := EntityRegistry.of(self).get_entity(_lead_id) as Ship
+	var lp := lead.get_node_or_null("AIPilot") as AIPilot if lead != null else null
+	if not _fixed:
+		if lp == null:   # leader destroyed: own slot at the destination
+			_fix(_order_dest)
+		else:
+			match lp.lead_state(_gid):
+				Lead.ENDED:
+					_complete()   # the leader's order ended early: so does the group's
+					return
+				Lead.ARRIVED:
+					_heading = lp.path_heading() if lp.path_heading() != Vector3.ZERO else _heading
+					_fix(Vector3(lead.global_position.x, 0.0, lead.global_position.z))
+				_:
+					if lp.path_heading() != Vector3.ZERO:
+						_heading = lp.path_heading()
+	var slot := _order_dest
+	var vel := Vector3.ZERO
+	if not _fixed:
+		var lpos := lead.global_position
+		slot = Vector3(lpos.x, 0.0, lpos.z) + FormationController.frame(_heading) * _offset
+		vel = lead.linear_velocity
+		vel.y = 0.0
+	var p := _pos()
+	_check_t -= delta
+	if _check_t <= 0.0:
+		_check_t = _BALANCE.group_avoid_check_sec
+		_avoid(p, slot, vel)
+	var frac := profile.formation_thrust_fraction
+	if _dodge != Vector3.INF:
+		_fly(_dodge, vel, frac, Vector3.ZERO, null, -1.0)
+	elif _fly(slot, vel, frac, _heading, null, profile.arrival_distance if _fixed else -1.0):
+		_complete()
+
+
+## Follower: the slot becomes fixed around the leader point (moved out of any obstacle).
+func _fix(leader_pos: Vector3) -> void:
+	_fixed = true
+	var slot := leader_pos + FormationController.frame(_heading) * _offset
+	var obs := GroupPath.obstacles(EntityRegistry.of(self), 0.0)
+	_order_dest = GroupPath.push_out(slot, obs, _BALANCE.group_avoid_clearance)
+
+
+## Follower local avoidance: only this ship, only for its own slot.
+func _avoid(p: Vector3, slot: Vector3, vel: Vector3) -> void:
+	_perf.begin("AIPilot.path_plan")
+	var m := _BALANCE.group_avoid_clearance
+	var obs := GroupPath.obstacles(EntityRegistry.of(self), 0.0)
+	var target := GroupPath.push_out(slot, obs, m)
+	var ahead := GroupPath.push_out(slot + vel * _BALANCE.group_avoid_lookahead_sec, obs, m)
+	var i := GroupPath.first_block(p, ahead, obs, m)
+	if i >= 0:
+		_dodge = GroupPath.detour(p, ahead, obs[i], obs, m)
+	elif not target.is_equal_approx(slot):
+		_dodge = target   # the slot point is in an obstacle: wait at its edge
+	else:
+		_dodge = Vector3.INF
+	_perf.end("AIPilot.path_plan")
+
+
 ## Zero thrust and keep the current heading.
 func _hold() -> void:
 	_ship.input_forward = 0.0
@@ -272,20 +450,22 @@ func _mine(ids: Array) -> bool:
 func _on_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: String) -> void:
 	if not _mine(ship_ids):
 		return
+	_end_order()
 	_order_dest = Vector3(destination.x, 0.0, destination.z)
 	_order = true
+	_formation = false   # F4: no stale slot after the order; formation returns with the next push
 
 
 func _on_tactical_stop(ship_ids: Array) -> void:
 	if not _mine(ship_ids) or not _order:
 		return
-	_order = false
+	_end_order()
 	_hold()
 
 
 func _on_tactical_attack(ship_ids: Array, _target_id: int, _queue_mode: String) -> void:
 	if _mine(ship_ids):
-		_order = false
+		_end_order()
 		_formation = false   # the behavior flies the attack; formation returns with the next push
 
 
@@ -308,3 +488,19 @@ func _on_formation_destination(ship_id: int, destination: Vector3, facing: Vecto
 	_slot_facing = Vector3(facing.x, 0.0, facing.z)
 	_slot_age = 0.0
 	_formation = true
+
+
+## F4: the tactical order of this ship belongs to a group (system-ai_pilot.md §4.1).
+func _on_group_move(gid: int, ship_ids: Array, offsets: Array, speed: float) -> void:
+	if not _mine(ship_ids) or not _order:
+		return
+	var k := ship_ids.find(_id)
+	_gid = gid
+	_check_t = 0.0
+	if k == 0:
+		_cap = speed
+		_check_t = _BALANCE.group_replan_sec
+		_plan(_pos())
+	else:
+		_lead_id = int(ship_ids[0])
+		_offset = offsets[k]

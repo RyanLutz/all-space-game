@@ -429,6 +429,9 @@ func _physics_process(_delta: float) -> void:
 		if rec.warp_heading != Vector3.ZERO:   # forming up: hold and turn to the heading (§2.5)
 			cmd = ShipCommand.neutral(ship.global_position + rec.warp_heading)
 		rec.pilot = cmd.pilot
+		if not cmd.pilot and rec.warp_heading == Vector3.ZERO and _has_order(ship):
+			continue   # F4 fix: Ship applies forces before its AIPilot child writes, so the neutral
+			           # Tactical command would replace the order's inputs every frame
 		ship.input_forward = cmd.thrust
 		ship.input_strafe = cmd.strafe
 		ship.input_aim_target = cmd.aim_point
@@ -437,6 +440,11 @@ func _physics_process(_delta: float) -> void:
 		if cmd.pilot:
 			_cancel_own_order(ship)
 	_perf.end("Net.apply_commands")
+
+
+func _has_order(ship: Ship) -> bool:
+	var ai := ship.get_node_or_null("AIController") as AIController
+	return ai != null and ai.has_tactical_order()
 
 
 ## N-20: direct control in Pilot mode cancels the ship's own pending tactical order

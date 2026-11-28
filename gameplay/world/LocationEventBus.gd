@@ -59,6 +59,8 @@ signal ship_stance_changed(ship_id: int, stance: int)                           
 # ─── Formation ─────────────────────────────────────────────────────────────────
 signal request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3)  # [I] P5; FormationController (facing ZERO); WarpFormUp (travel heading)
 signal navigation_order_completed(ship_id: int)                                   # [I] P5; heard by the server fleet layer
+signal request_group_move(group_id: int, ship_ids: Array, offsets: Array, speed: float)  # [I] F4; server GroupMove after request_tactical_move (ship_ids[0] = leader) → AIPilot
+signal group_path_changed(ship: Node, path: Array)                               # [I+M owner] F4; group leader's remaining waypoints, empty = order ended
 
 # ─── Warp drive ────────────────────────────────────────────────────────────────
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]

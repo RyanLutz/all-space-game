@@ -235,6 +235,12 @@ ship in the shown location when the camera is high (alpha from `fade_start_heigh
 - **Drag preview (Q6):** from `tactical_drag_box_changed`, a box (`DRAG_BOX_FILL`, border
   `DRAG_BOX_BORDER`) and a fainter ring (`PIP_PREVIEW_RING`) on each ship in the box. The box
   is drawn at full opacity at any zoom. Preview rules: system-fleet_command.md §5.2.
+- **Group path (F4):** in Tactical mode only, from `group_path_changed` (own groups), a line
+  from the leader through the remaining waypoints to the destination (`GROUP_PATH_LINE`,
+  width `GROUP_PATH_WIDTH`), a dot on each intermediate waypoint (`GROUP_PATH_WAYPOINT`,
+  `GROUP_PATH_DOT_RADIUS`) and a ring on the destination (`GROUP_PATH_DEST_RADIUS`). Full
+  opacity at any zoom; removed when the path is empty or the leader is gone.
+  Rules: system-fleet_command.md §5.10.
 - These rings are the only selection indicator: the 3D "Selection Rings" overlay below is not
   built, so there is nothing to disagree with.
 

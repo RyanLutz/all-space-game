@@ -6,6 +6,7 @@ class_name ShipPips
 ## own ship, own fleet, hostile, other. Polls the "ships" group (client view only).
 ## Q6: a ring around the pip of each tactical-selected ship (tactical_selection_changed),
 ## and the tactical drag box with preview rings (tactical_drag_box_changed).
+## F4: in Tactical, the planned path of each own group leader (group_path_changed).
 
 ## Camera height (m) where pips start to fade in, and where they are fully opaque.
 @export var fade_start_height: float = 350.0
@@ -22,6 +23,8 @@ var _selected := {}         # ship id -> true (tactical selection)
 var _preview := {}          # ship id -> true (inside the drag box)
 var _drag_rect := Rect2()   # zero size = no drag
 var _additive := false      # Shift-drag: the current selection stays
+var _paths := {}            # leader ship (Node3D) -> Array[Vector3] remaining waypoints
+var _tactical := false
 
 
 func _ready() -> void:
@@ -29,6 +32,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	GameEventBus.tactical_selection_changed.connect(_on_selection_changed)
 	GameEventBus.tactical_drag_box_changed.connect(_on_drag_box_changed)
+	GameEventBus.group_path_changed.connect(_on_group_path_changed)
+	GameEventBus.game_mode_changed.connect(func(_o: String, n: String) -> void:
+		_tactical = n == "tactical"
+		queue_redraw())
+
+
+func _on_group_path_changed(ship: Node, path: Array) -> void:
+	if path.is_empty():
+		_paths.erase(ship)
+	elif ship is Node3D:
+		_paths[ship] = path
+	queue_redraw()
 
 
 func _on_selection_changed(ids: Array) -> void:
@@ -52,7 +67,7 @@ func _process(_delta: float) -> void:
 	var a := 0.0
 	if cam:
 		a = clampf(inverse_lerp(fade_start_height, fade_full_height, cam.global_position.y), 0.0, 1.0)
-	if a > 0.0 or _alpha > 0.0:
+	if a > 0.0 or _alpha > 0.0 or (_tactical and not _paths.is_empty()):
 		queue_redraw()
 	_alpha = a
 
@@ -62,6 +77,8 @@ func _draw() -> void:
 	if dragging:
 		draw_rect(_drag_rect, UITokens.DRAG_BOX_FILL)
 		draw_rect(_drag_rect, UITokens.DRAG_BOX_BORDER, false, drag_box_border_width)
+	if _tactical:
+		_draw_paths()
 	if _alpha <= 0.0:
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -98,3 +115,28 @@ func _draw() -> void:
 		if ring.a > 0.0:
 			ring.a *= _alpha
 			draw_arc(p, ring_radius, 0.0, TAU, 32, ring, ring_width, true)
+
+
+## F4: leader → remaining waypoints → destination, full opacity at any zoom.
+func _draw_paths() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for ship in _paths.keys():
+		if not is_instance_valid(ship) or not (ship as Node3D).is_inside_tree():
+			_paths.erase(ship)
+			continue
+		var pts := PackedVector2Array()   # screen space
+		var world: Array = [(ship as Node3D).global_position]
+		world.append_array(_paths[ship])
+		for w: Vector3 in world:
+			if cam.is_position_behind(w):
+				break
+			pts.append(cam.unproject_position(w))
+		if pts.size() < 2:
+			continue
+		draw_polyline(pts, UITokens.GROUP_PATH_LINE, UITokens.GROUP_PATH_WIDTH, true)
+		for i in range(1, pts.size() - 1):
+			draw_circle(pts[i], UITokens.GROUP_PATH_DOT_RADIUS, UITokens.GROUP_PATH_WAYPOINT)
+		draw_arc(pts[pts.size() - 1], UITokens.GROUP_PATH_DEST_RADIUS, 0.0, TAU, 24,
+			UITokens.GROUP_PATH_WAYPOINT, UITokens.GROUP_PATH_WIDTH, true)

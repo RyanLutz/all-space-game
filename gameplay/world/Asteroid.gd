@@ -10,6 +10,8 @@ const _DEBRIS_SCENE: PackedScene = preload("res://gameplay/world/Debris.tscn")
 var hull_hp: float = 100.0
 var hull_max: float = 100.0
 var size_tier: String = "medium"
+## Obstacle radius for group paths and follower avoidance (F4; = collision radius).
+var nav_radius: float = 0.0
 
 # Debris config — set by ChunkStreamer from world_config.json
 var _debris_count_min: int = 2
@@ -69,6 +71,7 @@ func setup_mesh(scale_factor: float) -> void:
 	collision.name = "CollisionShape3D"
 	var shape := SphereShape3D.new()
 	shape.radius = 5.0 * scale_factor
+	nav_radius = shape.radius
 	collision.shape = shape
 	add_child(collision)
 

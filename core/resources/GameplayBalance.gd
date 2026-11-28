@@ -58,6 +58,29 @@ class_name GameplayBalance
 @export_group("Fleet / Formation")
 @export var formation_tick_interval: float = 0.25
 
+# ─── Fleet / Group Move (F4, system-fleet_command.md §5.10, system-ai_pilot.md §4.1) ─
+@export_group("Fleet / Group Move")
+## Leader speed = this × the lowest cruise speed in the group (margin for followers to close gaps).
+@export var group_speed_fraction: float = 0.9
+## Leader paths go around obstacles with at least this radius (m).
+@export var group_obstacle_min_radius: float = 5.0
+## Leader path clearance added to the obstacle radius (m).
+@export var group_path_clearance: float = 40.0
+## Follower local avoidance clearance added to the obstacle radius (m).
+@export var group_avoid_clearance: float = 25.0
+## Split levels of the path planner (at most 2^depth segments).
+@export var group_path_max_depth: int = 4
+## The leader passes an intermediate waypoint within this distance (m).
+@export var group_waypoint_radius: float = 40.0
+## Leader re-checks the segment ahead (s).
+@export var group_replan_sec: float = 0.5
+## Follower avoidance check interval (s).
+@export var group_avoid_check_sec: float = 0.25
+## Follower avoidance looks at the slot this far ahead (slot + leader velocity × s).
+@export var group_avoid_lookahead_sec: float = 1.5
+## Extra formation rows for slots past the formation slot count: row step back (m).
+@export var group_extra_row_depth: float = 30.0
+
 # ─── Ship Status ─────────────────────────────────────────────────────────────
 @export_group("Ship Status")
 ## hull_critical is emitted when hull crosses below this fraction of max.

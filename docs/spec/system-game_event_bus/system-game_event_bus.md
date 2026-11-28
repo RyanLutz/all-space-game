@@ -130,6 +130,8 @@ deletions are done. P4 additions to the mirror and the routed requests are marke
 | `warp_interrupted` | I+M | Keep |
 | `warp_charge_started` | I+M | New (Q5): `ship, charge_time, jump`; WarpDrive on charge start → WarpEffect fold charge visual |
 | `warp_forming_changed` | I+M | New (pre-merge): `ship, forming`; LocationManager when the forming up before a warp starts / ends → PilotHUD warp panel |
+| `request_group_move` | I | New (F4): `group_id, ship_ids, offsets, speed`; server `GroupMove` after a `request_tactical_move` passed the ownership check → AIPilot (leader path / follower slot) |
+| `group_path_changed` | I+M(owner) | New (F4): `ship, path`; group leader's AIPilot → ShipPips Tactical path line (owner of the leader only) |
 | `warp_destination_plotted` | — | **Delete in P3**. Replaced by `request_warp` |
 | `dock_requested` | I | Keep, reserved (docking planned) |
 | `dock_complete` | I+M(owner) | Keep, reserved |
