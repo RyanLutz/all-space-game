@@ -3445,3 +3445,38 @@ PhysicsOnlyCheck are not built; they are in `docs/todo.md` "Physics". Results pe
   C-6 (entry point wording: the side the fleet came from), C-11 (`disable_mode` not used), C-15
   (`warp_transition_started` jump only, `PlayerRecord.loadout`), C-26 (passed boxes ticked), B-6
   (drag sets top speed and coast time; middle drag is a todo). Spec updated: yes
+
+## 2026-11-28 — R3: spec drift pass (documentation only)
+No code, scene or data change. Every spec text was checked against the code (code = truth unless a
+user decision says otherwise). Results per finding: `docs/plan/spec_review.md` "R3 results".
+- Archived with `git mv` to `docs/spec/.archive/`: `CODE_CLEANUP_SPEC.md` (A-24),
+  `TIER3_BREAKDOWN_PLAN.md` (A-25), `system-vfx/system-combat_vfx.md` (D-24). Empty folder
+  `docs/spec/system-chunk_streamer/` removed (C-20). Spec updated: yes
+- `core_spec.md §7` is the one canonical metric table (A-11): added the `EffectsService.*`,
+  `GalaxyMap.*`, `StarField.generate`, `UI.pilot_hud_update` metrics that the code writes; removed
+  the ChunkStreamer rows. `system-performance_monitor.md` and `docs/SYSTEMS.md` point to it; the
+  perf spec lists the 21 debugger monitors as built (A-10, A-12, A-13). Spec updated: yes
+- Major rewrites to as-built text: `system-game_event_bus.md` (scope table without deleted rows,
+  reserved signals marked, emitter / listener columns from the code, EntityRegistry instead of
+  `instance_from_id`, `ship_damaged.amount`, warp states / reasons; A-3, A-4, A-14..A-20),
+  `system-camera.md` (no CameraSettingsResource: `@export`s on GameCamera; tilt curve 45°→90°;
+  speed-based cursor blend; visual layer convention moved here from the solar system spec; C-4,
+  C-23, C-25), `system-galaxy_map.md` (container navigation, instant open / close, three config
+  resources, GalaxyStar as Area3D overlay; C-1, C-10, C-23), `feature_spec-pilot_galaxy_transition.md`
+  (ascent / crossfade / Star.gd text removed, selection built; C-3, C-9), `system-solar_system.md`
+  (generator + planet visuals only; SolarSystem, OriginShifter, exclusion zone, orbit drift,
+  layer section, old signals and metrics removed; C-7, C-25), `phase-damage_resolution.md` and
+  `phase-heat_power_timing.md` (implemented, per-instance DamageResolver, as-built algorithm;
+  D-5..D-7), `system-weapons_and_projectiles.md` (WeaponDefinition + weapon.tres, 4 weapons,
+  DamageTypeData, signals on LocationEventBus, guidance auto_lock only, heat from GameplayBalance;
+  D-8..D-10, D-27), `system-effects.md` (signals and payloads, warp field on CHARGING, Q4/Q5 warp
+  visuals, 17 atoms / 16 composites, editor not built, no BeamRenderer metric; D-12, D-22, D-23),
+  `system-ui_design.md` (real UI tree, UI_SCALE 2, one slot per hardpoint, square panels, tactical
+  HUD as built, target lock not built, hit flash on shield hits, system map neutral command;
+  D-14, D-15, D-17..D-21, B-11), `system-ship.md` §3/§4/§15 (ShipDefinition, FactionData; B-23),
+  `system-netcode.md` (§3 P1 text, start location, fire events, 100 km radius, no loadout request;
+  C-8, C-17, C-27), `system-instance_isolation.md` (celestial world set on show, registry kinds;
+  C-12, C-14), `CLAUDE.md` directory map + addon autoloads (A-26), `agent_brief.md` (ServiceLocator,
+  old star rows, Jolt version; A-22). Spec updated: yes
+- Not edited (owned by R2): physics, AI pilot, AI behavior, locations, warp transition specs. Their
+  dead refs (B-26: `phase-physics_forces.md`, ChunkStreamer) stay for that owner.

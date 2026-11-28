@@ -216,3 +216,61 @@ Scope cut by the user: tasks 2, 3, 6, 8 (flown warp departure / arrival, middle 
 - B-6 spec (771cf47): physics spec says drag sets top speed and coast time; middle drag is a todo
 - C-2, C-5, C-6, C-11, C-15, C-26 done (fa2bd08)
 - Checks: StanceCheck, FlightCheck, GroupMoveCheck, CombatRulesCheck PASS; WarpInterruptCheck PASS (0 failures); LocationWarpTest 33 ok, 0 FAIL, DONE; NetLagTest DONE and quits, pops 0
+
+# R3 results (spec drift, documentation only) — 2026-11-28
+- A-3 done (42c3bab): no-listener / no-emitter signals marked Reserved in the bus spec
+- A-4 done (42c3bab): dock / mine reserved; escort away-on-orders through `PlayerRecord.note_order`
+- A-10 done (42c3bab): core_spec §7 metrics added
+- A-11 done (42c3bab): core_spec §7 canonical; perf spec and SYSTEMS.md point to it
+- A-12 done (42c3bab): 21 monitors listed; phase-performance_overlay refs removed
+- A-13 done (42c3bab): ServiceLocator removed from perf spec and agent_brief
+- A-14 done (42c3bab): catalog hand-maintained; LocationEventBus, InstanceRelay, RequestRouter in Files
+- A-15 done (42c3bab): deleted-signal rows removed (list kept in the audit log)
+- A-16 done (42c3bab): emitter / listener tables from the code
+- A-17 done (42c3bab): instance_from_id → EntityRegistry
+- A-18 done (42c3bab): ship_damaged amount = shield + hull
+- A-19 done (42c3bab): warp states IDLE / CHARGING / IN_TRANSIT; reasons damage / power / input
+- A-20 done (42c3bab): the ship_*_changed signals are deleted; rows removed
+- A-21 done (42c3bab): core_spec §1, §2, §3 rollout, §6 tree, §8 table
+- A-22 done (42c3bab): agent_brief ServiceLocator, star rows 20–28, §19 ref, Jolt 4.7, recent-decisions pointer
+- A-23 done (42c3bab): SYSTEMS.md data column (.tres) and metrics
+- A-24 done (42c3bab): CODE_CLEANUP_SPEC.md archived
+- A-25 done (42c3bab): TIER3_BREAKDOWN_PLAN.md archived
+- A-26 done (42c3bab): CLAUDE.md directory map + addon autoloads; Asteroid.gd comments skipped (code; C-21 did them in R1a)
+- B-23 done (36c33b7): ship spec resource model = ShipDefinition / ModuleDefinition / FactionData
+- B-26 done (36c33b7, 42c3bab, 767d72a, 4b63841, a9e8b7e) in R3 files; physics spec refs R2-owned
+- C-1 done (767d72a)
+- C-3 done (767d72a)
+- C-4 done (42c3bab)
+- C-7 done (767d72a)
+- C-8 done (767d72a)
+- C-9 done (767d72a)
+- C-10 done (767d72a)
+- C-12 done (767d72a)
+- C-14 done (767d72a)
+- C-17 done (767d72a)
+- C-18 skipped: not in the R3 list
+- C-20 done (42c3bab): folder removed; links fixed in core_spec, SYSTEMS.md; system-locations.md "Supersedes" line R2-owned
+- C-23 done (42c3bab, 767d72a): marker on layer 2; Main.tscn camera far (4000, default) noted
+- C-25 done (42c3bab, 767d72a): layer convention in system-camera.md; solar §4/§8/§12 removed
+- C-27 done (767d72a)
+- C-2, C-5, C-6, C-11, C-15, C-26: R2-owned
+- D-5 done (4b63841)
+- D-6 done (4b63841)
+- D-7 done (4b63841)
+- D-8 done (4b63841)
+- D-9 done (4b63841)
+- D-10 done (4b63841)
+- D-12 done (51dc53b)
+- D-14 done (a9e8b7e)
+- D-15 done (a9e8b7e): tactical HUD as built; other panels already in docs/todo.md
+- D-17 done (a9e8b7e)
+- D-18 done (a9e8b7e): one slot per hardpoint
+- D-19 done (a9e8b7e)
+- D-20 done (a9e8b7e): square panels; corner-clip already in docs/todo.md
+- D-21 done (a9e8b7e)
+- D-22 done (51dc53b)
+- D-23 done (51dc53b)
+- D-24 done (42c3bab, 4b63841): system-combat_vfx.md archived; refs fixed in phase-damage and effects
+- D-27 done (4b63841)
+- Extra B-11 UI line done (a9e8b7e)
