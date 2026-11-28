@@ -95,7 +95,7 @@ assets/         Shaders, fonts, Blender source files
 - **Y = 0 always** — enforce explicitly after every physics update
 - **No hardcoded values** — everything tunable goes in `.tres` files under `/content/` or `/data/`
 - **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)
-- **`Ship.gd` never writes velocity/position for motion** — Jolt forces only; only exception is zeroing `position.y`
+- **Only physics moves ships (core principle, user 2026-11-28)** — no code anywhere (Ship.gd, AI, warp, form-up, arrival, transfer, fleet command) writes a ship's position, rotation or velocity for motion; ships move and turn only through thruster forces/torque from the unified input interface. Allowed exceptions: initial spawn placement of a new ship, zeroing `position.y`, and client replicas copying the server's physics state. Warp departure and arrival must be flown with thrust (no teleport into place, no snapping headings)
 - **C# only for `ProjectileManager`** — everything else is GDScript
 - **Resource paths in exported builds** — use `ResourceLoader.exists` / `ResourceLoader.list_directory` for `res://` resources, never `FileAccess.file_exists` / `DirAccess` (exports remap files)
 - **Never save project settings from an editor session that predates a `project.godot` change** — restart the editor first, or it writes its stale in-memory settings back

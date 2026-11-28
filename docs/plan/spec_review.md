@@ -139,7 +139,7 @@ D-27 L heat params from default_balance not HardpointTypeResource; arc literals 
 - B-15 Warp interrupt: no brake; fix spec.
 - D-15 Tactical HUD: spec as built; other panels to docs/todo.md.
 - D-18/D-20 HUD: one slot per hardpoint, square panels; corner-clip to docs/todo.md.
-- D-4 / A-1 Hardpoints: no hardpoint or part damage, ever. Damage is whole-ship only. Remove hardpoint damage states, hardpoint_destroyed / hardpoint_state_changed, component_damage_ratio and related spec text.
+- D-4 / A-1 Hardpoints: deferred (user revised 2026-11-28). Hardpoint/part damage stays a future feature (docs/todo.md). Specs mark it "not built yet"; all hits are hull hits for now; code is left as is.
 
 # Claude decisions (technical)
 - All other findings: follow each finding's "Recommend" (spec / code / delete).
