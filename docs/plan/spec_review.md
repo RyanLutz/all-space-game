@@ -1,0 +1,149 @@
+# Spec conflict review — 2026-11-28
+
+Read-only review of all active specs against the code (branch revision/instanced-multiplayer, HEAD ccefdd7).
+112 findings: A 26, B 32, C 27, D 27. Tags: ASK = user decision; code = change code; spec = change spec; delete = remove/archive.
+Duplicates: A-1 = D-4 (hardpoint), A-9 ~ D-26 / B-14 (metrics), A-21/B-26/C-20 (chunk streamer refs).
+
+# Review A (core, bus, perf) — 26 findings (0H 13M 13L). All 73 signals match catalog; no rule violations of 2D/JSON/velocity/bus.
+A-1 M code: hardpoint_state_changed only "destroyed"; hardpoint_destroyed re-emitted each hit (DamageResolver.gd:102) [dup D-4]
+A-2 M code: ship_hull/shield/power_changed emitted per frame, 0 listeners (Ship.gd:231-259) -> remove
+A-3 M spec: signals emitted, no listeners (system_map_toggled, location_boundary_warning, session_started/ended, peer_left, galactic_map_toggled, ai_target_*, shield_depleted, hull_critical, explosion_triggered, debug_toggled) -> mark reserved
+A-4 L spec: dock/mine signals reserved; EscortQueue via RequestRouter.note_order
+A-5 L code: LocationManager.gd:113 server emits client request for starting escorts -> rec.escort.add
+A-6 L code: GalaxyContainer.gd:82/89 get_node /root/Main/GameCamera + group; ShipPips.gd:88 group "ships"
+A-7 L code: Vector2 world-space SnapshotServer.gd:73, FoldCharge.gd:218
+A-8 L code: hardcoded HardpointComponent.gd:207-210 thresholds, GroupPath.gd:11 TANGENT_SLACK, Asteroid.gd:34 spin
+A-9 M: metrics Physics.active_bodies, HitDetection.component_resolve, Camera.update never written; overlay rows read 0 [~D-26]
+A-10 L spec: add EffectsService.*, FleetCommand.*, GalaxyMap.*, StarField.generate, UI.pilot_hud_update to core_spec §7
+A-11 M spec: perf spec + SYSTEMS.md point to core_spec §7; remove duplicate table
+A-12 L spec: perf spec 9 monitors vs 18; phase-performance_overlay unwritten
+A-13 M spec: ServiceLocator (C#) mentioned everywhere, does not exist
+A-14 M spec: catalog "auto-generated" vs hand edited; add LocationEventBus to files
+A-15 M delete: rows for deleted signals in bus spec
+A-16 M spec: bus spec emitter/listener tables out of date (F3/F4/P5)
+A-17 M spec: instance_from_id references -> EntityRegistry
+A-18 L spec: ship_damaged amount note (F5)
+A-19 L spec: warp states/reasons
+A-20 L spec: ship_shield/power_changed scope [I]
+A-21 M spec: core_spec §1/§2/§3/§6 tree/§8 stale
+A-22 M spec: agent_brief build rows 20-28 deleted systems, §19 ref, recent decisions end P3, Godot 4.6
+A-23 L spec: SYSTEMS.md JSON column -> .tres; metrics
+A-24 M delete: archive CODE_CLEANUP_SPEC.md
+A-25 L ASK: TIER3_BREAKDOWN_PLAN.md archive or re-scope
+A-26 L spec: CLAUDE.md dir map (vfx gone; effects/net), MCP autoloads; Asteroid.gd comments
+
+# Review B (AI, ship, fleet, physics, input) — 32 findings (2H 16M 14L)
+B-1 H ASK: stances: AGGRESSIVE never read (=DEFENSIVE); no engage en route; idle fleet attack any stance; HOLD_FIRE still pursues; escorts never defend player ship
+B-2 H code: StanceController re-sends attack on every ship_damaged; circle dir re-randomized each hit -> ignore repeat same target
+B-3 M code: ENGAGE never ends on contact lost (AIController.gd:307)
+B-4 M code: removed escort keeps formation goal forever (AIPilot.gd:163/473) -> clear on remove
+B-5 M code: mine order marks away forever -> do not mark until mining exists
+B-6 M ASK: physics drag 0.8/1.2, speed halves 0.9 s vs spec near drag-free coasting
+B-7 M ASK: context menu in pilot vs right-click secondary fire
+B-8 M ASK: Shift append queue: build or delete from spec
+B-9 M code: client selects other players' ships (player_fleet group); router rejects silently -> filter by owner
+B-10 L ASK: group speed 0.9 x slowest (agent) vs user "slowest"
+B-11 L ASK: WASD flies while system map open; spec says neutral command
+B-12 M code: default_stance field missing on ShipDefinition (or delete from spec)
+B-13 L spec: capability filter defer
+B-14 M code: metrics FleetCommand.mode_switch/selection_size/escort_queue_size, Physics.active_bodies missing; group name physics_bodies
+B-15 M ASK: warp interrupt brake ship? request_emergency_stop no caller
+B-16 M spec: "AI overrides neutral command" sentences wrong (F4 fix 4); note AI inputs 1 frame late
+B-17 L spec: tactical formation/InputManager checkboxes
+B-18 L spec: facing ZERO meaning
+B-19 M spec: fleet command direct reads (AIPilot, Session.router) -> log deviation
+B-20 M code: AIProfile missing detection_groups, flee_*, faction, personality (tres set them, dropped) -> add or cut
+B-21 M spec: AIBehavior names -> AIController; one AIProfile
+B-22 M spec: bus names, ship_damaged amount, ship_destroyed emitter
+B-23 M spec: ship resource tree -> ShipDefinition; factions
+B-24 L spec: FormationResource -> FormationData; v_wing path hardcoded
+B-25 L spec: FleetCommand tree -> FleetCommandLayer
+B-26 L spec: dead phase-*.md / ChunkStreamer refs
+B-27 L spec: command_input "today" list; N-20 mine/dock
+B-28 L content: corvette_patrol has no parts.glb -> add or mark test-only
+B-29 L spec: checkboxes use content that does not exist
+B-30 L spec: stance submenu disabled not hidden
+B-31 L spec: stance push vs lookup; AIPilot reads physics
+B-32 L grouped: transition table, ai_target_acquired timing, unused balance fields, hardcoded arcs/drag threshold/shield radius, drag projection wording
+
+# Review C (world, net, camera) — 27 findings (3H 10M 14L), 0 ask user. Core rules match Q0-Q7/F1-F5.
+C-1 H spec: galaxy_map spec free-flight/orbit/WASD vs container nav + instant (Q3)
+C-2 H spec: warp_transition §2.4 keeps camera fly (Q3 removed) -> delete
+C-3 H spec: pilot_galaxy_transition body: ascent, crossfade, Star.gd -> rewrite/supersede
+C-4 M spec: camera spec fixed 25°, CameraSettingsResource vs tilt curve, @exports
+C-5 M spec: locations §4.5 elevation_deg vs offset_deg
+C-6 M spec: warp §5 entry wording opposite code/§2.1
+C-7 M spec: solar_system resources/JSON/moons stale
+C-8 M spec: netcode dedicated server start arrival vs station_1
+C-9 M spec: pilot_galaxy_transition selection deferred vs built
+C-10 M spec: galaxy_map layers, payloads, configs, tree stale
+C-11 M spec: locations §3.1 disable_mode REMOVE not used
+C-12 M spec: isolation §2.1 celestial SubViewport world set explicitly
+C-13 M spec+code: shown_location_changed emitter LocationManager; LocationManager writes StarField.current_system directly -> StarField should listen
+C-14 L spec: isolation registry kind star, ascent
+C-15 L spec: warp spec internal (warp_transition_started jump only, PlayerRecord.loadout)
+C-16 L code comments: WarpConfig.gd:10/32, FoldCharge.gd:116
+C-17 L spec: netcode fire event fields, 20 km radius, loadout request
+C-18 L spec: net_id kinds (no debris/guided)
+C-19 L code: SnapshotServer.gd:194-202 far sleeping body never sent asleep
+C-20 L delete empty docs/spec/system-chunk_streamer/; fix links
+C-21 L code: Asteroid.gd chunk comments; dead manifest keys (golden)
+C-22 L code: LocationsConfig.gd:31 default 0.5 -> 0.05
+C-23 L spec: CurrentSystemMarker layer, camera far
+C-24 L code: hardcoded WarpStreakView.gd:54/63/67, LocationDirectory.gd:61, LocationManager.gd:676-680
+C-25 L delete: solar_system §12/§4/§8 stale; move layer convention to camera spec
+C-26 L spec: tick passed acceptance boxes locations/warp
+C-27 L spec: netcode §3 P1 text superseded
+
+# Review D (weapons, VFX, UI) — 27 findings (4H 12M 11L)
+D-1 H code: overheat lockout never cools (HardpointComponent.gd:61-68); weapons §7 says cools; phase-heat spec pseudo-code has same bug -> fix code + phase spec
+D-2 H ASK: shield-only hits do not reset shield regen delay (Ship.gd:266, DamageResolver.gd:91); spec says any hit resets
+D-3 H code: beam does full dps per tick (~60x) WeaponComponent.gd:235,377; ProjectileManager.cs:458; scale by delta (no loadout uses beam)
+D-4 H: hardpoint damage lookup always null (DamageResolver.gd:126-134, comps under ShipVisual/...); hardpoint_destroyed re-emit bug l.103-107 -> spec mark deferred or fix lookup
+D-5 M stale phase-heat_power_timing: "not implemented", paths, metric names
+D-6 M stale phase-damage_resolution: autoload, old formula
+D-7 M phase-damage_resolution: GameEventBus/VFXManager -> LocationEventBus, DamageResolver emits ship_damaged
+D-8 M stale weapons §3/4/14/17: per-archetype resources, file names, 5 weapons; real: WeaponDefinition + weapon.tres, 4 weapons, DamageTypeData
+D-9 M stale weapons §12 signals: LocationEventBus, hardpoint_id, hitscan_resolved, weapon_fired
+D-10 M weapons §9 guidance: always auto_lock, balance values; track_cursor/click_lock not built -> mark not built
+D-11 M ASK: dumb rocket/torpedo no area damage, no missile_detonated, no explosion VFX (ProjectileManager.cs:349); guided falloff unused
+D-12 M effects spec signals payloads, warp field only CHARGING, Q4/Q5 warp visuals missing -> spec
+D-13 M UITokens is const autoload not .tres; hardcoded colours PilotHUD.gd:626, Radar.gd:51/76, GalaxyStar.gd:14/16/146/164 -> spec + code
+D-14 M ui spec consumed events: 12 signals nonexistent; HUD polls (N-10) -> spec
+D-15 M ASK: Tactical HUD 5 panels / WarpPlotMenu / roster bottom-left not built; real UILayer set differs
+D-16 M UITheme.tres unused -> spec or delete file
+D-17 L ui spec no UI_SCALE 2x -> spec
+D-18 L ASK: HUD always 4 weapon slots vs one per hardpoint
+D-19 L hit flash now on shield hits too -> spec
+D-20 L ASK: corner-clip panel shape not built (square StyleBoxFlat)
+D-21 L target lock panel not built -> spec mark
+D-22 L effects editor tool not built -> spec mark
+D-23 L effects counts 17/16, explosion composite scale, ShieldEffectPlayer self-subscribes, BeamRenderer metric -> spec
+D-24 L system-combat_vfx.md superseded -> archive; fix refs in phase-damage
+D-25 L old ui/pilot/PilotHUD.gd only used by PilotHudTest -> delete, move test
+D-26 L metric names dumb/guided_active_count; HitDetection.component_resolve unwritten -> spec + add resolver metric
+D-27 L heat params from default_balance not HardpointTypeResource; arc literals ShipFactory.gd:339 (N-19 kept) -> spec
+
+
+---
+
+# User decisions 2026-11-28
+- B-1 Stances: build the spec. Hold Fire never engages. Defensive engages only an attacker of the group or the player ship. Aggressive engages enemies in detection range, also en route.
+- D-2 Shields: any hit (shield or hull) resets the shield regen delay.
+- B-6 Physics: base drag = a middle value (ships coast for some seconds; tune value and AI). User rule: ships never move by anything other than physics, warp transitions included. Audit every place where game code sets ship position/velocity/rotation outside forces (warp arrival placement, form-up, transfer, stand-ins, edge/loss, spawn) and replace with physics where the ship is visible.
+- D-11 Torpedo area damage: out of scope, added to docs/todo.md.
+- B-7 Context menu: tactical only; right-click in pilot = secondary fire. Fix spec.
+- B-8 Shift queue: out of scope, docs/todo.md; remove from spec.
+- B-10 Group speed: keep 0.9 x slowest (data).
+- B-11 System map open: player input stops (neutral command) while the system map is open.
+- B-15 Warp interrupt: no brake; fix spec.
+- D-15 Tactical HUD: spec as built; other panels to docs/todo.md.
+- D-18/D-20 HUD: one slot per hardpoint, square panels; corner-clip to docs/todo.md.
+- D-4 / A-1 Hardpoints: no hardpoint or part damage, ever. Damage is whole-ship only. Remove hardpoint damage states, hardpoint_destroyed / hardpoint_state_changed, component_damage_ratio and related spec text.
+
+# Claude decisions (technical)
+- All other findings: follow each finding's "Recommend" (spec / code / delete).
+- A-25 TIER3_BREAKDOWN_PLAN.md and A-24 CODE_CLEANUP_SPEC.md: move to docs/spec/.archive/. C-20: remove the empty system-chunk_streamer folder and fix links.
+- B-9: a client can select and order only its own ships.
+- B-12: add default_stance to ShipDefinition. B-20: add detection_groups (needed for stances); cut the unbuilt reserved fields from spec and data.
+- B-28: mark corvette_patrol test-only in the spec (no parts.glb).
