@@ -15,7 +15,6 @@ layouts for all in-game UI in All Space.
   different aesthetic
 - Information hierarchy driven by opacity, not gradients or drop shadows
 - Every panel, bar, and label derivable from the token set — no one-off values in any UI file
-- All token values inspectable and editable in the Godot editor without touching a script
 - Readable at 1080p under the stress of active combat
 
 **Core Aesthetic Decisions:**
@@ -25,35 +24,49 @@ layouts for all in-game UI in All Space.
   decoration
 - No gradients. Color transitions are handled by discrete state swaps (normal / warning /
   critical)
-- Panels use corner-clip polygon shapes — not rounded rectangles
+- Panels are square `StyleBoxFlat` rectangles (corner-clip shapes are a later item, docs/todo.md, D-20)
 - Two typefaces only: `Orbitron` for labels and headers, `Share Tech Mono` for data values
 
 ---
 
 ## Scene Tree Position
 
-The UI lives entirely in a `CanvasLayer` that sits above the 3D world. It is never parented
-to any ship, physics object, or game world node.
+The UI lives in `CanvasLayer`s above the 3D world. It is never parented to any ship, physics
+object, or game world node.
 
 ```
-Main Scene
-    ├── GameWorld
-    │       ├── Player Ship (RigidBody3D)
-    │       └── ...
+Main.tscn
+    ├── GameOrchestrator           ← adds FleetCommandLayer (TacticalUI) at start
+    ├── LocationManager
     ├── GameCamera (Camera3D)
-    └── UILayer (CanvasLayer)
-            ├── PilotHUD       ← visible in Pilot mode
-            ├── TacticalUI    ← tactical components (EscortPanel, ContextMenu, WarpPlotMenu)
-            └── ModeSwitch    ← always visible; drives mode transition
+    ├── GalaxyContainer
+    ├── UILayer (CanvasLayer, layer 1)
+    │       ├── PilotHUD           ← visible only in Pilot mode
+    │       ├── ModeSwitch         ← always visible
+    │       ├── BoundaryIndicator  ← edge arrow to the ship outside the location radius
+    │       ├── ShipPips           ← both modes
+    │       ├── SystemMap          ← own CanvasLayer 7 (map window) + SYSTEM / GALAXY switch
+    │       ├── NetPanel           ← F2 session panel
+    │       ├── GalacticMapLayer (CanvasLayer)
+    │       └── ArrivalBanner
+    ├── WarpEffect (CanvasLayer 6) ← warp view
+    └── PerformanceOverlay         ← F3
+
+FleetCommandLayer
+    └── TacticalUI (CanvasLayer, layer 5)
+            ├── ContextMenu (PopupMenu)   ← Tactical right-click on an own ship
+            └── EscortPanel               ← top right; visible while the escort queue is not empty
 ```
 
-`PilotHUD` and the tactical UI components (`EscortPanel`, `ContextMenu`, `WarpPlotMenu`) are
-separate scenes. `ModeSwitch` shows and hides them. No tactical component holds a reference
-to `PilotHUD` or to another tactical component. All listen to `GameEventBus` for state updates.
+UI components are separate nodes. No component holds a reference to another component. They
+listen to `GameEventBus` for state, or poll the local ship (N-10). No game system holds a
+reference to any UI node.
 
-Each HUD subscribes only to the events it needs. Game systems (ShipSystem, WeaponSystem,
-AIController) emit events; HUD nodes listen and update their own display. No game system
-holds a reference to any UI node.
+**Global scale:** `UITokens.UI_SCALE` = 2.0 is set as the root `content_scale_factor` in
+`UITokens._ready()` (D-17). Every UI size is in scaled units; the 3D view keeps full resolution.
+
+**System map input (user decision B-11):** while the system map is open, the player ship gets a
+neutral command (no thrust, no fire); `system-command_input.md §3` step 1.
 
 ---
 
@@ -111,8 +124,7 @@ Two typefaces only: `font-label` (Orbitron — all labels, headers, buttons) and
 (mode name, ship name, panel header, button label, data value, etc.) has a defined
 typeface, size, weight, and letter-spacing assignment.
 
-Full token value table, exact colors, sizes, and spacing live in `phase-ui_tokens.md`
-(tier 3 — not yet written).
+The values are the constants in `ui/UITokens.gd`.
 
 ---
 
@@ -120,9 +132,9 @@ Full token value table, exact colors, sizes, and spacing live in `phase-ui_token
 
 ### Shape
 
-All panels use corner-clip polygon shapes — not rounded rectangles. Clip size and which
-corner(s) are clipped depend on the panel's screen position. In Godot, this is implemented
-via `StyleBoxFlat` with baked polygon geometry.
+As built (D-20, user 2026-11-28): panels are square `StyleBoxFlat` rectangles (no corner
+radius), built in code from `UITokens`. Corner-clip polygon shapes are a later item
+(docs/todo.md).
 
 ### Border
 
@@ -137,8 +149,7 @@ All panels use `surface`. Active slot backgrounds use `surface-raised`.
 
 Standard and compact padding values are defined in `ui/UITokens.gd`.
 
-Full panel geometry rules, clip sizes, and padding values live in `phase-ui_tokens.md`
-(tier 3 — not yet written).
+
 
 ---
 
@@ -170,14 +181,14 @@ applied instantly per update. Critical state adds a pulse animation.
 Thin bar with no track border. Color shifts through green → amber → red as hull percentage
 drops.
 
-Full dimensions, thresholds, and animation parameters live in `phase-ui_components.md`
-(tier 3 — not yet written).
+`RosterRow` exists as a component; no built HUD uses it yet (the fleet roster panel is not
+built, see Tactical HUD Layout).
 
 ---
 
 ## Pilot HUD Layout
 
-The Pilot HUD has five panels and a hit-flash overlay.
+The Pilot HUD has five panels (Target Lock is built but always hidden) and a hit-flash overlay.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -195,8 +206,8 @@ Shows the current mode name in the mode's accent color.
 
 ### Target Lock — top-center
 
-Visible when a target is locked. Shows target name (in `hostile`), hull percentage,
-distance, and threat level.
+**Not built yet** (D-21): the panel is created (target name in `hostile`, hull, distance,
+threat) but stays hidden; there is no targeting system to fill it. See docs/todo.md.
 
 ### Vessel Status — bottom-left
 
@@ -205,18 +216,22 @@ coordinate / speed readout in the data font.
 
 ### Weapon Systems — bottom-center
 
-Grid of weapon slot panels. Each slot shows slot number, weapon name, heat bar, and
-ammo count. The active slot receives accent-colored styling.
+Grid of weapon slot panels, **one slot per hardpoint** of the local ship (D-18, user
+2026-11-28), sorted by `hardpoint_id`; rebuilt on `player_ship_changed`. Each slot shows slot
+number, weapon name, heat bar, and ammo text. A hardpoint without a weapon shows an empty slot.
+The active slot receives accent-colored styling.
 
 ### Radar — bottom-right
 
 Circular panel showing world-space positions converted to radar-local coordinates.
 Player dot in accent, enemy dots in `hostile`. Animated sweep wedge rotates at a
-constant rate.
+constant rate. Range: `Radar.radar_range` (1000 m).
 
 ### Hit Flash Overlay
 
-Full-screen color rect that flashes on hull impact and decays linearly over time.
+Full-screen `hostile` color rect that flashes on every `ship_damaged` for the local ship —
+hull hits and hits the shield absorbs (D-19; `ship_damaged` fires for shield-only hits since F5)
+— and decays linearly over time.
 
 ### Ship Pips (both modes)
 
@@ -267,51 +282,24 @@ After an interrupt (`warp_interrupted` for the own ship) the header shows
 `UITokens.WARP_REASON_TEXT` (reason string → short upper-case text; an unknown reason shows the
 reason string upper-cased). F5, 2026-11-27.
 
-Full panel dimensions, font sizes, and radar plotting details live in `phase-ui_layout.md`
-(tier 3 — not yet written).
+
 
 ---
 
 ## Tactical HUD Layout
 
-The Tactical HUD has five panels. No radar, no weapon slots.
+As built (D-15, user 2026-11-28): in Tactical the Pilot HUD is hidden. What shows:
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│ [MODE TAG]            [FLEET SELECTION]          [SECTOR INFO]   │
-│                                                                  │
-│                        3D WORLD                                  │
-│                                                                  │
-│ [FLEET ROSTER]        [ORDER TOOLBAR]            [nothing]       │
-└──────────────────────────────────────────────────────────────────┘
-```
+| Element | Where | Content |
+|---|---|---|
+| `ModeSwitch` | always | Mode indicator / buttons (tactical accent) |
+| `ShipPips` | full screen | Pips, selection rings, drag box, group path (above) |
+| `EscortPanel` | top right | Escort queue members and the escort stance selector; visible while the queue is not empty (also in Pilot) |
+| `ContextMenu` | at the cursor | Right-click on an own ship: stance submenu, add to / remove from escort |
+| `NetPanel`, `ArrivalBanner`, `BoundaryIndicator` | as in Pilot | |
 
-### Mode Tag — top-left
-
-Same structure as Pilot mode tag; shows "TACTICAL" in the tactical accent color.
-
-### Fleet Selection — top-center
-
-Shows fleet selection summary and aggregate stats (average hull, speed, weapons status).
-
-### Sector Info — top-right
-
-Shows sector name and elapsed mission time; right-aligned.
-
-### Fleet Roster — bottom-left
-
-Scrollable list of all player ships. Each row shows ship icon, name, class label, HP bar,
-and status string. Selected rows use tactical accent styling. Ship icons vary by state:
-unselected (subtle circle), selected (accent chevron), enemy (hostile diamond).
-
-### Order Toolbar — bottom-center
-
-Row of order buttons (ATTACK, PATROL, ESCORT, DEFEND, HOLD) with icon, label, and shortcut
-hint. Active button receives accent styling. Second row provides formation and stance
-sub-options.
-
-Full panel dimensions, row limits, and icon specifications live in `phase-ui_layout.md`
-(tier 3 — not yet written).
+**Not built yet** (docs/todo.md): the Fleet Selection (top centre), Sector Info (top right),
+Fleet Roster (bottom left) and Order Toolbar (bottom centre) panels, and the warp plot menu.
 
 ---
 
@@ -345,8 +333,8 @@ Closed dashed polyline through waypoints with animated marching ants and waypoin
 Ship name rendered in canvas space above each ship's projected position. Color varies
 by faction/selection state. Thin HP bar below the label.
 
-Full overlay dimensions, dash patterns, animation rates, and projection math live in
-`phase-ui_overlays.md` (tier 3 — not yet written).
+**Not built yet:** attack vectors, formation lines, patrol route and ship labels. The only
+built world overlays are the `ShipPips` drawings above.
 
 ---
 
@@ -368,37 +356,30 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 
 ## Events Consumed from GameEventBus
 
-| Event                    | Consumer        | Description                                      |
-|--------------------------|-----------------|--------------------------------------------------|
-| *(polled, N-10)*         | `PilotHUD`      | Hull, shield and power bars: the HUD reads the local ship each frame (the `ship_*_changed` signals are deleted, A-2) |
-| `ship_position_changed`  | `PilotHUD`      | Updates coordinate and speed string              |
-| `weapon_heat_changed`    | `PilotHUD`      | Updates heat bar state for the relevant slot     |
-| `weapon_ammo_changed`    | `PilotHUD`      | Updates ammo count for the relevant slot         |
-| `weapon_active_changed`  | `PilotHUD`      | Shifts active slot styling                       |
-| `target_locked`          | `PilotHUD`      | Shows Target Lock panel with target data         |
-| `target_cleared`         | `PilotHUD`      | Hides Target Lock panel                          |
-| `hull_damage_taken`      | `PilotHUD`      | Triggers hit-flash overlay                       |
-| `enemy_position_updated` | `PilotHUD`      | Updates radar dot positions                      |
-| `fleet_roster_changed`   | `EscortPanel`   | Rebuilds fleet roster list                       |
-| `ship_selected`          | `EscortPanel`   | Updates selected state in roster                 |
-| `order_issued`           | `ContextMenu`   | Updates active state on order toolbar buttons    |
-| `mode_changed`           | Both HUDs       | Switches visibility; resets transient UI state   |
-| `tactical_selection_changed` | `ShipPips` | Selected rings (Q6)                            |
-| `tactical_drag_box_changed`  | `ShipPips` | Drag box and preview rings (Q6)                |
-| `shown_location_changed`     | `ArrivalBanner` | Arrival banner (Q6)                       |
-| `cinematic_active_changed`   | `ArrivalBanner` | Delay the banner until the warp view ends |
+| Event                        | Consumer        | Description                                      |
+|------------------------------|-----------------|--------------------------------------------------|
+| *(polled, N-10)*             | `PilotHUD`      | Hull, shield, power, coordinates, speed and weapon heat / ammo: read from the local ship each frame |
+| `player_ship_changed`        | `PilotHUD`      | New local ship; rebuild the weapon slots         |
+| `game_mode_changed`          | `PilotHUD`, `ModeSwitch`, `ShipPips`, `SystemMap` | Visibility and mode styling |
+| `ship_damaged`               | `PilotHUD`      | Hit flash for the local ship (shield or hull)    |
+| `warp_interrupted`, `warp_request_rejected`, `warp_forming_changed` | `PilotHUD` | Warp panel header |
+| `escort_queue_changed`       | `EscortPanel`, `ContextMenu` | Escort members                     |
+| `escort_stance_changed`      | `EscortPanel`   | Escort stance selector                           |
+| `context_menu_requested`     | `ContextMenu`   | Open the menu for a ship                         |
+| `tactical_selection_changed` | `ShipPips`      | Selected rings (Q6)                              |
+| `tactical_drag_box_changed`  | `ShipPips`      | Drag box and preview rings (Q6)                  |
+| `group_path_changed`         | `ShipPips`      | Group path line (F4)                             |
+| `shown_location_changed`     | `ArrivalBanner`, `BoundaryIndicator`, `SystemMap` | Arrival banner, hold radius, map |
+| `cinematic_active_changed`   | `ArrivalBanner` | Delay the banner until the warp view ends        |
 
 ---
 
 ## Performance Instrumentation
 
-The UI layer is not expected to be a frame budget concern. Instrumentation is conditional:
-add it only if profiling reveals a problem.
-
-| Metric              | Canonical name          | Condition to instrument                |
-|---------------------|-------------------------|----------------------------------------|
-| Pilot HUD update    | `UI.pilot_hud_update`   | If per-frame label/bar rebuild is slow |
-| Tactical HUD update | `UI.tactical_hud_update`| If roster rebuild becomes expensive    |
+| Metric              | Canonical name          | Status |
+|---------------------|-------------------------|--------|
+| Pilot HUD update    | `UI.pilot_hud_update`   | Built: wraps the `PilotHUD._process` update |
+| Tactical HUD update | `UI.tactical_hud_update`| Not built (no tactical HUD panels yet) |
 
 Instrument only the full HUD update pass, never individual label or bar updates.
 Target budget: < 0.5ms per HUD per frame on target hardware.
@@ -415,7 +396,6 @@ Target budget: < 0.5ms per HUD per frame on target hardware.
 | `ui/PilotHUD.gd`               | Pilot HUD controller — subscribes to events, updates display |
 | `ui/tactical/ContextMenu.gd`   | Popup menu for stance, escort, and order actions            |
 | `ui/tactical/EscortPanel.gd`   | Escort queue panel with stance selector and member list   |
-| `ui/tactical/WarpPlotMenu.gd`  | Warp destination selection overlay                        |
 | `ui/ModeSwitch.tscn`           | Always-visible mode toggle                                |
 | `ui/ModeSwitch.gd`             | Mode indicator; listens to `game_mode_changed`, asks `PlayerState.request_mode()` |
 | `ui/components/StatBar.tscn`   | Reusable filled bar (hull, power)                         |
@@ -425,7 +405,9 @@ Target budget: < 0.5ms per HUD per frame on target hardware.
 | `ui/components/RosterRow.tscn` | Single fleet roster row                                   |
 | `ui/radar/Radar.tscn`          | Radar display (Pilot HUD only)                            |
 | `ui/radar/Radar.gd`            | Radar draw logic and sweep animation                      |
-| `ui/tactical/ContextMenu.gd`   | Tactical context menu (world-space overlays deferred)     |
+| `ui/pilot/ShipPips.gd`, `ArrivalBanner.gd`, `BoundaryIndicator.gd` | Both-mode overlays |
+| `ui/system_map/SystemMap.gd`, `SystemMapView.gd` | System map window and view switch |
+| `ui/net/NetPanel.gd`           | Session panel (F2)                                        |
 
 ---
 
@@ -433,28 +415,21 @@ Target budget: < 0.5ms per HUD per frame on target hardware.
 
 | Dependency         | Why                                                                 |
 |--------------------|---------------------------------------------------------------------|
-| `GameEventBus.gd`  | Both HUDs subscribe to ship, weapon, and mode events               |
+| `GameEventBus.gd`  | UI components subscribe to mode, warp, fleet and damage events     |
 | `PerformanceMonitor.gd` | Conditional instrumentation of HUD update passes             |
-| Camera System      | `mode_changed` event triggers camera behavior change               |
+| Camera System      | `game_mode_changed` triggers camera behavior change                |
 | Orbitron font      | Must be imported as a `.ttf` / `.otf` resource in the Godot project |
 | Share Tech Mono font | Must be imported as a `.ttf` / `.otf` resource in the Godot project |
-| Ship System        | Emits hull, shield, and power events consumed by Pilot HUD         |
-| Weapon System      | Emits heat, ammo, and active-weapon events consumed by weapon slots |
-
-HUD implementation should not begin until `GameEventBus` and at least one emitting system
-(Ship or Weapon) exist so that displays can be tested with live data.
+| Ship / Weapon systems | The HUD polls the local ship and its hardpoints (N-10)          |
 
 ---
 
 ## Constraints
 
 - Shield bar always uses 10 segments regardless of ship class or max shield value.
-- The Pilot HUD always displays 4 weapon slots. Ships with fewer than 4 weapons leave
-  remaining slots in an inactive (empty) visual state.
-- Fleet roster displays a maximum of 8 rows without scrolling. Scrolling behavior for larger
-  fleets is handled by the implementing agent.
-- Radar range is a fixed world-space radius defined in the project configuration; it is not
-  influenced by ship sensor modules.
+- The Pilot HUD displays one weapon slot per hardpoint of the local ship (D-18).
+- Radar range is a fixed world-space radius (`Radar.radar_range`); it is not influenced by
+  ship sensor modules.
 - Mode transition is instant. A cross-dissolve or fade animation is a deferred polish item.
 - Ship meshes remain visible in Tactical mode. The world-space overlay is drawn on top, not
   instead of, the rendered ship geometry. Full icon-swap (hide mesh, show icon) is deferred.
@@ -467,16 +442,12 @@ HUD implementation should not begin until `GameEventBus` and at least one emitti
 
 - [ ] `ui/UITokens.gd` is the single source of all color and font values; no UI scene or script
       contains a hardcoded color that is not read from it
-- [ ] Pilot HUD displays shield segments, hull bar, power bar, and 4 weapon slots with correct
-      values driven by `GameEventBus` events from Ship and Weapon systems
+- [ ] Pilot HUD displays shield segments, hull bar, power bar, and one weapon slot per hardpoint
+      with correct values polled from the local ship
 - [ ] Heat bar transitions correctly between cool / warm / critical states; pulse animation
       is active only at critical
-- [ ] Tactical HUD displays fleet roster with correct HP bar colors per ship hull percentage
-- [ ] Order toolbar highlights exactly one active order at a time
 - [ ] Tab key transitions between modes; correct HUD becomes visible, incorrect HUD hidden
 - [ ] Radar sweep animates at a constant rate and correctly plots enemy positions within range
-- [ ] All text uses only Orbitron or Share Tech Mono — confirmed by temporarily assigning a
-      third font in the theme and verifying nothing changes
-- [ ] Hit flash fires on hull impact event and decays to zero within approximately 1 second
-- [ ] `UI.pilot_hud_update` and `UI.tactical_hud_update` both measure < 0.5ms per frame on
-      target hardware when instrumentation is active
+- [ ] All text uses only Orbitron or Share Tech Mono (`UITokens` font helpers)
+- [ ] Hit flash fires on every hit on the local ship (shield or hull) and decays to zero within approximately 1 second
+- [ ] `UI.pilot_hud_update` measures < 0.5ms per frame on target hardware
