@@ -286,6 +286,14 @@ the same unified input interface. In Pilot mode, `InputManager` sends a `ShipCom
 driven by `AIPilot` override it.
 On returning to Pilot, player input resumes immediately.
 
+**Attack orders on the player ship (F3, 2026-11-27):** `request_tactical_attack` works on the
+player ship like on any fleet ship: its behavior node (`AIController`, attack-only on the
+player ship) flies MAINTAIN\_DISTANCE around the target through `AIPilot`, aims with lead, and
+fires its primary group within `fire_angle_threshold`. The player ship is not in the escort
+queue; for firing it uses the queue stance (`StanceController` pushes the queue stance to the
+player ship; HOLD\_FIRE = fly and aim, no fire). The order ends when the target dies
+(`navigation_order_completed`), on `request_tactical_stop`, on a move order, or by N-20.
+
 **N-20 (user decision 2026-11-24):** the player's direct control in Pilot mode always cancels
 the player ship's own pending tactical orders. The server does it when it applies a Pilot-mode
 command (`system-netcode/system-command_input.md §3` step 6). Other fleet ships keep their orders.
@@ -312,7 +320,7 @@ All signals route through `GameEventBus`. Local Godot signals between parent/chi
 | `request_tactical_remove_from_escort` | `ship_id: int` | `TacticalUI` (context menu) | `EscortQueue` |
 | `escort_queue_changed` | `ship_ids: Array[int]` | `EscortQueue` | `TacticalUI` (escort panel) |
 | `escort_stance_changed` | `stance: int` | `EscortQueue` | `TacticalUI` (escort panel) |
-| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | `FormationController` (`facing` ZERO), `WarpFormUp` (travel heading) | `AIPilot` |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | `FormationController` (`facing` = leader heading, F3), `WarpFormUp` (travel heading) | `AIPilot` |
 | `navigation_order_completed` | `ship_id: int` | `AIController` | `EscortQueue` |
 | `ship_damaged` | `victim: Node, attacker: Node` | Ship damage pipeline | `StanceController` |
 | `ship_destroyed` | `ship: Node, position: Vector3, faction: String` | Ship damage pipeline | `SelectionState`, `EscortQueue` |

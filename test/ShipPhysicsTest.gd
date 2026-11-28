@@ -1,10 +1,10 @@
 extends Node3D
 
-## Minimal test scene for Ship physics + AIController autopilot.
+## Minimal test scene for Ship physics + AIPilot autopilot.
 ##
 ##   WASD          — manual fly (cancels autopilot)
 ##   Mouse         — aim
-##   Right-click   — autopilot to point (AIController flies there)
+##   Right-click   — autopilot to point (AIPilot flies there)
 ##   1 / 2 / 3     — switch between fighter / corvette / destroyer presets
 ##   F3            — toggle the performance overlay
 
@@ -18,7 +18,7 @@ var _camera_height: float = 60.0
 var _camera_offset: Vector3 = Vector3.ZERO
 
 # Autopilot state
-var _ai: AIController
+var _ai: AIPilot
 var _has_destination: bool = false
 var _event_bus: Node
 
@@ -61,13 +61,13 @@ func _ready() -> void:
 
 	_event_bus = GameEventBus
 
-	# Tag the ship so AIController treats it as autopilot-only (no combat init).
+	# Tag the ship as a player ship (AIPilot writes nothing without a goal).
 	_ship.is_player = true
 	EntityRegistry.of(self).register(_ship, &"ship")   # net_id for tactical orders
 
-	# Attach AIController as a child of the ship.
-	_ai = AIController.new()
-	_ai.name = "AIController"
+	# Attach AIPilot (flight; no behavior node) as a child of the ship.
+	_ai = AIPilot.new()
+	_ai.name = "AIPilot"
 	_ai.profile = AIProfile.new()
 	_ai.profile.autopilot_thrust_fraction = 1.0
 	_ai.profile.pursue_thrust_fraction = 1.0
@@ -134,7 +134,7 @@ func _set_destination_at_mouse() -> void:
 	var dest := _mouse_to_world()
 	if _event_bus == null:
 		return
-	# Drive AIController via the public signal contract.
+	# Drive AIPilot via the public signal contract.
 	_event_bus.request_tactical_move.emit([EntityRegistry.id_of(_ship)], dest, "replace")
 	_dest_marker.global_position = dest + Vector3(0, 0.1, 0)
 	_dest_marker.visible = true

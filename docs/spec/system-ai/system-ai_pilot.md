@@ -53,6 +53,13 @@ the ship directly.
 - `AIPilot` — stable name; referenced by `ShipFactory`, the behavior system, and
   Fleet Command signal handlers
 
+**As built (F3, 2026-11-27):** `ShipFactory` adds `AIPilot` (script only, no scene) after
+the behavior node on every simulated ship (not on replicas). The behavior node keeps the
+name `AIController` (see `system-ai_behavior.md` §2). Sibling order matters: the behavior
+node runs first in the physics frame and sets its goal, then `AIPilot` writes the inputs.
+On the server the player's `ShipCommand` is applied before both (Session priority), so an
+active pilot goal overrides the neutral Tactical command.
+
 ---
 
 ## 3. Unified Ship Input Interface
@@ -81,10 +88,20 @@ it is cleared or replaced.
 
 | Goal | Set By | Description |
 |---|---|---|
-| REACH\_POSITION | Behavior system, Fleet Command | Fly to a world-space XZ position and arrive with near-zero velocity |
-| MAINTAIN\_DISTANCE | Behavior system | Hold a preferred distance from a moving target; close or retreat as needed |
-| HOLD\_FORMATION | Fleet Command (FormationController) | Match a continuously updated slot position relative to a leader |
-| EMERGENCY\_BRAKE | Fleet Command (WarpDrive interrupt) | Bleed velocity to zero as quickly as possible |
+| REACH\_POSITION | Behavior system, Fleet Command | Fly to a world-space XZ position and arrive with near-zero velocity. A behavior goal can give the target's velocity (PURSUE: chase a moving point) and its own arrival distance (IDLE wander) |
+| MAINTAIN\_DISTANCE | Behavior system | Hold a preferred distance from a moving target; close or retreat as needed; circle it in a set direction |
+| HOLD\_FORMATION | Fleet Command (FormationController, WarpFormUp) | Match a continuously updated slot position relative to a leader; face the given `facing` near the slot |
+| EMERGENCY\_BRAKE | `request_emergency_stop()` (method on `AIPilot`) | Bleed velocity to zero as quickly as possible |
+
+**As built:** a behavior goal can also carry an aim point. Then `AIPilot` writes that aim
+(decoupled aim, §6) and does not choose the nose direction itself. PURSUE, ENGAGE and
+TACTICAL\_ATTACK give an aim point; IDLE wander does not. With no behavior goal (IDLE
+pause), `AIPilot` writes zero thrust on AI ships and nothing on the player ship.
+
+HOLD\_FORMATION reads only the destinations it is sent: it estimates the slot velocity
+from two pushes in a row and extrapolates the slot between pushes. When no push arrives for
+two push intervals (the leader went to Tactical mode), the slot is held still. This
+goal is also the base for a later leader + formation-offset goal (group movement, F4).
 
 Goals are mutually exclusive. A new goal replaces the current one. Priority is
 determined by the override stack (Section 5), not by the pilot itself — the pilot
@@ -106,6 +123,11 @@ determines which wins. The pilot executes the highest-priority active goal each 
 
 REACH\_POSITION from Fleet Command preempts HOLD\_FORMATION. EMERGENCY\_BRAKE
 preempts everything.
+
+**As built:** an attack order (`request_tactical_attack`) for the ship clears its
+priority 2 and 3 goals; the behavior system then flies the attack (MAINTAIN\_DISTANCE goal).
+A move order for the ship ends a tactical attack in the behavior system. The formation
+goal comes back on the next formation push after the ship stops being away on orders.
 
 HOLD\_FORMATION does not emit `navigation_order_completed` on arrival — formation
 slots are continuously refreshed and the escort queue does not treat formation
@@ -138,14 +160,47 @@ or a ship moving faster begins braking earlier. A safety margin is applied so sh
 arrive slightly before the estimated stop point rather than overshooting.
 
 **Arrival.** A destination is considered reached when the ship is within
-`arrival_distance` of the target position. On arrival at a REACH\_POSITION goal,
-the pilot zeroes thrust inputs and clears the goal.
+`arrival_distance` of the target position and its speed is below `arrival_speed`. On
+arrival at a REACH\_POSITION goal, the pilot zeroes thrust inputs, holds the current
+heading, and clears the goal.
 
 **Decoupled aim and thrust.** For goals where the ship's aim target differs from its
 movement destination — such as MAINTAIN\_DISTANCE during ENGAGE, where the ship faces
 the threat while maneuvering around it — `input_aim_target` and thrust inputs are set
 independently. The pilot does not require the ship to be facing the direction of
 thrust.
+
+**As built (F3) — the algorithm.** Each frame, for the active goal:
+1. *Desired velocity.* Target velocity (zero for a fixed point, the slot velocity, the
+   threat velocity) plus a closing speed toward the target point. Closing speed =
+   min(sqrt(2 · a · d / `brake_safety_margin`), d / (4 · `velocity_response_sec`)),
+   where d is the distance and a = thrust fraction × `thruster_force` / `mass`. The first
+   term is the physics-honest braking curve; the second is a critically damped final
+   approach, so there is no overshoot. The result is limited to the ship's `max_speed`.
+   Linear damping is not counted (it only shortens the stop).
+2. *Desired acceleration* A = (desired velocity − velocity) / `velocity_response_sec`,
+   limited to a. A includes the lateral velocity to cancel.
+3. *Nose.* The nose points toward the target, tilted toward the lateral part of A (the
+   drift to cancel). When A brakes (points back from the target), the nose still faces the
+   target and the ship brakes with reverse thrust: in `Ship.gd` reverse and lateral thrust
+   are as strong as main thrust, so a flip gives no physical gain. Near the target
+   (within `station_keep_distance`) the nose turns to the goal's `facing` (formation) or
+   holds its heading: fully within that distance, blended up to two times that distance.
+4. *Thrust.* A is projected on the ship's forward and right axes. Main (forward) thrust
+   is always allowed. Reverse and strafe thrust are allowed only to cancel motion relative
+   to the target (braking, drift), never to push the ship sideways toward the target. So a
+   ship turns while it thrusts: forward thrust grows as the nose comes around. Free
+   strafe (full projection) is allowed only for fine station keeping (within two times
+   `station_keep_distance` of a formation slot or a reached point, the zone where the nose
+   turns to the facing) and for
+   MAINTAIN\_DISTANCE (combat orbit, the nose is on the threat).
+5. *MAINTAIN\_DISTANCE* target point = the point at the preferred distance on the line
+   from the threat to the ship; target velocity = threat velocity + circle velocity
+   (sqrt(`strafe_thrust_fraction` · thrust / mass · distance), the circle speed this
+   lateral thrust can hold).
+6. *EMERGENCY\_BRAKE* = desired velocity zero, nose along the velocity line (the end that
+   needs the smaller turn); clears when speed < `default_ai_emergency_stop_speed`
+   (`GameplayBalance`).
 
 ---
 
@@ -170,13 +225,24 @@ handle this without code changes.
 Thrust fractions are set by the behavior system or by the override mode before the
 pilot runs each frame. The pilot applies them to scale the computed input values.
 
+**As built (F3):** there is no separate `AIPilotProfile` class. The pilot fields live in
+`AIProfile` (`core/resources/AIProfile.gd`, files in `data/ai_profiles/`), the one profile
+resource a ship already carries; `AIPilot` and the behavior node read the same instance.
+Added fields:
+
+| Field | Purpose |
+|---|---|
+| `arrival_speed` | Speed below which a ship within `arrival_distance` has arrived |
+| `velocity_response_sec` | Time to correct a velocity error; also sets the final-approach slope |
+| `station_keep_distance` | Distance to the target inside which the nose holds the goal facing (blend up to 2×; free strafe inside 2×) |
+
 ---
 
 ## 8. Signals Emitted
 
 | Signal | When | Payload |
 |---|---|---|
-| `navigation_order_completed` | Arrival from a tactical REACH\_POSITION goal | Ship identity |
+| `navigation_order_completed` | Arrival from a tactical REACH\_POSITION goal (on the ship's `LocationEventBus`) | Ship identity |
 
 ---
 
@@ -184,10 +250,13 @@ pilot runs each frame. The pilot applies them to scale the computed input values
 
 | Signal | Source | Effect |
 |---|---|---|
-| `request_tactical_move` | `GameEventBus` (TacticalInputHandler) | Sets REACH\_POSITION goal at priority 2 |
-| `request_tactical_stop` | `GameEventBus` (TacticalInputHandler) | Clears priority 2 goal if active |
-| `request_formation_destination` | `GameEventBus` (FormationController) | Sets HOLD\_FORMATION goal at priority 3 |
-| `request_emergency_stop` | `GameEventBus` (WarpDrive) | Sets EMERGENCY\_BRAKE goal at priority 1 |
+| `request_tactical_move` | `LocationEventBus` (TacticalInputHandler via RequestRouter) | Sets REACH\_POSITION goal at priority 2 |
+| `request_tactical_stop` | `LocationEventBus` | Clears priority 2 goal if active |
+| `request_tactical_attack` | `LocationEventBus` | Clears priority 2 and 3 goals (the behavior flies the attack) |
+| `request_formation_destination` | `LocationEventBus` (FormationController, WarpFormUp) | Sets HOLD\_FORMATION goal at priority 3 (ignored while priority 1 or 2 is active) |
+
+EMERGENCY\_BRAKE is a method call, `request_emergency_stop()`, not a signal (no system
+calls it yet; the warp interrupt does not brake).
 
 ---
 
@@ -199,7 +268,7 @@ ship, and they are instrumented as one.
 
 | Metric | What it measures |
 |---|---|
-| `AIController.state_updates` | Total behavior + pilot processing time across all ships per frame |
+| `AIController.state_updates` | Total behavior + pilot processing time across all ships per frame (both nodes time their work under this one name) |
 | `AIController.active_count` | Number of ships with active behavior or autopilot this frame |
 
 ---
@@ -208,11 +277,13 @@ ship, and they are instrumented as one.
 
 ```
 /gameplay/ai/
-    AIPilot.gd          — physics-aware input reasoning; goal execution
-    AIPilot.tscn        — reusable scene; instanced as child of Ship.tscn
-/content/
+    AIPilot.gd          — physics-aware input reasoning; goal execution (added with new())
+/data/
     /ai_profiles/
-        default.tres    — AIPilotProfile Resource; standard ship class values
+        default.tres    — AIProfile Resource (pilot + behavior fields)
+/test/
+    FlightCheck.tscn    — headless check: move from rest / sideways, cruise lateral speed,
+                          overshoot, formation follow, emergency stop
 ```
 
 No file in the project may reference `NavigationController`, `nav_controller`,

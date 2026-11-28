@@ -326,7 +326,7 @@ Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) 
 | `warp_interrupted` | `ship, reason` | I+M | WarpDrive | HUD, effects |
 | `warp_charge_started` | `ship, charge_time: float, jump: bool` | I+M | WarpDrive (begin_charge, Q5) | WarpEffect → FoldCharge (jump only) |
 | `warp_forming_changed` | `ship, forming: bool` | I+M | LocationManager (forming up start / end, §2.5) | PilotHUD (warp panel text) |
-| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | I | FormationController (`facing` ZERO), WarpFormUp (`facing` = travel heading) | AIController |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | I | FormationController (`facing` = leader heading, F3), WarpFormUp (`facing` = travel heading) | AIPilot |
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner (interstellar jump only, Q4); `travel_time` = flash + dark (Q5) | WarpEffect (fold flash + dark) |
 | `warp_transit_changed` | `transit: Dictionary` (`WarpTransit.to_dict`) | G (all peers) | LocationManager → every peer, on start and retarget (Q4) | WarpEffect (owner: streak view), SystemMap (markers) |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | LocationManager → every peer, on arrival (Q4) | SystemMap |

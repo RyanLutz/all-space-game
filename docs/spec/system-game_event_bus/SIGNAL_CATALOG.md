@@ -146,7 +146,7 @@ signal request_tactical_stop(ship_ids: Array)
 signal ship_stance_changed(ship_id: int, stance: int)                             # [I] P5; owner's StanceController → AIController
 
 # ─── Formation ─────────────────────────────────────────────────────────────────
-signal request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3)  # [I] P5; server FormationController (facing ZERO = face destination); WarpFormUp (facing = travel heading, pre-merge)
+signal request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3)  # [I] P5; server FormationController (facing = leader heading, F3; ZERO = hold heading near the slot); WarpFormUp (facing = travel heading, pre-merge); heard by AIPilot
 signal navigation_order_completed(ship_id: int)                                   # [I] P5; heard by the server fleet layer
 
 # ─── Warp drive ────────────────────────────────────────────────────────────────

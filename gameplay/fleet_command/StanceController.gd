@@ -21,7 +21,8 @@ func _ready() -> void:
 
 
 func get_effective_stance(ship_id: int) -> int:
-	if ship_id in _escort_ship_ids:
+	# The player ship uses the queue stance for attack orders (system-fleet_command.md §5.9).
+	if ship_id in _escort_ship_ids or ship_id == get_parent().controlled_id:
 		return _escort_stance
 	return _stances.get(ship_id, DEFAULT_STANCE)
 
@@ -54,6 +55,8 @@ func on_escort_stance_changed(stance: int) -> void:
 	_escort_stance = stance as Stance
 	for id in _escort_ship_ids:
 		push(id)
+	if get_parent().controlled_id != 0:
+		push(get_parent().controlled_id)
 
 
 ## Send the effective stance to the ship's AI (its instance bus).

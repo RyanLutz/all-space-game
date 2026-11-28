@@ -111,6 +111,6 @@ func _formation_tick() -> void:
 		var destination := player_pos + world_offset
 		destination.y = 0.0
 
-		bus.request_formation_destination.emit(ship_id, destination, Vector3.ZERO)
+		bus.request_formation_destination.emit(ship_id, destination, forward)   # face the leader heading near the slot (F3)
 
 	_perf.end("FleetCommand.formation_tick")

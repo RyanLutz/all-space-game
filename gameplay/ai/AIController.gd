@@ -1,36 +1,21 @@
 extends Node
 class_name AIController
 
-## Unified flight + AI controller. Owns the full flight loop:
-##   - AI state machine (IDLE / PURSUE / ENGAGE / TACTICAL_ATTACK)
-##   - Tactical-order autopilot   (player + AI ships, signal-driven)
-##   - Formation following        (escort queue ships, signal-driven)
-##   - Emergency stop             (warp interrupt)
-##
-## Replaces the dissolved NavigationController. AIController is attached to
-## every ship (player + AI). Player ships skip the combat state machine but
-## still receive flight overrides via signals.
+## Behavior node (system-ai_behavior.md; the spec's AIBehavior): state machine, detection,
+## aim prediction and fire decisions. It produces one goal per frame on its sibling AIPilot,
+## which flies the ship (system-ai_pilot.md). Every simulated ship has both. On the player
+## ship this node is attack-only: no detection, no wander, only TACTICAL_ATTACK.
+## The state machine pauses while the pilot runs a Fleet Command goal (move, formation, brake).
 
 # ─── State Machine ─────────────────────────────────────────────────────────
 enum State { IDLE, PURSUE, ENGAGE, FLEE, REGROUP, SEARCH, ORBIT, TACTICAL_ATTACK }
-
-# ─── Flight Override Stack ─────────────────────────────────────────────────
-# Priority (highest first): EMERGENCY_STOP > TACTICAL_ORDER > FORMATION > NONE.
-# TACTICAL_ATTACK is a state-machine state, not a flight override — it shares
-# the AI ship's state machine slot and is set by signal.
-enum FlightMode { NONE, TACTICAL_ORDER, FORMATION, EMERGENCY_STOP }
-
-var _flight_mode: FlightMode = FlightMode.NONE
-var _destination: Vector3 = Vector3.ZERO
-var _arrived: bool = false
-var _thrust_fraction: float = 1.0
-var _facing: Vector3 = Vector3.ZERO   # formation: aim along this (ZERO = face the destination)
 
 var _current_state: State = State.IDLE
 
 # ─── References ────────────────────────────────────────────────────────────
 var profile: AIProfile = null
 var _is_player: bool = false
+var _pilot: AIPilot = null
 
 # ─── Detection ─────────────────────────────────────────────────────────────
 var _target_detected: bool = false
@@ -76,6 +61,7 @@ func _ready() -> void:
 	_primary_muzzle_speed = _BALANCE.default_ai_primary_muzzle_speed
 
 	var ship := get_parent() as Ship
+	_pilot = ship.get_node_or_null("AIPilot") as AIPilot if ship != null else null
 	_is_player = ship.is_player if ship != null else false
 	if not _is_player:
 		_active_ai_count += 1
@@ -83,16 +69,18 @@ func _ready() -> void:
 	_spawn_position = ship.global_position if ship != null else Vector3.ZERO
 	_spawn_position.y = 0.0
 
-	# Flight-mode signal listeners — both player and AI react.
 	if _event_bus:
-		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
+		_event_bus.request_tactical_attack.connect(_on_request_tactical_attack)
 		_event_bus.request_tactical_stop.connect(_on_request_tactical_stop)
-		_event_bus.request_formation_destination.connect(_on_request_formation_destination)
+		_event_bus.request_tactical_move.connect(_on_request_tactical_move)
 		_event_bus.ship_stance_changed.connect(func(id: int, stance: int) -> void:
 			if id == EntityRegistry.id_of(get_parent()):
 				_stance = stance)
 
-	# Combat-only init: detection, attack signals, wander target.
+	if ship != null:
+		_cache_primary_muzzle_speed(ship)
+
+	# Combat-only init: detection, wander target.
 	if not _is_player:
 		var detection := ship.get_node_or_null("DetectionVolume")
 		if detection:
@@ -102,130 +90,32 @@ func _ready() -> void:
 			(func() -> void:
 				if is_instance_valid(detection) and ship.is_in_group("player_fleet"):
 					detection.collision_mask = 1).call_deferred()
-
-		if _event_bus:
-			_event_bus.request_tactical_attack.connect(_on_request_tactical_attack)
-
-		_cache_primary_muzzle_speed(ship)
 		_pick_new_wander_target()
 		_current_state = State.IDLE
 
 
 # ─── Public API ────────────────────────────────────────────────────────────
 
-func is_idle() -> bool:
-	return _flight_mode == FlightMode.NONE
-
-
-func request_emergency_stop() -> void:
-	_flight_mode = FlightMode.EMERGENCY_STOP
-	_arrived = false
-
-
-## True while a tactical move order drives the ship (the command applier cancels it
-## on direct pilot control, N-20).
+## True while a tactical move (pilot) or a tactical attack (this node) drives the ship;
+## the command applier cancels it on direct pilot control (N-20).
 func has_tactical_order() -> bool:
-	return _flight_mode == FlightMode.TACTICAL_ORDER
+	return (_pilot != null and _pilot.has_tactical_order()) or _current_state == State.TACTICAL_ATTACK
 
 
 # ─── Physics Process ───────────────────────────────────────────────────────
 
 func _physics_process(delta: float) -> void:
+	if _pilot == null or _pilot.has_override():
+		return   # a Fleet Command goal flies the ship (system-ai_pilot.md §5)
+	if _is_player and _current_state != State.TACTICAL_ATTACK:
+		return
 	_perf.begin("AIController.state_updates")
-	match _flight_mode:
-		FlightMode.EMERGENCY_STOP:
-			_emergency_stop_update()
-		FlightMode.TACTICAL_ORDER:
-			_face_destination()
-			_flight_update()
-			if _arrived:
-				_flight_mode = FlightMode.NONE
-				_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(get_parent()))
-		FlightMode.FORMATION:
-			if _facing != Vector3.ZERO:
-				(get_parent() as Ship).input_aim_target = get_parent().global_position + _facing
-			else:
-				_face_destination()
-			_flight_update()
-			# Formation refreshes destination each tick — no completion signal.
-		FlightMode.NONE:
-			if not _is_player:
-				match _current_state:
-					State.IDLE:             _idle_process(delta)
-					State.PURSUE:           _pursue_process(delta)
-					State.ENGAGE:           _engage_process(delta)
-					State.TACTICAL_ATTACK:  _tactical_attack_process(delta)
+	match _current_state:
+		State.IDLE:             _idle_process(delta)
+		State.PURSUE:           _pursue_process(delta)
+		State.ENGAGE:           _engage_process(delta)
+		State.TACTICAL_ATTACK:  _tactical_attack_process(delta)
 	_perf.end("AIController.state_updates")
-
-
-# ─── Flight Methods ────────────────────────────────────────────────────────
-
-func _face_destination() -> void:
-	var ship := get_parent() as Ship
-	if ship != null:
-		ship.input_aim_target = _destination
-
-
-func _flight_update() -> void:
-	var ship := get_parent() as RigidBody3D
-
-	var to_dest: Vector3 = _destination - ship.global_position
-	to_dest.y = 0.0
-	var distance: float = to_dest.length()
-
-	var arrival_distance: float = float(profile.arrival_distance)
-	if distance <= arrival_distance:
-		ship.input_forward = 0.0
-		ship.input_strafe = 0.0
-		_arrived = true
-		return
-
-	_arrived = false
-
-	# Braking distance from constant-decel approximation, padded by margin.
-	var velocity: Vector3 = ship.linear_velocity
-	velocity.y = 0.0
-	var speed: float = velocity.length()
-
-	var max_decel: float = (ship.thruster_force * _thrust_fraction) / maxf(ship.mass, 0.001)
-	var brake_safety: float = float(profile.brake_safety_margin)
-	var braking_distance: float = 0.0
-	if max_decel > 0.0:
-		braking_distance = (speed * speed) / (2.0 * max_decel) * brake_safety
-
-	var ship_forward: Vector3 = -ship.transform.basis.z
-	var ship_right: Vector3 = ship.transform.basis.x
-
-	if distance <= braking_distance and speed > 0.1:
-		var brake_dir: Vector3 = -velocity.normalized()
-		ship.input_forward = brake_dir.dot(ship_forward) * _thrust_fraction
-		ship.input_strafe = brake_dir.dot(ship_right) * _thrust_fraction
-	else:
-		var dest_dir: Vector3 = to_dest / distance
-		ship.input_forward = dest_dir.dot(ship_forward) * _thrust_fraction
-		ship.input_strafe = dest_dir.dot(ship_right) * _thrust_fraction
-
-
-func _emergency_stop_update() -> void:
-	var ship := get_parent() as RigidBody3D
-	var velocity: Vector3 = ship.linear_velocity
-	velocity.y = 0.0
-	var speed: float = velocity.length()
-	if speed < _BALANCE.default_ai_emergency_stop_speed:
-		ship.input_forward = 0.0
-		ship.input_strafe = 0.0
-		_flight_mode = FlightMode.NONE
-		return
-	var brake_dir: Vector3 = -velocity.normalized()
-	ship.input_forward = brake_dir.dot(-ship.transform.basis.z)
-	ship.input_strafe = brake_dir.dot(ship.transform.basis.x)
-
-
-# ─── Internal flight setters (for combat states) ──────────────────────────
-
-func _set_flight_target(dest: Vector3, thrust_fraction: float) -> void:
-	_destination = Vector3(dest.x, 0.0, dest.z)
-	_thrust_fraction = clampf(thrust_fraction, 0.0, 1.0)
 
 
 # ─── State: IDLE ───────────────────────────────────────────────────────────
@@ -235,21 +125,12 @@ func _idle_process(delta: float) -> void:
 		_transition_to(State.PURSUE)
 		return
 
-	var ship := get_parent() as RigidBody3D
-	var dist_to_target := ship.global_position.distance_to(_wander_target)
-
-	if dist_to_target < profile.wander_arrival_distance:
+	if _wander_pause_timer > 0.0 and _pilot.goal_arrived():
 		_wander_pause_timer -= delta
 		if _wander_pause_timer <= 0.0:
 			_pick_new_wander_target()
-		# Hold position while paused
-		_set_flight_target(ship.global_position, 0.0)
-	else:
-		_set_flight_target(_wander_target, profile.wander_thrust_fraction)
-
-	# Face direction of travel while wandering
-	ship.input_aim_target = _wander_target
-	_flight_update()
+		return
+	_pilot.set_reach(_wander_target, profile.wander_thrust_fraction, profile.wander_arrival_distance)
 
 
 func _pick_new_wander_target() -> void:
@@ -282,9 +163,8 @@ func _pursue_process(_delta: float) -> void:
 		_transition_to(State.ENGAGE)
 		return
 
-	_set_flight_target(_target.global_position, profile.pursue_thrust_fraction)
-	ship.input_aim_target = _target.global_position
-	_flight_update()
+	_pilot.set_reach(_target.global_position, profile.pursue_thrust_fraction, -1.0,
+		_velocity_of(_target), _target.global_position)
 
 
 # ─── State: ENGAGE ──────────────────────────────────────────────────────────
@@ -300,140 +180,56 @@ func _engage_process(_delta: float) -> void:
 		_transition_to(State.IDLE)
 		return
 
-	var predicted_pos := _predict_aim_position(_target)
-	ship.input_aim_target = predicted_pos
-
-	var dist_to_target := ship.global_position.distance_to(_target.global_position)
-	var preferred: float = float(profile.preferred_engage_distance)
-	var ratio: float = dist_to_target / maxf(preferred, 1.0)
-	var engage_thrust: float = float(profile.engage_thrust_fraction)
-
-	if ratio < _BALANCE.default_ai_engagement_ratio_close:
-		var away := (ship.global_position - _target.global_position).normalized()
-		_set_flight_target(ship.global_position + away * _BALANCE.default_ai_retreat_distance, engage_thrust)
-		_flight_update()
-	elif ratio > _BALANCE.default_ai_engagement_ratio_far:
-		_set_flight_target(_target.global_position, engage_thrust)
-		_flight_update()
-	else:
-		# Sweet spot — stop translation, orbit via strafe
-		_set_flight_target(ship.global_position, 0.0)
-		_flight_update()
-		ship.input_strafe = _circle_direction * profile.strafe_thrust_fraction
-
-	# Orbit always faces target — overrides _flight_update's facing.
-	ship.input_aim_target = predicted_pos
-
-	# Fire decision (check stance)
-	if _should_hold_fire():
-		ship.input_fire[0] = false
-		return
-
-	var to_predicted := predicted_pos - ship.global_position
-	to_predicted.y = 0.0
-	var ship_forward := -ship.transform.basis.z
-	if to_predicted.length() > 0.001:
-		var aim_error_rad := ship_forward.angle_to(to_predicted.normalized())
-		if aim_error_rad <= deg_to_rad(profile.fire_angle_threshold):
-			ship.input_fire[0] = true
-		else:
-			ship.input_fire[0] = false
-	else:
-		ship.input_fire[0] = false
+	_attack(_target)
 
 
 # ─── State: TACTICAL_ATTACK ───────────────────────────────────────────────
 
 func _tactical_attack_process(_delta: float) -> void:
-	var ship := get_parent() as RigidBody3D
-
 	if not is_instance_valid(_tactical_target):
 		_tactical_target = null
 		_transition_to(State.IDLE)
 		if _event_bus:
-			_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(ship))
+			_event_bus.navigation_order_completed.emit(EntityRegistry.id_of(get_parent()))
 		return
+	_attack(_tactical_target)
 
-	var predicted_pos := _predict_aim_position(_tactical_target)
 
-	var dist_to_target := ship.global_position.distance_to(_tactical_target.global_position)
-	var preferred: float = float(profile.preferred_engage_distance)
-	var ratio: float = dist_to_target / maxf(preferred, 1.0)
-	var engage_thrust: float = float(profile.engage_thrust_fraction)
+## ENGAGE / TACTICAL_ATTACK: MAINTAIN_DISTANCE goal around the target, aim with lead, fire.
+func _attack(target: Node3D) -> void:
+	var ship := get_parent() as Ship
+	var predicted_pos := _predict_aim_position(target)
+	_pilot.set_maintain(target.global_position, _velocity_of(target),
+		float(profile.preferred_engage_distance), float(profile.engage_thrust_fraction),
+		_circle_direction, predicted_pos)
 
-	if ratio < _BALANCE.default_ai_engagement_ratio_close:
-		var away := (ship.global_position - _tactical_target.global_position).normalized()
-		_set_flight_target(ship.global_position + away * _BALANCE.default_ai_retreat_distance, engage_thrust)
-		_flight_update()
-	elif ratio > _BALANCE.default_ai_engagement_ratio_far:
-		_set_flight_target(_tactical_target.global_position, engage_thrust)
-		_flight_update()
-	else:
-		_set_flight_target(ship.global_position, 0.0)
-		_flight_update()
-		ship.input_strafe = _circle_direction * profile.strafe_thrust_fraction
-
-	ship.input_aim_target = predicted_pos
-
-	# Fire decision (check stance)
 	if _should_hold_fire():
 		ship.input_fire[0] = false
 		return
-
 	var to_predicted := predicted_pos - ship.global_position
 	to_predicted.y = 0.0
 	var ship_forward := -ship.transform.basis.z
-	if to_predicted.length() > 0.001:
-		var aim_error_rad := ship_forward.angle_to(to_predicted.normalized())
-		if aim_error_rad <= deg_to_rad(profile.fire_angle_threshold):
-			ship.input_fire[0] = true
-		else:
-			ship.input_fire[0] = false
-	else:
-		ship.input_fire[0] = false
+	ship.input_fire[0] = to_predicted.length() > 0.001 \
+		and ship_forward.angle_to(to_predicted.normalized()) <= deg_to_rad(profile.fire_angle_threshold)
+
+
+static func _velocity_of(n: Node3D) -> Vector3:
+	var v: Vector3 = n.linear_velocity if n is RigidBody3D else Vector3.ZERO
+	v.y = 0.0
+	return v
 
 
 # ─── Signal Handlers ──────────────────────────────────────────────────────
 
-func _on_request_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: String) -> void:
-	var my_id := EntityRegistry.id_of(get_parent())
-	if my_id not in ship_ids:
-		return
-
-	_destination = Vector3(destination.x, 0.0, destination.z)
-	_arrived = false
-	_flight_mode = FlightMode.TACTICAL_ORDER
-	_thrust_fraction = float(profile.autopilot_thrust_fraction)
-
-
 func _on_request_tactical_stop(ship_ids: Array) -> void:
-	var my_id := EntityRegistry.id_of(get_parent())
-	if my_id not in ship_ids:
-		return
-	if _flight_mode == FlightMode.TACTICAL_ORDER:
-		_flight_mode = FlightMode.NONE
-		_arrived = true
-		var ship := get_parent()
-		ship.input_forward = 0.0
-		ship.input_strafe = 0.0
-	# AI ships: also drop any tactical-attack state
-	if not _is_player and _current_state == State.TACTICAL_ATTACK:
+	if EntityRegistry.id_of(get_parent()) in ship_ids and _current_state == State.TACTICAL_ATTACK:
 		_tactical_target = null
 		_transition_to(State.IDLE)
 
 
-func _on_request_formation_destination(ship_id: int, destination: Vector3, facing: Vector3) -> void:
-	if EntityRegistry.id_of(get_parent()) != ship_id:
-		return
-	if _flight_mode == FlightMode.TACTICAL_ORDER \
-			or _flight_mode == FlightMode.EMERGENCY_STOP:
-		return    # higher-priority override active
-
-	_destination = Vector3(destination.x, 0.0, destination.z)
-	_facing = facing
-	_arrived = false
-	_flight_mode = FlightMode.FORMATION
-	_thrust_fraction = float(profile.formation_thrust_fraction)
+## A move order replaces an attack order (system-ai_pilot.md §5 as built).
+func _on_request_tactical_move(ship_ids: Array, _destination: Vector3, _queue_mode: String) -> void:
+	_on_request_tactical_stop(ship_ids)
 
 
 func _on_request_tactical_attack(ship_ids: Array, target_id: int, _queue_mode: String) -> void:
@@ -526,10 +322,12 @@ func _on_enter_state(state: State) -> void:
 
 
 func _on_exit_state(_state: State) -> void:
-	# Clear fire inputs on leaving any state
+	# Clear fire inputs and the pilot goal on leaving any state
 	var ship := get_parent() as Ship
 	if ship != null:
 		ship.input_fire[0] = false
+	if _pilot != null:
+		_pilot.clear_goal()
 
 
 # ─── Helpers ───────────────────────────────────────────────────────────────

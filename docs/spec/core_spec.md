@@ -188,6 +188,7 @@ Code status: live from P4 (2026-11-24). `LocationEventBus.of(node)` returns the 
         /ai/
             AIController.gd
             AIController.tscn
+            AIPilot.gd
         /weapons/
             ProjectileManager.cs
             GuidedProjectilePool.gd

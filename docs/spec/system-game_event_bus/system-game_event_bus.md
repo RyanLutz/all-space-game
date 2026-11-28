@@ -376,7 +376,7 @@ is a screen-space coordinate, not a world-space position.
 |---|---|---|---|
 | `escort_queue_changed` | `ship_ids: Array` | EscortQueue | StanceController, EscortPanel |
 | `escort_stance_changed` | `stance: int` | EscortQueue | StanceController, EscortPanel |
-| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | FormationController (`facing` ZERO), WarpFormUp (travel heading) | AIController |
+| `request_formation_destination` | `ship_id: int, destination: Vector3, facing: Vector3` | FormationController (`facing` = leader heading, F3), WarpFormUp (travel heading) | AIPilot |
 | `navigation_order_completed` | `ship_id: int` | AIController | EscortQueue (return-to-escort check) |
 
 **`escort_queue_changed` note:** Emitted whenever ships are added to or removed from

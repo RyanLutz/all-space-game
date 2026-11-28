@@ -3124,3 +3124,74 @@ Warp Panel (new); feature_spec-pilot_galaxy_transition.md (map exit height).
   the live run used LocationWarpTest (Main.tscn + scripted requests), which now also checks forming up,
   the arrival formation and the camera zoom / mode after each warp.
 Spec updated: yes
+
+## 2026-11-27 — F3: AI flight per system-ai_pilot.md (AIPilot), no sideways slide
+
+User report: "a controller was overriding actual physics and the ships just slide sideways toward their
+target". Cause: `AIController._flight_update` projected the destination direction (and the brake
+direction) on forward AND strafe, so ships thrust sideways at the target; it ignored the current
+velocity (no lateral cancel, no target-velocity match) and completed an order at 25 m with any speed
+(fighter: 85 m/s at "arrival"). `_emergency_stop_update` braked the same way. AIPilot was specified
+but never built.
+Spec: system-ai_pilot.md §2, §4, §5, §6 (algorithm as built), §7, §9, §10, §11; system-ai_behavior.md
+§2, §7, §12; system-fleet_command.md §5.9 + signal table; SIGNAL_CATALOG, system-game_event_bus.md,
+system-warp_transition.md (`facing` from FormationController); core_spec file tree; SYSTEMS.md.
+- Structure: new node `AIPilot` (`gameplay/ai/AIPilot.gd`, added with new() by ShipFactory on every
+  simulated ship) owns the goal stack (EMERGENCY_BRAKE > tactical REACH_POSITION > HOLD_FORMATION >
+  behavior goal) and all flight. `AIController` stays as the behavior node (the spec's AIBehavior):
+  the name is kept because Session (N-20), LocationManager transfer records, tests and the metric
+  names use it. AIController sets REACH_POSITION / MAINTAIN_DISTANCE goals on its sibling each frame;
+  tree order (AIController before AIPilot) runs behavior first in the frame.
+- One profile resource: the pilot fields stay in `AIProfile` (no separate AIPilotProfile); new fields
+  `arrival_speed` 3 m/s, `velocity_response_sec` 0.15 s, `station_keep_distance` 60 m.
+- Algorithm (spec §6): desired velocity = target velocity + closing speed min(sqrt(2ad/margin),
+  d/(4·tau)) (physics-honest braking curve + critically damped final approach); acceleration =
+  (desired − v)/tau + v·linear_damp (drag feed-forward: without it an escort lagged 25 m behind a
+  100 m/s slot), limited to the thrust fraction. Nose toward the target, tilted toward the drift to
+  cancel; near the target the goal facing. Main thrust always; reverse / strafe only to cancel motion
+  relative to the target, except in station keeping and combat orbit. Arrival = within
+  arrival_distance AND slower than arrival_speed.
+- No flip-and-burn: Ship.gd gives reverse and lateral thrust the same force as main thrust, so a flip
+  has no physical gain and would turn every short hop around. Ships face the target and brake with
+  reverse thrust (velocity is on the nose axis, so no slide).
+- Formation: the slot velocity is estimated from two pushes in a row, stepped forward by half a push
+  (a braking leader was followed 0.125 s late: 39 m overshoot → 17 m), and the slot is extrapolated
+  between pushes; after 2 push intervals with no push (leader in Tactical) the slot is held still.
+  FormationController now sends the leader heading as `facing` (escorts no longer spin toward a slot
+  point 20 m away). The goal is the base for F4 (leader + offset).
+- Emergency stop: full thrust against the velocity (limited to what stops the ship this frame), nose
+  along the velocity line; still a method call (`AIPilot.request_emergency_stop()`), no caller yet.
+- Attack orders: an attack order clears the pilot's move and formation goals (bug: an escort in
+  FORMATION ignored the Defensive fan-out attack, because the old controller never ran its state
+  machine while in FORMATION). A move order ends a tactical attack (was: the attack resumed after
+  arrival).
+- Player ship attack orders: the player ship gets an attack-only AIController (no detection, no
+  wander, active count unchanged) that runs TACTICAL_ATTACK: MAINTAIN_DISTANCE via AIPilot, lead aim,
+  primary fire within fire_angle_threshold. Spec was silent on firing: it fires like an escort with
+  the queue stance (`StanceController.get_effective_stance` returns the queue stance for the
+  controlled ship and pushes it on change). `has_tactical_order()` now also covers an attack, so N-20
+  cancels it in Pilot mode.
+- Metric: both nodes time their work as `AIController.state_updates` (spec §10 "one metric").
+  StressTest (dedicated server, 250 AI ships, 750 asteroids, this machine): per-frame AI 0.90–1.01 ms
+  before, 1.17–1.30 ms after (+~0.27 ms ≈ 1 µs per ship, partly the second begin/end pair); frame
+  6.0 → 6.4 ms.
+- `fleet_default.formation_thrust_fraction` 0.85 → 1.0: at 0.85 an escort's top speed (thrust / drag)
+  is below a same-class leader at full thrust, so escorts fell behind for as long as the player held
+  thrust (seen live in Main.tscn; same before F3). At 1.0 they match the leader but cannot close a gap
+  at top speed (group speed is F4).
+- Forming up before a warp takes 4.2–7.1 s in LocationWarpTest (Q8: 3.3–4.5 s), still inside the
+  8 s timeout: escorts now turn toward a slot farther than 2 × station_keep_distance (120 m) instead
+  of strafing to it, then turn to the heading. Station-keeping zone: nose = facing within 60 m,
+  blend to the chase direction up to 120 m, free strafe within 120 m (with a narrower zone a run hit
+  the 8 s timeout: escorts in the 40 m slot tolerance were still turned toward the slot).
+- Unused now (left in GameplayBalance, as other unused default_ai_* fields): engagement_ratio_close /
+  _far, retreat_distance.
+- Test: `test/FlightCheck.tscn` (headless). Before (old code): fighter 3 km "arrival" at 85 m/s,
+  corvette at 5.7 m/s, formation mean slot error 49 m with 180° heading error, 31 m overshoot,
+  emergency stop braking sideways. After: fighter 3 km from rest / with 150 m/s sideways: cruise
+  lateral ≤ 0.9 m/s, overshoot 0, order completed at 15.3 s at 2.8 m/s 1.1 m from the point; corvette
+  200 m arrives at 2.9 m/s; formation mean slot error 3.2 m, lateral 0.3 m/s, heading error 0.1°,
+  17 m past the slot when the leader brakes 100 m/s²; emergency stop 0.62 s / 55 m (as before);
+  combat case: enemy engages at a mean 359 m (preferred 350), the player ship under an attack order
+  fires.
+Spec updated: yes

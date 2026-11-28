@@ -115,8 +115,8 @@ func spawn_ship(
 		ship.freeze = true
 		ship.set_physics_process(false)
 	else:
-		# Player ship gets an AIController in autopilot-only mode for tactical
-		# move orders, formation following, and warp emergency-stop.
+		# Player ship gets an AIPilot (tactical move orders, formation, emergency stop)
+		# and an attack-only AIController (tactical attack orders).
 		_attach_ai_components(ship, ai_profile_id, is_player)
 
 	ship.add_to_group("ships")
@@ -188,13 +188,20 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 		detection.add_child(shape)
 		ship.add_child(detection)
 
-	# AIController — flight + state machine (autopilot-only on player ships).
-	# Must be added after DetectionVolume so its _ready() can find the sibling.
+	# AIPilot flies the ship (system-ai_pilot.md); AIController is the behavior node
+	# (attack-only on player ships). AIController must come before AIPilot in the tree
+	# (it sets the goal, then the pilot writes inputs in the same physics frame) and after
+	# DetectionVolume so its _ready() can find both siblings.
+	var pilot := AIPilot.new()
+	pilot.name = "AIPilot"
+	pilot.profile = profile_data
+	ship.add_child(pilot)
 	const _AI_SCENE := preload("res://gameplay/ai/AIController.tscn")
 	var ai := _AI_SCENE.instantiate() as AIController
 	ai.name = "AIController"
 	ai.profile = profile_data
 	ship.add_child(ai)
+	ship.move_child(ai, pilot.get_index())
 
 
 # ─── Stat Resolution ────────────────────────────────────────────────────────

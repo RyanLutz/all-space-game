@@ -89,7 +89,7 @@ one commit (or a few) on `revision/instanced-multiplayer`, decisions logged, no 
 |---|---|---|
 | F1 | Camera zoom stays the same after an in-system warp and a fold jump | done (5f72208) |
 | F2 | Escorts form up in warp formation before the warp starts (timeout from data) | done (5f72208) |
-| F3 | AI flight per `docs/spec/system-ai/system-ai_pilot.md`: no sideways slide | in progress |
+| F3 | AI flight per `docs/spec/system-ai/system-ai_pilot.md`: no sideways slide | done (AIPilot, see decisions_log 2026-11-27 F3) |
 | F4 | Group movement as a unit (below) | after F3 |
 
 Finding for F3: `system-ai_pilot.md` (AIPilot) was specified but never built on any branch.

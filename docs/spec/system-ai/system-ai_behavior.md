@@ -50,6 +50,16 @@ Any Autonomous Ship (RigidBody3D)
 carry `AIBehavior` — the player's own input drives decisions. `AIPilot` is present on
 every ship including the player's.
 
+**As built (F3, 2026-11-27):** the behavior node is named `AIController`
+(`gameplay/ai/AIController.gd`), not `AIBehavior`: the name is used by Session (N-20), the
+location transfer records and several tests, and the canonical metric names start with it.
+It is on every simulated ship. On the player ship it is attack-only: no detection, no
+wander; it runs only the TACTICAL\_ATTACK state when the player ship gets an attack order
+(`system-fleet_command.md` §5.9). Its profile is `AIProfile` (pilot and behavior fields in
+one resource). It produces goals on its sibling `AIPilot` and pauses its state machine while
+the pilot runs a Fleet Command goal (priorities 1–3). `has_tactical_order()` is true while a
+tactical move (pilot) or a tactical attack (behavior) is active (N-20 cancel in Session).
+
 **Node name contracts:**
 - `AIBehavior` — stable name; referenced by `ShipFactory`
 - `AIPilot` — stable name; referenced by `AIBehavior` to set goals
@@ -210,6 +220,10 @@ The ship is in active combat. It maneuvers relative to the threat and fires when
 conditions are met.
 
 **Goal produced:** MAINTAIN\_DISTANCE at `preferred_engage_distance` from the threat.
+The circle is part of this goal (circle direction + circle speed from
+`strafe_thrust_fraction`, `system-ai_pilot.md` §6); the pilot strafes to hold it.
+TACTICAL\_ATTACK (a Fleet Command attack order) produces the same goal around the ordered
+target.
 
 **Behavior:**
 - Set the pilot's goal to maintain `preferred_engage_distance` from the threat.
@@ -301,6 +315,10 @@ All events are emitted on `GameEventBus`. No external system polls AI state dire
 ---
 
 ## 12. Signals Consumed
+
+**As built:** `AIController` consumes `request_tactical_attack` (enter TACTICAL\_ATTACK),
+`request_tactical_stop` and `request_tactical_move` (leave TACTICAL\_ATTACK), and
+`ship_stance_changed` (effective stance from the owner's StanceController).
 
 `AIBehavior` does not consume Fleet Command signals directly. Those are handled by
 `AIPilot`'s override stack. `AIBehavior` produces goals; Fleet Command overrides them
