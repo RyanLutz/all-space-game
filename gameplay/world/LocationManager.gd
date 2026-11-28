@@ -20,7 +20,6 @@ var _factory: ShipFactory = null
 var _pending: Dictionary = {}         # net_id → [StringName target location id, peer_id, WarpFormUp]
 var _last_combat: Dictionary = {}     # net_id → msec of last damage taken or dealt
 var _report_t: float = 0.0
-var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
 var _perf: Node
 var _boot_world: World3D = null   # the root's original world, kept referenced
 var _occupied: Dictionary = {}    # LocationInstance → true (had a peer at the last check)
@@ -110,7 +109,7 @@ func _spawn_starting_escorts(player: Ship, rec: PlayerRecord, inst: LocationInst
 	await get_tree().process_frame
 	await get_tree().process_frame
 	for id in ids:
-		GameEventBus.request_tactical_add_to_escort.emit(id)
+		rec.escort.add(id)   # server side: straight to the record, not the client request (A-5)
 
 
 ## A remote peer joined (P6): its ship appears in the host's current location, at the
@@ -164,7 +163,6 @@ func _activate(id: StringName) -> LocationInstance:
 ## Make `inst` the shown instance on this machine. Its state is the server's business
 ## (occupancy, _update_occupancy); a replica instance is always active.
 func _show(inst: LocationInstance) -> void:
-	var system_changed := _shown == null or _shown.definition.system_id != inst.definition.system_id
 	_shown = inst
 	# Client side: render the shown world and mirror its bus (system-instance_isolation.md §2.1, §3).
 	# Keep the boot world alive: freeing the world the root viewport just left makes
@@ -175,8 +173,6 @@ func _show(inst: LocationInstance) -> void:
 	# Nodes outside any instance resolve the shown instance (system-locations.md §3.1).
 	get_tree().current_scene.set_meta(EntityRegistry.INSTANCE_META, inst.registry)
 	get_tree().current_scene.set_meta(LocationEventBus.META, inst.bus)
-	if system_changed:
-		StarField.current_system = _star_record(inst.definition.system_id)
 	_report_counts()
 	GameEventBus.shown_location_changed.emit(inst.definition.id)
 
@@ -656,27 +652,6 @@ func _scatter(inst: LocationInstance, entry: Dictionary) -> Vector3:
 	return pos
 
 
-## Galaxy record for a system; hand-authored systems outside the catalog get a
-## temporary record (same fallback the old GameOrchestrator used).
+## Galaxy record for a system (StarField.record_for: catalog, else a temporary record).
 func _star_record(system_id: StringName) -> SFStarRecord:
-	for star: SFStarRecord in StarField.get_destinations():
-		if star.system_id == system_id:
-			return star
-	if _temp_records.has(system_id):
-		return _temp_records[system_id]
-	var manifest_pos: Array = []
-	var res := ResourceLoader.load("res://content/systems/%s/system.tres" % system_id) as SystemData \
-		if ResourceLoader.exists("res://content/systems/%s/system.tres" % system_id) else null
-	if res != null:
-		manifest_pos = res.galaxy_position
-	var record := SFStarRecord.new()
-	record.system_id = system_id
-	record.galaxy_position = Vector3(float(manifest_pos[0]), float(manifest_pos[1]), float(manifest_pos[2])) \
-		if manifest_pos.size() >= 3 else Vector3.ZERO
-	record.star_type = &"yellow_dwarf"
-	record.color = Color(1.0, 0.9, 0.5)
-	record.brightness = 0.7
-	record.apparent_size = 0.0006
-	record.warp_range = 12000.0
-	_temp_records[system_id] = record
-	return record
+	return StarField.record_for(system_id)

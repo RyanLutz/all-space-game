@@ -48,7 +48,7 @@ func _draw() -> void:
 		return
 
 	# ── Background ────────────────────────────────────────────────────────────
-	draw_circle(_center, _radius, Color(0.016, 0.039, 0.078, 0.96))
+	draw_circle(_center, _radius, UITokens.RADAR_BG)
 
 	# ── Inner range rings ─────────────────────────────────────────────────────
 	for i in RING_COUNT:
@@ -73,7 +73,7 @@ func _draw() -> void:
 
 	# ── Sweep line ────────────────────────────────────────────────────────────
 	var sweep_end := _center + Vector2(cos(_sweep_angle), sin(_sweep_angle)) * _radius
-	draw_line(_center, sweep_end, Color(0.133, 0.800, 0.659, 0.65), 1.5)
+	draw_line(_center, sweep_end, UITokens.RADAR_SWEEP, 1.5)
 
 	# ── Outer border ─────────────────────────────────────────────────────────
 	draw_arc(_center, _radius, 0.0, TAU, 128, UITokens.GREY_20, 1.5)

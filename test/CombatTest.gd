@@ -6,7 +6,6 @@ extends Node3D
 
 
 const PilotHUDScene := preload("res://ui/PilotHUD.tscn")
-const UIThemeRes      := preload("res://ui/UITheme.tres")
 
 ## Controls (Pilot mode):
 ##   W / S / A / D  — thrust
@@ -128,7 +127,6 @@ func _setup_game_ui() -> void:
 
 	var pilot_hud := PilotHUDScene.instantiate()
 	pilot_hud.name = "PilotHUD"
-	pilot_hud.theme = UIThemeRes
 	_ui_layer.add_child(pilot_hud)
 
 

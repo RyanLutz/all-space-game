@@ -2,10 +2,11 @@ extends SpaceBody
 class_name Asteroid
 
 ## A destructible asteroid. Extends SpaceBody (RigidBody3D) with Jolt axis locks
-## to stay on the XZ play plane. Procedurally created by ChunkStreamer — no .tscn needed.
+## to stay on the XZ play plane. Created in code by LocationSpawner (spawn tables) — no .tscn needed.
 ## apply_damage signature matches Ship so the projectile hit pipeline works without branching.
 
 const _DEBRIS_SCENE: PackedScene = preload("res://gameplay/world/Debris.tscn")
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 var hull_hp: float = 100.0
 var hull_max: float = 100.0
@@ -13,7 +14,7 @@ var size_tier: String = "medium"
 ## Obstacle radius for group paths and follower avoidance (F4; = collision radius).
 var nav_radius: float = 0.0
 
-# Debris config — set by ChunkStreamer from world_config.json
+# Debris config — set by LocationSpawner from world_config.tres
 var _debris_count_min: int = 2
 var _debris_count_max: int = 5
 var _debris_speed_min: float = 40.0
@@ -31,7 +32,8 @@ func _ready() -> void:
 	axis_lock_angular_z = true
 
 	# Random slow yaw spin for visual variety
-	angular_velocity = Vector3(0.0, randf_range(-0.3, 0.3), 0.0)
+	var spin: float = _BALANCE.asteroid_spin_max
+	angular_velocity = Vector3(0.0, randf_range(-spin, spin), 0.0)
 
 	add_to_group("asteroids")
 	add_to_group("physics_bodies")
@@ -94,7 +96,7 @@ func _destroy() -> void:
 		debris.velocity.y = 0.0
 		debris.lifetime = _debris_lifetime
 		debris.global_position = global_position
-		# Add as sibling under chunk node
+		# Add as sibling (under the location instance)
 		get_parent().add_child(debris)
 
 	if _event_bus:

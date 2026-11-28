@@ -779,6 +779,12 @@ func _update_zoom(delta: float) -> void:
 # ─── Main Loop ────────────────────────────────────────────────────────────────
 
 func _physics_process(delta: float) -> void:
+	PerformanceMonitor.begin("Camera.update")
+	_camera_update(delta)
+	PerformanceMonitor.end("Camera.update")
+
+
+func _camera_update(delta: float) -> void:
 	if not is_inside_tree():
 		return
 

@@ -183,9 +183,9 @@ yet implemented — this records the contract and ownership boundary.
 
 ## 6. Performance Instrumentation
 
-The camera is lightweight — one spring calculation and one `look_at` per frame. It is not instrumented by default.
-
-If profiling identifies the camera as a concern, wrap the full physics process body using the reserved metric name `Camera.update`. This name is in the canonical table in the Core Spec. Do not add it to the performance overlay by default.
+The full `GameCamera._physics_process` body (follow, tactical pan, galaxy map, celestial pass)
+is wrapped in `Camera.update` (R1a 2026-11-28, A-9: the overlay row read 0 before). The name is
+in the canonical table in the Core Spec.
 
 ---
 

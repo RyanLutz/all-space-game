@@ -59,31 +59,28 @@ holds a reference to any UI node.
 
 ## Resources Defined
 
-### UITokens Resource (`UITokens.tres`)
+### UITokens (`ui/UITokens.gd`, autoload `UITokens`)
 
-`UITokens.tres` is an instance of a custom `Resource` subclass. It holds all color and
-typography tokens as exported properties, making every design value inspectable and editable
-in the Godot Inspector without modifying a script.
+As built (D-13, 2026-11-28): `UITokens` is an autoload script that holds every color,
+typography, geometry and surface token as a `const`, plus the font helpers. It is not a
+`.tres` Resource; a token changes in the script, not in the Inspector.
 
-It is the **single source of truth** for all visual values. No UI scene, theme, or script
-may hardcode a color, font size, or surface value that is defined here. All styling flows
-through this resource.
+It is the **single source of truth** for all visual values. No UI scene or script may
+hardcode a color, font size, or surface value: add a token to `UITokens.gd` and use it
+(R1a moved the last literals in PilotHUD, Radar and GalaxyStar there). Because `UITokens`
+is an autoload instance, a token cannot be used in another script's `const` expression.
 
-The resource is loaded once at startup and remains available for the lifetime of the session.
+### Theme
 
-### UITheme (`UITheme.tres`)
-
-A standard Godot `Theme` resource. All `StyleBoxFlat` definitions, font assignments, and
-default color overrides reference token values from `UITokens.tres`. No UI scene overrides
-theme properties inline.
+There is no `UITheme.tres` (deleted in R1a, D-16: the game never applied it). Each UI node
+builds its `StyleBoxFlat` and font overrides in code from `UITokens`.
 
 ---
 
 ## Design Tokens
 
 These are the only values UI nodes may use for color, typography, and surface styling.
-All token values live in `UITokens.tres` and are editable in the Godot Inspector without
-modifying a script.
+All token values live in `ui/UITokens.gd` as constants.
 
 ### Grey Scale — Primary Text System
 
@@ -138,7 +135,7 @@ All panels use `surface`. Active slot backgrounds use `surface-raised`.
 
 ### Padding
 
-Standard and compact padding values are defined in `UITokens.tres`.
+Standard and compact padding values are defined in `ui/UITokens.gd`.
 
 Full panel geometry rules, clip sizes, and padding values live in `phase-ui_tokens.md`
 (tier 3 — not yet written).
@@ -373,9 +370,7 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 
 | Event                    | Consumer        | Description                                      |
 |--------------------------|-----------------|--------------------------------------------------|
-| `ship_hull_changed`      | `PilotHUD`      | Updates hull bar and percentage label            |
-| `ship_shield_changed`    | `PilotHUD`      | Updates segmented shield bar                     |
-| `ship_power_changed`     | `PilotHUD`      | Updates power bar                                |
+| *(polled, N-10)*         | `PilotHUD`      | Hull, shield and power bars: the HUD reads the local ship each frame (the `ship_*_changed` signals are deleted, A-2) |
 | `ship_position_changed`  | `PilotHUD`      | Updates coordinate and speed string              |
 | `weapon_heat_changed`    | `PilotHUD`      | Updates heat bar state for the relevant slot     |
 | `weapon_ammo_changed`    | `PilotHUD`      | Updates ammo count for the relevant slot         |
@@ -386,7 +381,6 @@ Full overlay dimensions, dash patterns, animation rates, and projection math liv
 | `enemy_position_updated` | `PilotHUD`      | Updates radar dot positions                      |
 | `fleet_roster_changed`   | `EscortPanel`   | Rebuilds fleet roster list                       |
 | `ship_selected`          | `EscortPanel`   | Updates selected state in roster                 |
-| `ship_hull_changed`      | `EscortPanel`   | Updates roster HP bar for the relevant ship      |
 | `order_issued`           | `ContextMenu`   | Updates active state on order toolbar buttons    |
 | `mode_changed`           | Both HUDs       | Switches visibility; resets transient UI state   |
 | `tactical_selection_changed` | `ShipPips` | Selected rings (Q6)                            |
@@ -417,8 +411,6 @@ Target budget: < 0.5ms per HUD per frame on target hardware.
 |--------------------------------|-----------------------------------------------------------|
 | `system-ui_design.md` | This file                                               |
 | `ui/UITokens.gd`               | Autoload defining all design token constants and font helpers      |
-| `ui/UITokens.tres`             | Project instance of UITokens — all token values live here       |
-| `ui/UITheme.tres`              | Godot Theme resource — all StyleBoxFlat and font assignments |
 | `ui/PilotHUD.tscn`             | Pilot mode HUD scene                                      |
 | `ui/PilotHUD.gd`               | Pilot HUD controller — subscribes to events, updates display |
 | `ui/tactical/ContextMenu.gd`   | Popup menu for stance, escort, and order actions            |
@@ -473,12 +465,8 @@ HUD implementation should not begin until `GameEventBus` and at least one emitti
 
 ## Success Criteria
 
-- [ ] `UITokens.tres` is the single source of all color and font values; no UI scene or script
-      contains a hardcoded color that is not read from this resource
-- [ ] `UITheme.tres` is applied to both HUD scenes; removing the theme visually breaks the
-      layout, confirming nothing is hardcoded inline
-- [ ] All token values are editable in the Godot Inspector via `UITokens.tres` without
-      modifying any script
+- [ ] `ui/UITokens.gd` is the single source of all color and font values; no UI scene or script
+      contains a hardcoded color that is not read from it
 - [ ] Pilot HUD displays shield segments, hull bar, power bar, and 4 weapon slots with correct
       values driven by `GameEventBus` events from Ship and Weapon systems
 - [ ] Heat bar transitions correctly between cool / warm / critical states; pulse animation

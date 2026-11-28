@@ -43,6 +43,10 @@ func _generate_manifest(system_id: String, galaxy_seed: int, cfg: Dictionary) ->
 	var planets  := _generate_planets(rng, archetype, cfg)
 	var belts    := _generate_belts(rng, archetype, planets, cfg)
 
+	# Keys no system reads since the chunk streamer and Star.gd went (C-21): stars
+	# star_center_depth / exclusion_radius / light_range, planets planet_depth / orbit_speed /
+	# moons, belts density_multiplier / asteroid_type_weights. Kept on purpose: their rng draws
+	# fix the sequence, so removing them changes every generated system (LocationKindCheck golden).
 	return {
 		"system_id": system_id,
 		"seed":      system_seed,

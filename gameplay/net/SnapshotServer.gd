@@ -70,7 +70,7 @@ func _firing_hardpoint(bus: LocationEventBus, muzzle: Vector3, owner_id: int) ->
 	var hps := ship.get_hardpoints()
 	for i in hps.size():
 		var p: Vector3 = (hps[i] as HardpointComponent).get_weapon().get_muzzle_pos()
-		var d := Vector2(p.x - muzzle.x, p.z - muzzle.z).length_squared()
+		var d := Vector3(p.x - muzzle.x, 0.0, p.z - muzzle.z).length_squared()
 		if d < best_d:
 			best_d = d
 			best = i
@@ -191,15 +191,17 @@ func _build(rec: PlayerRecord) -> PackedByteArray:
 		if id == 0:
 			continue
 		var body := e as RigidBody3D
-		if body != null and body.sleeping:
-			if sent.has(id):
-				continue
-			sent[id] = true
-		else:
+		var asleep := body != null and body.sleeping
+		if asleep and sent.has(id):
+			continue
+		if not asleep:
 			sent.erase(id)
 		if me != null and not far_turn and e != me \
 				and e.global_position.distance_squared_to(me.global_position) > far2:
 			continue
+		# Mark sent only when it is written: a far body skipped this turn still goes once (C-19).
+		if asleep:
+			sent[id] = true
 		_write_entry(b, HEADER + ENTRY * n, id, e, body, e == me)
 		n += 1
 	b.resize(HEADER + ENTRY * n)

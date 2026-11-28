@@ -28,7 +28,7 @@ class_name LocationsConfig
 @export_group("Generation")
 # Per-kind generation rules and spawn tables: content/location_kinds/<id>/kind.tres (§4.6).
 ## Generated entry points sit on a ring at radius × this fraction.
-@export var entry_ring_fraction: float = 0.5
+@export var entry_ring_fraction: float = 0.05
 ## Authored spawn_zones attach to the nearest location; local offset is clamped to this.
 @export var spawn_zone_max_offset: float = 3000.0
 

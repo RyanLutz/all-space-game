@@ -6,9 +6,7 @@ class_name GroupPath
 ## (`margin`). No navmesh: a straight-line check against circles, then a waypoint around the
 ## first blocking circle, both halves checked again.
 
-## Detour waypoints are built for a circle this much larger, so the new segments (tangent to it)
-## are not read as blocked by the circle itself (numerical tolerance, not a tuning value).
-const TANGENT_SLACK := 1.02
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 
 
 ## Asteroids (radius >= min_radius) and stations of one instance.
@@ -62,7 +60,7 @@ static func push_out(p: Vector3, obs: Array, margin: float) -> Vector3:
 ## a and b, on the side with the shorter path that is not inside another circle.
 static func detour(a: Vector3, b: Vector3, o: Array, obs: Array, margin: float) -> Vector3:
 	var c: Vector3 = o[0]
-	var r: float = (float(o[1]) + margin) * TANGENT_SLACK
+	var r: float = (float(o[1]) + margin) * _BALANCE.group_path_tangent_slack
 	var best := Vector3.INF
 	var best_len := INF
 	var best_free := false

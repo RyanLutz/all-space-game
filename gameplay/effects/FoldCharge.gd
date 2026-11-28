@@ -115,7 +115,7 @@ func _on_state_changed(ship: Node, _old: String, new_state: String) -> void:
 
 
 ## The lead plus the owner's fleet ships within escort_warp_radius (client view of the escort rule:
-## the server takes the escort queue at charge completion; on a client the fleet group stands in).
+## the server fixes the escort set at the request; on a client the owner's fleet ships stand in).
 func _fleet_of(lead: Ship) -> Array:
 	var out: Array = [lead]
 	var reg := EntityRegistry.of(lead)
@@ -215,5 +215,5 @@ static func _radius_of(ship: Node3D) -> float:
 		var box: AABB = (inv * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
 		for i in 8:
 			var p := box.get_endpoint(i)
-			r = maxf(r, Vector2(p.x, p.z).length())
+			r = maxf(r, Vector3(p.x, 0.0, p.z).length())
 	return r

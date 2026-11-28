@@ -11,9 +11,7 @@ extends Area3D
 const HOVER_RING_RADIUS_FACTOR  := 2.5     # ring centre radius as multiple of star radius
 const HOVER_RING_TUBE_FACTOR    := 0.10    # tube half-width as fraction of ring centre radius
 const HOVER_RING_ALPHA          := 0.3
-const HOVER_RING_COLOR          := Color(0.7, 0.85, 1.0, 1.0)   # faint light blue
 const SELECTION_RING_ALPHA      := 0.9
-const SELECTION_RING_COLOR      := Color(0.25, 0.82, 1.0, 1.0)  # bright cyan
 const LABEL_FONT_SIZE           := 12
 const LABEL_PIXEL_SIZE          := 0.04
 const LABEL_OFFSET_FACTOR       := 4.0    # Y offset as multiple of star radius
@@ -88,8 +86,8 @@ func _build_hover_visuals() -> void:
 
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.albedo_color = Color(HOVER_RING_COLOR.r, HOVER_RING_COLOR.g,
-			HOVER_RING_COLOR.b, HOVER_RING_ALPHA)
+	ring_mat.albedo_color = Color(UITokens.GALAXY_HOVER_RING.r, UITokens.GALAXY_HOVER_RING.g,
+			UITokens.GALAXY_HOVER_RING.b, HOVER_RING_ALPHA)
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ring_mat.disable_receive_shadows = true
@@ -122,8 +120,8 @@ func _build_selection_ring() -> void:
 
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.albedo_color = Color(SELECTION_RING_COLOR.r, SELECTION_RING_COLOR.g,
-			SELECTION_RING_COLOR.b, SELECTION_RING_ALPHA)
+	ring_mat.albedo_color = Color(UITokens.GALAXY_SELECT_RING.r, UITokens.GALAXY_SELECT_RING.g,
+			UITokens.GALAXY_SELECT_RING.b, SELECTION_RING_ALPHA)
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ring_mat.disable_receive_shadows = true
@@ -143,7 +141,7 @@ func _build_debug_visuals() -> void:
 
 	var disc_mat := StandardMaterial3D.new()
 	disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	disc_mat.albedo_color = Color(0.4, 0.6, 1.0, DEBUG_DISC_ALPHA)
+	disc_mat.albedo_color = Color(UITokens.GALAXY_DEBUG_DISC, DEBUG_DISC_ALPHA)
 	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	disc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	disc_mat.disable_receive_shadows = true
@@ -161,7 +159,7 @@ func _build_debug_visuals() -> void:
 
 	var line_mat := StandardMaterial3D.new()
 	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line_mat.albedo_color = Color(0.5, 0.8, 1.0, 0.6)
+	line_mat.albedo_color = UITokens.GALAXY_DEBUG_LINE
 	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	line_mat.disable_receive_shadows = true
 	_debug_line.material_override = line_mat

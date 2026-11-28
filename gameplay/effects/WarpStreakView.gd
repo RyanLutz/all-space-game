@@ -51,21 +51,21 @@ func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.4, 0.45, 0.6)
-	env.ambient_light_energy = 0.4
+	env.ambient_light_color = _cfg.view_ambient_color
+	env.ambient_light_energy = _cfg.view_ambient_energy
 	env.glow_enabled = true
-	env.glow_intensity = 1.0
-	env.glow_bloom = 0.1
+	env.glow_intensity = _cfg.view_glow_intensity
+	env.glow_bloom = _cfg.view_glow_bloom
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-60.0), deg_to_rad(30.0), 0.0)
+	sun.rotation = Vector3(deg_to_rad(_cfg.view_sun_pitch_deg), deg_to_rad(_cfg.view_sun_yaw_deg), 0.0)
 	_vp.add_child(sun)
 
 	_cam = Camera3D.new()
-	_cam.fov = 60.0
-	_cam.far = 20000.0
+	_cam.fov = _cfg.camera_fov
+	_cam.far = _cfg.camera_far
 	_vp.add_child(_cam)
 	_fleet = Node3D.new()
 	_vp.add_child(_fleet)

@@ -78,6 +78,15 @@ const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of 
 const MAP_CANVAS_LAYER    := 7      # CanvasLayer of the map window: above the HUD (1), TacticalUI (5) and the warp view (6)
 const WARP_CANVAS_LAYER   := 6      # Warp view: covers the HUD (1) and TacticalUI (5); below the map window (7)
 
+# ─── Radar, warp charge, galaxy map markers (D-13) ───────────────────────────
+const RADAR_BG            := Color(0.016, 0.039, 0.078, 0.96)      # Radar disc fill
+const RADAR_SWEEP         := Color(0.133, 0.800, 0.659, 0.65)      # Radar sweep line (ACCENT hue)
+const WARP_CHARGE         := Color(0.25, 0.82, 1.0, 1.0)           # Pilot HUD warp charge bar
+const GALAXY_HOVER_RING   := Color(0.7, 0.85, 1.0, 1.0)            # Galaxy star hover ring (alpha set in GalaxyStar)
+const GALAXY_SELECT_RING  := Color(0.25, 0.82, 1.0, 1.0)           # Galaxy star selection ring
+const GALAXY_DEBUG_DISC   := Color(0.4, 0.6, 1.0, 1.0)             # Debug disc (alpha set in GalaxyStar)
+const GALAXY_DEBUG_LINE   := Color(0.5, 0.8, 1.0, 0.6)             # Debug line
+
 # ─── Pips, selection and arrival banner (system-ui_design.md, Q6) ───────────
 
 const PIP_SELECT_RING     := TAC_ACCENT        # Ring around the pip of a selected ship

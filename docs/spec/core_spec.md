@@ -247,14 +247,14 @@ Use exactly these strings. New systems must add their metric names to this table
 | Ship thruster allocation | `Physics.thruster_allocation` |
 | Active physics bodies (count) | `Physics.active_bodies` |
 | Active ships (count) | `Ships.active_count` |
-| Hit detection / component resolve | `HitDetection.component_resolve` |
+| Hit detection / component resolve (wraps `DamageResolver._on_projectile_impact`, per hit, R1a) | `HitDetection.component_resolve` |
 | Weapon component update, per weapon (P7) | `Weapons.update` |
 | ~~Chunk load~~ | ~~`ChunkStreamer.load`~~ — removed in P3 with ChunkStreamer |
 | ~~Chunk unload~~ | ~~`ChunkStreamer.unload`~~ — removed in P3 |
 | ~~Loaded chunks (count)~~ | ~~`ChunkStreamer.loaded_chunks`~~ — removed in P3 |
 | Content registry startup scan | `ContentRegistry.load` |
 | Ship assembly | `ShipFactory.assemble` |
-| Camera update | `Camera.update` |
+| Camera update (wraps `GameCamera._physics_process`, R1a) | `Camera.update` |
 | Galaxy catalog systems (count) | `StarField.system_count` |
 | Location instance activation (generate + spawn) | `LocationManager.activate` |
 | Location instance sleep / free | `LocationManager.deactivate` |

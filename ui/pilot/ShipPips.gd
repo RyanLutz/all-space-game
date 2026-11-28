@@ -85,7 +85,11 @@ func _draw() -> void:
 	var world := get_viewport().find_world_3d()
 	if cam == null:
 		return
-	for s: Node in get_tree().get_nodes_in_group("ships"):
+	var own := PlayerState.get_active_ship()
+	if own == null:
+		return
+	# The shown instance's registry (same lookup as Radar), not a scene-tree group (A-6).
+	for s: Node in EntityRegistry.of(own).query(&"ship"):
 		var ship := s as Node3D
 		if ship == null or not ship.is_inside_tree() or ship.get_world_3d() != world:
 			continue

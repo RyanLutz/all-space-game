@@ -58,7 +58,8 @@ static func _load_system(system_id: StringName) -> Dictionary:
 	if _systems.has(system_id):
 		return _systems[system_id]
 	var by_id: Dictionary = {}
-	var galaxy_seed: int = StarField.get_galaxy_seed() if StarField else 8675309
+	var galaxy_seed: int = StarField.get_galaxy_seed() if StarField else \
+		(ResourceLoader.load("res://data/world_config.tres") as WorldConfig).galaxy_data.galaxy_seed
 	var manifest := SolarSystemGenerator.new().generate(
 		String(system_id), galaxy_seed, SolarSystemGenerator.load_archetype_config())
 	_bodies[system_id] = {

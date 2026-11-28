@@ -69,7 +69,8 @@ arrival ring (jump), unlock input   if A has no players → A SLEEPING
    (in-system, §2.1), the server spawns
    the ship in B at an entry point (§5), with the same `net_id`, hull, shield, power, heat and
    loadout. The drive returns to `IDLE`.
-8. The client's `InstanceRelay` swaps to B and emits `shown_location_changed(B)`. The camera
+8. The client's `LocationManager` shows B (root world, metas, `InstanceRelay` swap) and emits
+   `shown_location_changed(B)`. The camera
    snaps to the ship. The arrival effect plays. Input unlocks.
 9. If A has no players left, A goes to `SLEEPING`.
 
@@ -339,7 +340,7 @@ Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) 
 | `warp_transit_ended` | `net_id: int` | G (all peers) | LocationManager → every peer, on arrival (Q4) | SystemMap |
 | `request_warp_retarget` | `location_id: StringName` | G→I | SystemMap (click during own transit) | RequestRouter → `warp_retarget_requested` |
 | `warp_retarget_requested` | `peer_id: int, location_id: StringName` | G (server) | RequestRouter | LocationManager |
-| `shown_location_changed` | `location_id: StringName` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
+| `shown_location_changed` | `location_id: StringName` | G | LocationManager (`_show`) | HUD, Radar, GameCamera, StarField (sets `current_system`), Backdrop, EffectsService |
 | `cinematic_active_changed` | `active: bool` | G | Warp effect controller (client) | InputManager, PlayerState (Tactical lock) |
 | `warp_destination_selected` | `system_id: StringName` | G | Galaxy map (second click on the selected, reachable star) | SystemMap UI → `request_warp(&"<system_id>/arrival")` |
 

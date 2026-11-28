@@ -67,7 +67,10 @@ var _route: MeshInstance3D = null   # line current star → selected reachable s
 # ─── Services ─────────────────────────────────────────────────────────────────
 var _perf: Node = null
 var _event_bus: Node = null
-var _camera: Camera3D = null
+## The current camera of this viewport (A-6: no scene path or group lookup).
+var _camera: Camera3D:
+	get:
+		return get_viewport().get_camera_3d() if is_inside_tree() else null
 
 
 func _ready() -> void:
@@ -77,18 +80,6 @@ func _ready() -> void:
 	_connect_services()
 	_register_monitors()
 	_sync_current_system()
-
-	# Camera ref for world-aligned queries in galaxy map mode
-	_camera = get_node_or_null("/root/Main/GameCamera")
-	if _camera == null:
-		# Fallback: search by group or by viewport camera
-		var viewport := get_viewport()
-		if viewport:
-			_camera = viewport.get_camera_3d()
-		if _camera == null:
-			_camera = get_tree().get_first_node_in_group("game_camera")
-	if _camera == null:
-		push_error("GalaxyContainer: Could not find GameCamera — billboard follow will fail.")
 
 	# Billboards always visible; populate immediately so pilot mode shows stars
 	if _billboard_field:

@@ -7,7 +7,7 @@ class_name WarpConfig
 @export_group("Charge")
 @export var charge_time: float = 2.5
 @export var charge_energy_rate: float = 15.0
-## A single hit above this cancels a charge.
+## Damage summed since the charge started (shield + hull) at or above this cancels it (F5).
 @export var interrupt_damage: float = 20.0
 ## Taking or dealing damage within this many seconds blocks a warp request.
 @export var combat_lock_sec: float = 5.0
@@ -29,7 +29,7 @@ class_name WarpConfig
 @export_group("Arrival")
 @export var entry_scatter: float = 300.0
 @export var entry_clearance: float = 150.0
-## Escort-queue ships this close to the owner at charge completion warp with it.
+## Escort-queue ships this close to the owner at the warp request warp with it (set fixed at form-up).
 @export var escort_warp_radius: float = 3000.0
 
 @export_group("Forming up (server, before a warp)")
@@ -66,6 +66,15 @@ class_name WarpConfig
 ## Added to the formation radius for the hull size of the outer ships.
 @export var camera_ship_radius: float = 15.0
 @export var camera_pitch_deg: float = 60.0
+@export var camera_fov: float = 60.0
+@export var camera_far: float = 20000.0
+## Streak view lighting (its own World3D: no location light or environment).
+@export var view_ambient_color: Color = Color(0.4, 0.45, 0.6)
+@export var view_ambient_energy: float = 0.4
+@export var view_glow_intensity: float = 1.0
+@export var view_glow_bloom: float = 0.1
+@export var view_sun_pitch_deg: float = -60.0
+@export var view_sun_yaw_deg: float = 30.0
 ## Seconds for the 180° flip (and for turning onto a new course after a retarget).
 @export var flip_sec: float = 1.2
 @export var fade_in_sec: float = 0.4

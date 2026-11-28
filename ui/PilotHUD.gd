@@ -623,7 +623,7 @@ func _build_warp_panel() -> void:
 	vbox.add_child(_warp_charge_track)
 
 	_warp_charge_bar = ColorRect.new()
-	_warp_charge_bar.color = Color(0.25, 0.82, 1.0, 1.0)
+	_warp_charge_bar.color = UITokens.WARP_CHARGE
 	_warp_charge_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warp_charge_track.add_child(_warp_charge_bar)
 

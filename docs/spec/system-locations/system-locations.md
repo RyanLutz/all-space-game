@@ -86,7 +86,9 @@ From P4 each instance has its own `World3D` and physics space
 - The main scene root's `entity_registry` and `location_event_bus` metas point at the **shown**
   instance. Nodes outside any instance (autoloads, the fleet-command layer, camera, HUD)
   therefore resolve the shown instance. `LocationManager` switches the metas, the root world and
-  `InstanceRelay` before it emits `shown_location_changed`.
+  `InstanceRelay` before it emits `shown_location_changed`. `StarField` (autoload, connected
+  before scene listeners) sets `StarField.current_system` from that signal when the system
+  changes; `LocationManager` does not write it (C-13, R1a 2026-11-28).
 - Definitions are content data, read on both sides through `LocationDirectory`
   (`gameplay/world/LocationDirectory.gd`): a static cache that runs the generator once per
   system and merges hand-authored `content/locations/` overrides. `SystemMap`, `GameCamera`
@@ -395,7 +397,7 @@ volley of 250 ships (3000–4000 projectiles) costs 13–16 ms for a few seconds
 |---|---|---|---|
 | `system_map_toggled(open: bool)` | G | SystemMap UI | InputManager, GameCamera, HUD |
 | `request_warp(location_id: StringName)` | G→I | SystemMap UI, galaxy-map flow | LocationManager |
-| `shown_location_changed(location_id: StringName)` | G | InstanceRelay | HUD, Radar, GameCamera, StarField, Backdrop, EffectsService |
+| `shown_location_changed(location_id: StringName)` | G | LocationManager (`_show`, client view) | HUD, Radar, GameCamera, StarField (sets `current_system`), Backdrop, EffectsService |
 | `location_boundary_warning(ship: Node, distance_outside: float)` | I+M(owner) | LocationBoundary | HUD |
 
 **System map UI (P3, redrawn Q3):** the `toggle_system_map` action (key Y; it replaces the P2

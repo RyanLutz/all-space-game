@@ -68,6 +68,9 @@ class_name GameplayBalance
 @export var group_path_clearance: float = 40.0
 ## Follower local avoidance clearance added to the obstacle radius (m).
 @export var group_avoid_clearance: float = 25.0
+## Detour waypoints are built for a circle this factor larger, so the new segments (tangent to
+## it) are not read as blocked by the circle itself (numerical tolerance; A-8).
+@export var group_path_tangent_slack: float = 1.02
 ## Split levels of the path planner (at most 2^depth segments).
 @export var group_path_max_depth: int = 4
 ## The leader passes an intermediate waypoint within this distance (m).
@@ -85,3 +88,8 @@ class_name GameplayBalance
 @export_group("Ship Status")
 ## hull_critical is emitted when hull crosses below this fraction of max.
 @export var hull_critical_fraction: float = 0.25
+
+# ─── World / Asteroids ───────────────────────────────────────────────────────
+@export_group("World / Asteroids")
+## Asteroids spawn with a random yaw spin in ±this (rad/s), for visual variety (A-8).
+@export var asteroid_spin_max: float = 0.3
