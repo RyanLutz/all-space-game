@@ -318,7 +318,7 @@ player ship like on any fleet ship: its behavior node (`AIController`, attack-on
 player ship) flies MAINTAIN\_DISTANCE around the target through `AIPilot`, aims with lead, and
 fires its primary group within `fire_angle_threshold`. The player ship is not in the escort
 queue; for firing it uses the queue stance (`StanceController` pushes the queue stance to the
-player ship; HOLD\_FIRE = fly and aim, no fire). The order ends when the target dies
+player ship; an attack order fires at every stance, also HOLD\_FIRE: `system-ai_behavior.md` §4.1, R2). The order ends when the target dies
 (`navigation_order_completed`), on `request_tactical_stop`, on a move order, or by N-20.
 
 **N-20 (user decision 2026-11-24):** the player's direct control in Pilot mode always cancels

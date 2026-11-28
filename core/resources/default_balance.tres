@@ -56,3 +56,7 @@ group_avoid_lookahead_sec = 1.5
 group_extra_row_depth = 30.0
 hull_critical_fraction = 0.25
 asteroid_spin_max = 0.3
+shield_radius_min = 3.0
+shield_radius_scale = 4.0
+shield_radius_mass_ref = 1000.0
+shield_radius_exponent = 0.33

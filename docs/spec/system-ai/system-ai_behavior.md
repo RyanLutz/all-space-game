@@ -172,7 +172,7 @@ formation and a ship en route on a move order.
 
 | Stance | Autonomous engagement |
 |---|---|
-| HOLD\_FIRE | Never. No pursue, no orbit, no fire. The ship still follows its orders and formation |
+| HOLD\_FIRE | Never on its own. No pursue, no orbit, no fire. The ship still follows its orders and formation; an explicit attack order attacks and fires (below) |
 | DEFENSIVE | Only a contact that damaged this ship (self-defence). Escorts also get the queue fan-out (attack orders) when a queue member or the player ship is hit (`system-fleet_command.md` §5.8) |
 | AGGRESSIVE | Any contact |
 
@@ -187,7 +187,9 @@ to its order (a group leader re-checks its path; a follower to its slot) or its 
 An escort that engages on its own is not away on orders (it is not an order).
 
 An explicit attack order (TACTICAL\_ATTACK) is an order, not autonomous engagement: it runs at
-every stance; HOLD\_FIRE flies and aims but does not fire (as built since F3).
+every stance and **overrides Hold Fire** (user decision 2026-11-28, R2): the ship attacks and
+fires. Hold Fire only stops a ship from starting a fight on its own (was: flies and aims but
+does not fire).
 
 ### State Change Events
 
@@ -435,6 +437,7 @@ Unused `GameplayBalance` fields (no reader since F3): `default_ai_engagement_rat
 - [ ] Ship abandons pursuit when leash range is exceeded and returns to IDLE
 - [ ] All state transitions emit `ai_state_changed` on the instance bus
 - [x] R1b: a Hold Fire escort does not engage an enemy in range (`test/StanceCheck.tscn`)
+- [x] R2: a Hold Fire escort with an explicit attack order attacks and fires (`test/StanceCheck.tscn`)
 - [x] R1b: a Defensive escort engages an enemy that hits the player ship, not one only in range
 - [x] R1b: an Aggressive escort engages an enemy in range while on a move order, then resumes the order
 - [x] R1b: a repeat attack order on the same target keeps the circle direction

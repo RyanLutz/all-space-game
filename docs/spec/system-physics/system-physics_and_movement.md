@@ -17,7 +17,8 @@ X/Z rotation axes in Jolt. Ship heading is yaw — rotation around Y. Forward is
 **Core Feel:**
 - Ships feel heavy and purposeful, not floaty
 - Space feels nearly drag-free — ships coast, top speed is a soft limit rather than
-  a hard wall, and lateral momentum mostly persists through turns
+  a hard wall, and lateral momentum mostly persists through turns (target; **not as built**,
+  see Linear Drag in §7: today drag is high and ships stop within about a second)
 - Turning takes time — ships can optionally bite into their own lateral momentum to
   carve tighter turns at a cost (see Alignment Drag below)
 - Projectiles inherit the firing ship's velocity at fire time
@@ -90,6 +91,26 @@ The **only** exception to "never write velocity directly" is the Y = 0
 backstop: if a collision somehow pushes `position.y` off the play plane before
 Jolt's axis lock clamps it, `Ship.gd` zeroes it explicitly. This is defensive,
 not motion control.
+
+### 2.1 Physics-only motion rule (user, 2026-11-28; CLAUDE.md hard constraint)
+
+Ships never move by anything other than physics, warp transitions included. No game code writes
+a ship's position, rotation, basis, transform, linear or angular velocity, or applies an impulse,
+to move or turn it. Ships move and turn only through the input interface (thrust, strafe, aim →
+forces and torque). Allowed exceptions, each a single write:
+
+| Exception | Where |
+|---|---|
+| Spawn placement of a new body: position and heading, set once before the body enters the tree (`ShipFactory.spawn_ship(..., yaw)`) | `ShipFactory.spawn_ship`; callers in `LocationManager` (new game, starting escorts, peer join, warp arrival), `LocationSpawner` |
+| Y = 0 backstop | `SpaceBody.enforce_play_plane` |
+| Client replicas copy the server's physics state (frozen bodies) | `SnapshotClient._drive_replicas`; `LocationManager.client_spawn` (spawn yaw) |
+| Visual stand-ins (not ships, own World3D) in the warp streak view | `WarpStreakView._update` |
+
+Audit 2026-11-28 (R2): no other ship motion write exists in `gameplay/`, `core/`, `ui/`.
+`SpaceBody.apply_impulse_at` has no caller. Known gap: the warp arrival spawns the fleet at rest
+already facing the entry heading, and the departure frees the ships without a burn. A flown warp
+departure and arrival (burn away; coast in at an exit speed and brake) is a todo
+(`docs/todo.md` "Physics"). Tests may teleport ships (setup only).
 
 ---
 
@@ -211,6 +232,22 @@ produce extra thrust.
 
 **Effect in play:** Corkscrewing around an enemy turns slower than straight-line
 flight. No UI explains this; players feel it.
+
+### Linear Drag and Top Speed (as built; B-6)
+
+Jolt `linear_damp` (= the ship's `linear_drag` stat) removes speed in proportion to speed, so
+it sets both values that define the feel:
+
+- **Top speed** = `thruster_force / (mass × linear_drag)` (thrust equals drag). `Ship.gd` does not
+  enforce `max_speed`; only the AIPilot caps its desired speed at `max_speed` and uses the lower
+  of the two as cruise speed.
+- **Coast time**: with thrust released speed halves every `ln 2 / linear_drag` seconds.
+
+As built: fighter `linear_drag` 0.8 (speed halves in ≈ 0.9 s), corvette 1.2
+(≈ 0.6 s). This contradicts the near drag-free target above. User decision B-6: a middle value so
+ships coast for some seconds (speed halves in about 3–5 s) with top speeds kept playable
+(through `max_speed` / thrust) and the AIPilot retuned. Not built yet: todo (`docs/todo.md`
+"Physics").
 
 ### Partial Alignment Drag
 

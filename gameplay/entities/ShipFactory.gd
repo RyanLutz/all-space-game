@@ -24,7 +24,8 @@ func spawn_ship(
 	ai_profile_id: String = "default",
 	parent: Node = null,
 	net_id: int = 0,
-	replica: bool = false
+	replica: bool = false,
+	yaw: float = 0.0
 ) -> RigidBody3D:
 	## parent: the location instance node (null = scene root, used by test scenes).
 	## net_id: keep an existing id when a warp rebuilds a ship (system-warp_transition.md §5).
@@ -46,8 +47,11 @@ func spawn_ship(
 	# 2. Instantiate base scene
 	var ship_scene := preload("res://gameplay/entities/Ship.tscn")
 	var ship: RigidBody3D = ship_scene.instantiate()
+	# Spawn placement (the only allowed pose write besides replicas, physics spec §2): position and
+	# heading are set once here, before the body enters the tree; nothing turns it after.
 	ship.position = pos
 	ship.position.y = 0.0
+	ship.rotation.y = yaw
 
 	# 3. Resolve loadout
 	var loadout: Dictionary = class_data.default_loadout.duplicate(true)
@@ -537,9 +541,10 @@ func _create_shield_mesh(ship: Ship, ship_visual: Node3D,
 		push_warning("ShipFactory: shield_ripple.gdshader not found — skipping shield mesh")
 		return
 
-	# Radius heuristic: cube-root scale from 1000-unit baseline.
-	# Art pass will tune per-ship via JSON later.
-	var radius: float = maxf(3.0, pow(mass / 1000.0, 0.33) * 4.0)
+	# Radius heuristic from mass (GameplayBalance shield_radius_*; R2: was hardcoded).
+	var bal: GameplayBalance = preload("res://core/resources/default_balance.tres")
+	var radius: float = maxf(bal.shield_radius_min,
+		pow(mass / bal.shield_radius_mass_ref, bal.shield_radius_exponent) * bal.shield_radius_scale)
 
 	const _SHIELD_MESH_SCENE := preload("res://gameplay/entities/ShieldMesh.tscn")
 	var shield_mesh := _SHIELD_MESH_SCENE.instantiate() as ShieldMesh

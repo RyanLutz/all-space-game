@@ -95,3 +95,12 @@ class_name GameplayBalance
 @export_group("World / Asteroids")
 ## Asteroids spawn with a random yaw spin in ±this (rad/s), for visual variety (A-8).
 @export var asteroid_spin_max: float = 0.3
+
+# ─── Shield Mesh ─────────────────────────────────────────────────────────────
+@export_group("Shield Mesh")
+## Shield bubble radius (m) = max(shield_radius_min, shield_radius_scale × (mass / shield_radius_mass_ref) ^ shield_radius_exponent).
+## Placeholder until ships author their own radius (R2, was hardcoded in ShipFactory).
+@export var shield_radius_min: float = 3.0
+@export var shield_radius_scale: float = 4.0
+@export var shield_radius_mass_ref: float = 1000.0
+@export var shield_radius_exponent: float = 0.33

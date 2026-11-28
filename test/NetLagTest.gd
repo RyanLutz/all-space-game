@@ -129,6 +129,7 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_log("N-20: after Pilot control, order active: %s" % pai.has_tactical_order())
 	_log("DONE")
+	get_tree().quit(0)   # R2: the run ends by itself
 
 
 func _log(msg: String) -> void:

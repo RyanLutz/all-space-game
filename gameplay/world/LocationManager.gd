@@ -79,9 +79,8 @@ func _start() -> void:
 	var entry := _pick_entry(inst.definition, Vector3.ZERO)
 	var ship := _factory.spawn_ship(rec.ship_class, rec.ship_variant,
 		_scatter(inst, entry), rec.faction, true, rec.loadout,
-		"default", inst)
+		"default", inst, 0, false, deg_to_rad(float(entry.get("heading_deg", 0.0))))
 	if ship:
-		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
 		ship.owner_peer = rec.peer_id
 	inst.set_state(LocationInstance.State.ACTIVE)
 	print("[LocationManager] New game at %s" % inst.definition.id)
@@ -90,18 +89,19 @@ func _start() -> void:
 
 
 ## New game: the escorts from world_config `player_starting_escorts` appear in
-## formation behind the player ship and join its escort queue.
+## formation behind the player ship and join its escort queue. They spawn with the player's
+## heading (spawn placement, R2); nothing turns them after.
 func _spawn_starting_escorts(player: Ship, rec: PlayerRecord, inst: LocationInstance) -> void:
 	var ids: Array[int] = []
+	var yaw := player.rotation.y
 	for e: Dictionary in _world_cfg.orchestrator.get("player_starting_escorts", []):
 		var o: Array = e.get("offset", [0.0, 0.0])
-		var pos := player.position + Vector3(float(o[0]), 0.0, float(o[1])).rotated(Vector3.UP, player.rotation.y)
+		var pos := player.position + Vector3(float(o[0]), 0.0, float(o[1])).rotated(Vector3.UP, yaw)
 		var w := _factory.spawn_ship(String(e.get("ship_class", rec.ship_class)),
 			String(e.get("variant", rec.ship_variant)), pos, rec.faction, false, {},
-			String(e.get("ai_profile", "fleet_default")), inst) as Ship
+			String(e.get("ai_profile", "fleet_default")), inst, 0, false, yaw) as Ship
 		if w == null:
 			continue
-		w.rotation.y = player.rotation.y
 		w.owner_peer = rec.peer_id
 		w.add_to_group("player_fleet")
 		ids.append(w.net_id)
@@ -125,9 +125,9 @@ func _on_peer_joined(peer_id: int) -> void:
 		return
 	var entry := _pick_entry(inst.definition, host_ship.position if host_ship else Vector3.ZERO)
 	var ship := _factory.spawn_ship(rec.ship_class, rec.ship_variant, _scatter(inst, entry),
-		rec.faction, true, rec.loadout, "default", inst)
+		rec.faction, true, rec.loadout, "default", inst, 0, false,
+		deg_to_rad(float(entry.get("heading_deg", 0.0))))
 	if ship:
-		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
 		ship.owner_peer = peer_id
 	inst.set_state(LocationInstance.State.ACTIVE)
 	print("[LocationManager] Peer %d spawned at %s" % [peer_id, inst.definition.id])
@@ -213,10 +213,9 @@ func client_spawn(kind: StringName, net_id: int, d: Dictionary) -> void:
 		return
 	var ship := _factory.spawn_ship(String(d.get("class", "")), String(d.get("variant", "")), pos,
 		String(d.get("faction", "")), bool(d.get("player", false)), d.get("loadout", {}),
-		"default", _shown, net_id, true) as Ship
+		"default", _shown, net_id, true, float(d.get("yaw", 0.0))) as Ship
 	if ship == null:
 		return
-	ship.rotation.y = float(d.get("yaw", 0.0))
 	ship.owner_peer = int(d.get("owner", 0))
 	if d.get("enemy", false):
 		ship.add_to_group("enemies")
@@ -581,10 +580,10 @@ func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
 		var p: Vector3 = pos + arrive_basis * (r["offset"] as Vector3)
 		p.y = 0.0
 		var ship := _factory.spawn_ship(r["class_id"], r["variant_id"], p, r["faction"],
-			r["is_player"], r["loadout"], r["ai_profile"], inst, r["net_id"]) as Ship
+			r["is_player"], r["loadout"], r["ai_profile"], inst, r["net_id"], false,
+			deg_to_rad(float(entry.get("heading_deg", 0.0)))) as Ship
 		if ship == null:
 			continue
-		ship.rotation.y = deg_to_rad(float(entry.get("heading_deg", 0.0)))
 		ship.owner_peer = r["owner_peer"]
 		ship.hull_hp = r["hull"]
 		ship.shield_hp = r["shield"]

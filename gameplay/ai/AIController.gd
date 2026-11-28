@@ -238,7 +238,9 @@ func _attack(target: Node3D) -> void:
 		float(profile.preferred_engage_distance), float(profile.engage_thrust_fraction),
 		_circle_direction, predicted_pos)
 
-	if _should_hold_fire():
+	# An explicit attack order overrides Hold Fire (user 2026-11-28, system-ai_behavior.md §4.1):
+	# Hold Fire only stops the ship from starting a fight on its own.
+	if _should_hold_fire() and _current_state != State.TACTICAL_ATTACK:
 		ship.input_fire[0] = false
 		return
 	var to_predicted := predicted_pos - ship.global_position

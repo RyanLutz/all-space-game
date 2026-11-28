@@ -180,6 +180,8 @@ func _build(rec: PlayerRecord) -> PackedByteArray:
 	var ents: Array = reg.query(&"ship")
 	ents.append_array(reg.query(&"asteroid"))
 	var me := rec.controlled_ship()
+	if me != null and not me.is_inside_tree():
+		me = null   # registered on spawn, added to the tree a frame later (deferred add)
 	var far2 := Session.net.snapshot_far_distance * Session.net.snapshot_far_distance
 	var far_turn := _count % maxi(Session.net.snapshot_far_divisor, 1) == 0
 	var sent: Dictionary = _asleep_sent.get_or_add(rec.peer_id, {})
@@ -188,8 +190,8 @@ func _build(rec: PlayerRecord) -> PackedByteArray:
 	var n := 0
 	for e: Node3D in ents:
 		var id := EntityRegistry.id_of(e)
-		if id == 0:
-			continue
+		if id == 0 or not e.is_inside_tree():
+			continue   # not in the tree yet (deferred add) or leaving it: no global pose
 		var body := e as RigidBody3D
 		var asleep := body != null and body.sleeping
 		if asleep and sent.has(id):

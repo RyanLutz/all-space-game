@@ -2,7 +2,7 @@ extends Node3D
 
 ## Headless check (R1b, 2026-11-28): stance rules (system-ai_behavior.md §4.1,
 ## system-fleet_command.md §4 Stance, §5.8), repeat attack (B-2), contact lost (B-3),
-## removed escort (B-4). Requests go through the real path (GameEventBus → RequestRouter →
+## removed escort (B-4), Hold Fire attack order (R2). Requests go through the real path (GameEventBus → RequestRouter →
 ## PlayerRecord / instance bus). Targets are "inert" enemies (AI nodes removed) so only the
 ## escorts decide. Prints [StanceCheck] lines with numbers, quits 0 (PASS) / 1 (FAIL).
 
@@ -39,6 +39,7 @@ func _ready() -> void:
 	_bus.navigation_order_completed.connect(func(id: int) -> void: _done.append(id))
 	Session.local_record().pilot = true   # Pilot mode: formation ticks (no command stream here)
 	await _hold_fire_case()
+	await _hold_fire_order_case()
 	await _defensive_case()
 	await _aggressive_move_case()
 	await _contact_lost_case()
@@ -142,6 +143,29 @@ func _hold_fire_case() -> void:
 	_check("hold fire", contact and engaged_frames == 0 and fire_frames == 0 and max_slot_err < 15.0,
 		"enemy in contact %s at %.0f m, engaged frames %d, fire frames %d, max slot error %.1f m over %.1f s"
 		% [contact, enemy_range, engaged_frames, fire_frames, max_slot_err, watch_sec])
+	await _cleanup([player, esc, enemy])
+
+
+## Hold Fire + explicit attack order (user 2026-11-28): the order overrides Hold Fire, the
+## escort attacks AND fires. Order sent through the client path (RequestRouter).
+func _hold_fire_order_case() -> void:
+	var f := await _spawn_fleet(1, HOLD_FIRE)
+	var player: Ship = f[0]
+	var esc: Ship = f[1][0]
+	var enemy := await _spawn_enemy(esc.global_position + Vector3(enemy_range, 0, 0))
+	GameEventBus.request_tactical_attack.emit([esc.net_id], enemy.net_id, "replace")
+	var attack_frames := 0
+	var fire_frames := 0
+	var t := 0.0
+	while t < watch_sec:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if _state(esc) == AIController.State.TACTICAL_ATTACK:
+			attack_frames += 1
+		if esc.input_fire[0]:
+			fire_frames += 1
+	_check("hold fire attack order", attack_frames > 0 and fire_frames > 0,
+		"attack frames %d, fire frames %d over %.1f s" % [attack_frames, fire_frames, watch_sec])
 	await _cleanup([player, esc, enemy])
 
 
