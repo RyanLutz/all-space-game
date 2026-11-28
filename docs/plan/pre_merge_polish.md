@@ -80,3 +80,29 @@ one commit (or a few) on `revision/instanced-multiplayer`, decisions logged, no 
 | Q5 | Interstellar fold transition; galaxy map route display; escorts within 3 km jump | 4 |
 | Q6 | Arrival banner; pip selected state; drag-select box with preview | 6, 7 |
 | Q7 | Remote replica polish (speed, turret aim, heat, muzzle flashes) | 9 |
+
+---
+
+# Pre-merge fixes (user report 2026-11-27)
+
+| Item | Content | Status |
+|---|---|---|
+| F1 | Camera zoom stays the same after an in-system warp and a fold jump | done (5f72208) |
+| F2 | Escorts form up in warp formation before the warp starts (timeout from data) | done (5f72208) |
+| F3 | AI flight per `docs/spec/system-ai/system-ai_pilot.md`: no sideways slide | in progress |
+| F4 | Group movement as a unit (below) | after F3 |
+
+Finding for F3: `system-ai_pilot.md` (AIPilot) was specified but never built on any branch.
+`AIController._flight_update` on `main` and on this branch thrusts with strafe straight at the
+destination, so ships slide sideways. This is not a regression of this branch.
+
+## F4 group movement (user decisions 2026-11-27)
+- A move order to a selection moves it as a unit: one path for a leader, the other ships hold
+  formation offsets around it. Leader = the player ship if selected, else the first selected ship
+  in the escort queue.
+- A move order to the player ship alone in tactical mode: escorts in the queue follow it in
+  formation (as in pilot mode). Escorts with their own orders keep those orders.
+- Group speed = speed of the slowest ship.
+- Obstacles (asteroids, stations): the leader's path goes around large obstacles. A ship whose
+  slot is blocked dodges by itself, then goes back to its slot. Only that ship computes avoidance.
+- The player ship stays orderable like any fleet ship (fleet command spec §5.9, N-20 unchanged).
