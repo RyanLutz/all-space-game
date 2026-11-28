@@ -88,11 +88,12 @@ func _on_projectile_impact(position: Vector3, weapon_id: String, owner_id: int, 
 	# owner_id is the attacker's net_id (system-instance_isolation.md §4).
 	var attacker_node: Node = EntityRegistry.of(target).get_entity(owner_id) if owner_id > 0 else null
 
-	if hull_damage > 0.0:
-		if target.has_method("apply_damage"):
-			target.apply_damage(hull_damage, owner_id)
-		if _event_bus:
-			_event_bus.ship_damaged.emit(target, attacker_node, hull_damage)
+	if hull_damage > 0.0 and target.has_method("apply_damage"):
+		target.apply_damage(hull_damage, owner_id)
+	# F5: shield hits count as damage taken too (warp interrupt sum, combat lock, stance, hit flash).
+	var taken := shield_absorbed + hull_damage
+	if taken > 0.0 and _event_bus:
+		_event_bus.ship_damaged.emit(target, attacker_node, taken)
 
 	if hardpoint != null and hardpoint_damage > 0.0:
 		if hardpoint.has_method("apply_damage"):

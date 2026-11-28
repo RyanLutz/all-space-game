@@ -257,6 +257,12 @@ session and escort panels covered it). Shown while the own ship's drive is `CHAR
 and percent) and for 3 s after a rejection or interrupt. Header: `UITokens.WARP_FORMING_TEXT`
 ("WARP: FORMING UP") between `warp_forming_changed(ship, true)` and `(ship, false)`
 (`system-warp_transition.md §2.5`), else `UITokens.WARP_CHARGING_TEXT`.
+After an interrupt (`warp_interrupted` for the own ship) the header shows
+`UITokens.WARP_INTERRUPTED_TEXT % reason` ("WARP INTERRUPTED: DAMAGE"), after a rejection
+(`warp_request_rejected`) `UITokens.WARP_REJECTED_TEXT % reason` ("WARP REJECTED: IN COMBAT"), in
+`UITokens.WARP_ALERT` colour for `UITokens.WARP_MSG_SEC` (3 s). The reason text comes from
+`UITokens.WARP_REASON_TEXT` (reason string → short upper-case text; an unknown reason shows the
+reason string upper-cased). F5, 2026-11-27.
 
 Full panel dimensions, font sizes, and radar plotting details live in `phase-ui_layout.md`
 (tier 3 — not yet written).

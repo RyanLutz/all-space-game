@@ -86,6 +86,17 @@ const DRAG_BOX_FILL       := TAC_ACCENT_FAINT  # Tactical drag-select box fill
 const DRAG_BOX_BORDER     := TAC_ACCENT_DIM    # Tactical drag-select box border
 const WARP_FORMING_TEXT   := "WARP: FORMING UP"   # HUD warp panel while the fleet forms up before a warp
 const WARP_CHARGING_TEXT  := "WARP: CHARGING"
+const WARP_INTERRUPTED_TEXT := "WARP INTERRUPTED: %s"   # F5: header after warp_interrupted (own ship)
+const WARP_REJECTED_TEXT  := "WARP REJECTED: %s"        # F5: header after warp_request_rejected
+const WARP_ALERT          := STATUS_WARNING             # Header colour of the two messages above
+const WARP_MSG_SEC        := 3.0                        # How long the message stays
+## Warp interrupt / rejection reason (system-warp_transition.md §3, §4, §4.1) → header text.
+const WARP_REASON_TEXT := {
+	"damage": "DAMAGE", "power": "NO POWER", "input": "CANCELLED",
+	"combat": "IN COMBAT", "busy": "DRIVE BUSY", "unknown_location": "UNKNOWN DESTINATION",
+	"same_location": "ALREADY HERE", "out_of_range": "OUT OF RANGE", "full": "DESTINATION FULL",
+	"not_owner": "NOT YOUR SHIP", "not_in_transit": "NOT IN TRANSIT",
+}
 const BANNER_FADE_IN_SEC  := 0.6    # Arrival banner fade in
 const BANNER_HOLD_SEC     := 3.0    # Arrival banner full-opacity hold
 const BANNER_FADE_OUT_SEC := 1.0    # Arrival banner fade out

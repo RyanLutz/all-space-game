@@ -3195,3 +3195,40 @@ system-warp_transition.md (`facing` from FormationController); core_spec file tr
   combat case: enemy engages at a mean 359 m (preferred 350), the player ship under an attack order
   fires.
 Spec updated: yes
+
+## 2026-11-27 — F5: warp interrupt by summed damage, clear warp messages, LocationWarpTest ends
+
+- Interrupt rule (user-approved): `WarpDrive` sums `ship_damaged.amount` for its ship while
+  `CHARGING` (the charge and the forming-up hold) and interrupts with `"damage"` when the sum
+  reaches `interrupt_damage` (20, data). `begin_charge` resets the sum. Was: one hit ≥ 20, which no
+  weapon reaches (autocannon 8, pulse laser 15, beam per frame).
+- Found while reproducing: `DamageResolver` emitted `ship_damaged` only for hull damage. A hit the
+  shield absorbed fully was invisible to the warp interrupt, the combat lock, the Defensive
+  stance fan-out and the HUD hit flash. Decision: `ship_damaged` fires for every impact with
+  `amount = shield absorbed + hull damage` > 0. All four subscribers want "the ship was hit". An
+  autocannon hit on shields counts 3.2 (8 × vs_shields 0.4), so 7 shield hits interrupt.
+- Problem 2 (warp never started under fire), cause: the server path is correct. Reproductions in
+  a scratch scene (Main.tscn, 2 pirate fighters ordered to attack the player; autocannon impacts
+  sent through DamageResolver every 0.5 s on the shield, then on the hull at 12 each) all depart
+  when the hold releases (form-up 3.5–5 s, under the 8 s timeout). A request made within `combat_lock_sec` (5 s) of any damage
+  taken **or dealt** is rejected `"combat"`. In a fight that rejection repeats on every try. The
+  HUD showed it only as a small grey `Rejected: combat` line for 3 s, so it looked like nothing
+  happened. Fix: the warp panel header shows `WARP REJECTED: IN COMBAT` /
+  `WARP INTERRUPTED: DAMAGE` (UITokens `WARP_REJECTED_TEXT`, `WARP_INTERRUPTED_TEXT`,
+  `WARP_REASON_TEXT`, `WARP_ALERT`, `WARP_MSG_SEC`; `WARP_MSG_MS` const removed from PilotHUD).
+  Interrupt cleanup was checked and is correct (`warp_forming_changed(false)` emitted, `_pending`
+  erased, `hold` cleared on leaving CHARGING).
+- Not changed (design, reported): during the forming-up hold the lead gets a neutral command
+  (no thrust, no fire) for up to `form_up_timeout_sec`; under fire this is a long time without
+  control.
+- LocationWarpTest: the fly-out step stops the push when the ship is lost or after
+  `fly_out_timeout_sec`, prints `SUMMARY <ok> ok, <fail> FAIL` and `DONE`, and quits after
+  `quit_delay_sec` (exit 1 on any FAIL line). The Q5 interrupt uses 8-damage hits (2 keep the
+  charge, the 3rd interrupts); a new step interrupts an in-system warp during the forming-up hold
+  (charge 100 %, wingman teleported 1.5 km away so it is not in slot), then a request at once is
+  rejected `"combat"`. Result: 33 ok, 0 FAIL, DONE, quits by itself. The interrupt no longer
+  chains the jump from the `warp_interrupted` handler; one step function runs the sequence.
+- New headless `test/WarpInterruptCheck.tscn`: 2 × 8 keep, 3rd interrupts, hits on another ship do
+  not count, a new charge resets, the hold interrupts, a shield-only impact emits `ship_damaged`.
+Spec updated: yes (system-warp_transition.md §2.5, §3, §6, §10; system-ui_design.md Warp Panel;
+system-game_event_bus.md ship_damaged row; SIGNAL_CATALOG.md ship_damaged comment)

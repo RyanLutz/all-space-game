@@ -22,6 +22,7 @@ var hold: bool = false
 var _state: State = State.IDLE
 var _charge: float = 0.0
 var _charge_needed: float = 2.5   # this charge's length (jump: distance-scaled, Q5)
+var _damage_taken: float = 0.0    # summed since begin_charge (§3, F5): charge and forming-up hold
 var _ship: Ship = null
 var _event_bus: Node = null
 
@@ -62,6 +63,7 @@ func begin_charge(duration: float = -1.0, jump: bool = false) -> bool:
 	if _state != State.IDLE:
 		return false
 	_charge = 0.0
+	_damage_taken = 0.0
 	_charge_needed = duration if duration >= 0.0 else charge_time
 	_set_state(State.CHARGING)
 	if _event_bus:
@@ -93,8 +95,12 @@ func _physics_process(delta: float) -> void:
 		_set_state(State.IN_TRANSIT)
 
 
+## Every hit while CHARGING (also during the forming-up hold) adds to the sum (§3, F5).
 func _on_ship_damaged(victim: Node, _attacker: Node, amount: float) -> void:
-	if victim == _ship and amount >= interrupt_damage:
+	if victim != _ship or _state != State.CHARGING:
+		return
+	_damage_taken += amount
+	if _damage_taken >= interrupt_damage:
 		interrupt("damage")
 
 

@@ -13,6 +13,11 @@ extends Node
 ## Q5: before the jump, a first jump charge is interrupted by damage (glow must stop); after the
 ## combat lock the jump runs and checks the distance-scaled charge, the fixed flash + dark pause,
 ## and the escort arriving in formation with the owner.
+## F5: the damage interrupts use small hits (`small_hit` each, summed, §3): first an in-system warp
+## is interrupted during the forming-up hold (charge full, wingman moved away so it is not in
+## slot), then the first jump charge. Each time n - 1 hits keep the charge and hit n interrupts.
+## At the end the push stops when the ship is lost, a summary (ok / FAIL counts) and DONE print,
+## and the tree quits after `quit_delay_sec` (exit code 1 when a FAIL line printed).
 ## Pre-merge fixes: every warp logs the forming up (time, escorts in slot, lead aligned) and the
 ## escort offsets at departure vs after arrival (same warp slots); the camera zoom is checked
 ## after each cinematic: Pilot height kept (warps 1, jump), Tactical mode + height kept (warp 2).
@@ -25,6 +30,12 @@ extends Node
 @export var step_delay_sec: float = 3.0
 ## Q5: fraction of the first jump charge at which the test damages the player (interrupt check).
 @export var interrupt_at: float = 0.5
+## F5: damage of one test hit (autocannon size) and the wingman offset that keeps it out of slot.
+@export var small_hit: float = 8.0
+@export var hold_wingman_offset: Vector3 = Vector3(0.0, 0.0, 1500.0)
+@export var hold_wait_sec: float = 10.0
+@export var fly_out_timeout_sec: float = 120.0
+@export var quit_delay_sec: float = 4.0
 ## > 1: test-only slow motion of the fold visuals (charge and ring) for screenshots; 1 = data.
 @export var test_fold_slowdown: float = 1.0
 ## Q4 retargets: fraction of the first burn at which the destination changes.
@@ -46,7 +57,10 @@ var _charge_t0: int = 0               # Q5 jump: warp_charge_started time
 var _charge_sec: float = 0.0
 var _fold_t0: int = 0                 # Q5 jump: warp_transition_started time
 var _fold_sec: float = 0.0
-var _interrupt_next: bool = false
+var _ok_count: int = 0
+var _fail_count: int = 0
+var _forming_now := false
+var _last_reject: String = ""
 var _jump_target: SFStarRecord = null
 var _wingman_offset_local := Vector3.ZERO
 @export var push_speed: float = 600.0
@@ -96,7 +110,9 @@ func _ready() -> void:
 	GameEventBus.warp_forming_changed.connect(_on_forming)
 	GameEventBus.cinematic_active_changed.connect(_on_cinematic)
 	GameEventBus.warp_transit_changed.connect(_on_transit)
-	GameEventBus.warp_request_rejected.connect(func(r: String) -> void: _log("REJECTED %s" % r))
+	GameEventBus.warp_request_rejected.connect(func(r: String) -> void:
+		_last_reject = r
+		_log("REJECTED %s" % r))
 	GameEventBus.ship_destroyed.connect(func(s: Node, _p: Vector3, _f: String) -> void:
 		_log("ship_destroyed %s cause=%s" % [s.get("display_name"), s.get_meta(&"death_cause", "weapon")]))
 
@@ -143,6 +159,7 @@ func _on_forming(ship: Node, forming: bool) -> void:
 	if ship != PlayerState.get_active_ship():
 		return
 	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	_forming_now = forming
 	if forming:
 		_form_t0 = Time.get_ticks_msec()
 		_log("FORMING UP started (%d escorts, camera %s %.0f)" % [_escorts().size(),
@@ -239,25 +256,71 @@ func _on_charge_started(ship: Node, charge_time: float, jump: bool) -> void:
 	if w:
 		var p := ship as Ship
 		_wingman_offset_local = p.basis.inverse() * (w.position - p.position)
-	if _interrupt_next:
-		_interrupt_next = false
-		await get_tree().create_timer(charge_time * interrupt_at).timeout
-		_log("glow parts on player before hit: %d" % _glow_parts(ship))
-		var bus := LocationEventBus.of(ship)
-		var cfg2: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
-		bus.ship_damaged.emit(ship, null, cfg2.interrupt_damage + 5.0)   # test: a hit above the threshold
 
 
 func _on_interrupted(ship: Node, reason: String) -> void:
 	_log("warp_interrupted %s reason %s" % [ship.get("display_name"), reason])
-	if ship != PlayerState.get_active_ship():
-		return
+
+
+## F5: small hits (test-only emit, as DamageResolver would) until the summed damage interrupts.
+## n - 1 hits must keep the charge, hit n must end it.
+func _small_hits(ship: Ship, phase: String) -> void:
 	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	var n := ceili(cfg.interrupt_damage / small_hit)
+	var bus := LocationEventBus.of(ship)
+	for i in n:
+		bus.ship_damaged.emit(ship, null, small_hit)
+		await get_tree().physics_frame
+		var charging := ship.warp_state == "CHARGING"
+		var want := i < n - 1
+		_log("%s %s: hit %d (%.0f damage, sum %.0f, threshold %.0f) → %s (want %s)" % [
+			"ok  " if charging == want else "FAIL", phase, i + 1, small_hit, small_hit * (i + 1),
+			cfg.interrupt_damage, ship.warp_state, "CHARGING" if want else "IDLE"])
+
+
+## F5 + Q5 step: interrupt during the forming-up hold, then during a jump charge; then the jump.
+func _interrupt_steps(sys: StringName) -> void:
+	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
+	var p := PlayerState.get_active_ship() as Ship
+	# 1. Forming-up hold: move the wingman out of its slot so the hold outlasts the charge.
+	_warp(StringName("%s/planet_1" % sys))
+	await get_tree().physics_frame
+	var w := _wingman()
+	if w:
+		w.global_position = p.global_position + p.basis * hold_wingman_offset   # test-only teleport
+	var t0 := Time.get_ticks_msec()
+	while not (p.warp_state == "CHARGING" and p.warp_charge >= 1.0 and _forming_now):
+		await get_tree().physics_frame
+		if Time.get_ticks_msec() - t0 > int(hold_wait_sec * 1000.0) or p.warp_state != "CHARGING":
+			break
+	var held := p.warp_state == "CHARGING" and p.warp_charge >= 1.0 and _forming_now
+	_log("%s forming-up hold: charge %.0f%%, forming %s after %.2f s" % ["ok  " if held else "FAIL",
+		p.warp_charge * 100.0, _forming_now, (Time.get_ticks_msec() - t0) / 1000.0])
+	if held:
+		await _small_hits(p, "forming-up hold")
+	# Combat lock: a request right after the hits is rejected "combat" (HUD: WARP REJECTED: IN COMBAT).
+	_last_reject = ""
+	_warp(StringName("%s/planet_1" % sys))
+	await get_tree().create_timer(0.3).timeout
+	_log("%s request during the combat lock rejected: %s (want combat)" % [
+		"ok  " if _last_reject == "combat" else "FAIL", _last_reject])
+	_log("waiting out the combat lock (%.1f s)" % cfg.combat_lock_sec)
+	await get_tree().create_timer(cfg.combat_lock_sec + 1.0).timeout
+	# 2. Jump charge (Q5): small hits half-way, the glow must stop.
+	var before := _charge_t0
+	_jump()   # the charge can start inside this call: wait for _on_charge_started instead of the signal
+	while _charge_t0 == before:
+		await get_tree().physics_frame
+	await get_tree().create_timer(_charge_sec * interrupt_at).timeout
+	_log("glow parts on player before hits: %d" % _glow_parts(p))
+	await _small_hits(p, "jump charge")
 	await get_tree().create_timer(cfg.fold_pop_sec + 0.2).timeout
-	var left := _glow_parts(ship)
+	var left := _glow_parts(p)
 	_log("%s glow after interrupt: %d parts on the player ship (want 0)" % ["ok  " if left == 0 else "FAIL", left])
 	_log("waiting out the combat lock (%.1f s), then the real jump" % cfg.combat_lock_sec)
 	await get_tree().create_timer(cfg.combat_lock_sec + 1.0).timeout
+	_want_mode = "pilot"
+	_want_height = test_pilot_height
 	_jump()
 
 
@@ -312,10 +375,7 @@ func _on_shown(id: StringName) -> void:
 			_retarget = [retarget_after_flip, id]   # going back to the location just left
 			_warp(StringName("%s/station_1" % sys))
 		4:
-			_interrupt_next = true
-			_jump()
-			_want_mode = "pilot"
-			_want_height = test_pilot_height
+			_interrupt_steps(sys)
 		5:
 			_fly_out()
 
@@ -362,16 +422,30 @@ func _fly_out() -> void:
 	# Test-only: push the ship straight out (gameplay code never writes velocity).
 	_push_dir = dir
 	_push_ship = ship
-	for _i in 120:
+	var radius := LocationDirectory.radius_of((ship.get_parent() as LocationInstance).definition)
+	var t0 := Time.get_ticks_msec()
+	while true:
 		await get_tree().create_timer(1.0).timeout
-		if not is_instance_valid(ship):
-			_log("player ship gone")
-			return
+		if not is_instance_valid(ship) or ship.is_queued_for_deletion():
+			_log("ok   player ship lost after %.0f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+			break
+		if Time.get_ticks_msec() - t0 > int(fly_out_timeout_sec * 1000.0):
+			_log("FAIL player ship not lost after %.0f s" % fly_out_timeout_sec)
+			break
 		var d := Vector3(ship.position.x, 0.0, ship.position.z).length()
 		var cam := get_viewport().get_camera_3d()
 		_log("player at %.0f m (radius %.0f, lost %.0f) camera xz %.0f m from origin" % [
-			d, test_radius, test_radius + test_lost_margin,
+			d, radius, radius + test_lost_margin,
 			Vector3(cam.global_position.x, 0.0, cam.global_position.z).length()])
+	_push_ship = null
+	_finish()
+
+
+func _finish() -> void:
+	_log("SUMMARY %d ok, %d FAIL" % [_ok_count, _fail_count])
+	_log("DONE")
+	await get_tree().create_timer(quit_delay_sec).timeout
+	get_tree().quit(0 if _fail_count == 0 else 1)
 
 
 func _spawn_wingman() -> void:
@@ -404,4 +478,8 @@ func _report(id: StringName) -> void:
 
 
 func _log(msg: String) -> void:
+	if msg.begins_with("ok "):
+		_ok_count += 1
+	elif msg.begins_with("FAIL"):
+		_fail_count += 1
 	print("[LocationWarpTest] %s" % msg)

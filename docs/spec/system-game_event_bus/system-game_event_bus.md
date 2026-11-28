@@ -266,7 +266,7 @@ the ship may have been freed between emission and receipt. The same applies to e
 
 | Signal | Args | Emitted By | Listened By |
 |---|---|---|---|
-| `ship_damaged` | `victim: Node, attacker: Node, amount: float` | Ship | StanceController (defensive fan-out) |
+| `ship_damaged` | `victim: Node, attacker: Node, amount: float` | DamageResolver | StanceController (defensive fan-out), WarpDrive (interrupt sum), LocationManager (combat lock), PilotHUD (hit flash). `amount` = shield absorbed + hull damage of one impact; fires when it is > 0, also for a hit the shield absorbs fully (F5, 2026-11-27) |
 
 **`attacker` note:** May be `null` if the attacker is unknown or has been freed.
 Listeners must null-check. `attacker_id` is resolved via `instance_from_id()` in

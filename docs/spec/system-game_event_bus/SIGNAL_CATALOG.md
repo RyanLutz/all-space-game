@@ -35,7 +35,7 @@ signal ship_spawned(ship: Node)                                                 
 signal shield_depleted(ship: Node)                                                # [I+M]
 signal hull_critical(ship: Node, percent: float)                                  # [I+M]
 signal explosion_triggered(position: Vector3, radius: float, intensity: float)    # [I+M]
-signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M]
+signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M] amount = shield absorbed + hull damage of one impact; also for shield-only hits (F5)
 signal warp_state_changed(ship: Node, old_state: String, new_state: String)       # [I+M]
 signal warp_interrupted(ship: Node, reason: String)                               # [I+M]
 signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5; WarpDrive.begin_charge → fold charge visual
@@ -130,7 +130,7 @@ signal hull_critical(ship: Node, percent: float)                                
 signal ship_hull_changed(ship: Node, hull_hp: float, hull_max: float)             # [I] on change only (P5: HUD polls)
 signal ship_shield_changed(ship: Node, shield_hp: float, shield_max: float)       # [I] on change only (P5: HUD polls)
 signal ship_power_changed(ship: Node, power_current: float, power_capacity: float) # [I] on change only (P5: HUD polls)
-signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M]
+signal ship_damaged(victim: Node, attacker: Node, amount: float)                  # [I+M] amount = shield absorbed + hull damage of one impact; also for shield-only hits (F5)
 
 # ─── AI ────────────────────────────────────────────────────────────────────────
 signal ai_state_changed(ship_id: int, old_state: String, new_state: String)       # [I]

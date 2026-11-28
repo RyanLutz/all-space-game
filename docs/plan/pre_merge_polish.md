@@ -91,6 +91,7 @@ one commit (or a few) on `revision/instanced-multiplayer`, decisions logged, no 
 | F2 | Escorts form up in warp formation before the warp starts (timeout from data) | done (5f72208) |
 | F3 | AI flight per `docs/spec/system-ai/system-ai_pilot.md`: no sideways slide | done (AIPilot, see decisions_log 2026-11-27 F3) |
 | F4 | Group movement as a unit (below) | after F3 |
+| F5 | Warp interrupt by summed damage (charge + forming-up hold, shield hits count); HUD shows `WARP INTERRUPTED: <reason>` / `WARP REJECTED: <reason>`; LocationWarpTest ends with SUMMARY + DONE; WarpInterruptCheck | done (HASH) |
 
 Finding for F3: `system-ai_pilot.md` (AIPilot) was specified but never built on any branch.
 `AIController._flight_update` on `main` and on this branch thrusts with strafe straight at the

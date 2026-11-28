@@ -181,7 +181,10 @@ formation is the same before, during and after the warp.
 6. The server emits `warp_forming_changed(lead, true)` (I+M) on the request and
    `warp_forming_changed(lead, false)` when the hold is released or the charge ends (interrupt).
    The owner's PilotHUD warp panel reads `UITokens.WARP_FORMING_TEXT` ("WARP: FORMING UP")
-   while forming up and `WARP: CHARGING` after.
+   while forming up and `WARP: CHARGING` after. On an interrupt the panel header shows
+   `WARP INTERRUPTED: <reason>` and on a rejected request `WARP REJECTED: <reason>` (F5; texts in
+   `UITokens`, `system-ui_design.md` Warp Panel). Damage during the hold interrupts as during the
+   charge (§3).
 7. Multiplayer: server authority. Session players' fleets follow the same rule; remote clients
    only see the replicas move.
 
@@ -205,8 +208,11 @@ Removed: `READY`, `ACTIVE`, `DECELERATING`, plotted / manual modes, boosted thru
 override, `max_warp_speed`, `exclusion_margin`, `min_distance`, `arrival_distance`, and
 `hold_energy_rate`. There is no high-speed travel inside a location.
 
-**Interrupts while `CHARGING`:** damage above `interrupt_damage` in one hit (`"damage"`); the
-player cancels (`"input"`: `request_warp(&"")`, an empty id, cancels the requester's charge — P3); power cannot pay `charge_energy_rate` (`"power"`). The
+**Interrupts while `CHARGING`** (the charge and the forming-up hold, §2.5): the damage the ship
+has taken since the charge started (sum of every `ship_damaged.amount` for that ship: shield and
+hull, §7) reaches `interrupt_damage` (`"damage"`, F5 2026-11-27: was one hit above the threshold,
+which no weapon reached: autocannon 8, pulse laser 15, beam per frame). `begin_charge` resets the
+sum to 0. Also: the player cancels (`"input"`: `request_warp(&"")`, an empty id, cancels the requester's charge — P3); power cannot pay `charge_energy_rate` (`"power"`). The
 `"exclusion"` reason is removed (no star in any location).
 
 ---
@@ -293,6 +299,7 @@ whole charge. Removed: `jump_min_sec`, `jump_max_sec` (travel time no longer dep
 
 **Combat lock (P3):** `LocationManager` records the time of every `ship_damaged` for the victim
 and the attacker. A request fails with `"combat"` when that time is within `combat_lock_sec`.
+Since F5 `ship_damaged` also fires for a hit the shield absorbs, so shield hits set the lock too.
 
 All values live in a `WarpConfig` resource referenced from `data/world_config.tres` (replaces
 the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_rate`,
@@ -362,6 +369,7 @@ gameplay/effects/WarpStreakView.gd      in-system streak view, own World3D, stan
 gameplay/world/WarpTransit.gd           flip-and-burn transit state + kinematics (Q4)
 gameplay/world/WarpFormUp.gd            server forming up before a warp: slots, alignment, timeout (§2.5)
 test/WarpTransitCheck.tscn              headless kinematics check (Q4)
+test/WarpInterruptCheck.tscn            headless damage-sum interrupt check (F5, §3)
 ui/tactical/WarpPlotMenu.gd             deleted (P3): plotted warp removed
 gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 ```
@@ -373,7 +381,10 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
 - [ ] Warp between 3 locations in one system works; hull, shield, power and loadout carry over.
 - [ ] A jump to a second system lands at its arrival location.
 - [ ] Travel time follows §6.
-- [ ] Damage above `interrupt_damage` during `CHARGING` cancels the warp.
+- [ ] Damage summed since the charge started reaching `interrupt_damage` during `CHARGING`
+      (charge or forming-up hold) cancels the warp; 2 hits of 8 do not, a 3rd does; a new charge
+      starts from 0 (WarpInterruptCheck, LocationWarpTest). The HUD shows the interrupt or
+      rejection reason.
 - [ ] The ship never exists in two instances at once; `net_id` is unchanged after transfer.
 - [ ] The source instance sleeps when its last player leaves.
 - [ ] No position teleport inside an instance; no `ACTIVE` / `DECELERATING` code remains.
@@ -389,7 +400,7 @@ gameplay/world/GameOrchestrator.gd      _execute_transition removed (P3)
       shows `WARP: FORMING UP`; the streak view and the arrival show the same slot formation.
 - [ ] (pre-merge fix) The camera zoom after a warp or a jump is the zoom before it, in Pilot and
       in Tactical (Tactical returns after the cinematic, `system-camera.md`).
-- [ ] (Q5) Damage above `interrupt_damage` during a jump charge cancels it and the glow stops.
+- [ ] (Q5) Damage summed to `interrupt_damage` during a jump charge cancels it and the glow stops.
 - [ ] (Q5) Glow grows during the charge; white flash; dark pause; ring at arrival. No tunnel code.
 - [ ] (Q4) The system map shows the moving marker, ETA and flip point; another player's transit is
       shown on every peer's map (HostedSessionTest). Tactical is locked; maps open.

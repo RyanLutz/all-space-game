@@ -643,14 +643,16 @@ func _update_warp_panel() -> void:
 	if state != "CHARGING":
 		_warp_panel.visible = msg_live
 		if msg_live:
-			_warp_state_label.text = "WARP"
-			_warp_info_label.text = _warp_msg
+			_warp_state_label.text = _warp_msg
+			_warp_state_label.add_theme_color_override("font_color", UITokens.WARP_ALERT)
+			_warp_info_label.text = ""
 			_warp_charge_bar.size.x = 0.0
 		_last_warp_state = ""
 		return
 
 	_warp_panel.visible = true
 	_last_warp_state = state
+	_warp_state_label.add_theme_color_override("font_color", UITokens.GREY_80)
 	_warp_state_label.text = UITokens.WARP_FORMING_TEXT if _warp_forming else UITokens.WARP_CHARGING_TEXT
 	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
@@ -658,20 +660,19 @@ func _update_warp_panel() -> void:
 	_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
 
 
-## Short warp message (rejection reason or interrupt), shown for WARP_MSG_MS.
-const WARP_MSG_MS := 3000
+## Short warp message (rejection or interrupt reason, F5), shown for UITokens.WARP_MSG_SEC.
 var _warp_msg: String = ""
 var _warp_msg_until: int = 0
 
-func _show_warp_message(text: String) -> void:
-	_warp_msg = text
-	_warp_msg_until = Time.get_ticks_msec() + WARP_MSG_MS
+func _show_warp_message(fmt: String, reason: String) -> void:
+	_warp_msg = fmt % UITokens.WARP_REASON_TEXT.get(reason, reason.to_upper())
+	_warp_msg_until = Time.get_ticks_msec() + int(UITokens.WARP_MSG_SEC * 1000.0)
 
 
 func _on_warp_request_rejected(reason: String) -> void:
-	_show_warp_message("Rejected: %s" % reason)
+	_show_warp_message(UITokens.WARP_REJECTED_TEXT, reason)
 
 
 func _on_warp_interrupted(ship: Node, reason: String) -> void:
 	if ship == _player_ship:
-		_show_warp_message("Interrupted: %s" % reason)
+		_show_warp_message(UITokens.WARP_INTERRUPTED_TEXT, reason)
