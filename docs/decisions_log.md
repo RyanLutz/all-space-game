@@ -3305,3 +3305,61 @@ core_spec §7; SYSTEMS.md.
   mirrored to the leader's owner; ShipPips draws it in Tactical (UITokens GROUP_PATH_*).
 - Metric: `AIPilot.path_plan` (plan, re-plan checks, follower avoidance checks).
 Spec updated: yes
+
+## 2026-11-28 — R1a: weapons, core, world and UI findings of the spec review
+
+Findings from `docs/plan/spec_review.md` (D-1, D-2, D-3, D-4/A-1, A-2, A-5..A-9, D-26, C-13,
+C-16, C-19, C-21, C-22, C-24, D-13, D-16, D-25).
+
+- **D-1 heat:** passive cooling runs always, also during the overheat lockout (weapons spec §7
+  already said so; `HardpointComponent` stopped cooling while locked, so heat stayed at capacity,
+  the first shot after the lockout overheated again and a held trigger never fired again). The
+  `phase-heat_power_timing.md` pseudo-code had the same bug and is fixed. Spec updated: yes
+- **D-2 shields (user decision):** any hit, shield or hull, resets the shield regen delay.
+  `DamageResolver` sets `time_since_last_hit = 0` on a shield hit; `Ship.apply_damage` already
+  did it for hull hits. Spec updated: yes
+- **D-3 beam:** damage per beam hit = `damage_per_second × physics tick` in `DamageResolver`
+  (one hitscan per tick). Before: full `damage_per_second` per tick (about 60× too much). No
+  loadout uses the beam yet. The phase-heat accumulator plan is marked as not built. Spec updated: yes
+- **D-4 / A-1 hardpoint damage (user 2026-11-28, revised):** deferred to `docs/todo.md`. No code
+  change. Specs mark hardpoint damage states, the component split and `hardpoint_destroyed` /
+  `hardpoint_state_changed` as "not built yet (todo)": all hits are hull hits now. The re-emit of
+  `hardpoint_destroyed` on every hit is left: it is dead code (the lookup never finds a hardpoint)
+  and needs more than a one-line guard. A-8's hardpoint thresholds stay for the same reason.
+  Spec updated: yes
+- **A-2:** `ship_hull_changed`, `ship_shield_changed`, `ship_power_changed` deleted (bus,
+  catalog, emits). They fired every frame per ship with no listener; the HUD polls (N-10).
+  Spec updated: yes
+- **A-5:** starting escorts join the escort queue with `rec.escort.add()` on the server, not by
+  emitting the client request `request_tactical_add_to_escort`. Spec updated: no (no spec text)
+- **A-6:** `GalaxyContainer` uses the viewport camera (no `/root/Main/GameCamera` path, no
+  group); `ShipPips` reads ships from the shown instance's `EntityRegistry` (like Radar), not
+  the `ships` group. Spec updated: no (rule already in core_spec)
+- **A-7:** `Vector2` world-space math in SnapshotServer and FoldCharge replaced by `Vector3`
+  with Y = 0. Spec updated: no
+- **A-8:** `GroupPath.TANGENT_SLACK` → `GameplayBalance.group_path_tangent_slack`, asteroid spin
+  → `GameplayBalance.asteroid_spin_max`. Spec updated: no
+- **A-9 / D-26 metrics:** `HitDetection.component_resolve` wraps
+  `DamageResolver._on_projectile_impact`; `Camera.update` wraps `GameCamera._physics_process`.
+  Weapons spec §13 now names `dumb_active_count` / `guided_active_count`. `Physics.active_bodies`
+  is set by GameBootstrap (R1b). Spec updated: yes
+- **C-13:** `StarField` listens to `shown_location_changed` and sets `current_system` itself;
+  the temporary record for systems outside the catalog moved to `StarField.record_for()`.
+  Emitter of `shown_location_changed` is `LocationManager` in the locations and warp specs.
+  Spec updated: yes
+- **C-16 / C-21:** stale comments fixed (WarpConfig, FoldCharge, Asteroid). The unread
+  generator manifest keys stay (their rng draws fix every generated system and the golden
+  file); a comment in `SolarSystemGenerator.generate` lists them. Spec updated: no
+- **C-19:** a sleeping body beyond the far distance is now sent once asleep (it was marked as
+  sent on a turn it was skipped). Spec updated: no
+- **C-22:** `LocationsConfig.entry_ring_fraction` default 0.05 (= data). Spec updated: no
+- **C-24:** WarpStreakView lighting and camera values → `WarpConfig` (`camera_fov`,
+  `camera_far`, `view_*`); LocationDirectory seed fallback from `world_config.galaxy_data`;
+  temporary star record values → `GalaxyDataConfig.fallback_*`. Spec updated: no
+- **D-13:** literal colours in PilotHUD, Radar, GalaxyStar → `UITokens`. UI spec now says
+  UITokens is an autoload script with constants, not a `.tres`. Spec updated: yes
+- **D-16:** `ui/UITheme.tres` deleted (only CombatTest applied it; the game never did).
+  Spec updated: yes
+- **D-25:** old `ui/pilot/PilotHUD.gd` deleted; `test/PilotHudTest` uses `ui/PilotHUD.tscn`.
+  Spec updated: no
+- New headless check `test/CombatRulesCheck.tscn` (D-1, D-2, D-3).

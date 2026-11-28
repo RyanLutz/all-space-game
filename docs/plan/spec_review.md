@@ -147,3 +147,27 @@ D-27 L heat params from default_balance not HardpointTypeResource; arc literals 
 - B-9: a client can select and order only its own ships.
 - B-12: add default_stance to ShipDefinition. B-20: add detection_groups (needed for stances); cut the unbuilt reserved fields from spec and data.
 - B-28: mark corvette_patrol test-only in the spec (no parts.glb).
+
+---
+
+# R1a results (weapons, core, world, UI) — 2026-11-28
+- D-1 done (2e31ea4): heat cools during lockout; phase-heat pseudo-code fixed
+- D-2 done (2e31ea4): shield-only hit resets regen delay
+- D-3 done (2e31ea4): beam damage per hit = dps × physics tick
+- D-4 / A-1 deferred (user 2026-11-28): specs mark hardpoint damage "not built yet (todo)", code unchanged; hardpoint_destroyed re-emit left (dead path, not a one-line guard)
+- A-2 done (2e31ea4): ship_hull/shield/power_changed deleted
+- A-5 done (7180196)
+- A-6 done (7180196)
+- A-7 done (7180196)
+- A-8 done (7180196): TANGENT_SLACK and asteroid spin to GameplayBalance; HardpointComponent thresholds skipped (part of deferred D-4)
+- A-9 done (7180196, 2e31ea4): HitDetection.component_resolve, Camera.update instrumented; Physics.active_bodies done in R1b (GameBootstrap)
+- D-26 done (2e31ea4): resolver metric + weapons spec metric names
+- C-13 done (7180196)
+- C-16 done (7180196)
+- C-19 done (7180196)
+- C-21 done (7180196): comments only, manifest keys kept
+- C-22 done (7180196)
+- C-24 done (7180196)
+- D-13 done (7180196)
+- D-16 done (7180196): UITheme.tres deleted (only CombatTest applied it)
+- D-25 done (7180196)
