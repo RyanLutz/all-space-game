@@ -18,6 +18,7 @@ var _instances: Dictionary = {}       # StringName id → LocationInstance
 var _shown: LocationInstance = null
 var _factory: ShipFactory = null
 var _pending: Dictionary = {}         # net_id → [StringName target location id, peer_id, WarpFormUp]
+var _arrivals: Dictionary = {}        # lead net_id → WarpFormUp (arrival brake, system-warp_transition.md §5)
 var _last_combat: Dictionary = {}     # net_id → msec of last damage taken or dealt
 var _report_t: float = 0.0
 var _perf: Node
@@ -283,6 +284,7 @@ func _process(delta: float) -> void:
 		return
 	_update_occupancy()
 	_update_forming(delta)
+	_update_arrivals()
 	for peer in _transits.keys():
 		var tr: Dictionary = _transits[peer]
 		var w: WarpTransit = tr.transit
@@ -374,7 +376,8 @@ func _coming_escorts(ship: Ship, owner: PlayerRecord) -> Array:
 	return out
 
 
-## Server, each frame: push the warp slots and release the hold once formed up (§2.5).
+## Server, each frame: push the warp slots; once formed up and charged, fly the departure burn,
+## then release the hold (§2.5).
 func _update_forming(delta: float) -> void:
 	for id in _pending.keys():
 		var fu: WarpFormUp = _pending[id][2]
@@ -383,10 +386,43 @@ func _update_forming(delta: float) -> void:
 			_pending.erase(id)
 			continue
 		var warp := fu.lead.get_node_or_null("WarpDrive") as WarpDrive
-		if fu.update(delta) and warp.hold:
-			warp.hold = false
+		if fu.update(delta) and not fu.formed:
+			fu.formed = true
 			LocationEventBus.of(fu.lead).warp_forming_changed.emit(fu.lead, false)
 			print("[LocationManager] %s formed up" % fu.lead.display_name)
+		if not warp.hold:
+			continue
+		if fu.formed and fu.burn_left < 0.0 and warp.get_charge_ratio() >= 1.0:
+			fu.burn_left = _warp_cfg.departure_burn_sec
+			fu.ahead_sec = _warp_cfg.departure_burn_sec
+			if fu.rec:
+				fu.rec.warp_thrust = 1.0
+		elif fu.burn_left >= 0.0:
+			fu.burn_left -= delta
+			if fu.burn_left <= 0.0:
+				warp.hold = false   # departs next physics frame (IN_TRANSIT)
+
+
+## Server, each frame: arriving fleets brake to a stop in their slots with thrust (§5).
+func _update_arrivals() -> void:
+	for id in _arrivals.keys():
+		var fu: WarpFormUp = _arrivals[id]
+		var lead := fu.lead
+		if not is_instance_valid(lead) or lead.is_queued_for_deletion():
+			fu.end()
+			_arrivals.erase(id)
+			continue
+		if not lead.is_inside_tree():
+			continue   # deferred add
+		fu.update(get_process_delta_time())
+		var accel := lead.thruster_force / maxf(lead.mass, 0.001)
+		if fu.rec:
+			fu.rec.warp_thrust = -clampf(lead.linear_velocity.dot(fu.heading)
+				/ maxf(accel * _warp_cfg.arrival_brake_response_sec, 0.001), 0.0, 1.0)
+		if lead.linear_velocity.length() < _warp_cfg.arrival_stop_speed or fu.timed_out():
+			fu.end()
+			_arrivals.erase(id)
+			print("[LocationManager] %s stopped after arrival" % lead.display_name)
 
 
 func _validate(ship: Ship, warp: WarpDrive, target_id: StringName) -> String:
@@ -569,21 +605,32 @@ func _loadout_of(ship: Ship) -> Dictionary:
 	return owner.loadout if owner else {}
 
 
-## `dir`: direction of travel (map / galaxy, XZ); the fleet arrives on the side it came from.
+## `dir`: direction of travel (map / galaxy, XZ); the fleet arrives on the side it came from,
+## facing and moving along `dir` at the fleet exit speed, then brakes (§5, _update_arrivals).
 func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
 	var inst := _activate(target_id)
 	_perf.begin("LocationManager.warp_transfer")
 	var entry := _pick_entry(inst.definition, -dir)
 	var pos := _scatter(inst, entry)
-	var arrive_basis := Basis(Vector3.UP, deg_to_rad(float(entry.get("heading_deg", 0.0))))
+	var yaw := atan2(-dir.x, -dir.z)
+	var arrive_basis := Basis(Vector3.UP, yaw)
+	var speed := _warp_cfg.arrival_speed
+	for r: Dictionary in records:
+		speed = minf(speed, _factory.top_speed(r["class_id"], r["variant_id"]))
+	var lead: Ship = null
+	var pairs: Array = []
 	for r: Dictionary in records:
 		var p: Vector3 = pos + arrive_basis * (r["offset"] as Vector3)
 		p.y = 0.0
 		var ship := _factory.spawn_ship(r["class_id"], r["variant_id"], p, r["faction"],
 			r["is_player"], r["loadout"], r["ai_profile"], inst, r["net_id"], false,
-			deg_to_rad(float(entry.get("heading_deg", 0.0)))) as Ship
+			yaw, dir * speed) as Ship
 		if ship == null:
 			continue
+		if lead == null:
+			lead = ship   # records[0] is the lead (_depart)
+		else:
+			pairs.append([ship.net_id, r["offset"]])
 		ship.owner_peer = r["owner_peer"]
 		ship.hull_hp = r["hull"]
 		ship.shield_hp = r["shield"]
@@ -595,7 +642,10 @@ func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
 		ship.ready.connect(_restore_heat.bind(ship, r["heat"]), CONNECT_ONE_SHOT)
 	_perf.end("LocationManager.warp_transfer")
 	inst.set_state(LocationInstance.State.ACTIVE)   # the arriving peer's view follows (client_enter)
-	print("[LocationManager] Arrived at %s" % target_id)
+	if lead != null:
+		_arrivals[lead.net_id] = WarpFormUp.create_with(lead, Session.records.get(lead.owner_peer),
+			pairs, dir, _warp_cfg, _BALANCE.formation_tick_interval)
+	print("[LocationManager] Arrived at %s (%.0f m/s)" % [target_id, speed])
 
 
 func _restore_heat(ship: Ship, heat: Dictionary) -> void:

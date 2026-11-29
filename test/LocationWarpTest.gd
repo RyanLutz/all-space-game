@@ -74,7 +74,13 @@ var _want_mode: String = ""
 var _want_height: float = 0.0
 
 
+var _last_fwd: float = 0.0   # active ship forward speed, last physics frame (departure burn check)
+
+
 func _physics_process(_delta: float) -> void:
+	var act := PlayerState.get_active_ship()
+	if act != null:
+		_last_fwd = act.linear_velocity.dot(-act.global_basis.z)
 	if _push_ship != null and is_instance_valid(_push_ship):
 		var d := Vector3(_push_ship.position.x, 0.0, _push_ship.position.z).length()
 		# Slow in the outer zone so the camera hold and edge arrow can be inspected.
@@ -101,11 +107,12 @@ func _ready() -> void:
 	GameEventBus.warp_transition_started.connect(func(_to: StringName, t: float) -> void:
 		_fold_t0 = Time.get_ticks_msec()
 		_fold_sec = t
+		_log_burn()
 		var took := (_fold_t0 - _charge_t0) / 1000.0
 		var wcfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
-		_log("%s fold charge took %.2f s (charge %.2f s, forming up %.2f s: the later one); pause %.2f s (flash %.2f + dark %.2f, fixed)" % [
-			"ok  " if absf(took - maxf(_charge_sec, _form_took)) < 0.3 and is_equal_approx(t, wcfg.jump_flash_sec + wcfg.jump_dark_sec) else "FAIL",
-			took, _charge_sec, _form_took, t, wcfg.jump_flash_sec, wcfg.jump_dark_sec]))
+		_log("%s fold charge took %.2f s (charge %.2f s, forming up %.2f s: the later one, + burn %.2f s); pause %.2f s (flash %.2f + dark %.2f, fixed)" % [
+			"ok  " if absf(took - maxf(_charge_sec, _form_took) - wcfg.departure_burn_sec) < 0.3 and is_equal_approx(t, wcfg.jump_flash_sec + wcfg.jump_dark_sec) else "FAIL",
+			took, _charge_sec, _form_took, wcfg.departure_burn_sec, t, wcfg.jump_flash_sec, wcfg.jump_dark_sec]))
 	GameEventBus.shown_location_changed.connect(_on_shown)
 	GameEventBus.warp_forming_changed.connect(_on_forming)
 	GameEventBus.cinematic_active_changed.connect(_on_cinematic)
@@ -120,6 +127,8 @@ func _ready() -> void:
 func _on_transit(d: Dictionary) -> void:
 	var w := WarpTransit.from_dict(d)
 	var first := _transit == null
+	if first:
+		_log_burn()
 	_transit = w
 	var cfg: WarpConfig = (ResourceLoader.load("res://data/world_config.tres") as WorldConfig).warp
 	var legs := ""
@@ -175,12 +184,15 @@ func _on_forming(ship: Node, forming: bool) -> void:
 	_depart_offsets.clear()
 	for e: Ship in _escorts():
 		var off := lead.basis.inverse() * (e.position - lead.position)
-		_depart_offsets[e.net_id] = off
 		var best := INF
+		var slot := off
 		for s: Vector3 in cfg.form_up_slots:
-			best = minf(best, off.distance_to(s))
+			if off.distance_to(s) < best:
+				best = off.distance_to(s)
+				slot = s
 		if best <= cfg.form_up_slot_tolerance:
 			in_slot += 1
+			_depart_offsets[e.net_id] = slot   # the arrival places it at its slot (a timeout leaves others out)
 	var w := _wingman()
 	if w:
 		_wingman_offset_local = lead.basis.inverse() * (w.position - lead.position)   # jump check baseline
@@ -288,6 +300,7 @@ func _interrupt_steps(sys: StringName) -> void:
 	var w := _wingman()
 	if w:
 		w.global_position = p.global_position + p.basis * hold_wingman_offset   # test-only teleport
+		w.set_meta("test_teleport", true)   # PhysicsMotionCheck skips this one frame
 	var t0 := Time.get_ticks_msec()
 	while not (p.warp_state == "CHARGING" and p.warp_charge >= 1.0 and _forming_now):
 		await get_tree().physics_frame
@@ -340,6 +353,11 @@ func _wingman() -> Ship:
 	return null
 
 
+## Departure burn (system-warp_transition.md §2.5): the lead left moving forward.
+func _log_burn() -> void:
+	_log("%s departure burn: forward speed %.0f m/s at departure" % ["ok  " if _last_fwd > 10.0 else "FAIL", _last_fwd])
+
+
 func _on_shown(id: StringName) -> void:
 	if _fold_t0 != 0:
 		var took := (Time.get_ticks_msec() - _fold_t0) / 1000.0
@@ -354,9 +372,18 @@ func _on_shown(id: StringName) -> void:
 			id, took, _transit.end_time()])
 		_transit = null
 	_arrivals += 1
+	await get_tree().physics_frame
+	var a := PlayerState.get_active_ship() as Ship
+	if a != null and _arrivals > 1:   # flown arrival (not the new-game spawn) (system-warp_transition.md §5): enters moving forward, then brakes
+		var fwd_v := a.linear_velocity.dot(-a.global_basis.z)
+		_log("%s flown arrival: forward speed %.0f m/s at the cut" % ["ok  " if fwd_v > 10.0 else "FAIL", fwd_v])
 	await get_tree().create_timer(0.3).timeout
 	_check_slots()
 	await get_tree().create_timer(0.7).timeout
+	a = PlayerState.get_active_ship() as Ship
+	if a != null:
+		_log("%s arrival brake: %.1f m/s after 1 s" % ["ok  " if a.linear_velocity.length() < 5.0 else "FAIL",
+			a.linear_velocity.length()])
 	_report(id)
 	await get_tree().create_timer(step_delay_sec).timeout
 	var sys := LocationDirectory.system_of(id)
@@ -422,6 +449,7 @@ func _fly_out() -> void:
 	# Test-only: push the ship straight out (gameplay code never writes velocity).
 	_push_dir = dir
 	_push_ship = ship
+	ship.set_meta("test_driven", true)   # PhysicsMotionCheck leaves it out
 	var radius := LocationDirectory.radius_of((ship.get_parent() as LocationInstance).definition)
 	var t0 := Time.get_ticks_msec()
 	while true:

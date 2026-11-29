@@ -33,6 +33,8 @@ graphify update .
 - `test/NetLagTest.tscn` — integrated server under artificial lag/loss (P5 exit run)
 - `test/LocationSeedCheck.tscn` — headless check that authored locations do not change seeded generation
 - `test/GuidedHitCheck.tscn` — headless check that a guided missile hits and damages a ship
+- `test/PhysicsOnlyCheck.tscn` — headless guard: fails on new ship-motion writes (position / rotation / velocity) past the reviewed per-file counts
+- `test/PhysicsMotionCheck.tscn` — runtime guard: wraps another test (`-- --target res://test/X.tscn [--max-sec N]`) and fails when a ship changes position, yaw or velocity by more than one physics step allows
 - `test/GroupMoveCheck.tscn` — headless check of group moves (speed, formation, obstacle path, follower dodge, player-only order, stop)
 - `test/GroupMoveLiveTest.tscn` — Main + warp to a belt + Tactical group move of the player and escorts (path line, formation)
 - `test/HostedSessionTest.tscn` — 2-player hosted session: run the host in the editor, then start a client with `/Applications/Godot_mono.app/Contents/MacOS/Godot --path . res://test/HostedSessionTest.tscn -- --join 127.0.0.1 --bot`

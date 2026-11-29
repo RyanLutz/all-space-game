@@ -45,6 +45,16 @@ class_name WarpConfig
 ## The warp goes anyway this many seconds after the request, with the same escorts.
 @export var form_up_timeout_sec: float = 8.0
 
+@export_group("Flown departure and arrival (server, physics-only rule)")
+## After forming up and a full charge, the fleet burns forward on the heading this long, then departs.
+@export var departure_burn_sec: float = 1.5
+## Exit speed on arrival (m/s), capped by the slowest fleet ship's top speed.
+@export var arrival_speed: float = 150.0
+## The arrival brake ends below this lead speed (m/s), or after form_up_timeout_sec.
+@export var arrival_stop_speed: float = 2.0
+## Brake thrust = forward speed / (accel × this), clamped to 1: smaller = harder to the end.
+@export var arrival_brake_response_sec: float = 0.3
+
 @export_group("Streak view (client, in-system warp)")
 @export var streak_count: int = 260
 @export var streak_color: Color = Color(0.75, 0.88, 1.0, 1.0)

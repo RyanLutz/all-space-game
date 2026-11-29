@@ -101,16 +101,30 @@ forces and torque). Allowed exceptions, each a single write:
 
 | Exception | Where |
 |---|---|
-| Spawn placement of a new body: position and heading, set once before the body enters the tree (`ShipFactory.spawn_ship(..., yaw)`) | `ShipFactory.spawn_ship`; callers in `LocationManager` (new game, starting escorts, peer join, warp arrival), `LocationSpawner` |
+| Spawn state of a new body: position, heading and initial velocity, set once before the body enters the tree (`ShipFactory.spawn_ship(..., yaw, velocity)`; velocity only for the warp arrival exit speed) | `ShipFactory.spawn_ship`; callers in `LocationManager` (new game, starting escorts, peer join, warp arrival), `LocationSpawner` |
 | Y = 0 backstop | `SpaceBody.enforce_play_plane` |
 | Client replicas copy the server's physics state (frozen bodies) | `SnapshotClient._drive_replicas`; `LocationManager.client_spawn` (spawn yaw) |
 | Visual stand-ins (not ships, own World3D) in the warp streak view | `WarpStreakView._update` |
 
 Audit 2026-11-28 (R2): no other ship motion write exists in `gameplay/`, `core/`, `ui/`.
-`SpaceBody.apply_impulse_at` has no caller. Known gap: the warp arrival spawns the fleet at rest
-already facing the entry heading, and the departure frees the ships without a burn. A flown warp
-departure and arrival (burn away; coast in at an exit speed and brake) is a todo
-(`docs/todo.md` "Physics"). Tests may teleport ships (setup only).
+`SpaceBody.apply_impulse_at` has no caller. Warps are flown (2026-11-28,
+`system-warp_transition.md` §2.5, §5): the fleet burns away on the travel heading before the
+departure, and arrives at the warp exit speed on the travel heading, then brakes with thrust.
+Tests may teleport ships (setup only).
+
+**Guard:** `test/PhysicsOnlyCheck.tscn` (headless) scans `gameplay/`, `core/`, `ui/` for writes to
+position, rotation, basis, transform, linear / angular velocity and impulse calls, and fails when
+a file has more such writes than its reviewed count in the allow-list. A new write must be
+reviewed against this table before the count goes up.
+
+**Runtime guard:** `test/PhysicsMotionCheck.tscn` runs another test scene (`-- --target <scene>`,
+`--max-sec <s>` for one that does not quit) and samples every simulated ship once per physics
+frame. Between two samples the ship may only change by one physics step: position by
+`v × dt`, yaw by `ω × dt`, velocity by at most `(thrust / mass + (drag + alignment drag) × |v|) × dt`,
+spin by at most `(max_torque / I + angular_drag × |ω|) × dt` (25 % margin). Frames with contacts,
+a ship's first sample, replicas, frozen ships, ships in a sleeping instance and test-driven ships
+(meta `test_driven`, one-frame meta `test_teleport`) are skipped. It catches writes the source
+scan cannot see (dynamic property names, aliases).
 
 ---
 

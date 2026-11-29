@@ -13,11 +13,11 @@
 [ ] Target lock panel (spec review D-21)
 
 ## Physics (core principle: only physics moves ships)
-[ ] Warp departure flown with thrust: fleet burns away on the travel heading before the cut to the streak view (spec review B-6 follow-up, 2026-11-28)
-[ ] Warp and fold arrival flown with physics: fleet enters at the entry point at warp exit speed on the travel heading, in its slots, then brakes to a stop in formation (no spawn at rest, no snapped heading)
-[ ] Transfer records: no saved-yaw snap on arrival (LocationManager ~216, 223, 591)
+[x] Warp departure flown with thrust: fleet burns away on the travel heading before the cut to the streak view (spec review B-6 follow-up, 2026-11-28)
+[x] Warp and fold arrival flown with physics: fleet enters at the entry point at warp exit speed on the travel heading, in its slots, then brakes to a stop in formation (no spawn at rest, no snapped heading)
+[x] Transfer records: no saved-yaw snap on arrival (LocationManager ~216, 223, 591)
 [ ] Middle base drag: speed halves in about 3-5 s after thrust stops (today fighter 0.8, corvette 1.2); retune AIPilot braking, arrival, formation, orbit, group speed (user decision B-6)
-[ ] PhysicsOnlyCheck: headless guard that fails on new writes to ship position/rotation/velocity outside an allow-list (spawn placement, position.y = 0, client replicas)
+[x] PhysicsOnlyCheck: headless guard that fails on new writes to ship position/rotation/velocity outside an allow-list (spawn placement, position.y = 0, client replicas)
 [ ] StressTest AI cost after the drag retune
 
 ## Cleanup

@@ -183,10 +183,14 @@ formation is the same before, during and after the warp.
 4. **Formed up** = the lead is aligned and every coming escort with a slot is within
    `form_up_slot_tolerance` (m) of its slot and aligned. Aligned = the angle between the ship's
    forward and the heading is at most `form_up_align_deg`. When formed up, or when
-   `form_up_timeout_sec` (default 8 s) has elapsed since the request, `WarpDrive.hold` is
-   released. The departure happens when the charge is also complete: in-system the burn starts
-   at `max(charge_time, forming up)`; a jump waits for the forming up only if its charge ends
-   first. The slots stay pushed until the departure.
+   `form_up_timeout_sec` (default 8 s) has elapsed since the request, the
+   **departure burn** starts once the charge is also complete, at `max(charge, forming up)` for
+   both warp kinds (physics-only rule, 2026-11-28): for `departure_burn_sec` the lead gets full
+   forward thrust on the heading (`PlayerRecord.warp_thrust` = 1, applied by Session) and each
+   escort slot is pushed `lead velocity × departure_burn_sec` ahead, so the fleet burns away
+   together. Then `WarpDrive.hold` is released and the drive goes `IN_TRANSIT` (departure). The
+   drive stays `CHARGING` during the burn: damage still interrupts. The slots stay pushed until
+   the departure.
 5. The transfer records take the slot offset (not the measured one) for every escort with a slot.
    The streak view stand-ins (§2.2) and the arrival placement (§5) use these offsets, so the
    formation looks the same before, during and after the warp.
@@ -274,11 +278,16 @@ class default for AI ships. While a player ship is `IN_TRANSIT`, the owner's
 **Entry point choice:** the entry point whose bearing (from B's centre) best matches the
 direction from B back toward A (in-system: map positions; jump: galaxy positions), so the fleet
 arrives on the side it came from (R2, C-6: wording matched to the code and §2.1). The ship spawns at
-the entry position plus a random offset within `entry_scatter`, at rest, facing `heading_deg`
-(spawn placement of a new body: the heading is passed to `ShipFactory.spawn_ship`, nothing turns
-the ship after; R2). Known gap against the physics-only rule (`system-physics_and_movement.md`
-§2): the fleet appears at rest and pre-turned, and the departure has no burn. A flown departure
-and arrival are a todo (`docs/todo.md` "Physics").
+the entry position plus a random offset within `entry_scatter`, facing the travel heading, moving
+along it at the fleet exit speed: `arrival_speed`, at most the slowest fleet ship's `max_speed`
+and drag-limited top speed (`thruster_force / mass / linear_drag`). Heading and velocity are
+spawn state, passed to `ShipFactory.spawn_ship` (`system-physics_and_movement.md` §2.1); the
+entry `heading_deg` is not used for warp arrivals. **Arrival brake** (server, `LocationManager`):
+a `WarpFormUp` on the arriving fleet keeps pushing the slots around the lead and holds the
+owner's record on the heading; the lead gets reverse thrust
+`warp_thrust = -clamp(forward speed / (accel × arrival_brake_response_sec), 0, 1)`
+(accel = `thruster_force / mass`). It ends when the lead is below `arrival_stop_speed` or
+`form_up_timeout_sec` has elapsed; then the owner's controls and `FormationController` resume.
 If another body is within `entry_clearance`, the next offset is tried.
 
 **Escort ships (Q1 — decided, user approved 2026-11-24):** `LocationManager` keeps the latest
@@ -334,7 +343,9 @@ streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `
 `arrival_ring_sec` 1.4. Forming up group (pre-merge fix, §2.5): `form_up_slots` (lead-local offsets in the heading
 frame, +X right, +Z behind; default an 8-slot wedge behind the lead at 60 m steps),
 `form_up_slot_tolerance` 40 (m; more than the AI `arrival_distance` 25), `form_up_align_deg` 12,
-`form_up_timeout_sec` 8.
+`form_up_timeout_sec` 8. Flown departure and arrival (2026-11-28, §2.5, §5):
+`departure_burn_sec` 1.5, `arrival_speed` 150 (m/s), `arrival_stop_speed` 2 (m/s),
+`arrival_brake_response_sec` 0.3.
 Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) override the
 `WarpConfig` values for that ship. Defaults: `charge_time` 2.5, `charge_energy_rate` 15,
 `interrupt_damage` 20, `combat_lock_sec` 5, `entry_scatter` 300, `entry_clearance` 150, `escort_warp_radius` 3000.

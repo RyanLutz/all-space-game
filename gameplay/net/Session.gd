@@ -428,6 +428,7 @@ func _physics_process(_delta: float) -> void:
 			cmd = ShipCommand.neutral(cmd.aim_point)
 		if rec.warp_heading != Vector3.ZERO:   # forming up: hold and turn to the heading (§2.5)
 			cmd = ShipCommand.neutral(ship.global_position + rec.warp_heading)
+			cmd.thrust = rec.warp_thrust   # departure burn / arrival brake
 		rec.pilot = cmd.pilot
 		if not cmd.pilot and rec.warp_heading == Vector3.ZERO and _has_order(ship):
 			continue   # F4 fix: Ship applies forces before its AIPilot child writes, so the neutral

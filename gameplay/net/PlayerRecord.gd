@@ -22,6 +22,8 @@ var pilot: bool = false                    # latest command was built in Pilot m
 ## Forming up before a warp (system-warp_transition.md §2.5): travel heading, ZERO = none.
 ## Session aims the controlled ship along it (neutral command); FormationController pauses.
 var warp_heading: Vector3 = Vector3.ZERO
+## Thrust Session applies while warp_heading is set: +1 departure burn, < 0 arrival brake (§2.5, §5).
+var warp_thrust: float = 0.0
 
 var escort: EscortQueue
 var stance: Node                           # StanceController.gd

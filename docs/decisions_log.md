@@ -3481,6 +3481,48 @@ user decision says otherwise). Results per finding: `docs/plan/spec_review.md` "
 - Not edited (owned by R2): physics, AI pilot, AI behavior, locations, warp transition specs. Their
   dead refs (B-26: `phase-physics_forces.md`, ChunkStreamer) stay for that owner.
 
+## 2026-11-28 — Flown warp departure and arrival, PhysicsOnlyCheck
+
+- Departure burn (`system-warp_transition.md` §2.5): once formed up (or timed out) and fully
+  charged, the lead gets full forward thrust on the travel heading for `departure_burn_sec` 1.5
+  (new `PlayerRecord.warp_thrust`, applied by Session with the neutral heading command); escort
+  slots are pushed `lead velocity × departure_burn_sec` ahead. Then `WarpDrive.hold` is released
+  and the drive departs. The hold now ends after the burn, not at formed up: both warp kinds depart
+  at `max(charge, forming up) + burn`; the drive stays CHARGING during the burn (damage still
+  interrupts). Spec updated: yes
+- Flown arrival (§5): the fleet spawns facing and moving along the travel heading at the exit
+  speed (`arrival_speed` 150, capped by the slowest ship's `max_speed` and drag-limited top
+  speed, `ShipFactory.top_speed`), not at rest facing the entry `heading_deg` (closes the
+  "saved-yaw snap" todo). A `WarpFormUp` on the arriving fleet pushes the slots; the lead gets
+  reverse thrust `-clamp(forward speed / (accel × arrival_brake_response_sec 0.3), 0, 1)` until
+  below `arrival_stop_speed` 2 or `form_up_timeout_sec`. Initial velocity is spawn state:
+  `ShipFactory.spawn_ship(..., yaw, velocity)`, physics spec §2.1 exception row widened.
+  Spec updated: yes
+- `test/PhysicsOnlyCheck.tscn`: headless source scan of gameplay/, core/, ui/ for motion writes,
+  reviewed count per file; fails on a file over its count (mutation-tested). Spec updated: yes
+  (physics §2.1)
+- LocationWarpTest: fold timing includes the burn; new checks departure burn speed, arrival
+  speed and brake; departure offsets recorded as the slot for in-slot escorts only (a form-up
+  timeout left an out-of-slot escort's measured offset, a false FAIL). 46 ok / 0 FAIL.
+- Not done: middle base drag retune (B-6) and the StressTest after it. Spec updated: n/a
+
+## 2026-11-28 — PhysicsMotionCheck (runtime physics-only guard)
+
+- `test/PhysicsMotionCheck.tscn` wraps a test scene and checks each simulated ship per physics
+  frame against one physics step (position = v × dt, yaw = ω × dt, Δv and Δω within the thrust /
+  torque / drag budget, 25 % margin). Skips contacts, first samples, replicas, frozen ships,
+  sleeping instances (`can_process` false: the space is paused, the velocity stays), and test
+  metas `test_driven` / `test_teleport`. Mutation test: planted velocity, position and yaw writes
+  in AIPilot each caught on their frame (FlightCheck alone still passed with them).
+  Spec updated: yes (physics §2.1)
+- Results, all PASS, 0 over: FlightCheck 10 767 ship-frames, GroupMoveCheck 34 432, StanceCheck
+  6 328, WarpInterruptCheck 32, CombatRulesCheck 536, LocationWarpTest 29 063, InstanceIsolationTest
+  (90 s) 32 410. Worst ratio to bound: accel 0.78, spin 0.79, position 0.15. GuidedHitCheck cannot
+  be wrapped (relative node paths). Not covered: remote clients (replicas are skipped by design),
+  HostedSessionTest, StressTest.
+- LocationWarpTest: the fly-out push ship gets `test_driven`; the F5 wingman teleport gets
+  `test_teleport` (both test-only, allowed by §2.1). Spec updated: n/a
+
 ## 2026-11-28 — Warp view: no flip, system backdrop (user decision)
 
 - In-system warp streak view: the stand-ins face the travel direction for the whole transit and do

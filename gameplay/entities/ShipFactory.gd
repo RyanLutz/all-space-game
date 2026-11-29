@@ -25,11 +25,13 @@ func spawn_ship(
 	parent: Node = null,
 	net_id: int = 0,
 	replica: bool = false,
-	yaw: float = 0.0
+	yaw: float = 0.0,
+	velocity: Vector3 = Vector3.ZERO
 ) -> RigidBody3D:
 	## parent: the location instance node (null = scene root, used by test scenes).
 	## net_id: keep an existing id when a warp rebuilds a ship (system-warp_transition.md §5).
 	## replica: client copy driven by snapshots (system-netcode.md §5.3): frozen, no AI.
+	## velocity: initial velocity (warp arrival exit speed, system-warp_transition.md §5).
 	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
 	if class_data == null:
 		push_error("ShipFactory: unknown class '%s'" % class_id)
@@ -47,11 +49,12 @@ func spawn_ship(
 	# 2. Instantiate base scene
 	var ship_scene := preload("res://gameplay/entities/Ship.tscn")
 	var ship: RigidBody3D = ship_scene.instantiate()
-	# Spawn placement (the only allowed pose write besides replicas, physics spec §2): position and
-	# heading are set once here, before the body enters the tree; nothing turns it after.
+	# Spawn state (the only allowed motion write besides replicas, physics spec §2.1): position,
+	# heading and initial velocity are set once here, before the body enters the tree.
 	ship.position = pos
 	ship.position.y = 0.0
 	ship.rotation.y = yaw
+	ship.linear_velocity = Vector3(velocity.x, 0.0, velocity.z)
 
 	# 3. Resolve loadout
 	var loadout: Dictionary = class_data.default_loadout.duplicate(true)
@@ -209,6 +212,20 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 
 
 # ─── Stat Resolution ────────────────────────────────────────────────────────
+
+## Top speed of a class variant: max_speed, or the speed where full thrust equals drag
+## (warp arrival exit speed cap, system-warp_transition.md §5). INF when unknown.
+func top_speed(class_id: String, variant_id: String) -> float:
+	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
+	if class_data == null or not class_data.variants.has(variant_id):
+		return INF
+	var st := _resolve_stats(class_data, variant_id)
+	var top := float(st.get("max_speed", 300.0))
+	var drag := float(st.get("linear_drag", 0.05))
+	if drag > 0.0:
+		top = minf(top, float(st.get("thruster_force", 12000.0)) / float(st.get("mass", 1000.0)) / drag)
+	return top
+
 
 func _resolve_stats(class_data: ShipDefinition, variant_id: String) -> Dictionary:
 	var stats: Dictionary = class_data.base_stats.duplicate(true)
