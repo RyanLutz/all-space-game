@@ -383,6 +383,20 @@ weapon's `stats`. One generic `beam_laser` composite serves every beam colour.
 **Engine plume** — a sustained `ParticleAtom`, intensity driven by throttle through
 `dynamic_params`. Owned locally by `EnginePlumePlayer`, updated by `ThrusterComponent`.
 
+**Engine streamer** (2026-11-29) — a world-space ribbon behind each `EngineEmpty_*` marker
+(markers come from B-coded faces, system-ship.md §Faction colour scheme). `ShipFactory` adds
+one `EngineStreamer` (`MeshInstance3D`, `top_level`) under each marker. Each frame it keeps a
+point history: a new point when the marker has moved `streamer_sample_distance` from the last
+one, points older than `streamer_lifetime` dropped, at most `streamer_max_points`. It rebuilds
+one flat ribbon (in the XZ plane, so the top-down camera sees its full width) whose width and
+alpha fall from head to tail. Colour = the faction `engine_color`, carried in vertex colour,
+so every streamer shares one additive unshaded material. A ship at rest has no trail (no new
+points; old ones expire). Pure visual: reads the marker's `global_position`, writes no ship
+state, so replicas get streamers for free. Not built on a headless (dedicated server) process;
+skipped while not visible in the tree (non-shown instances). Tunables: `GameplayBalance`
+"Ship Visuals" group (`streamer_lifetime`, `streamer_sample_distance`, `streamer_max_points`,
+`streamer_width`, `streamer_alpha`).
+
 **Impact** — a one-shot spark burst oriented to the surface normal: `impact_hull` or
 `impact_shield` by `surface_type`.
 
@@ -479,6 +493,7 @@ its role and boundaries only.
 | Active sustained composites (count) | `EffectsService.active_sustained` |
 | Pool reclaim pass | `EffectsService.pool_reclaim` |
 | Composite spawn (per one-shot effect) | `EffectsService.composite_spawn` |
+| Engine streamer ribbon rebuild (per streamer) | `EngineStreamer.update` |
 
 
 `EffectsService.pool_build` wraps pool construction in `_ready()`.

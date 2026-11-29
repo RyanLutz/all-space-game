@@ -540,6 +540,9 @@ func _build_color_material(class_data: ShipDefinition, faction: String) -> Shade
 func _apply_material_recursive(node: Node, material: Material) -> void:
 	if node is ShieldMesh:
 		return  # ShieldMesh manages its own shader; colorize must not override it
+	if node is EngineStreamer:
+		(node as EngineStreamer).color = material.get_shader_parameter("engine_color")
+		return  # own additive material; takes the faction engine colour
 	if node is MeshInstance3D:
 		(node as MeshInstance3D).material_override = material
 	for child in node.get_children():
@@ -566,6 +569,9 @@ func _add_engine_points(part: Node, category: String) -> void:
 		marker.name = "EngineEmpty_%s_%d" % [category, n]
 		marker.transform = xform
 		part.add_child(marker)
+		var streamer := EngineStreamer.new()   # system-effects.md §6 Engine streamer
+		streamer.name = "EngineStreamer"
+		marker.add_child(streamer)
 
 
 static func _find_engine_points(mesh: Mesh) -> Array[Transform3D]:

@@ -238,6 +238,7 @@ This is the one canonical table. Use exactly these strings. New systems must add
 | Composite effect spawn | `EffectsService.composite_spawn` |
 | Active effect atoms (count) | `EffectsService.active_atoms` |
 | Active sustained effects (count) | `EffectsService.active_sustained` |
+| Engine streamer ribbon rebuild (per streamer) | `EngineStreamer.update` |
 | Galaxy map star population update | `GalaxyMap.population_update` |
 | Galaxy map mesh-star crossfade pass | `GalaxyMap.crossfade_update` |
 | Galaxy map mesh stars (count) | `GalaxyMap.mesh_star_nodes` |

@@ -3582,3 +3582,13 @@ faction `glow_color` / `glow_strength` / `engine_color`; engine strength fixed i
 from B face islands (cached per mesh). First-pass B paint on the axum-fighter-1 engine nozzles.
 Spec updated: yes (system-ship.md §Faction colour scheme, system-weapons §Weapon Colorization,
 system-effects §follow-ups)
+
+## 2026-11-29 — Engine streamers
+
+`EngineStreamer` (new, `gameplay/effects/`): a world-space ribbon under each `EngineEmpty_*`
+marker, rebuilt per frame from a distance-sampled point history; width and alpha taper to the
+tail; colour = faction `engine_color` via vertex colour, one shared additive material. Not
+built headless; idle while not visible. Tunables in `GameplayBalance` "Ship Visuals". Metric
+`EngineStreamer.update`. `PhysicsOnlyCheck`: `ShipFactory` reviewed count 4 → 5 (marker
+placement on its part). Known: `WarpStreakView` was already 1 over its reviewed count.
+Spec updated: yes (system-effects.md §6 and §9, core_spec.md §7)

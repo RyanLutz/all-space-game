@@ -14,7 +14,7 @@ const ROOTS: Array[String] = ["res://gameplay", "res://core", "res://ui"]
 ## Reviewed write counts per file. Ship motion: only the §2.1 exceptions.
 const ALLOWED: Dictionary = {
 	# Ship motion exceptions (§2.1)
-	"res://gameplay/entities/ShipFactory.gd": 4,      # spawn state: position, y, yaw, initial velocity
+	"res://gameplay/entities/ShipFactory.gd": 5,      # spawn state: position, y, yaw, initial velocity; EngineEmpty marker placement on its part
 	"res://gameplay/physics/SpaceBody.gd": 3,         # Y = 0 backstop; apply_impulse_at (no caller)
 	"res://gameplay/net/SnapshotClient.gd": 1,        # replicas copy the server state
 	"res://gameplay/world/LocationManager.gd": 1,     # client asteroid replica yaw (spawn)
