@@ -4,12 +4,8 @@ extends Node3D
 ## Spawns player + multiple AI enemies with varied weapon loadouts
 ## All ships use axum-fighter-1 (only ship with model)
 
-const EscortQueue := preload("res://gameplay/fleet_command/EscortQueue.gd")
-const FormationController := preload("res://gameplay/fleet_command/FormationController.gd")
-const StanceController := preload("res://gameplay/fleet_command/StanceController.gd")
 
 const PilotHUDScene := preload("res://ui/PilotHUD.tscn")
-const UIThemeRes      := preload("res://ui/UITheme.tres")
 
 ## Controls (Pilot mode):
 ##   W / S / A / D  — thrust
@@ -36,7 +32,6 @@ var _ship_factory: ShipFactory = null
 var _input_manager: InputManager = null
 var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
-var _stance_controller: Node = null
 var _cursor_indicator: MeshInstance3D = null
 var _debug_visible: bool = false
 
@@ -68,7 +63,8 @@ func _ready() -> void:
 	_perf_monitor = PerformanceMonitor
 
 	# Connect to weapon fire signals for debugging
-	var event_bus := GameEventBus
+	# This scene is the default instance: fire requests are on its LocationEventBus.
+	var event_bus := LocationEventBus.of(self)
 	if event_bus:
 		event_bus.weapon_fired.connect(_on_weapon_fired)
 		event_bus.request_spawn_dumb.connect(_on_request_spawn_dumb)
@@ -101,9 +97,6 @@ func _ready() -> void:
 	_tactical_input.set_selection_state(_selection_state)
 	add_child(_tactical_input)
 
-	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
-	_stance_controller.name = "StanceController"
-	add_child(_stance_controller)
 
 
 	# Ship factory
@@ -134,7 +127,6 @@ func _setup_game_ui() -> void:
 
 	var pilot_hud := PilotHUDScene.instantiate()
 	pilot_hud.name = "PilotHUD"
-	pilot_hud.theme = UIThemeRes
 	_ui_layer.add_child(pilot_hud)
 
 
@@ -241,7 +233,7 @@ func _update_debug_ui() -> void:
 	# Projectile count
 	var proj_count := 0
 	if _perf_monitor:
-		proj_count = _perf_monitor.get_count("ProjectileManager.active_count")
+		proj_count = _perf_monitor.get_count("ProjectileManager.dumb_active_count") + _perf_monitor.get_count("ProjectileManager.guided_active_count")
 	_update_label("projectiles", "Active: %d" % proj_count)
 
 	# Input state

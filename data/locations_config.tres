@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="LocationsConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/LocationsConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+default_radius = 100000.0
+max_radius = 100000.0
+lost_margin = 10000.0
+boundary_warning_interval_sec = 1.0
+ring_show_fraction = 0.1
+ring_color = Color(0.4, 0.85, 1, 0.35)
+sleep_timeout_sec = 300.0
+max_physics_entities = 1000
+max_active_ships = 250
+budget_report_interval_sec = 1.0
+entry_ring_fraction = 0.05
+spawn_zone_max_offset = 3000.0
+light_reference_distance = 12000.0
+light_floor = 0.25
+light_energy_scale = 1.0
+light_min_elevation_deg = 35.0
+star_light_colors = {
+"binary_primary": Color(1, 0.85, 0.35, 1),
+"binary_secondary": Color(1, 0.55, 0.2, 1),
+"neutron": Color(0.8, 0.9, 1, 1),
+"red_giant": Color(1, 0.3, 0.1, 1),
+"white_dwarf": Color(0.95, 0.97, 1, 1),
+"yellow_dwarf": Color(1, 0.9, 0.4, 1)
+}
+light_color_white_mix = 0.4

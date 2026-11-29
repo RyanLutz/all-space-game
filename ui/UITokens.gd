@@ -58,15 +58,81 @@ const PANEL_PAD_W     := 20   # Standard panel padding — horizontal
 const COMPACT_PAD_H   := 10   # Compact panel padding — vertical (mode tag, sector)
 const COMPACT_PAD_W   := 18   # Compact panel padding — horizontal
 
+# ─── System map (system-locations.md §8, Q3) ──────────────────────────────────
+
+const MAP_WINDOW_FRACTION := 0.8    # System map window size, fraction of the screen
+const MAP_FIT_FRACTION    := 0.92   # Outermost body / location sits at this fraction of the map half-size
+const MAP_STAR            := Color(1.0, 0.85, 0.4, 1.0)            # Star(s) at the system centre
+const MAP_TRANSIT_OWN     := ACCENT                                 # Own fleet in transit: marker, path, flip point
+const MAP_TRANSIT_OTHER   := TAC_ACCENT                             # Other players' fleets in transit
+const MAP_ROUTE           := ACCENT                                 # Galaxy map route line to the selected reachable star (Q5)
+const MAP_ORBIT           := GREY_20                                # Planet orbit circles
+const MAP_BELT            := Color(0.784, 0.604, 0.157, 0.16)      # Belt rings (STATUS_POWER hue, faint)
+const MAP_STAR_RADIUS     := 6.0    # Star disc radius, px
+const MAP_DOT_RADIUS      := 3.5    # Location dot radius, px
+const MAP_DOT_RADIUS_HOT  := 5.0    # Current / hovered location dot radius, px
+const MAP_RING_RADIUS     := 9.0    # Current-location ring radius, px
+const MAP_HIT_RADIUS      := 10.0   # Mouse pick radius around a location dot, px
+const MAP_LINE_WIDTH      := 1.0    # Orbit, ring and overlay line width, px
+const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of the drawn map (1.0)
+const MAP_CANVAS_LAYER    := 7      # CanvasLayer of the map window: above the HUD (1), TacticalUI (5) and the warp view (6)
+const WARP_CANVAS_LAYER   := 6      # Warp view: covers the HUD (1) and TacticalUI (5); below the map window (7)
+
+# ─── Radar, warp charge, galaxy map markers (D-13) ───────────────────────────
+const RADAR_BG            := Color(0.016, 0.039, 0.078, 0.96)      # Radar disc fill
+const RADAR_SWEEP         := Color(0.133, 0.800, 0.659, 0.65)      # Radar sweep line (ACCENT hue)
+const WARP_CHARGE         := Color(0.25, 0.82, 1.0, 1.0)           # Pilot HUD warp charge bar
+const GALAXY_HOVER_RING   := Color(0.7, 0.85, 1.0, 1.0)            # Galaxy star hover ring (alpha set in GalaxyStar)
+const GALAXY_SELECT_RING  := Color(0.25, 0.82, 1.0, 1.0)           # Galaxy star selection ring
+const GALAXY_DEBUG_DISC   := Color(0.4, 0.6, 1.0, 1.0)             # Debug disc (alpha set in GalaxyStar)
+const GALAXY_DEBUG_LINE   := Color(0.5, 0.8, 1.0, 0.6)             # Debug line
+
+# ─── Pips, selection and arrival banner (system-ui_design.md, Q6) ───────────
+
+const PIP_SELECT_RING     := TAC_ACCENT        # Ring around the pip of a selected ship
+const PIP_PREVIEW_RING    := TAC_ACCENT_DIM    # Fainter ring on ships inside the drag box
+const DRAG_BOX_FILL       := TAC_ACCENT_FAINT  # Tactical drag-select box fill
+const DRAG_BOX_BORDER     := TAC_ACCENT_DIM    # Tactical drag-select box border
+const GROUP_PATH_LINE     := TAC_ACCENT_DIM    # F4: group leader path line (Tactical)
+const GROUP_PATH_WAYPOINT := TAC_ACCENT        # F4: dot on each path waypoint
+const GROUP_PATH_WIDTH    := 1.5               # F4: path line width, px
+const GROUP_PATH_DOT_RADIUS := 3.0             # F4: waypoint dot radius, px
+const GROUP_PATH_DEST_RADIUS := 6.0            # F4: destination ring radius, px
+const WARP_FORMING_TEXT   := "WARP: FORMING UP"   # HUD warp panel while the fleet forms up before a warp
+const WARP_CHARGING_TEXT  := "WARP: CHARGING"
+const WARP_INTERRUPTED_TEXT := "WARP INTERRUPTED: %s"   # F5: header after warp_interrupted (own ship)
+const WARP_REJECTED_TEXT  := "WARP REJECTED: %s"        # F5: header after warp_request_rejected
+const WARP_ALERT          := STATUS_WARNING             # Header colour of the two messages above
+const WARP_MSG_SEC        := 3.0                        # How long the message stays
+## Warp interrupt / rejection reason (system-warp_transition.md §3, §4, §4.1) → header text.
+const WARP_REASON_TEXT := {
+	"damage": "DAMAGE", "power": "NO POWER", "input": "CANCELLED",
+	"combat": "IN COMBAT", "busy": "DRIVE BUSY", "unknown_location": "UNKNOWN DESTINATION",
+	"same_location": "ALREADY HERE", "out_of_range": "OUT OF RANGE", "full": "DESTINATION FULL",
+	"not_owner": "NOT YOUR SHIP", "not_in_transit": "NOT IN TRANSIT",
+}
+const BANNER_FADE_IN_SEC  := 0.6    # Arrival banner fade in
+const BANNER_HOLD_SEC     := 3.0    # Arrival banner full-opacity hold
+const BANNER_FADE_OUT_SEC := 1.0    # Arrival banner fade out
+const BANNER_TOP_MARGIN   := 40.0   # Arrival banner offset from the top, UI px
+
 # ─── Font Paths ────────────────────────────────────────────────────────────────
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.
 # Both are Google Fonts (OFL licensed). Download from fonts.google.com.
+
+# ─── Scale ─────────────────────────────────────────────────────────────────────
+# Global UI scale (root content_scale_factor). The 3D view keeps full resolution.
+const UI_SCALE := 2.0
 
 const _FONT_LABEL_PATH := "res://assets/fonts/Orbitron-VariableFont_wght.ttf"
 const _FONT_DATA_PATH  := "res://assets/fonts/ShareTechMono-Regular.ttf"
 
 var _font_label_cache: Font = null
 var _font_data_cache: Font  = null
+
+
+func _ready() -> void:
+	get_tree().root.content_scale_factor = UI_SCALE
 
 
 func get_font_label() -> Font:

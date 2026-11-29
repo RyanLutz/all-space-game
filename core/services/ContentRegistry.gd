@@ -9,6 +9,8 @@ var weapons: Dictionary = {}     # id -> WeaponDefinition
 var modules: Dictionary = {}     # id -> ModuleDefinition
 var effect_atoms: Dictionary = {}      # id -> AtomResource subclass
 var effect_composites: Dictionary = {} # id -> EffectResource
+var locations: Dictionary = {}   # folder -> LocationDefinition (hand-authored, system-locations.md §5.2)
+var location_kinds: Dictionary = {}   # kind id (folder) -> LocationKind (system-locations.md §4.6)
 var _factions: Dictionary = {}   # id -> FactionData
 var _ai_profiles: Dictionary = {} # id -> AIProfile
 var _damage_types: Dictionary = {} # archetype -> DamageTypeData
@@ -25,6 +27,8 @@ func _ready() -> void:
 	_scan_content_directory("res://content/modules", modules, "module.tres")
 	_scan_content_directory("res://content/effects/atoms", effect_atoms, "atom.tres")
 	_scan_content_directory("res://content/effects/composites", effect_composites, "effect.tres")
+	_scan_content_directory("res://content/locations", locations, "location.tres")
+	_scan_content_directory("res://content/location_kinds", location_kinds, "kind.tres")
 	_scan_data_directory("res://data/factions", _factions)
 	_scan_data_directory("res://data/ai_profiles", _ai_profiles)
 	_scan_data_directory("res://data/damage_types", _damage_types)
@@ -39,17 +43,13 @@ func _ready() -> void:
 
 
 func _scan_content_directory(base_path: String, target: Dictionary, filename: String) -> void:
-	var dir := DirAccess.open(base_path)
-	if dir == null:
-		push_warning("ContentRegistry: cannot open %s" % base_path)
-		return
-
-	dir.list_dir_begin()
-	var folder := dir.get_next()
-	while folder != "":
-		if dir.current_is_dir() and not folder.begins_with("."):
+	# N-09: ResourceLoader lists and checks by the editor file names, so the scan also
+	# works in exported builds (binary-converted .tres become .remap entries there).
+	for entry in ResourceLoader.list_directory(base_path):
+		var folder := entry.trim_suffix("/")
+		if entry.ends_with("/") and not folder.begins_with("."):
 			var tres_path := "%s/%s/%s" % [base_path, folder, filename]
-			if FileAccess.file_exists(tres_path):
+			if ResourceLoader.exists(tres_path):
 				var res: Resource = ResourceLoader.load(tres_path)
 				if res != null:
 					# Set internal metadata for asset path resolution
@@ -64,19 +64,11 @@ func _scan_content_directory(base_path: String, target: Dictionary, filename: St
 							target[weapon_key] = res
 				else:
 					push_error("ContentRegistry: failed to load %s" % tres_path)
-		folder = dir.get_next()
 
 
 func _scan_data_directory(base_path: String, target: Dictionary) -> void:
-	var dir := DirAccess.open(base_path)
-	if dir == null:
-		push_warning("ContentRegistry: cannot open %s" % base_path)
-		return
-
-	dir.list_dir_begin()
-	var file := dir.get_next()
-	while file != "":
-		if not dir.current_is_dir() and file.ends_with(".tres"):
+	for file in ResourceLoader.list_directory(base_path):   # N-09, see above
+		if file.ends_with(".tres"):
 			var tres_path := "%s/%s" % [base_path, file]
 			var res: Resource = ResourceLoader.load(tres_path)
 			if res != null:
@@ -88,7 +80,6 @@ func _scan_data_directory(base_path: String, target: Dictionary) -> void:
 				target[id] = res
 			else:
 				push_error("ContentRegistry: failed to load %s or wrong type" % tres_path)
-		file = dir.get_next()
 
 
 # ─── Public API ─────────────────────────────────────────────────────────────
@@ -122,6 +113,19 @@ func get_all_ids(category: String) -> Array:
 		"effect_composites": return effect_composites.keys()
 		_:
 			return []
+
+
+## Hand-authored locations of one system.
+func get_locations_for_system(system_id: StringName) -> Array[LocationDefinition]:
+	var out: Array[LocationDefinition] = []
+	for d: LocationDefinition in locations.values():
+		if d.system_id == system_id:
+			out.append(d)
+	return out
+
+
+func get_location_kind(id: StringName) -> LocationKind:
+	return location_kinds.get(String(id), null)
 
 
 func get_faction(id: String) -> FactionData:

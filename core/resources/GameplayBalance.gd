@@ -13,6 +13,8 @@ class_name GameplayBalance
 @export var default_missile_fuel: float = 4.0
 @export var default_missile_lock_cone_degrees: float = 60.0
 @export var default_missile_blast_radius: float = 80.0
+## Steer point distance ahead of a missile with no target (dumb-fire continuation).
+@export var missile_fallback_lead_distance: float = 1000.0
 
 # ─── Hardpoint Defaults ──────────────────────────────────────────────────────
 @export_group("Hardpoint Defaults")
@@ -55,3 +57,50 @@ class_name GameplayBalance
 # ─── Fleet / Formation ───────────────────────────────────────────────────────
 @export_group("Fleet / Formation")
 @export var formation_tick_interval: float = 0.25
+## Tactical: a left press becomes a drag-select past this many pixels (UI units; R1b B-32).
+@export var tactical_drag_threshold_px: float = 8.0
+
+# ─── Fleet / Group Move (F4, system-fleet_command.md §5.10, system-ai_pilot.md §4.1) ─
+@export_group("Fleet / Group Move")
+## Leader speed = this × the lowest cruise speed in the group (margin for followers to close gaps).
+@export var group_speed_fraction: float = 0.9
+## Leader paths go around obstacles with at least this radius (m).
+@export var group_obstacle_min_radius: float = 5.0
+## Leader path clearance added to the obstacle radius (m).
+@export var group_path_clearance: float = 40.0
+## Follower local avoidance clearance added to the obstacle radius (m).
+@export var group_avoid_clearance: float = 25.0
+## Detour waypoints are built for a circle this factor larger, so the new segments (tangent to
+## it) are not read as blocked by the circle itself (numerical tolerance; A-8).
+@export var group_path_tangent_slack: float = 1.02
+## Split levels of the path planner (at most 2^depth segments).
+@export var group_path_max_depth: int = 4
+## The leader passes an intermediate waypoint within this distance (m).
+@export var group_waypoint_radius: float = 40.0
+## Leader re-checks the segment ahead (s).
+@export var group_replan_sec: float = 0.5
+## Follower avoidance check interval (s).
+@export var group_avoid_check_sec: float = 0.25
+## Follower avoidance looks at the slot this far ahead (slot + leader velocity × s).
+@export var group_avoid_lookahead_sec: float = 1.5
+## Extra formation rows for slots past the formation slot count: row step back (m).
+@export var group_extra_row_depth: float = 30.0
+
+# ─── Ship Status ─────────────────────────────────────────────────────────────
+@export_group("Ship Status")
+## hull_critical is emitted when hull crosses below this fraction of max.
+@export var hull_critical_fraction: float = 0.25
+
+# ─── World / Asteroids ───────────────────────────────────────────────────────
+@export_group("World / Asteroids")
+## Asteroids spawn with a random yaw spin in ±this (rad/s), for visual variety (A-8).
+@export var asteroid_spin_max: float = 0.3
+
+# ─── Shield Mesh ─────────────────────────────────────────────────────────────
+@export_group("Shield Mesh")
+## Shield bubble radius (m) = max(shield_radius_min, shield_radius_scale × (mass / shield_radius_mass_ref) ^ shield_radius_exponent).
+## Placeholder until ships author their own radius (R2, was hardcoded in ShipFactory).
+@export var shield_radius_min: float = 3.0
+@export var shield_radius_scale: float = 4.0
+@export var shield_radius_mass_ref: float = 1000.0
+@export var shield_radius_exponent: float = 0.33

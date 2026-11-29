@@ -58,7 +58,7 @@ func build_tool_loader_supervisor_context(server):
 			)
 	return context
 
-func build_tool_rpc_router_context(server, tool_loader_supervisor, http_response_service):
+func build_tool_rpc_router_context(server, tool_loader_supervisor, http_response_service, tool_activity_registry = null):
 	var context = MCPToolRpcRouterContextScript.new()
 	context.get_tool_loader = Callable(tool_loader_supervisor, "get_tool_loader")
 	context.is_tool_enabled = Callable(tool_loader_supervisor, "is_tool_enabled")
@@ -68,6 +68,7 @@ func build_tool_rpc_router_context(server, tool_loader_supervisor, http_response
 		if bool(server.get("_debug_mode")):
 			print("[MCP] " + message)
 	context.sanitize_for_json = Callable(http_response_service, "sanitize_for_json")
+	context.tool_activity_registry = tool_activity_registry
 	return context
 
 func build_http_request_router_context(json_rpc_request_service, http_response_service, tools_api_service, editor_lifecycle_endpoint):
@@ -136,7 +137,13 @@ func build_http_response_context(server, tool_loader_supervisor):
 			"connections": int(connection_stats.get("connections", 0)),
 			"total_connections": int(connection_stats.get("total_connections", 0)),
 			"total_requests": int(connection_stats.get("total_requests", 0)),
+			"rejected_requests": int(connection_stats.get("rejected_requests", 0)),
+			"client_session_count": int(connection_stats.get("client_session_count", 0)),
+			"client_sessions": connection_stats.get("client_sessions", []),
+			"recent_client_sessions": connection_stats.get("recent_client_sessions", []),
+			"last_request_id": str(connection_stats.get("last_request_id", "")),
 			"last_request_method": str(connection_stats.get("last_request_method", "")),
+			"last_request_path": str(connection_stats.get("last_request_path", "")),
 			"last_request_at_unix": int(connection_stats.get("last_request_at_unix", 0))
 		}
 	context.get_editor_session_identity = func() -> Dictionary:

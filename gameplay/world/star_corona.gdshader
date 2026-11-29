@@ -1,5 +1,5 @@
 shader_type spatial;
-// Camera-facing additive corona haze for the distant in-system star. No solid
+// Additive corona haze for the star body (LocationBackdrop turns the quad to the camera). No solid
 // body, no analytic sphere — just layered radial falloff on a billboard quad,
 // animated by a seamless noise field. Robust by construction: it cannot "fail
 // to render" like the old SDF. Reads as a living glowing landmark, never a
@@ -21,23 +21,6 @@ uniform float flare_amount : hint_range(0.0, 1.0) = 0.45;
 uniform float swirl_speed : hint_range(0.0, 0.5) = 0.04;
 uniform float pulse_speed : hint_range(0.0, 4.0) = 0.7;
 uniform float pulse_depth : hint_range(0.0, 0.3) = 0.08;
-
-void vertex() {
-	// Billboard: orient the quad to face the camera while preserving the node's
-	// world position and the mesh's scale. (Godot 4 has no `billboard` render
-	// mode for custom shaders — it must be built in the vertex stage.)
-	mat4 m = mat4(
-		normalize(INV_VIEW_MATRIX[0]),
-		normalize(INV_VIEW_MATRIX[1]),
-		normalize(INV_VIEW_MATRIX[2]),
-		MODEL_MATRIX[3]);
-	m = m * mat4(
-		vec4(length(MODEL_MATRIX[0].xyz), 0.0, 0.0, 0.0),
-		vec4(0.0, length(MODEL_MATRIX[1].xyz), 0.0, 0.0),
-		vec4(0.0, 0.0, length(MODEL_MATRIX[2].xyz), 0.0),
-		vec4(0.0, 0.0, 0.0, 1.0));
-	MODELVIEW_MATRIX = VIEW_MATRIX * m;
-}
 
 void fragment() {
 	vec2 p = UV - vec2(0.5);

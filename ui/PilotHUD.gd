@@ -19,6 +19,7 @@ var _perf: Node
 
 # ─── Ship binding ─────────────────────────────────────────────────────────────
 var _player_ship: Ship = null
+var _last_polled := Vector3(-1.0, -1.0, -1.0)
 var _hardpoints: Array[HardpointComponent] = []
 
 # ─── Layout constants ─────────────────────────────────────────────────────────
@@ -96,9 +97,11 @@ func _ready() -> void:
 		_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
 		_event_bus.ship_damaged.connect(_on_ship_damaged)
-		_event_bus.ship_hull_changed.connect(_on_ship_hull_changed)
-		_event_bus.ship_shield_changed.connect(_on_ship_shield_changed)
-		_event_bus.ship_power_changed.connect(_on_ship_power_changed)
+		_event_bus.warp_request_rejected.connect(_on_warp_request_rejected)
+		_event_bus.warp_interrupted.connect(_on_warp_interrupted)
+		_event_bus.warp_forming_changed.connect(func(ship: Node, forming: bool) -> void:
+			if ship == _player_ship:
+				_warp_forming = forming)
 
 	# Bind to the player ship if it already exists (HUD added after spawn)
 	var player_state: Node = PlayerState
@@ -114,12 +117,12 @@ func _process(delta: float) -> void:
 	if _player_ship != null and is_instance_valid(_player_ship):
 		_update_weapon_slots()
 		_update_coords()
-		_update_warp_panel()
+		_poll_ship_state()
 	elif _player_ship != null:
 		# Ship was freed without a player_ship_changed event (e.g. destroyed)
 		_player_ship = null
 		_hardpoints.clear()
-		_warp_panel.visible = false
+	_update_warp_panel()
 
 	_perf.end("UI.pilot_hud_update")
 
@@ -370,7 +373,8 @@ func _update_coords() -> void:
 	if _coord_label == null:
 		return
 	var pos   := _player_ship.global_position
-	var speed := Vector3(_player_ship.linear_velocity.x, 0.0, _player_ship.linear_velocity.z).length()
+	var v := _player_ship.get_display_velocity()
+	var speed := Vector3(v.x, 0.0, v.z).length()
 	_coord_label.text = "X:%.0f  Z:%.0f  |  %.1f m/s" % [pos.x, pos.z, speed]
 
 
@@ -380,6 +384,8 @@ func _on_player_ship_changed(ship: Node) -> void:
 	_player_ship = ship as Ship
 	_hardpoints.clear()
 	_last_warp_state = ""
+	_warp_forming = false
+	_last_polled = Vector3(-1.0, -1.0, -1.0)
 
 	if _player_ship == null:
 		_vessel_name_label.text = "---"
@@ -447,6 +453,18 @@ func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
 func _on_ship_damaged(victim: Node, _attacker: Node, _amount: float) -> void:
 	if victim == _player_ship:
 		_trigger_hit_flash()
+
+
+## N-10 (P5): the HUD polls the local ship instead of per-change mirror signals.
+func _poll_ship_state() -> void:
+	var s := _player_ship
+	var cur := Vector3(s.hull_hp, s.shield_hp, s.power_current)
+	if cur == _last_polled:
+		return
+	_last_polled = cur
+	_on_ship_hull_changed(s, s.hull_hp, s.hull_max)
+	_on_ship_shield_changed(s, s.shield_hp, s.shield_max)
+	_on_ship_power_changed(s, s.power_current, s.power_capacity)
 
 
 func _on_ship_hull_changed(_ship: Node, hull_hp: float, hull_max: float) -> void:
@@ -573,16 +591,18 @@ var _warp_charge_bar: ColorRect
 var _warp_charge_track: Control
 var _warp_info_label: Label
 var _last_warp_state: String = ""
+var _warp_forming: bool = false   # own fleet forming up before the warp (warp_forming_changed)
 
 func _build_warp_panel() -> void:
 	_warp_panel = _make_panel(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-	_warp_panel.anchor_left   = 1.0
+	# Top left under the mode tag (top right is covered by the session and escort panels).
+	_warp_panel.anchor_left   = 0.0
 	_warp_panel.anchor_top    = 0.0
-	_warp_panel.anchor_right  = 1.0
+	_warp_panel.anchor_right  = 0.0
 	_warp_panel.anchor_bottom = 0.0
-	_warp_panel.offset_left   = -180 - MARGIN
+	_warp_panel.offset_left   = MARGIN
 	_warp_panel.offset_top    = MARGIN + TAG_H + 12
-	_warp_panel.offset_right  = -MARGIN
+	_warp_panel.offset_right  = MARGIN + 180
 	_warp_panel.offset_bottom = MARGIN + TAG_H + 12 + 64
 	_warp_panel.visible = false
 
@@ -603,7 +623,7 @@ func _build_warp_panel() -> void:
 	vbox.add_child(_warp_charge_track)
 
 	_warp_charge_bar = ColorRect.new()
-	_warp_charge_bar.color = Color(0.25, 0.82, 1.0, 1.0)
+	_warp_charge_bar.color = UITokens.WARP_CHARGE
 	_warp_charge_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warp_charge_track.add_child(_warp_charge_bar)
 
@@ -615,36 +635,44 @@ func _build_warp_panel() -> void:
 
 
 func _update_warp_panel() -> void:
-	if _player_ship == null:
-		_warp_panel.visible = false
-		_last_warp_state = ""
-		return
+	var state := "IDLE"
+	if _player_ship != null and is_instance_valid(_player_ship):
+		state = _player_ship.warp_state
+	var msg_live := Time.get_ticks_msec() < _warp_msg_until
 
-	var state := _player_ship.warp_state
-	if state == "IDLE":
-		_warp_panel.visible = false
+	if state != "CHARGING":
+		_warp_panel.visible = msg_live
+		if msg_live:
+			_warp_state_label.text = _warp_msg
+			_warp_state_label.add_theme_color_override("font_color", UITokens.WARP_ALERT)
+			_warp_info_label.text = ""
+			_warp_charge_bar.size.x = 0.0
 		_last_warp_state = ""
 		return
 
 	_warp_panel.visible = true
-	if state != _last_warp_state:
-		_last_warp_state = state
-		_warp_state_label.text = "WARP: %s" % state
-		match state:
-			"CHARGING":
-				_warp_info_label.text = "Charging..."
-			"READY":
-				_warp_info_label.text = "Press Y to engage"
-			"ACTIVE":
-				_warp_info_label.text = "Warp active"
-			"DECELERATING":
-				_warp_info_label.text = "Braking..."
-			_:
-				_warp_info_label.text = ""
-
+	_last_warp_state = state
+	_warp_state_label.add_theme_color_override("font_color", UITokens.GREY_80)
+	_warp_state_label.text = UITokens.WARP_FORMING_TEXT if _warp_forming else UITokens.WARP_CHARGING_TEXT
 	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:
 		_warp_charge_bar.size.x = _warp_charge_track.size.x * charge_ratio
+	_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
 
-	if state == "CHARGING":
-		_warp_info_label.text = "Charging... %.0f%%" % (charge_ratio * 100.0)
+
+## Short warp message (rejection or interrupt reason, F5), shown for UITokens.WARP_MSG_SEC.
+var _warp_msg: String = ""
+var _warp_msg_until: int = 0
+
+func _show_warp_message(fmt: String, reason: String) -> void:
+	_warp_msg = fmt % UITokens.WARP_REASON_TEXT.get(reason, reason.to_upper())
+	_warp_msg_until = Time.get_ticks_msec() + int(UITokens.WARP_MSG_SEC * 1000.0)
+
+
+func _on_warp_request_rejected(reason: String) -> void:
+	_show_warp_message(UITokens.WARP_REJECTED_TEXT, reason)
+
+
+func _on_warp_interrupted(ship: Node, reason: String) -> void:
+	if ship == _player_ship:
+		_show_warp_message(UITokens.WARP_INTERRUPTED_TEXT, reason)

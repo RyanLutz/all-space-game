@@ -10,8 +10,9 @@ var _nebulae: Array[SFNebulaVolume] = []
 
 var _galaxy_seed: int
 var _config: GalaxyDataConfig
-## Set by warp system on jump — the system the player currently occupies.
+## The system of the shown location. StarField sets it on shown_location_changed (C-13).
 var current_system: SFStarRecord
+var _temp_records: Dictionary = {}    # system_id → SFStarRecord for systems outside the catalog
 
 var _perf: Node
 
@@ -30,6 +31,42 @@ func _ready() -> void:
 	_config = world_cfg.galaxy_data
 	_galaxy_seed = _config.galaxy_seed
 	generate_catalog()
+	GameEventBus.shown_location_changed.connect(_on_shown_location_changed)
+
+
+## Autoload: connects before the scene's listeners, so they read the new current_system.
+func _on_shown_location_changed(location_id: StringName) -> void:
+	var def := LocationDirectory.get_definition(location_id)
+	if def == null:
+		return
+	if current_system == null or current_system.system_id != def.system_id:
+		current_system = record_for(def.system_id)
+
+
+## Galaxy record for a system; hand-authored systems outside the catalog get a
+## temporary record (values: galaxy_data `fallback_*`).
+func record_for(system_id: StringName) -> SFStarRecord:
+	for star: SFStarRecord in _destinations:
+		if star.system_id == system_id:
+			return star
+	if _temp_records.has(system_id):
+		return _temp_records[system_id]
+	var manifest_pos: Array = []
+	var res := ResourceLoader.load("res://content/systems/%s/system.tres" % system_id) as SystemData \
+		if ResourceLoader.exists("res://content/systems/%s/system.tres" % system_id) else null
+	if res != null:
+		manifest_pos = res.galaxy_position
+	var record := SFStarRecord.new()
+	record.system_id = system_id
+	record.galaxy_position = Vector3(float(manifest_pos[0]), float(manifest_pos[1]), float(manifest_pos[2])) \
+		if manifest_pos.size() >= 3 else Vector3.ZERO
+	record.star_type = _config.fallback_star_type
+	record.color = _config.fallback_color
+	record.brightness = _config.fallback_brightness
+	record.apparent_size = _config.fallback_apparent_size
+	record.warp_range = _config.fallback_warp_range
+	_temp_records[system_id] = record
+	return record
 
 
 ## Generates the full galaxy catalog from the seed and config.

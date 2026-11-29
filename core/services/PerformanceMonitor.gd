@@ -13,6 +13,7 @@ var _timers: Dictionary = {}
 var _samples: Dictionary = {}
 var _counts: Dictionary = {}
 var _peaks: Dictionary = {}
+var _totals: Dictionary = {}   # metric → cumulative ms since start (per-frame sums, P7)
 
 func begin(metric: String) -> void:
 	_timers[metric] = Time.get_ticks_usec()
@@ -28,9 +29,14 @@ func end(metric: String) -> void:
 		_samples[metric].pop_front()
 	if elapsed_ms > _peaks.get(metric, 0.0):
 		_peaks[metric] = elapsed_ms
+	_totals[metric] = _totals.get(metric, 0.0) + elapsed_ms
 
 func set_count(metric: String, value: int) -> void:
 	_counts[metric] = value
+
+## For counts with several writers (one per location instance): each adds its change.
+func add_count(metric: String, delta: int) -> void:
+	_counts[metric] = _counts.get(metric, 0) + delta
 
 func get_avg_ms(metric: String) -> float:
 	if not _samples.has(metric) or _samples[metric].is_empty():
@@ -39,6 +45,11 @@ func get_avg_ms(metric: String) -> float:
 	for s in _samples[metric]:
 		total += s
 	return total / _samples[metric].size()
+
+## Cumulative ms of every begin/end pair since start. Callers take differences over a
+## window: for per-instance metrics (one call per ship) this gives the per-frame sum.
+func get_total_ms(metric: String) -> float:
+	return _totals.get(metric, 0.0)
 
 func get_peak_ms(metric: String) -> float:
 	return _peaks.get(metric, 0.0)

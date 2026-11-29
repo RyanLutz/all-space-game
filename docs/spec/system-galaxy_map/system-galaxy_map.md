@@ -2,16 +2,20 @@
 
 *All Space · Tier 2 System Spec*
 
-**Status:** Implemented — `SphereMesh` close-LOD star with `StandardMaterial3D`
+**Status:** Implemented — billboard field + selectable `GalaxyStar` overlays, container navigation (rewritten as built 2026-11-28, R3)
 **Supersedes:** `feature_spec-star_field_2.md` §Galactic Map (2D SubViewport implementation — replaced)
+**Related:** `feature_spec-pilot_galaxy_transition.md` (pilot lock, per-system tilt, instant open / close)
 
 ---
 
 ## 1. Overview
 
-The Galaxy Map is a physical 3D object permanently parented to `GameCamera`. It contains the full star catalog — approximately 80,400 stars — placed at their correct relative positions in scaled galaxy space. Because it travels with the camera at all times, the player is always inside the galaxy. No mode switch is required to begin rendering it.
-
-When the player opens the galaxy map, the camera detaches from the ship and enters free-flight navigation. The player moves the camera outward through the galaxy. The solar system geometry recedes naturally. There is no SubViewport, no overlay scene, no hard cut, and no separate coordinate space. It is one continuous 3D scene at every scale.
+The Galaxy Map is a physical 3D object (`GalaxyContainer`) that holds the star catalog
+(`StarField`, 80 000 systems in `data/galaxy_data_config.tres`; every catalog star is a
+destination) at scaled galaxy positions. In Pilot and Tactical it is the sky: the container is
+pinned to the camera (`PILOT_LOCK`), so the stars do not parallax as the ship moves. When the
+player opens the galaxy map, the camera jumps straight down at `galaxy_entry_height` in one frame
+and the player moves the **container** (drag, rotate, zoom); the camera stays fixed.
 
 **What this system is not:**
 - Not a 2D canvas map
@@ -20,10 +24,9 @@ When the player opens the galaxy map, the camera detaches from the ship and ente
 - Not a decorative background — stars have real 3D positions in scaled galaxy space
 
 **Design goals:**
-- Seamless continuous zoom from pilot perspective to full galaxy view and back
-- The galaxy reads correctly from inside at any scale — the player is always inside it
+- The galaxy reads correctly from inside at any scale
 - A single tunable value (`galaxy_scale`) controls how large the galaxy feels relative to world space
-- The star buffer is populated once per map session and never rebuilt during flight
+- The billboard buffer is populated once at startup and never rebuilt during navigation
 - Technically correct first; visual polish is a subsequent pass
 
 ---
@@ -32,44 +35,34 @@ When the player opens the galaxy map, the camera detaches from the ship and ente
 
 ```
 Main.tscn
-├── GameOrchestrator
-├── World (Node3D)
-│   ├── SolarSystem (instantiated at runtime)
-│   └── ChunkStreamer
+├── LocationManager            (location instances; the shown one is the root world)
 ├── GameCamera (Camera3D)
-│   ├── GalaxyContainer (Node3D)
-│   │   ├── BillboardField (MultiMeshInstance3D)
-│   │   ├── ProceduralField (MeshInstance3D)
-│   │   └── StarContainer (Node3D)
-│   └── [existing camera children]
+│   └── ProceduralField (MeshInstance3D, made by GameCamera)
+├── GalaxyContainer (Node3D)   ← sibling of GameCamera; finds the camera with get_viewport().get_camera_3d()
+│   ├── BillboardField (MultiMeshInstance3D)
+│   ├── StarContainer (Node3D)   ← GalaxyStar overlays, galaxy map only
+│   ├── CurrentSystemMarker (MeshInstance3D)
+│   └── Route (MeshInstance3D, Q5)
 └── UILayer (CanvasLayer)
     ├── PilotHUD
-    ├── ModeSwitch
-    └── GalaxyMapUI (CanvasLayer, layer 10)
-        ├── SelectionIndicator (Control)
-        └── HUDHints (Label)
+    └── ModeSwitch
 ```
 
-`GalaxyContainer` sits at local position zero relative to `GameCamera` and inherits its world transform automatically. All star positions within it are expressed in **local scaled galaxy space** — relative to the camera, not to the world origin. When the camera moves, `GalaxyContainer` moves with it and all stars maintain correct relative positions.
+The map view switch (§4.1) is part of `SystemMap`. There is no separate galaxy-map UI layer.
 
-> **Coordinate rule:** Star positions inside `GalaxyContainer` are always set using `position` (local). Never `global_position`. Setting `global_position` fixes stars to world space — they will not follow the camera.
+> **Coordinate rule:** Star positions inside `GalaxyContainer` are always set using `position` (local). Never `global_position`.
 
 ---
 
 ## 3. Render Layers
 
-```
-Layer 1 — Galaxy rendering
-    BillboardField, ProceduralField, StarContainer children
-    Materials: depth_draw_never, blend_add, depth_test_disabled
-    Always renders behind solar system geometry
+| Object | 3D visual layer | Seen by |
+|---|---|---|
+| `BillboardField`, `ProceduralField` | 1 | Gameplay camera |
+| `GalaxyStar` hover / selection rings, labels, debug tilt visuals; route line; `CurrentSystemMarker` | 2 | Scene camera (celestial pass) |
 
-Layer 2 — Solar system geometry
-    Ships, planets, asteroids, stations
-    Renders on top of layer 1
-```
-
-`BillboardField` and `ProceduralField` are assigned to layer 1 explicitly. `GameCamera.cull_mask` retains its default (all layers); no camera changes are required.
+Galaxy materials use additive blend with no depth write, so ships and gameplay objects draw
+on top. The project-wide layer convention is in `system-camera.md` (Visual layer convention).
 
 ---
 
@@ -77,132 +70,159 @@ Layer 2 — Solar system geometry
 
 | Mode | Camera behavior | Galaxy rendering |
 |---|---|---|
-| Pilot | Follows ship | `BillboardField` visible but empty; `StarContainer` hidden |
-| Galaxy Map — free flight | Detached from ship; player-controlled | `BillboardField` populated; `StarContainer` active |
-| Galaxy Map — focused | Orbiting a selected star system | Same as free flight |
+| Pilot / Tactical | Follows ship / pans | Container in `PILOT_LOCK` (pinned to the camera, per-system tilt); `BillboardField` visible; `StarContainer` hidden; the current system's star and marker hidden (the location backdrop stands in) |
+| Galaxy map (`galaxy_map`) | Fixed, straight down at `galaxy_entry_height` | Container in `MAP_FREE`; `StarContainer` populated near the camera; current star + marker shown |
 
-Mode transitions are driven by `GameEventBus` signal `game_mode_changed`. The system listens for this signal and responds without polling.
+Mode transitions are driven by `game_mode_changed` from `PlayerState` (M toggles `galaxy_map`).
+`GameCamera` calls `GalaxyContainer.activate_map_rendering()` on open and
+`set_state_pilot_lock()` on close; the container tears down the close-detail tier on close.
 
-**Map entry state.** Opening the galaxy map from pilot mode does **not** drop the player into free flight. The camera enters **focused orbit** (§10) on the current system immediately — `StarField.current_system` is always known at transition time.
+**Open and close are instant (Q3, user decision 2026-11-26, `docs/plan/pre_merge_polish.md` §2).**
+There is no camera fly. On open, in one frame, the camera goes straight down at
+`galaxy_entry_height`, the location backdrop is hidden, and `GalaxyContainer` enters `MAP_FREE` at
+the pilot pose, so the current system is at screen centre with its marker. On close (M or Esc), in
+one frame, the camera is back over the ship at pilot zoom and the container is back in
+`PILOT_LOCK`. Detail: `feature_spec-pilot_galaxy_transition.md` §10, §12. The galaxy map always
+returns to Pilot.
 
-The galaxy **stays put** on open: `GalaxyContainer` stops following the camera but is *not* moved to the origin, so the current system's star keeps a fixed world position throughout the transition. The camera flies to `focus_default_distance` from that star and ends oriented at it. Because the focus target does not move, the camera placement is computed against the star's true world position (`GalaxyContainer.get_star_world_position()`, which applies the container transform) rather than assuming the container is at the origin.
+### 4.1 Map view switch (user decision 2026-11-24)
 
-The transition drives camera position and rotation from a single interpolation that **slerps the rotation quaternion** (shortest arc). Euler-angle interpolation is not used here: the focused-orbit target orientation can sit near the antipode of the pilot yaw, and lerping Euler angles across that gap produces a ~180° camera swing.
+Tab stays the Pilot ↔ Tactical toggle. Y opens the system map (`system-locations.md §8`);
+M opens the galaxy map. The map screen also has an on-screen view switch: two buttons,
+**SYSTEM** and **GALAXY**, centred at the top of the screen. It is visible while the system
+map is open or the game mode is `galaxy_map`; the button of the shown view is highlighted.
 
-On exit, the camera tweens back to the ship while `GalaxyContainer` drifts in parallel to the camera's final pilot position; camera-following is re-enabled only at the end of the tween, so the galaxy re-attaches as the fixed backdrop with no pop.
+| Action | Result |
+|---|---|
+| GALAXY button, or M, while the system map is open | System map closes; `request_mode("galaxy_map")` |
+| SYSTEM button, or Y, while the galaxy map is open | `request_mode("pilot")` (instant galaxy exit); the system map opens |
 
-Free flight is reached only when the player presses Esc to drop out of focus.
+The switch is part of `SystemMap` (client UI). It uses `UITokens` colours and fonts and asks
+the mode owner (`PlayerState.request_mode`); it emits no new signals.
 
 ---
 
-## 5. Resource — GalaxyMapConfig
+## 5. Resources
 
-All tunable values for this system are owned by a `GalaxyMapConfig` Resource (`.tres`).
-No balance-relevant values live in code.
+There is no single `GalaxyMapConfig`. Three Resources, referenced from `data/world_config.tres`:
 
-Field groups:
+| Resource | File | Fields used here |
+|---|---|---|
+| `GalaxyDataConfig` | `data/galaxy_data_config.tres` | Catalog generation (`StarField`): seed, `system_count`, radius, zones, colours, nebulae, warp range min / max, star types |
+| `GalaxySceneConfig` | `data/galaxy_scene_config.tres` | `galaxy_scale`, billboard size / scale / core / halo, `mesh_star_radius`, `lod_distance`, `lod_fade_range`, `spawn_check_interval`, procedural field cell size and sphere radius |
+| `GalaxyMapCameraConfig` | `data/galaxy_camera_config.tres` | `pilot_offset_distance`, `system_tilt_max_degrees`, container drag / rotation / zoom speed, zoom min / max, drag damping, `route_width` |
 
-- **Galaxy scaling** — `galaxy_scale` master divisor
-- **LOD thresholds** — mesh spawn distance, crossfade range, evaluation interval
-- **Navigation (free flight)** — movement speed, fast multiplier, rotation and pan rates
-- **Navigation (focused orbit)** — orbit speed, zoom rate, distance clamp bounds, default distance
-- **Procedural field** — sphere mesh radius
-- **SDF star shader** — corona intensity, noise scale, flow speed, surface brightness,
-  limb darkening, star disc radius
-
-Full field schema and default values live in `phase-galaxy_catalog.md` (tier 3 — not
-yet written).
+`GalaxyMapCameraConfig` still has the free-flight and focus-orbit fields of the removed
+navigation (`camera_rotation_speed`, `cluster_view_*`, `free_flight_*`, `pan_speed`,
+`focus_*`); nothing reads them.
 
 ## 6. Nodes and Responsibilities
 
 ### GalaxyContainer
 
-The scene root for all galaxy map rendering. Owns the catalog reference, the LOD state machine, and all child galaxy nodes. Responds to `game_mode_changed` to activate and deactivate galaxy map rendering. On activation, triggers `BillboardField` population. Manages the `StarContainer` child population and LOD crossfade updates on a timer during active galaxy map sessions.
+The root of all galaxy rendering. Reads the catalog from `StarField`, builds a spatial grid,
+runs the `PILOT_LOCK` / `MAP_FREE` state machine (`feature_spec-pilot_galaxy_transition.md §7`),
+populates `StarContainer` on a timer (`spawn_check_interval`) while the map is open, positions the
+current-system marker and the route line. Listens to `game_mode_changed` and
+`shown_location_changed` (current system, tilt, marker).
 
 ### BillboardField (MultiMeshInstance3D)
 
-Owns and manages the `MultiMesh` instance. Renders the full catalog in a single GPU draw call. Populated exactly once per galaxy map session open — never rebuilt during free flight. The buffer is static once built.
-
-The MultiMesh buffer carries per-instance transform, color, brightness, LOD blend
-alpha, and a navigable-system flag. Full buffer layout and shader varying wiring
-live in `phase-galaxy_lod_system.md` (tier 3 — not yet written).
+Renders the full catalog in one draw call. Populated once in `GalaxyContainer._ready()`; it is
+visible in every mode. Per-instance data: transform, colour, brightness, blend alpha.
+`reset_alphas()` restores full alpha; the current star is hidden in `PILOT_LOCK`.
 
 ### ProceduralField (MeshInstance3D)
 
-A large sphere mesh centered on `GalaxyContainer`. Its shader evaluates procedural galaxy structure density — core brightness, disc thinning at radius, spiral arm modulation — from 3D position converted back to galaxy coordinates. Provides density context beyond where individual billboard stars are distinguishable. Fades out near `lod_mesh_distance` to avoid visual overlap with mesh stars.
-
-Shares noise utility functions (`hash`, `vnoise`) with the star field sky shader. These functions must match exactly.
+A large sphere mesh made and moved by `GameCamera` (`proc_field_sphere_radius`). Its shader
+(`core/starfield/galaxy_map_field.gdshader`) evaluates procedural galaxy density — core
+brightness, disc thinning at radius, spiral arm modulation. Shares noise utility functions
+(`hash`, `vnoise`) with the star field sky shader. These functions must match exactly.
 
 ### StarContainer
 
-A `Node3D` child of `GalaxyContainer`. Contains all active `GalaxyStar` nodes during galaxy map mode. Hidden entirely during pilot mode. Stars are added and removed as children of this node — never of any other node.
+A `Node3D` child of `GalaxyContainer`. Holds the `GalaxyStar` nodes during the galaxy map.
+Hidden and emptied when the map closes.
 
-### GalaxyStar
+### GalaxyStar (Area3D)
 
-A per-star node instantiated for stars within `lod_mesh_distance` of the camera. Contains a `SphereMesh` with `StandardMaterial3D` (unshaded, emissive) and a `CollisionShape3D` for raycast selection. Only destination stars (navigable systems) have collision enabled — backdrop stars do not. Exposes a `set_blend_alpha()` interface used by `GalaxyContainer` during LOD crossfade.
+A selectable overlay for a billboard star within `lod_distance` of the camera. It has no star
+mesh (the billboard is the visual). It has a `SphereShape3D` collision (6 × the star radius, for
+comfortable hover), a hover ring + name label, a selection ring (colour shows reachable /
+unreachable, `set_reachable`), and debug tilt visuals. Its size and alpha constants are in
+`GalaxyStar.gd`.
+
+### CurrentSystemMarker
+
+`ui/galactic_map/CurrentSystemMarker.tscn` (MeshInstance3D, visual layer 2). Marks the current
+system's star; hidden in `PILOT_LOCK`, shown in `MAP_FREE`.
 
 ---
 
 ## 7. Coordinate Scaling
 
-The single architectural principle that makes seamless zoom work:
-
 > All galaxy catalog positions are divided by `galaxy_scale` before placement in `GalaxyContainer` local space.
 
-A star at galaxy position `(50000, 400, 80000)` with `galaxy_scale = 100` sits at local position `(500, 4, 800)`. All LOD distances, camera speeds, orbit radii, and procedural field dimensions are expressed in this same scaled space. Changing `galaxy_scale` requires no code changes — it is a value in `GalaxyMapConfig`.
+A star at galaxy position `(50000, 400, 80000)` with `galaxy_scale = 100` sits at local position
+`(500, 4, 800)`. LOD distances and the procedural field are expressed in this scaled space.
+Changing `galaxy_scale` requires no code changes — it is a value in `GalaxySceneConfig`.
 
 ---
 
 ## 8. LOD Strategy
 
-The system maintains two rendering tiers simultaneously near the camera:
+**Billboard tier** — the full catalog MultiMesh. One draw call. Always present.
 
-**Billboard tier** — the full 80,400-star MultiMesh. One draw call. Always present during galaxy map mode. Stars in this tier near the camera fade out as mesh stars appear.
-
-**Mesh tier** — individual `GalaxyStar` nodes spawned when the camera is within `lod_mesh_distance` of a star. Rendered with the SDF shader. Each has a collision shape enabling selection. Stars in this tier fade in as they become close; their billboard counterparts fade out in sync.
-
-The crossfade overlap zone is `lod_fade_range` units wide. Stars in this zone exist in both tiers simultaneously with complementary alpha values. There is no visible pop at the tier boundary.
-
-Population of the mesh tier is checked on an interval (`star_spawn_check_interval`) rather than every frame. This check runs only during active galaxy map sessions.
+**Overlay tier** — `GalaxyStar` nodes for the stars within `lod_distance` of the camera, while
+the map is open. Found through the spatial grid on an interval (`spawn_check_interval`), and only
+when the camera moved more than 5 units. The overlays add selection and hover only; the billboard
+stays the visual. The crossfade pass (`GalaxyMap.crossfade_update`) still runs but has no mesh
+tier to fade.
 
 ---
 
-## 9. Navigation — Free Flight
+## 9. Navigation — Container (MAP_FREE)
 
-Active when the galaxy map is open and no system is focused. The player controls the
-camera directly with WASD movement, Q/E pan, right-drag rotation, scroll zoom, and
-Tab/Shift+Tab cycling through navigable systems. Left click on a mesh star focuses
-that system.
+The camera is fixed straight down; all input moves `GalaxyContainer.global_transform`
+(`GameCamera._galaxy_map_input`, `_galaxy_map_process`):
 
-Full input mapping and clamp values live in `phase-galaxy_navigation.md` (tier 3 —
-not yet written).
+| Input | Action |
+|---|---|
+| Left drag (past 20 px) | Translate the container on XZ (`container_drag_speed`); momentum after release, decays with `container_drag_damping` |
+| Right drag | Yaw the container about the vertical axis through screen centre (`container_rotation_speed`); momentum |
+| Scroll | Move the container along Y, distance clamped to `container_zoom_min .. container_zoom_max` (`container_zoom_speed`) |
+| Left click (under 20 px of drag) | Select the star under the cursor; a second click on the selected reachable star confirms the jump (§11); a click off a star clears the selection |
+| Mouse move | Hover ring on the star under the cursor |
+| Esc, M | Close the map (`request_mode("pilot")`) |
+
+There is no free flight, no focused orbit, and no Tab cycling (removed with the transition
+rework, `feature_spec-pilot_galaxy_transition.md`).
 
 ---
 
-## 10. Navigation — Focused Orbit
+## 10. (Removed) Focused Orbit
 
-Active when a system is focused — including the moment the map is opened, which
-focuses the current system (§4). The camera orbits the focus point at a spherical
-offset (`focus_default_distance`, default yaw 0, default pitch −25°) and reorients to
-look at the focus point every frame; there is no free camera rotation while focused.
-WASD input is reinterpreted as orbit-relative zoom and yaw; Q/E orbits pitch.
-Right-drag orbits around the focus point. Scroll wheel zooms. Esc or left-click
-off-star unfocuses (drops to free flight). Full input mapping and clamp values live in
-`phase-galaxy_navigation.md` (tier 3 — not yet written).
-
-The focus-entry transition and the per-frame focused-orbit update share a single
-spherical-offset computation so the camera placement is identical at handoff — there
-is no visible pop when the open transition completes.
+Removed. See §9.
 
 ---
 
 ## 11. Star Selection
 
-Only destination stars (navigable systems, `is_destination == true`) are selectable. Backdrop stars have no collision shape and cannot be selected.
+Every catalog star is a destination. Selection is a raycast (areas) from the camera through the
+click position against `GalaxyStar` collision shapes. `GameCamera` keeps the selected
+`StarRecord` and calls `GalaxyContainer.select_star()`; no signal is emitted for a selection.
+Reachable = galaxy distance from `StarField.current_system` ≤ the star's `warp_range`.
 
-Selection is performed by raycast from the camera through the click position against `GalaxyStar` collision shapes. On a confirmed hit, the system evaluates reachability against the player's current system and warp range. The selection state is broadcast via `GameEventBus` signal `tactical_selection_changed`.
+**Jump confirm (revision P3, 2026-11-24):** a second click on the already-selected star, when it
+is reachable, emits `warp_destination_selected(system_id)` and closes the map. `SystemMap` turns
+it into `request_warp(&"<system_id>/arrival")` (`system-locations/system-warp_transition.md`).
 
-A double-click or confirm input on a reachable, focused system emits `warp_destination_selected(system_id)` via `GameEventBus`. `GameOrchestrator` already listens for this signal; no changes to `GameOrchestrator` are required.
+**Route line (Q5, 2026-11-26):** while a reachable star other than the current system is
+selected, `GalaxyContainer` draws a straight line from the current system's star to it (a thin
+unshaded box child of the container, so it follows the map pan and tilt). Colour
+`UITokens.MAP_ROUTE`, width `GalaxyMapCameraConfig.route_width` (container-local units). No line
+for an unreachable star or with no selection; the line is removed when the map closes.
+No route animation plays during the jump (the fold plays instead).
 
 ---
 
@@ -210,9 +230,10 @@ A double-click or confirm input on a reachable, focused system emits `warp_desti
 
 | Signal | Direction | Payload | Purpose |
 |---|---|---|---|
-| `game_mode_changed(old_mode, new_mode)` | Consumed | Strings | Triggers map activation / deactivation |
-| `tactical_selection_changed(star_record)` | Emitted | `StarRecord` | Notifies UI of the currently selected system |
-| `warp_destination_selected(system_id)` | Emitted | int | Confirms travel to a reachable system |
+| `game_mode_changed(old_mode, new_mode)` | Consumed (GalaxyContainer, GameCamera) | Strings | Map open / close |
+| `shown_location_changed(location_id)` | Consumed (GalaxyContainer) | StringName | Current system, tilt, marker |
+| `galactic_map_toggled(open)` | Emitted (GameCamera) | bool | No listener (reserved) |
+| `warp_destination_selected(system_id)` | Emitted (GameCamera) | StringName | Confirms travel to a reachable system → SystemMap |
 
 ---
 
@@ -220,12 +241,12 @@ A double-click or confirm input on a reachable, focused system emits `warp_desti
 
 | System | Contract |
 |---|---|
-| `StarField` autoload | Provides `get_catalog()`, `get_destinations()`, `current_system` |
-| `GameEventBus` | `game_mode_changed`, `tactical_selection_changed`, `warp_destination_selected` |
-| `GameCamera` | Must expose `release()` and `follow()` — already implemented |
-| `PlayerState` | `get_active_ship()` called on galaxy map exit to re-follow the ship |
-| `InputManager` | Must suppress WASD ship input while galaxy map mode is active |
-| `GalaxyMapConfig` Resource | All tunable values; loaded at scene ready |
+| `StarField` autoload | `get_catalog()`, `get_destinations()`, `current_system` (StarField sets it on `shown_location_changed`, C-13) |
+| `GameEventBus` | `game_mode_changed`, `shown_location_changed`, `galactic_map_toggled`, `warp_destination_selected` |
+| `GameCamera` | Galaxy-map input, fixed map camera, `activate_map_rendering()` / `set_state_pilot_lock()` calls |
+| `PlayerState` | The mode owner (`request_mode`) |
+| `InputManager` | Sends neutral ship commands while the galaxy map mode is active |
+| `world_config.tres` | `galaxy_data`, `galaxy_scene`, `galaxy_camera` |
 
 ---
 
@@ -233,12 +254,13 @@ A double-click or confirm input on a reachable, focused system emits `warp_desti
 
 | Metric | Name | Expected range |
 |---|---|---|
-| Close LOD population check | `GalaxyMap.population_update` | < 2ms |
-| LOD crossfade update | `GalaxyMap.crossfade_update` | < 1ms |
-| Active mesh star nodes | `GalaxyMap.mesh_star_nodes` | 0 (pilot), 0–50 (galaxy map) |
-| Active billboard instances | `GalaxyMap.billboard_instances` | 80,400 (constant during galaxy map) |
+| Overlay population check | `GalaxyMap.population_update` | < 2ms |
+| Crossfade pass | `GalaxyMap.crossfade_update` | < 1ms |
+| Active overlay nodes | `GalaxyMap.mesh_star_nodes` | 0 (pilot), 0–50 (galaxy map) |
+| Billboard instances | `GalaxyMap.billboard_instances` | = catalog size (constant) |
 
-`GalaxyMap.billboard_instances` is constant once populated. `GalaxyMap.population_update` applies only to the close-LOD mesh tier — it iterates only stars within range, not the full catalog.
+Godot monitors: `AllSpace/galaxy_mesh_stars`, `AllSpace/galaxy_billboard_stars`,
+`AllSpace/galaxy_population_ms` (registered by `GalaxyContainer`).
 
 ---
 
@@ -246,26 +268,21 @@ A double-click or confirm input on a reachable, focused system emits `warp_desti
 
 | Path | Purpose |
 |---|---|
-| `ui/galactic_map/GalaxyContainer.gd` | Scene root; catalog, LOD management, mode transitions |
+| `ui/galactic_map/GalaxyContainer.gd` | Root; catalog, state machine, overlay population, marker, route |
 | `ui/galactic_map/GalaxyBillboardField.gd` | MultiMeshInstance3D; full catalog, one draw call |
-| `ui/galactic_map/GalaxyStar.gd` | Close-LOD mesh star with selection collision |
-| `ui/galactic_map/GalaxyStar.tscn` | SphereMesh + CollisionShape3D scene |
-| `ui/galactic_map/galaxy_billboard.gdshader` | Billboard shader for distant star field |
+| `ui/galactic_map/galaxy_billboard.gdshader` | Billboard shader |
+| `ui/galactic_map/GalaxyStar.gd` / `.tscn` | Selectable overlay (Area3D + SphereShape3D) |
+| `ui/galactic_map/CurrentSystemMarker.tscn` | Current-system marker |
 | `core/starfield/galaxy_map_field.gdshader` | Procedural galaxy density field shader |
-| `gameplay/camera/GameCamera.gd` | Extended to support galaxy map free-flight mode |
-
-> **Superseded — do not extend:**
-> `ui/galactic_map/GalacticMap.gd` and `ui/galactic_map/GalacticMap.tscn` — the original 2D canvas implementation. These files remain in the repository for reference only.
+| `gameplay/camera/GameCamera.gd` | Map camera, container navigation input, selection |
 
 ---
 
 ## 16. Constraints and Invariants
 
-- `BillboardField.populate()` is called exactly once per galaxy map session. Never in pilot mode. Never during free flight. The buffer is static once built.
+- `BillboardField.populate()` is called once, in `GalaxyContainer._ready()`. The buffer is static.
 - `GalaxyStar` nodes are always children of `StarContainer`, never of any other node.
 - `GalaxyStar` positions are always set using local `position`, never `global_position`.
-- Backdrop stars have no `CollisionShape3D`. Only destination stars are selectable.
-- All tunable values are owned by `GalaxyMapConfig.tres`. No balance-relevant constants exist in any `.gd` file.
 - `galaxy_scale` is the single value that controls perceived galaxy size. Changing it requires no code changes.
 - The `ProceduralField` sphere uses the same noise utility functions as the star field sky shader — these must remain in sync.
 
@@ -274,29 +291,15 @@ A double-click or confirm input on a reachable, focused system emits `warp_desti
 ## 17. Success Criteria
 
 - [ ] Galaxy stars are visible in pilot mode as background — no mode switch required
-- [ ] Stars do not parallax during ship movement — correctly attached to camera
-- [ ] M key detaches camera and enters free-flight mode
-- [ ] WASD moves the camera relative to its own orientation in free flight
-- [ ] Q / E pans the camera vertically in free flight; pitch clamped to ±80°
-- [ ] Shift modifies all movement and rotation speeds
-- [ ] Right mouse drag rotates the camera; pitch clamped to ±80°
-- [ ] Scroll wheel moves the camera forward / backward in free flight
-- [ ] Tab / Shift+Tab cycles focus through navigable systems
-- [ ] Left click on a mesh star focuses that system
-- [ ] Left click off a star unfocuses
-- [ ] W / S zooms when focused; A / D orbits yaw; Q / E orbits pitch
-- [ ] Esc unfocuses when focused; unfocused Esc exits galaxy map
-- [ ] `populate()` is never called in pilot mode
-- [ ] Mesh star nodes are never visible in pilot mode
-- [ ] Entering galaxy map calls `populate()` exactly once per session
-- [ ] Mesh stars are children of `StarContainer` and move with the camera
-- [ ] Mesh star positions use local `position`, not `global_position`
-- [ ] Mesh / billboard crossfade is smooth — no pop at tier boundary
+- [ ] Stars do not parallax during ship movement (container in `PILOT_LOCK`)
+- [ ] M opens the map instantly with the current system at screen centre and its marker shown
+- [ ] Left drag pans the container with momentum; right drag yaws it about screen centre; scroll zooms within the clamp
+- [ ] A click selects a star (selection ring, reachable colour); a click off a star clears it
+- [ ] A second click on the selected reachable star emits `warp_destination_selected` and closes the map
+- [ ] The route line shows only for a selected reachable star other than the current system
+- [ ] Esc or M returns to pilot mode following the player ship, instantly
+- [ ] Overlay nodes are never present in pilot mode
 - [ ] Procedural field shows galaxy structure — bright core, visible spiral arms, thin disc
-- [ ] Reachable destination systems are visually distinct from out-of-range systems
-- [ ] Double-click on a focused reachable system emits `warp_destination_selected`
-- [ ] M again returns to pilot mode following the player ship
-- [ ] Changing `galaxy_scale` in `GalaxyMapConfig.tres` requires no code changes
-- [ ] `GalaxyMap.billboard_instances` reads 80,400 in the performance overlay
+- [ ] Changing `galaxy_scale` in `galaxy_scene_config.tres` requires no code changes
+- [ ] `GalaxyMap.billboard_instances` equals the catalog size in the performance overlay
 - [ ] `GalaxyMap.population_update` reads under 2ms in the performance overlay
-- [ ] No tunable values exist as constants or literals in any `.gd` file

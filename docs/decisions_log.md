@@ -2197,3 +2197,1286 @@ Verified (game_eval): billboard screen position identical at camera Y=200 vs Y=4
 drift); current star stays 49.95 below the camera at both heights; map still opens centred
 (0.25 px) with marker close.
 Spec updated: yes — feature_spec-pilot_galaxy_transition.md §6, §10.
+
+## 2026-11-24 — Revision plan: instanced locations + integrated server
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   World (SolarSystem, ChunkStreamer, OriginShifter, WarpDrive, GameOrchestrator), GameEventBus, all autoloads, input, netcode (new)
+Spec:     core_spec.md §2, §5, §7; system-chunk_streamer; system-solar_system; new system-locations, system-netcode
+Problem:  User wants a large revision: systems split into warp-to locations with no chunk streaming, plus a path to multiplayer.
+Decision: Plan written in docs/plan/revision_plan.md. Locked: (D1) systems are sets of instanced locations; only occupied
+          locations simulate. (D2) ChunkStreamer, OriginShifter and the Vector2i chunk-grid rule are removed. (D3) integrated
+          server from day one via OfflineMultiplayerPeer. (D4) hosted sessions first; dedicated server later from the same code.
+          (D5) authority Option A: the host simulates every occupied location, each in its own physics space (SubViewport
+          own_world_3d — prototype-verify). (D6) server authority; own-ship prediction later. (D7) projectiles replicate as
+          fire events. (D8) budget 1000 physics entities / 250 active ships per location, to be measured in P7.
+          GameEventBus is split into a global bus and a per-instance LocationEventBus (amends core_spec §5).
+          Out of scope: persistent universe, distributed authority, host migration, SpacetimeDB.
+Spec updated: pending — P1 writes the spec changes before any code (spec-before-code).
+
+## 2026-11-24 — DamageResolver reads damage type data; single ship_destroyed per death
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Weapons (DamageResolver)
+Spec:     system-weapons_and_projectiles.md §10, §11
+Problem:  DamageResolver hardcoded vs_shields / vs_hull values that differed from data/damage_types/*.tres and the §11 table
+          (ballistic 0.6/1.2 in code vs 0.4/1.5 in spec). Multiple impacts in one frame on a dying ship emitted ship_destroyed
+          more than once.
+Decision: Read multipliers through ContentRegistry.get_damage_type() (missile_* → missile). Skip targets queued for deletion.
+          Behavior now matches the spec; combat balance shifts accordingly. Shield bleed-through formula left as spec'd and
+          raised as decision N-01 in docs/plan/audit_findings.md.
+Spec updated: no — code now conforms to the existing spec.
+
+## 2026-11-24 — Metric fixes: AIController.active_count produced, StarField.system_count
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   PerformanceMonitor consumers (GameBootstrap, PerformanceOverlay), AIController
+Spec:     core_spec.md §7
+Problem:  AIController.active_count was canonical but never written. GameBootstrap and PerformanceOverlay read
+          StarField.star_count, but StarField writes StarField.system_count.
+Decision: AIController keeps a static count of non-player controllers and writes the metric. Consumers read
+          StarField.system_count. Added StarField.system_count to the §7 canonical table.
+Spec updated: yes — core_spec.md §7.
+
+## 2026-11-24 — Audit decisions N-01 to N-17 approved
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Weapons (damage), World (locations, warp), GameEventBus, PerformanceMonitor, ContentRegistry, input, fleet command
+Spec:     docs/plan/audit_findings.md "Needs Decision"; docs/plan/revision_plan.md
+Problem:  The plan audit listed 17 items that needed a user decision, plus the F-01 damage-multiplier balance change.
+Decision: The user approved every recommendation. F-01: keep data-driven damage multipliers (balance follows the spec).
+          N-01 B: no shield bleed-through. N-02 A: 15–20 km location radius, soft push-back. N-03 B: warp time scales
+          with system-map distance (5–30 s, capped). N-04 A: empty locations sleep N minutes (world_config), then free.
+          N-05 A: static planets. N-06 A: delete the 10 dead signals, keep the docking group. N-07 A: two projectile
+          count metrics (P4). N-08 A: emit player_ship_changed after add_child (P2). N-09 A: test an export, then use
+          ResourceLoader.exists() and strip .remap. N-10 C for remote ships / A for the HUD. N-11: move literals to
+          GameplayBalance / ship stats (P2). N-12: no fix (P3 replaces the code). N-13: one client mode owner (P2).
+          N-14: per-player fleet data in PlayerRecord (P5). N-15 B: batched AI manager, instrumented once. N-16: route
+          orders by net_id with an ownership check (P5). N-17: delete All Space.csproj.old.1; user decides on .blend files.
+Spec updated: pending — P1 writes the spec text for N-01 to N-06; later items are written in the spec step of their phase.
+
+## 2026-11-24 — Revision P0: housekeeping and upgrade
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Build (All Space.csproj), editor addons, test scenes
+Spec:     docs/plan/revision_plan.md §7, §8 P0
+Problem:  P0 of the revision plan: retarget .NET, update addons, remove stray files, re-check Godot 4.8.
+Decision: TargetFramework net8.0 → net10.0 (.NET 8 support ended; SDK 10.0.301 and runtime 10.0.9 installed). The Android
+          line stays net9.0 (Godot template). `dotnet build` and Godot `--build-solutions` pass with 0 errors.
+          addons/godot_dotnet_mcp 1.1.2 → 1.3.0 (local tree was unmodified upstream 1.1.2; replaced whole; minor release,
+          same Godot 4.6+ target). addons/godot_ai stays 2.6.1: latest is 4.4.2, a breaking line that needs an in-editor
+          Update click (2.6.1 → last v3 → v4), restarts Godot and rewrites MCP client configs. Left for the user.
+          Godot 4.8 is still 4.8-beta4 (2026-11-18); stay on 4.7.2 stable.
+          Deleted the ignored `All Space.csproj.old.1` (N-17). The tracked `All Space.csproj.old` was not in N-17; kept.
+          Fixed two stale test scenes: ShipPhysicsTest assigned a Dictionary to AIController.profile (AIProfile) — parse
+          error; ShipFactoryTest spawned unknown variant 'corvette_patrol_heavy' → 'axum_fighter_patrol'.
+          N-09 export check not run: no export templates are installed and the project has no export_presets.cfg.
+Known:    Every headless run aborts at exit (`recursive_mutex lock failed`, exit 134). Same with net8.0, so it is not caused
+          by the retarget. PilotLoopTest and CombatTest log "!is_inside_tree" from GameCamera/ChunkStreamer at the first
+          frame (N-08; fixed in P2 / deleted in P3).
+Spec updated: no — build and tooling only.
+
+## 2026-11-24 — Revision P1: specs for locations, warp, netcode, isolation, command input
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   GameEventBus, World (locations, warp), netcode (new), input, weapons (damage), PerformanceMonitor
+Spec:     core_spec.md §1, §2, §3 (rules 2, 12–14), §5.1, §6, §7, §8, §9; system-game_event_bus.md (Bus Scope);
+          SIGNAL_CATALOG.md; phase-damage_resolution.md; new system-locations/system-locations.md,
+          system-locations/system-warp_transition.md, system-netcode/system-netcode.md,
+          system-netcode/system-instance_isolation.md, system-netcode/system-command_input.md;
+          superseded notes in system-chunk_streamer.md and system-solar_system.md; SYSTEMS.md; system-performance_monitor.md
+Problem:  P1 of the revision plan: write the specs before any P2+ code (spec-before-code).
+Decision: Bus scoping: per-instance LocationEventBus + global GameEventBus; client InstanceRelay mirrors shown-instance
+          signals onto GameEventBus with the same names (client systems keep their connections); client requests that
+          name ships go through a server RequestRouter with an ownership check. Every signal has a scope and a fate.
+          N-06: delete beam_fired, projectile_spawned, power_depleted, star_exclusion_entered, system_transition_started
+          in P4; keep the docking/station group. Chunk, origin-shift, system-load, exclusion-zone and plotted-warp signals
+          are deleted in P3. New signals: system_map_toggled, request_warp, warp_request_rejected, warp_transition_started,
+          shown_location_changed, location_boundary_warning, session_started/ended, peer_joined/left.
+          Vector2i chunk-grid exception removed (core_spec §2). New rules 12–14: server authority, no gameplay Input
+          reads, instance isolation. New metrics LocationManager.* and Net.*; N-07 split projectile counts.
+          N-01 written into phase-damage_resolution.md (no bleed-through). N-02..N-05 written into the locations and
+          warp specs (17.5 km default radius in 15–20 km clamp with soft push band; travel 5–30 s by map distance;
+          sleep 300 s then free; static planets). WarpDrive states become IDLE / CHARGING / IN_TRANSIT.
+Open:     Q1 — do escort-queue ships warp with their owner (system-warp_transition.md §5)? Proposed yes; needs the user.
+          CLAUDE.md still states the old Vector2i rule and "GameEventBus signals only"; agents may not edit CLAUDE.md.
+          The user must update those two lines.
+Spec updated: yes — specs only. Code task pending: DamageResolver.gd still uses the bleed-through formula (N-01);
+          change it in the next code phase that touches damage (P2 or earlier on request).
+
+## 2026-11-24 — Q1: escort ships warp with their owner
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Warp transition, Fleet Command (EscortQueue)
+Spec:     system-locations/system-warp_transition.md §5
+Problem:  Open question Q1: what happens to fleet ships when the owner warps to another location.
+Decision: Ships in the owner's escort queue within escort_warp_radius at charge completion warp
+          with the owner, same travel time, and arrive in formation around the owner's entry point.
+          All other fleet ships stay in the old location.
+Spec updated: yes
+
+## 2026-11-24 — N-02 revised: 100 km locations, camera hold, ship lost at 110 km
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Locations (LocationBoundary), GameCamera, HUD
+Spec:     system-locations/system-locations.md §6; system-camera/system-camera.md (Location Boundary Hold)
+Problem:  User rejected the soft push-back wall; wants free drift with real consequences.
+Decision: Location radius 100 km (default_radius, max_radius). No push-back force. Between radius
+          and radius + lost_margin (10 km) the camera holds on the radius circle and the HUD shows
+          an edge arrow; the lost camera is the player's severe warning. Past 110 km the ship is
+          destroyed through the normal death path with cause "lost" (AI and fleet ships too).
+          Float32 precision at 110 km ≈ 1 cm; OriginShifter still removed. P1 specs approved by user.
+Spec updated: yes
+
+## 2026-11-24 — P2: command path, mode owner, net_id + EntityRegistry, N-01, N-08, light-culler spam
+Agent:    Claude Opus 5.5 (Claude Code, P2 build agent)
+System:   Command input, Instance isolation (EntityRegistry), Fleet Command, GameCamera, DamageResolver
+Spec:     system-netcode/system-command_input.md §2–§4, §8; system-netcode/system-instance_isolation.md §4.2, §9;
+          system-netcode/system-netcode.md §6; system-game_event_bus/system-game_event_bus.md;
+          system-tactical_mode/system-fleet_command.md §4; system-ui/system-ui_design.md; system-camera/system-camera.md
+Decisions:
+  1. DEVIATION (rename only): EntityRegistry.get_node(net_id) is get_entity(net_id). GDScript refuses
+     to override Node.get_node() ("function signature doesn't match the parent" + native-override
+     warning as error). Options were A: rename the method (chosen, no behavior change) or
+     B: make EntityRegistry a non-Node (breaks the spec node tree). Applied without waiting for
+     user confirmation because it is a pure rename; flagged for the user.
+  2. Registry lookup: static EntityRegistry.of(node) walks up to the ancestor with meta
+     "entity_registry"; before P4 it falls back to the current scene (autoloads get the same one).
+     Extra kinds star and solar_system until P3.
+  3. ShipCommand gains warp_held (P2–P3 only) because WarpDrive read the warp key in _input on a
+     server-side node. WarpDrive.set_warp_key() turns edges into the old press/release handling.
+     Neutral command keeps the aim point (ship holds heading). Plotted warp now rewrites its
+     inputs every tick (the applier writes commands first each tick).
+  4. CommandSender holds both halves in P2 (client send + server store/apply, metric
+     Net.apply_commands). Order per tick: InputManager −20 builds, CommandSender −10 applies,
+     ships/AI 0 override. Command apply pauses while cinematic_active (P2 warp cinematic, deleted P3).
+  5. Mode owner (N-13): PlayerState (becomes the local player view in P5). It handles Tab and the
+     galaxy-map key, offers request_mode(), and is the only emitter of game_mode_changed.
+     GameCamera._close_galaxy_map() now asks the owner, so Escape runs the full exit sequence.
+     ModeSwitch only listens (removed its own Tab toggle, which double-emitted in Main.tscn).
+  6. NetConfig created early with command_timeout_ticks only (data/net_config.tres, world_config.net).
+  7. N-08: ShipFactory emits player_ship_changed (PlayerState.set_active_ship) deferred after the
+     deferred add_child. GameCamera no longer reads the "player" group. Ships stay under /root
+     (the "world" group never existed).
+  8. N-01 code: DamageResolver uses remaining = raw - absorbed / vs_shields (no bleed-through).
+  9. Light-culler spam root cause: GameCamera's backdrop SceneCamera copied near 0.05 with far 2e6.
+     (far+near)/(far-near) rounds to exactly 1 in float32, the far frustum plane gets a zero
+     normal, and RenderingLightCuller::create_frustum_points fails every frame. Fix: own
+     backdrop_near export (10). Not a project setting.
+Not done in P2: N-11 hardcoded thresholds (not in the P2 task list given to this agent).
+Found, not fixed (pre-existing on HEAD, also in ShipFactoryTest without P2 code): intermittent
+          per-frame "Parameter uniform_set is null (rendering_device.cpp draw_list_bind_uniform_set)".
+          Cause not identified.
+Spec updated: yes
+
+## 2026-11-24 — N-11: gameplay thresholds into GameplayBalance
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Ship, GuidedProjectilePool
+Spec:     system-game_event_bus/system-game_event_bus.md (hull_critical threshold);
+          system-weapons/system-weapons_and_projectiles.md §9 (no-target fallback)
+Decision: New GameplayBalance fields hull_critical_fraction (0.25) and missile_fallback_lead_distance (1000),
+          read through the existing preload pattern (const _BALANCE = default_balance.tres). hull_critical now
+          emits once per downward crossing (the bus spec already said so; the code emitted on every hit below).
+          GameOrchestrator literals (2800, 500, 5000, 4500, 15000, 2500) are not moved: the spawn and warp
+          cinematic code that holds them is deleted in P3; their replacements are LocationsConfig / WarpConfig fields.
+Spec updated: yes
+
+
+## 2026-11-24 — P3: locations (single player), warp transition, boundary, chunk code removed
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Locations, Warp transition, GameCamera, HUD, ContentRegistry, command input, PerformanceMonitor
+Spec:     system-locations/system-locations.md §3.1 (new), §4.2–§4.5, §6, §7, §8, §9, §10;
+          system-locations/system-warp_transition.md §3, §5, §6, §7, §9; system-netcode/system-instance_isolation.md §4.2;
+          system-netcode/system-command_input.md §2, §8; system-game_event_bus/system-game_event_bus.md;
+          system-galaxy_map/system-galaxy_map.md (jump confirm); system-performance_monitor.md; SYSTEMS.md; core_spec.md;
+          system-chunk_streamer.md archived to docs/spec/.archive/
+Decisions (technical, made by the agent):
+  1. Shared-world instances before P4: LocationInstance = Node3D child of LocationManager, origin (0,0,0); only the
+     shown instance is ACTIVE; SLEEPING = process_mode DISABLED + hidden, bodies leave the physics space through
+     CollisionObject3D.disable_mode REMOVE. Each instance root holds the entity_registry meta + EntityRegistry child.
+  2. The scene root's entity_registry meta points at the shown instance's registry, so nodes outside instances
+     (autoloads, fleet layer, camera, HUD) resolve the shown instance with no code change in EntityRegistry.of().
+     CommandSender no longer caches its registry (it changes on warp).
+  3. No InstanceRelay yet: LocationManager emits shown_location_changed directly (relay comes with P4/P5).
+  4. LocationDirectory: static, read-only definition cache (generator + content/locations overrides) shared by server
+     and client; LocationDirectory.config() is the one LocationsConfig handle (lets test scenes override it).
+  5. Transfer rebuilds ships through ShipFactory.spawn_ship(..., parent, net_id) from a Dictionary
+     ShipTransferRecord (spec path; needed for P6). Escort membership/stance carry over because they are keyed by
+     net_id. Groups enemies/player_fleet are copied. Heat is restored after the ship's ready signal
+     (HardpointComponent._ready resets it).
+  6. Target instance is created asleep at departure (travel time hides activation) and woken on arrival, so two
+     instances never simulate at once in the shared world.
+  7. request_warp(&"") cancels a charge (reason "input"); no new signal. ShipCommand.warp_held removed; the
+     warp_initiate action is renamed toggle_system_map (same key, Y). Plotted warp (right-click at system zoom),
+     WarpPlotMenu, Ship.queue_warp_move and the AIController warp-queue branch are deleted.
+  8. WarpDrive reduced to IDLE/CHARGING/IN_TRANSIT; stats from WarpConfig with per-ship warp-stat override.
+     EffectsService shows the warp_field effect while CHARGING (was ACTIVE).
+  9. Combat lock is tracked in LocationManager from ship_damaged (victim and attacker).
+ 10. Backdrop dictionary = {center, stars, planets} (manifest dicts); PlanetBody is static (orbit update removed,
+     spin kept); StarBody keeps its fire-wall visual but no damage and no exclusion signals. Registry kind
+     solar_system replaced by backdrop (GameCamera hides it during the galaxy-map ascent).
+ 11. Loss past radius + lost_margin: meta death_cause = "lost", apply_damage(hull + shield), emit ship_destroyed
+     (same signal DamageResolver emits). Projectile despawn past the lost radius is deferred to P4 (per-instance
+     ProjectileManager); projectiles already expire within seconds.
+ 12. Debris fragments are Node3D (not RigidBody3D): not counted, no replacement rule. WorldConfig keeps debris,
+     asteroid_hp, asteroid_scale; chunk_size, load_radius, asteroid_fields, ai_spawn_points, the solar_system dict
+     and the orchestrator cinematic keys are removed; SolarSystemArchetype.warp / .exclusion_zone removed.
+ 13. No site locations generated in P3 (site_count_range not implemented; no site content yet). One hand-authored
+     location (content/locations/sol_survey_beacon, kind site) proves the authored-content path.
+ 14. Generator now receives the full archetype config (archetypes/generation/visual/belt). Before, GameOrchestrator
+     passed only the archetypes dict, so procedural systems ignored generation/visual/belt tunables (bug fix).
+ 15. LocationSpawner (static) runs spawn tables; PilotLoopTest uses it for its asteroid field instead of ChunkStreamer.
+     Deleted test scenes SolarPlayTest, WarpDriveTest, SolarSystemTest (they tested removed systems).
+     New test/LocationWarpTest.tscn drives the P3 exit run with a test-only small radius and short travel caps.
+ 16. GameCamera snaps to the next followed ship after shown_location_changed (no spring across the instance swap).
+ 17. Main.tscn: World/ChunkStreamer and TransitionLayer/FadeRect removed; LocationManager, WarpEffect (CanvasLayer,
+     code-built tunnel shader), UILayer/SystemMap and UILayer/BoundaryIndicator added. GameOrchestrator now only
+     loads the player identity and wires the fleet-command layer.
+Design defaults taken from the spec (user review):
+  - Entry points on a ring at radius × 0.5 = 50 km from the centre; content sits near the centre, so arrivals are
+    far from it. Suggest a smaller entry_ring_fraction (e.g. 0.03–0.05) or an absolute distance.
+  - New game starts at the starting system's arrival location (at an entry point).
+  - System map on Y; galaxy-map jump confirmed by a second click on the selected reachable star.
+  - Default spawn tables: belts get 40 × density asteroids, planet orbits 8, stations a station visual; authored
+    spawn_zones attach to the nearest location within 3 km of its centre.
+Spec updated: yes
+
+## 2026-11-24 — Fix: "uniform_set is null" spam from pooled particle atoms (N-18)
+Agent:    Claude Opus 5.5 (Claude Code, P3 build agent)
+System:   Effects (ParticleAtomNode)
+Problem:  ~45 rendering errors/s once combat starts (draw_list_bind_uniform_set, uniform_set null).
+Decision: Root cause is ParticleAtomNode replacing its process_material with a duplicate on every play().
+          Each pooled node now owns one material copy (made in configure) and edits it in place per spawn;
+          the colour-ramp GradientTexture1D and end-size CurveTexture are reused instead of recreated.
+          Bisect and verification in audit_findings.md N-18. Also: PlayerState clears active_ship when the
+          ship leaves the tree (a destroyed or lost ship no longer leaves a freed reference behind).
+Spec updated: no (internal pooling detail; atom behaviour unchanged)
+
+## 2026-11-24 — Entry ring moved near content (0.5 → 0.05)
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Locations (generated entry points)
+Spec:     system-locations/system-locations.md §4.2, §5.2
+Problem:  entry_ring_fraction 0.5 was set for the old 17.5 km radius; at 100 km it put arrivals 50 km from all content.
+Decision: entry_ring_fraction = 0.05 (5 km from the location centre). Tunable in data/locations_config.tres.
+Spec updated: yes
+
+## 2026-11-24 — N-19: ShipFactory fire arc wins over the balance default
+Agent:    Claude Opus 5.5 (Claude Code, P4 build agent)
+System:   Weapons (HardpointComponent)
+Problem:  HardpointComponent._ready() reset fire_arc_degrees to GameplayBalance.default_fire_arc_degrees (5°)
+          after ShipFactory set the per-type arc, so every hardpoint had a 5° arc.
+Decision: _ready() applies the default only when fire_arc_degrees is not set (<= 0). Per-type arcs
+          (fixed 5, gimbal 25, partial_turret 120, full_turret 360) now apply as the weapons spec describes.
+Spec updated: no — code now matches the existing spec.
+
+## 2026-11-24 — P4: instance isolation (own World3D per instance, LocationEventBus, InstanceRelay, per-instance combat)
+Agent:    Claude Opus 5.5 (Claude Code, P4 build agent)
+System:   Locations, GameEventBus / LocationEventBus, Weapons (ProjectileManager, GuidedProjectilePool, DamageResolver),
+          GameCamera, EffectsService, PerformanceMonitor
+Spec:     system-netcode/system-instance_isolation.md §2, §2.1, §2.2, §3, §5, §7, §8, §9; system-locations/system-locations.md
+          §3.1, §5.4; core_spec.md §5.1, §7; system-game_event_bus/system-game_event_bus.md; SIGNAL_CATALOG.md;
+          system-performance_monitor.md; SYSTEMS.md
+PROTOTYPE-VERIFY: PASS (test/InstancePrototypeCheck.gd, headless, Jolt). SubViewport + own World3D gives its own
+          physics space, steps with rendering disabled, no cross-space area/ray hits, space_set_active(false) stops
+          stepping, root.world_3d swap works. 4 active spaces x 400 bodies: 2.12 ms/frame; 1 active + 3 sleeping:
+          0.51 ms. Fallback (space_create per body) not needed.
+Decisions (technical, made by the agent):
+  1. Tree: LocationManager → SubViewport (world_3d = World3D.new(), UPDATE_DISABLED, size 2×2) → LocationInstance
+     (Node3D, instance root). The P1 tree had LocationInstance wrap the SubViewport; one level less, same nodes.
+     world_3d = World3D.new() instead of own_world_3d so the world is reachable for the root swap.
+  2. Shown instance rendering: get_tree().root.world_3d = shown instance world (camera, effects, sky move with it).
+     LocationManager keeps the boot World3D referenced: freeing the world the root just left made RenderingServer
+     touch a freed scenario ("scenario is null", then a crash).
+  3. GameCamera's celestial SubViewport no longer sets world_3d; it inherits the root world and follows the swap.
+  4. SLEEPING = SubViewport process_mode DISABLED + PhysicsServer3D.space_set_active(false). ACTIVE is independent
+     of shown (the test keeps B active without a player, standing in for a second player).
+  5. LocationEventBus (Block B) per instance, found by LocationEventBus.of(node) via meta location_event_bus.
+     Fallback: current scene becomes the "default instance" (services installed on first use, relay shown), so
+     PilotLoopTest/CombatTest need no setup. LocationInstance.install_services() builds bus, ProjectileManager,
+     GuidedProjectilePool, DamageResolver (deferred add_child).
+  6. RequestRouter (P4 form): each bus re-emits G→I requests that name its own ships (move/attack/mine/dock/stop,
+     request_formation_destination). Ownership check and the single router come in P5.
+  7. InstanceRelay: static class; mirrors I+M signals with variadic lambdas; disconnects the old bus first; re-emits
+     ship_spawned for ships already in the newly shown instance.
+  8. Mirror additions for P4: ship_hull/shield/power_changed (PilotHUD) and navigation_order_completed (EscortQueue);
+     request_formation_destination is G→I (FormationController emits it outside instances).
+  9. Fleet-command layer (EscortQueue, FormationController, SelectionState, StanceController) stays outside instances
+     on GameEventBus until P5; it sees only the shown instance (single player: the player's fleet is there).
+ 10. ProjectileManager / DamageResolver autoloads removed; DamageResolver gets class_name. GuidedProjectilePool was
+     never instantiated before P4 (missiles never spawned); now one per instance.
+ 11. N-07: ProjectileManager.dumb_active_count / guided_active_count via new PerformanceMonitor.add_count (each pool
+     adds its delta, removes its share on exit). Timing metrics stay per call (per-instance average, not frame sum).
+ 12. Projectiles past radius + lost_margin despawn (ProjectileManager.LostRadius, GuidedProjectilePool.lost_radius;
+     0 = off for the default instance). Deferred from P3.
+ 13. N-06 deletions done: beam_fired, projectile_spawned, power_depleted, star_exclusion_entered,
+     system_transition_started. GameEventBus.gd = Block A, LocationEventBus.gd = Block B.
+ 14. EffectsService stops warp-field effects on shown_location_changed (plumes belong to ships; one-shots expire).
+ 15. Star._update_dir_light reads the camera from the root viewport (the instance SubViewport has none).
+ 16. WeaponTest.tscn: removed its hand-placed ProjectileManager (the default instance installs one).
+ 17. Editor note: removing the autoloads through the editor rewrote project.godot with a stale input map
+     (warp_initiate); project.godot was restored from HEAD minus the two autoload lines. The open editor still
+     holds the stale map in memory: restart the editor before saving project settings from it.
+Exit evidence (live editor, godot.log 0 ERROR/WARNING in every run): test/InstanceIsolationTest.tscn — battle in
+          sol_start/planet_1 at the player's coordinates in sol_start/arrival; B bus 288 shots, 4 impacts, 4 shield
+          hits; A bus 0; mirrored events naming a non-A ship 0; player hull+shield 305 → 305; B asleep: 0 B events,
+          frame median 11.55 ms vs 11.82 ms with B freed (B active 14.46 ms). Main.tscn (pilot/tactical toggle),
+          PilotLoopTest (firing), CombatTest, LocationWarpTest (3 warps, jump, lost at 7.5 km) all clean.
+Spec updated: yes
+
+## 2026-11-24 — User design decisions after P3/P4 review
+Agent:    Claude Opus 5.5 (Claude Code)
+System:   Input/UI (maps), Fleet Command, Locations content
+Spec:     system-galaxy_map, system-command_input, system-fleet_command, system-locations
+Problem:  Design defaults from P3 needed user review; N-20 open.
+Decision: (1) Tab stays the pilot/tactical toggle. Y opens the system map. The map screen must have
+          on-screen UI to switch between system view and galaxy view (in addition to keys).
+          (2) N-20: the player's direct control in Pilot mode always cancels the player ship's own
+          pending tactical orders.
+          (3) Survey Beacon authored location stays, provided authored locations do not change the
+          seeded RNG output of generated systems (same seed → same ids and contents).
+Spec updated: pending (P5 agent applies)
+
+## 2026-11-24 — User design decisions after P3/P4 review: applied
+Agent:    Claude Opus 5.5 (Claude Code, P5 build agent)
+System:   Input/UI (maps), Fleet Command / command path, Locations content
+Spec:     system-galaxy_map.md §4.1 (new); system-locations.md §5.2, §8; system-command_input.md §2, §3 step 6;
+          system-fleet_command.md §5.9
+Decision: Applies the three user decisions of the entry "User design decisions after P3/P4 review" (that entry's
+          "Spec updated: pending" is now done).
+          (1) SystemMap owns a SYSTEM / GALAXY view switch (top centre, UITokens styles), visible while the system
+              map is open or the galaxy map is shown. GALAXY / M closes the system map and opens the galaxy map;
+              SYSTEM / Y from the galaxy map returns to Pilot and opens the system map. Tab unchanged.
+          (2) N-20: ShipCommand carries a `pilot` flag (flags byte of the 16-byte wire form). Applying a Pilot-mode
+              command to a ship whose AI has a tactical move order emits request_tactical_stop for it once. Every
+              Pilot-mode command counts as direct control. AIController no longer listens to the client
+              game_mode_changed (it was a server system hearing client mode).
+          (3) Authored locations already merged after generation with no RNG draws. test/LocationSeedCheck.tscn
+              (headless) builds 6 systems with authored locations hidden and shown: generated ids, order and every
+              property equal, generator repeat equal → PASS. No generator change needed; Survey Beacon stays.
+Spec updated: yes
+
+## 2026-11-24 — P5: integrated server (Session, transport + lag, RequestRouter, snapshots, server fleet layer)
+Agent:    Claude Opus 5.5 (Claude Code, P5 build agent)
+System:   Netcode (Session, PlayerRecord, RequestRouter, SnapshotServer/Client, InstanceRelay, CommandSender),
+          Fleet Command, LocationManager, PlayerState, AIController, PilotHUD, EffectsService
+Spec:     system-netcode.md §3.1, §3.2 (new), §4, §5.1, §5.1.1, §5.1.2 (new), §6, §8, §10, §12;
+          system-command_input.md §3, §7, §8; system-instance_isolation.md §3; core_spec.md §5.1;
+          system-game_event_bus.md; SIGNAL_CATALOG.md; system-fleet_command.md §2
+Decisions (technical, made by the agent):
+  1. Session is an autoload (replaces the StanceController autoload line in project.godot, edited as text) so every
+     scene, including single-scene tests, runs through the server path with no setup. multiplayer_peer =
+     OfflineMultiplayerPeer, peer 1. Peer-1 PlayerRecord built from world_config.orchestrator (GameOrchestrator no
+     longer calls new_game).
+  2. Transport = Session.to_server / to_peer with Callables. Zero sim settings → direct call (same frame timing as
+     P4). Otherwise a due-time queue pumped at the start of Session._physics_process (−10); reliable messages never
+     overtake earlier reliable ones; unreliable dropped by sim_loss_pct. No @rpc yet: P6 swaps the delivery for
+     rpc_id. Net.bytes_* counted from the server's view (out = server→client).
+  3. PlayerState keeps its autoload name as the local player view (mode owner + controlled ship resolved from the
+     net_id the server sends); identity/loadout moved to PlayerRecord. Renaming would touch every client file.
+  4. P5 ownership rule: at ship_spawned (any instance) the is_player ship becomes the local peer's controlled ship;
+     it and player_fleet ships are owned by the local peer. P6 spawn requests carry the owner.
+  5. Commands name no ship: the server applies them to the sender's controlled ship. 16-byte wire form
+     (tick u32, thrust/strafe s8, aim X/Z f32, fire u8, flags u8).
+  6. RequestRouter: client half forwards G→I requests (orders, stance, escort, warp); server half checks ownership
+     of every named ship (targets not checked), notes orders on records, emits per bus with the ids each registry
+     holds. Server-originated orders (escort add→stop, defensive fan-out, N-20) use emit_server (no check).
+     Warp → new server signal warp_requested(peer, ship, id); LocationManager no longer reads PlayerState.
+  7. Fleet layer: EscortQueue / StanceController / FormationController are children of PlayerRecord. AI stance is
+     pushed as new instance signal ship_stance_changed; AIController keeps _stance (default DEFENSIVE).
+     FormationController runs while the owner's latest command is a Pilot command. ContextMenu caches the queue
+     from escort_queue_changed (was a direct EscortQueue reference). escort_* are per-player events to the owner.
+  8. New server-only signal instance_bus_ready(bus) on GameEventBus, emitted by every LocationEventBus._ready; the
+     P4 per-bus request routing moved out of LocationEventBus into RequestRouter.
+  9. Event stream: SnapshotServer forwards InstanceRelay.MIRRORED signals of the peer's instance; Node args →
+     net_id; InstanceRelay.receive resolves in the shown registry; unresolved subject → dropped, except
+     ship_destroyed (null ship; InstanceRelay.event_net_ids carries the id; EffectsService explosion cache keyed by
+     net_id). On peer instance change the server sends ship_spawned for ships already there.
+ 10. ship_*_changed and navigation_order_completed no longer mirrored; GameEventBus declarations removed; PilotHUD
+     polls the local ship (N-10). request_formation_destination removed from GameEventBus (instance only).
+ 11. Snapshot: header u32 server ms + u16 count, fixed 23-byte entries (power byte 0 except the receiver's
+     controlled ship); ships + asteroids; sleeping bodies sent once; far divisor beyond 25 km.
+ 12. Single-player presentation (risk R8): the host draws the shared instance world (no replicas); SnapshotClient
+     decodes and offers sample(net_id) (render time = server time − interp_delay, clock offset = max recent
+     server−local); it feeds metrics and the lag test. Replicas driven by it come with the first remote client (P6).
+     LocationManager._show (client root-world swap) stays in-process until P6.
+ 13. N-20 server rule uses AIController.has_tactical_order() on the controlled ship (moved from CommandSender to
+     Session with the rest of the server half).
+Exit evidence (live editor, godot.log 0 ERROR / WARNING in every run; project.godot never rewritten by the editor):
+          test/NetLagTest.tscn at 150 ms ±10 ms, 1 % loss: OfflineMultiplayerPeer peer 1 is_server; key → ship
+          input 197 ms; silent client 0.6 s → input_forward 0.00; remote ships 10 s / 600 frames: 0 pops, max
+          step/expected 2.86, mean render delay 247 ms (interp 100 + latency 150); Net rtt 334 ms, snapshot 765 B,
+          out 17.4 kB/s, in 1.0 kB/s, snapshot_build 0.60 ms, apply 0.10 ms; move order for an enemy ship rejected
+          by RequestRouter; escort add + hold-fire stance reach the client panel and the AI (stance 0); N-20 order
+          active in Tactical, cancelled after Pilot ("[Session] N-20 ..."). Regression: InstanceIsolationTest
+          (B 288 shots, 0 mirrored foreign events, player 305→305, sleeping cost ≈ 0 ms), LocationWarpTest (3 warps
+          + jump with escort, lost at 7.5 km), CombatTest (firing, HUD bars), PilotLoopTest, Main.tscn (warp to
+          planet_1 via the system map). Tactical drag-select attempted in PilotLoopTest: no visible selection
+          feedback at that zoom and SelectionState is not readable through MCP → not verified.
+Spec updated: yes
+
+## 2026-11-25 — P6: hosted sessions (ENet host/join, replicas, fire events, Option A simulation)
+Agent:    Claude Opus 5.5 (Claude Code, P6 build agent)
+System:   Netcode (Session, SnapshotServer/Client, InstanceRelay, RequestRouter, PlayerRecord), LocationManager,
+          LocationInstance, ShipFactory, Ship, WeaponComponent, EntityRegistry, PlayerState, UI (NetPanel)
+Spec:     system-netcode.md §3.1.1 (new), §3.2, §5.3 (new), §10, §12; system-locations.md §5.4;
+          system-warp_transition.md §4; core_spec.md §5.1
+Decisions (technical, made by the agent):
+  1. Session.mode OFFLINE / HOST / CLIENT. host() swaps the running single-player peer for an ENet server (peer 1 and
+     its record stay). join() drops local records, sets an ENet client and reloads the current scene in client mode.
+     leave(reason) → offline, fresh peer-1 record, scene reload; reason kept in Session.last_message.
+  2. Command line after "--": --host, --join <ip>, --port, --sim-latency/-jitter/-loss (per-process NetConfig copy).
+  3. Transport: local peer = direct call / lag queue (unchanged); remote peer = Session._net_r / _net_u RPCs carrying
+     node path + method + args. Trust rule: server runs only server_* methods (real sender id first, connected peers
+     only); clients run only client_* methods from peer 1. Signal re-emits → Session.client_emit; event stream →
+     Session.client_event; SnapshotClient.receive renamed client_snapshot.
+  4. A client applies its own lag settings to received messages too (one client process tests lag on the real link)
+     and holds every downstream message except snapshots and pongs for interp_delay_ms so events, spawns and fire
+     events line up with interpolated replicas. Pongs are not clamped behind held events (rtt stays honest).
+  5. Net.bytes_* on ENet = real wire bytes of this process (ENetConnection HOST_TOTAL_SENT/RECEIVED_DATA).
+  6. Ownership: new Ship.owner_peer; owner 0 + is_player/player_fleet → server's own peer (single player, tests).
+     Transfer records carry owner_peer.
+  7. Join: PlayerRecord per peer from world_config.orchestrator; ship spawned at the host's current location, entry
+     point nearest the host ship. max_peers counts the host. Leave: neutral command, ships kept
+     disconnect_grace_sec under their autopilot AI, then freed and the record removed.
+  8. Option A: LocationManager wakes an instance when a peer's record enters it and sleeps it when the last peer
+     leaves (transition-based, so instances set by hand in tests keep their state). _show no longer changes state.
+  9. View switch: SnapshotServer.on_peer_moved sends LocationManager.client_enter(id) (the host shows its server
+     instance; a client builds a replica instance). _start/_arrive no longer call _show.
+ 10. Replica instance: LocationInstance.create(..., replica = true): no DamageResolver, no boundary, stations only
+     from the spawn tables. Ships/asteroids come from client_spawn (sent on enter and at each ship_spawned) and leave
+     by client_despawn (tree_exiting of any sent entity). Asteroids created after a peer entered are not replicated
+     (none exist in this revision).
+ 11. Replicas: ShipFactory replica flag (frozen kinematic, no AI / detection, ship physics off); asteroids built
+     with the server net_id, frozen. SnapshotClient drives transform + hull/shield (+ power for own ship) per frame.
+     Own ship is interpolated like others (spec §7).
+ 12. Fire events: request_spawn_dumb / request_spawn_guided / hitscan_resolved forwarded unreliable to remote peers
+     and re-emitted on the replica bus (client pools fly visuals; replica WeaponComponent draws server beams). This
+     replaces the planned "net_id, hardpoint, tick, seed" form (spec §5.3 updated).
+ 13. Client local-only entities (backdrop, stars) take ids from EntityRegistry.CLIENT_LOCAL_ID_BASE (2^30): the first
+     live run showed a client backdrop taking net_id 3 and hiding the host ship replica.
+ 14. InstanceRelay defers an event whose node is a replica not yet in the tree; PlayerState keeps the wanted
+     controlled id until its replica arrives.
+ 15. Warp validation "out_of_range" uses the ship's own system, not the host's shown StarField system.
+Design defaults (player-facing, spec default / simplest; for user review):
+  a. A joining player appears in the host's current location (near the host). b. Host leaves → clients start a new
+     single-player game with "Host left the session" in the session panel (no main menu exists). c. Leave (either
+     side) also starts a new single-player game. d. Session panel top-right, F2 toggles; direct IP only.
+  e. Remote players have no escort fleet in this revision.
+Exit evidence (host = test/HostedSessionTest.tscn in the editor via godot-ai; client = second process, windowed,
+          `-- --join 127.0.0.1 --bot`; project.godot never rewritten):
+  Run 1 (no lag): client joined, own replica 7 + host ship 3 + 3 pirates; both bots fired (client fire events
+          forwarded 436, projectile_hit 21). Host warped to planet_1: host log "arrival[ACTIVE] … 7P<peer> ||
+          planet_1[ACTIVE] … 3P1" (both instances simulated, active=2), host view shows planet_1, client view shows
+          arrival. Client warped to planet_1: client list 18,19,20,3P1,21,22,23,7 matches the host list.
+  Run 2 (client 150 ms ±10, 1 % loss on ENet): rtt 325 ms (≈ 315–330 after the pong fix); at t=104.0 host and
+          client list the same ids in planet_1 with positions within ~15 m (render delay); client destroyed pirate
+          22 (host "peer … destroyed ship 22", client saw ship_destroyed); arrival slept after the client left;
+          client quit → host "peer left", ship 7 freed after the 10 s test grace. Host-leaves (headless): client
+          "Session ended: Host left the session" → new single-player game.
+  Bandwidth (1 remote client, 4–8 ships + 8 asteroids): snapshot 98–328 B; host wire out 4–16 kB/s (fire events
+          dominate during combat), client wire in 5–19 kB/s, client wire out ≈ 6.2 kB/s (60 Hz commands).
+  Regression (headless, 0 ERROR / WARNING): PilotLoopTest, CombatTest, LocationWarpTest (3 warps + jump with
+          escort, old instances sleep/free), InstanceIsolationTest (B 288 shots, 0 foreign events, player 305→305,
+          sleeping cost ≈ 0), NetLagTest (command 199 ms, 0 pops, rtt 318, router rejects, N-20). Main.tscn live in
+          the editor: single player + session panel, no errors.
+Finding (not fixed, content): axum-fighter-1 has only the Ship.tscn placeholder collider (2 × 1 × 4 m; no -colonly
+          mesh found), so fixed guns rarely hit moving ships. The test gives its pirates a hull-sized box and no
+          shields so the run shows damage and kills.
+Spec updated: yes
+
+## 2026-11-25 — P7: budget validation (D8) and dedicated server
+Agent:    Claude Opus 5.5 (Claude Code, P7 build agent)
+System:   Netcode (Session, SnapshotServer/Client), LocationManager, AIController, ShipFactory, Ship,
+          ProjectileManager, WeaponComponent, ContentRegistry, FormationController, PerformanceMonitor, export
+Spec:     system-netcode.md §3.1.2 (new), §5.1, §5.3, §10, §12, §13 (new); system-locations.md §7;
+          system-ai_behavior.md §9; system-weapons_and_projectiles.md §13; system-performance_monitor.md
+          (get_total_ms); core_spec.md §7 (Weapons.update); SYSTEMS.md; audit_findings N-09 / N-15 / N-16
+Measured (test/StressTest.tscn, 250 AI ships + 750 asteroids = 1000 physics entities, one location,
+          Apple M4 Pro; server = exported release build, headless; means of 5 s windows, t = 20–70 s):
+  | Run                         | Server ms/physics frame | AI  | Thrust | Weapons | Proj. coll. | Snapshot | Out (steady) |
+  | 0 clients, before fix 1     | 14.4 (step 11.1), max 17.7 | 0.8 | 0.5 | 0.4 | —   | —   | —           |
+  | 0 clients (editor binary)   | 5.1 (step 0.6)          | 1.1 | 0.6    | 0.5     | 0.5         | —        | —            |
+  | 1 client (release)          | 4.2, max 4.5            | 0.6 | 0.4    | 0.3     | 0.5         | 0.4      | 183 kB/s     |
+  | 3 clients (release)         | 5.5, max 5.8            | 0.6 | 0.4    | 0.5     | 0.6         | 1.0      | 543 kB/s = 181/client |
+  Client (editor binary, 1000 replicas, windowed, vsync off): 115–118 fps; snapshot_apply 1.9–2.1 ms per
+  physics frame (5.0 before fix 5); wire in 200–220 kB/s, out 7.5 kB/s. Snapshot 5.8 kB per peer per tick.
+  Opening volley (250 ships fire together): 3000–4000 projectiles, collision sweeps 13–16 ms for a few
+  seconds (≈ 4 µs per projectile), server briefly at 45 Hz.
+D8 verdict: CONFIRMED — 1000 physics entities / 250 active ships stay; server uses 25–35 % of the 60 Hz
+  tick; 4 clients ≈ 5.8 Mbps upload (R2 limit 10 Mbps), peaks ≈ 2.4 Mbps per client.
+Decisions (technical, made by the agent):
+  1. Fix (top cost): AI DetectionVolume mask = new physics layer 9 "player_ships" (player ships are on
+     1 + 9); escort fleet AI widens to layer 1 one frame later. Mask 1 made every 800 m volume overlap
+     every body: Jolt step 0.6 → 11–14 ms as the battle closed in.
+  2. ProjectileManager dumb pool 1024 → 4096 (the opening volley overflowed); exhaustion warns once per
+     instance instead of per projectile (17 000 warnings in the first run).
+  3. PerformanceMonitor.get_total_ms (cumulative ms) for per-frame sums of per-ship metrics; new metric
+     Weapons.update (WeaponComponent). N-15 batching/staggering deferred: AI is 0.6–1.1 ms at 250 ships.
+  4. Snapshots go out in MTU-sized parts (52 entries, same header time); the client accepts equal times.
+     One 5.8 kB unreliable packet was fragmented into 5 (ENet warning; one lost fragment lost all).
+  5. SnapshotClient holds a replica once render time passed its newest sample (sleeping asteroids cost
+     nothing): client apply 5.0 → 1.9 ms per physics frame.
+  6. Ship._ready turns physics processing off for replicas (READY had turned it back on after ShipFactory
+     turned it off; replicas ran thrust and regen every frame).
+  7. Dedicated server: `-- --server` → Session.dedicated, HOST mode, no peer-1 record; ENet allows
+     max_peers clients; LocationManager activates the arrival location and spawns no ship. Client-side nodes
+     idle (SnapshotClient kept: its path is the RPC target). `-- --scene <res://…tscn>` runs another scene
+     (exported release templates refuse Godot's scene argument; server and clients must run the same scene).
+  8. N-09 done: ResourceLoader.list_directory / ResourceLoader.exists in ContentRegistry, and the same fault
+     fixed in ShipFactory (parts.glb, weapon models — exported ships had no parts and no weapons) and
+     FormationController (formation.tres).
+  9. Export: export_presets.cfg "macOS Dedicated Server" (dedicated_server, strip visuals, universal: the
+     official templates are universal only), code signing off (built-in ad-hoc signing with hardened runtime
+     → macOS SIGKILL at start), exclude build/* and assets/blender/*, output build/server/AllSpaceServer.app
+     (build/ git-ignored). project.godot: import_etc2_astc = true (required for arm64/universal macOS; two
+     .png.import files reimported), run/flush_stdout_on_print = true (release builds buffered the log).
+ 10. Export templates: official 4.7.2-stable mono .tpz from godotengine/godot-builds; only version.txt,
+     macos.zip and icudt_godot.dat installed to export_templates/4.7.2.stable.mono (version 4.7.2.stable.mono).
+Design defaults (player-facing; spec default / simplest, for user review):
+  a. Dedicated server players all appear at the starting system's arrival location, entry point 0.
+  b. Dedicated server size = max_peers (4) players; the server is not a player.
+  c. D8 kept at 1000 / 250. A listen host on a home uplink near 250 ships needs ≈ 1.5 Mbps per remote
+     player; no extra interest management added.
+Exit evidence (exported release server `All Space --headless -- --server --scene res://test/HostedSessionTest.tscn`;
+          4 client bots, editor binary, `-- --join 127.0.0.1 --bot`, 1 windowed + 3 headless):
+  Server log 0 ERROR / WARNING; clients 0. 4 peers joined (5.6–11.4 s), each got own ship (4, 8, 12, 16)
+  and 3 pirates in arrival; all 4 bots fired (≈ 1500–1670 fire events each, projectile_hit 212–241 seen per
+  client) and hit AI (server impacts per peer 33–56 by the end), 4 pirates destroyed (peers 1428537236 ×2,
+  1290678122 ×2); all 4 warped arrival → planet_1 (12.7 s), every client "Client shows sol_start/planet_1",
+  arrival slept when empty; peers quit at 120 s → "left; ships kept 10 s" → "ships despawned"; planet_1 slept.
+  Server out 33–81 kB/s for 4 clients (≈ 30 ships), in ≈ 25 kB/s. Screenshot (windowed client): Pilot HUD,
+  session panel "Connected | rtt 9 ms", radar contacts.
+  Regression (headless, 0 ERROR / WARNING): PilotLoopTest, CombatTest, LocationWarpTest (3 warps + jump, lost
+  at 7.5 km), InstanceIsolationTest (player 305→305, DONE), NetLagTest (command 198 ms, 0 pops, rtt 326,
+  router rejects, N-20, DONE), Main.tscn (new game), HostedSessionTest listen host + client bot (join, fire
+  events, both warp, client shows planet_1, leave). In headless listen runs the bots rarely hit the AI:
+  0 AI hits in two P7 runs, 3 in the same run on HEAD (git worktree) — bot aim with 3 pirates, not a
+  regression; the 4-bot dedicated run above hit and killed AI.
+Spec updated: yes
+
+## 2026-11-26 — Playtest fixes: starting escorts, belt pirates, ship pips, UI scale
+
+User playtest: no escorts or enemies found, ships invisible when zoomed out, UI too small.
+- New game spawns `world_config.orchestrator.player_starting_escorts` (3 axum fighters, offsets in
+  ship space behind the player) and adds them to the escort queue (LocationManager._spawn_starting_escorts).
+- Belt default spawn table: 3 pirates, `entry_inset` 1500 m, `chance` 0.6 (system-locations.md §4.4).
+- `ui/pilot/ShipPips.gd`: dot per ship in the shown location, fades in from camera height 350 to 900 m.
+  Colours: own ship GREY_100, fleet TAC_ACCENT, enemies HOSTILE, others GREY_80.
+- `UITokens.UI_SCALE` 2.0 sets the root `content_scale_factor` at startup (no project.godot change).
+  GameCamera sizes its celestial SubViewport from the pixel size, so the backdrop keeps full resolution.
+- EscortPanel moved below the session (F2) panel; they overlapped at the top right.
+Spec updated: yes (system-locations.md §4.4)
+
+## 2026-11-26 — Q0 (pre-merge polish): neutral faction, start at Station 1, technical cleanup
+
+Plan: `docs/plan/pre_merge_polish.md` §5, §9 (remote replicas are Q7).
+- Faction `independent`: the unused `player_default` faction (already named "Independent", grey colours)
+  is renamed to `independent` (`data/factions/independent.tres`, ship display-name keys follow).
+  `world_config.orchestrator.player_faction` = `independent`, so the player and the starting escorts
+  (which take the player record's faction) are independent; `PlayerRecord` fallback is `independent` too.
+  Hostility never read the faction (AI uses the `enemies` / `player` / `player_fleet` groups), so pirates
+  still attack the player and escorts still attack pirates. Visible change: own ships use the grey
+  independent colours instead of Axum red.
+- Start location: `orchestrator.start_location_id` = `sol_start/station_1`. `LocationManager._resolve_start`
+  uses it if `LocationDirectory` has the definition, else (warning) the arrival location of
+  `starting_system_id`. Entry point: `entry_points[0]` (deterministic). Remote peers that join with no host
+  ship (dedicated server) also appear there. `StressTest` fills the start location so its clients join it.
+- Location faction: `LocationDefinition.faction` (StringName, empty = none). Generated station locations
+  take the `faction` key of their station entry in system data; `sol_start` Station 1 = `independent`.
+  Data only for now. LocationSeedCheck PASS (6 systems).
+- Guided missiles: mask 0b1110 missed layer 1, where every ship and asteroid is, so guided missiles
+  could never hit. Mask is now all layers (as dumb projectiles; queries skip Areas). Also
+  `WeaponComponent` sent no `weapon_id` in the guided weapon data, so `DamageResolver` found no weapon and
+  applied no damage; it now sends it. Check: `test/GuidedHitCheck.tscn` (headless): old mask 0 damage,
+  new mask 305 damage (target destroyed) → PASS. No content weapon uses `missile_guided` yet.
+- `test/StarSystemTest.gd/.tscn` deleted: it tested the deleted StarRegistry LOD system;
+  `test/StarFieldTest.tscn` covers the galaxy skybox.
+- Dedicated server export: `customized_files` removes `res://addons/` and keeps only the 7 files of the
+  `godot_dotnet_mcp` runtime bridge that the `MCPRuntimeBridge` autoload loads (excluding it makes the
+  server log "Unrecognized UID ... Failed to instantiate an autoload"). That autoload belongs to the
+  disabled `godot_dotnet_mcp` plugin; removing it from project.godot (with the editor closed) would let
+  the whole addons folder go. Export OK, server runs with 0 ERROR lines, a client joins at station_1.
+- Tactical edge scroll runs only while the mouse is in the window (`NOTIFICATION_WM_MOUSE_ENTER/EXIT`)
+  and the window has focus.
+Spec updated: yes (system-locations.md §3.1, §4.1; system-ship.md §3 FactionResource;
+system-weapons_and_projectiles.md §8 GuidedProjectilePool; system-camera.md §2)
+
+## 2026-11-26 — Q1 (pre-merge polish): location kinds move to data
+
+Plan: `docs/plan/pre_merge_polish.md` §1 ("Location kinds move to data").
+- New `LocationKind` resource, one folder per kind: `content/location_kinds/<id>/kind.tres`, found by
+  `ContentRegistry` (`location_kinds`, `get_location_kind`). The folder name is the kind id; no `id` field,
+  so the two can never disagree.
+- Placement strategies are code, choice and parameters are data: `near_star`, `at_planet`, `at_station`,
+  `along_belt`, `random`, `none`. `random` (N per system, chance, distance range) is the generic strategy for
+  future kinds (derelicts); no shipped kind uses it with a count above 0 (`site` keeps count 0, as P3 decided).
+- Identical output: kinds iterate in `order`; `near_star` and `along_belt` keep drawing from the shared
+  `/locations` RNG in the old sequence (arrival, then belts); `at_planet` / `at_station` draw nothing.
+  `random` placement and every `chance` roll use a per-kind RNG (`/kind/<id>`), so they never shift other
+  kinds. `count_min == count_max` draws nothing (arrival took one draw for its angle only).
+  Map order is kept by a sort key [strategy group, anchor (planet / belt index), order, sequence]: planet
+  orbit before its stations, as before. Result: 334 generated locations in 21 systems are byte-identical to
+  the pre-Q1 code (ids, positions, names, factions, spawn tables, entry points, backdrop md5).
+- Regression check: `test/LocationKindCheck.tscn` (headless) compares with `test/location_golden.txt`
+  (written from the pre-Q1 code; `-- --write-golden` after an intended change) and runs a throwaway `random`
+  kind built in code (order -5, 1–4 per system, chance 0.7): 35 locations, all in range, deterministic,
+  last on the map, every other location still equal to the golden file.
+- Background layers: typed `LocationBackgroundLayer` sub-resource (`source`, `scale`, `parallax`, `params`)
+  so Q2 can add layer types without a schema change. Lighting: `override_light_elevation` +
+  `light_min_elevation_deg` (35). Both empty / off in the shipped kinds until Q2.
+- Removed from `LocationsConfig` and `data/locations_config.tres`: `belt_locations_min/max`,
+  `arrival_min_star_clearance`, `planet_location_offset`, `default_spawn_tables` (now in the kinds).
+Spec updated: yes (system-locations.md §4.1, §4.2, §4.6, §5.1, §10; core_spec.md §4 folder tree + content rule; CLAUDE.md content pattern)
+
+## 2026-11-26 — Q2 (pre-merge polish): backgrounds and star lighting
+
+Plan: `docs/plan/pre_merge_polish.md` §1. Spec: system-locations.md §4.5 (rewritten), §4.6, §5.3.
+- `LocationBackdrop` (child of each `LocationInstance`, so lights and meshes stay in the instance's
+  World3D) replaces the P3 backdrop builder and `Star.gd`. Deleted: `Star.gd/.tscn`,
+  `star_fire_wall.gdshader` (fire wall, embers, OmniLight, per-frame camera-facing DirectionalLight).
+  The star is no longer in the play plane at all, so the fire wall at its exclusion radius is gone
+  (it had no gameplay effect since P3). Moons are not drawn any more (only the anchor planet).
+- Star light: one DirectionalLight3D per manifest star (binary = 2). Yaw = map direction to the
+  star; elevation = `LocationsConfig.light_min_elevation_deg` (35°) because stars lie in the map
+  plane; a kind with `override_light_elevation` uses its own value. Energy = `light_energy ×
+  light_energy_scale × max(light_floor, min(1, (light_reference_distance / d)²))`, reference
+  12 000 map units (procedural first planet orbit), floor 0.25. Colour: star 0 of a catalog system
+  uses its catalog star type colour (`GalaxyDataConfig.star_types`, the real type of the system;
+  manifest singles are all "yellow_dwarf"); other stars use the new `star_light_colors` table
+  (moved out of `Star.gd` code); then 40 % toward white (`light_color_white_mix`) for readability.
+  Shadows off. Set once at build; no per-frame light work.
+- Sky placement: the camera always looks toward -Z and down, so a true-direction body below the
+  plane is off screen at pilot zoom. Sky layers (nebula, star body, planet) therefore sit in a root
+  that takes the camera's position and rotation each frame: they never move on screen, at any zoom.
+  Each body sits `offset_deg` from the screen centre toward the screen side of its map yaw
+  (+X right, -Z up), so it agrees with the light direction. Apparent radius `atan(scale ×
+  visual_radius / d)`, clamped. Distances kept inside the backdrop far plane (2e6).
+- Star body rule: shown when the location's distance from the system centre is below
+  `orbit_fraction` × the smallest planet `orbit_radius`; a system with no planets always shows it.
+  Consequence: in sol_start (first planet at 4000, arrival at 8000) no location shows the star;
+  procedural systems (first orbit 12 000, arrival 8000) show it at the arrival location.
+- Anchor planet: the generator writes `backdrop.planet` (index) for at_planet / at_station
+  locations. This changes the backdrop md5 of planet_orbit and station locations only; golden
+  `test/location_golden.txt` regenerated (`-- --write-golden`), every other field byte-identical
+  (checked by diffing the old and new file with the backdrop column removed). LocationSeedCheck PASS.
+- Station kind has no planet layer: plan §1 lists the planet for planet-orbit locations only. Adding
+  it is one sub-resource in `content/location_kinds/station/kind.tres`.
+- Nebula: one per system, seeded by `galaxy_seed + system_id`, colour from
+  `GalaxyDataConfig.nebula_colors`, `chance` 1.0. Asteroid backdrop (belt): rocks in camera-height
+  units (root scaled by camera height, so the field looks the same at every zoom), wrapped around the
+  camera in the shader; root XZ lag set so rocks move at `parallax` (0.15) × the play plane's screen
+  speed. One MultiMesh draw; per frame one transform + one uniform.
+- Found bug (since P4): the celestial SubViewport kept the scenario of the boot world, so no Layer 2
+  backdrop (planets, corona) rendered in any location. `GameCamera` now sets its `world_3d` to the
+  shown world on `shown_location_changed`. Composite shader switched to premultiplied alpha
+  (`blend_premul_alpha`): the SubViewport already holds colour × alpha, so translucent layers were
+  squared to near-invisible.
+- `PlanetBody` simplified (no placement, no moon mode); sun colour is passed in (no StarField
+  lookup). `GameCamera._set_sun_alpha` now fades the `backdrop` registry entries' lights.
+- PerformanceMonitor metric `LocationBackdrop.build` (core_spec §7, SYSTEMS.md).
+- Check: `test/BackdropCheck.tscn` (headless) builds real instances for sol_start + 30 catalog
+  systems and checks light count, elevation, yaw, energy, binary colours, override and floor,
+  star body / planet / asteroid rules and one nebula per system.
+Spec updated: yes (system-locations.md §3, §4.5, §4.6, §5.3, §10; core_spec.md §7; SYSTEMS.md;
+system-camera.md layer convention; system-solar_system.md header)
+
+## 2026-11-26 — Q3 (pre-merge polish): instant map switch and drawn system map
+
+Plan: `docs/plan/pre_merge_polish.md` §2. Spec: feature_spec-pilot_galaxy_transition.md (Q3 banner,
+§4, §7, §10, §12), system-galaxy_map.md §4, §4.1, system-locations.md §8 + file list.
+- Galaxy map open / close is one frame. `GameCamera._enter_galaxy_map` / `_exit_galaxy_map` replace
+  the four `_start_/_finish_` tween functions. Removed: `_galaxy_map_entering/_exiting`,
+  `_is_transitioning`, `_transition_tween`, the unused `_start_camera_tween`, `_transition_duration`,
+  `_crossfade_duration`, and `transition_duration` / `crossfade_duration` from
+  `GalaxyMapCameraConfig` + `data/galaxy_camera_config.tres` (nothing else read them).
+  `galaxy_entry_height` stays (map camera height).
+- `GalaxyContainer` state `TRANSITION` and its helpers (`set_state_transition`, `pin_to_camera`,
+  `get_pilot_lock_transform`) deleted. `activate_map_rendering()` now also reloads the map tunables
+  (was done on `game_mode_changed`, whose handler order with GameCamera is not fixed), places the
+  field at the pilot pose for the new camera pose, and shows the current star + marker.
+- `GameCamera._on_game_mode_changed` simplified: leaving galaxy_map exits the map, entering it
+  enters; Tactical enter/exit unchanged (zoom ease kept). Entering the map from Tactical clears
+  tactical state, because the map always returns to Pilot (PlayerState); before, the camera kept
+  `_tactical_mode` true after the map closed into Pilot (old bug, fixed).
+- The galaxy-open path no longer emits `cinematic_active_changed(false)`. Nothing set it true for
+  the map; emitting false could end WarpEffect's input lock mid-warp. Listeners unchanged:
+  `galactic_map_toggled` (no listeners in code), InputManager (mode), StarField/HUD (mode), the
+  map input gate (`_galaxy_map_active`).
+- System map: new `SystemMapView` (Control, `_draw`): belts as wide rings (arc width = scaled
+  `outer - inner`), planet orbit circles, star(s) at `position_offset` (binary shows both), dots at
+  `system_position`, current location ringed, hover highlight + bright name, click = `request_warp`
+  (not on the current location). Fit: outermost of orbits, belts, stars, locations.
+  Overlay API for Q4/Q5: `set_overlay(key, PackedVector3Array map points, color, label)` /
+  `clear_overlay(key)`, `map_to_view()`.
+- Body data: `LocationDirectory.bodies_of(system_id)` caches stars / planets / belts of the manifest
+  in the same load as the locations (backdrop dicts carry no belts). No generation per frame.
+- Window: 80 % of the screen (`UITokens.MAP_WINDOW_FRACTION`), on its own CanvasLayer
+  (`MAP_CANVAS_LAYER` 6) so it draws above the HUD, NetPanel and TacticalUI (layer 5; the escort
+  panel drew over the larger window). List buttons use the data font. New map tokens in UITokens.
+- Star colour on the map is one token (`MAP_STAR`), not the star type colour. Kept simple.
+Spec updated: yes
+- Found bug: reopening the galaxy map without panning left no close-detail stars (no selection
+  possible), because the population update skipped on an unchanged camera position while the nodes
+  had been cleared on close. `activate_map_rendering` resets `_last_cam_pos`.
+- Arrival while the galaxy map is open (warp ends under the map): the new location's backdrop is
+  hidden too (`GameCamera._on_shown_location_changed`).
+
+## 2026-11-26 — Q4 (pre-merge polish): in-system flip-and-burn warp
+
+Plan: `docs/plan/pre_merge_polish.md` §3. Spec: system-warp_transition.md (§1, §2, §2.1–§2.3, §3,
+§4.1, §6, §7, §9, §10), SIGNAL_CATALOG.md, system-game_event_bus.md, system-netcode.md §4, §5.1.1, §8.
+- Transit state: new `WarpTransit` (RefCounted) holds a list of legs `{t0, p0, dir, v0, a, flip, dur}`
+  on the system map. One leg formula covers both kinds: burn (v0 0, flip T/2) and brake (v0 > 0,
+  flip 0). Deterministic: the server owns it; clients rebuild it from `to_dict()` (with `elapsed`,
+  start = receive time − elapsed) and sample on their own clock. Sent only on start and retarget.
+- Travel time: `T = max(min_travel_sec, sec_per_au × sqrt(d / map_units_per_au))`, 5 s / 10,000
+  units, `min_travel_sec` 2. `max_travel_sec` and `sec_per_map_unit` removed (no cap; nothing else
+  read them). Jumps keep `jump_min_sec` / `jump_max_sec` until Q5.
+- Retarget: a burn is cut and replaced by a brake at the burn's own acceleration (before the flip
+  the fleet brakes to a stop ahead; after the flip it keeps braking and stops at the old
+  destination at the old arrival time), then a new burn from the stop point. A retarget during a
+  brake keeps the brake. Speed is continuous in every case (checked). The flip itself is visual
+  (`flip_sec` turn); the brake starts at once so the kinematics stay simple and exact.
+- Retarget path: new `request_warp_retarget(location_id)` [G→I] through RequestRouter →
+  `warp_retarget_requested(peer_id, id)` [G server]. It names no ship (the ship is freed), so the
+  check is "the sender has a transit" (`not_in_transit` otherwise — also covers a retarget during
+  or after the arrival spawn: the transit is removed in the same frame the spawn starts).
+- Arrival is polled in `LocationManager._process` (now ≥ end_time), not a timer, so a retarget
+  just changes the end time. Arrival entry point is chosen from the last leg's direction.
+- While a fleet is in transit the owner's `PlayerRecord.bus` is null. Found bug: without it, going
+  back to the location left never re-entered it (Session._place saw the same bus, no client_enter,
+  the warp view never ended). `Session._on_bus_ready` now places the local record only at boot
+  (`controlled_id == 0`), so a destination instance created during a transit does not grab the host.
+  Side effect (wanted): A sleeps as soon as its last player departs.
+- A transit's destination instance is skipped by the sleep-timeout free (was freed during the
+  flight when it had been asleep for `sleep_timeout_sec`, then rebuilt on arrival).
+- Broadcast: `warp_transit_changed` / `warp_transit_ended` go to every peer (any system); the map
+  filters by system. Peers joining mid-transit get the active transits. Cost ~250 B per event.
+- Streak view: `WarpStreakView` (SubViewportContainer + SubViewport with its own World3D) inside
+  `WarpEffect`; stand-ins from a new `ShipFactory.build_visual(class, variant, faction)` (parts +
+  colours, no body, no weapons, no registry). `WarpEffect` owns a private ShipFactory node for this
+  (no cross-system call). Streaks: one MultiMesh of additive quads (260), per-streak positions
+  advanced each frame and wrapped in a box around the fleet (a direction change at rest does not
+  pop them); view speed = `streak_speed_scale × sqrt(map speed)` (sqrt so short and long hops both
+  read well); length grows with speed. Camera height from formation radius (data).
+- `WarpEffect` = controller: in-system streak view (own `warp_transit_changed`) and the jump tunnel
+  (`warp_transition_started`, kept as-is until Q5 replaces it with a fold view next to the streak
+  view). Layers: `WARP_CANVAS_LAYER` 6 covers HUD and the escort panel (TacticalUI 5);
+  `MAP_CANVAS_LAYER` moved 6 → 7 so the system map opens over the warp view. The view hides while
+  the galaxy map is open.
+- Tactical lock: `PlayerState` refuses "tactical" while `cinematic_active_changed(true)` and leaves
+  Tactical when a cinematic starts. Weapons: InputManager neutral (unchanged). Maps open.
+- System map: overlays per transit (marker + ETA, remaining path through a pending stop point,
+  flip point until passed); colours `MAP_TRANSIT_OWN` (ACCENT) / `MAP_TRANSIT_OTHER` (TAC_ACCENT).
+  During the own transit no location is "here", so the location left can be chosen (going back);
+  clicks send `request_warp_retarget` and the map stays open.
+- Known look: stand-ins render lighter than the real ships (their own neutral light, not the
+  location's star light). Acceptable for a streak view.
+- Tests: new headless `test/WarpTransitCheck.tscn` (sqrt time, flip at T/2, retarget before/after
+  flip, going back, retarget while braking, continuity, dict round trip). LocationWarpTest: sqrt
+  check per warp, flip time log, retarget before flip (warp 2), after flip back to the left
+  location (warp 3); `test_sec_per_au` export for slow screenshot runs. HostedSessionTest logs
+  transits seen on both sides and the client screenshots its system map during the host's transit.
+Spec updated: yes
+- Found bug (HostedSessionTest, host arrival): `Radar._draw` read `global_position` of ships that
+  are registered on spawn but added to the tree a frame later (deferred add) → "!is_inside_tree()"
+  errors. Radar now skips ships not in the tree. Spec updated: no (no behaviour change).
+
+## 2026-11-26 — Q5 (pre-merge polish): interstellar fold transition and galaxy route
+
+Plan: `docs/plan/pre_merge_polish.md` §4. Spec: system-warp_transition.md (§1, §2, new §2.4, §3, §6, §7,
+§9, §10), system-galaxy_map.md §11, SIGNAL_CATALOG.md, system-game_event_bus.md.
+- Timing: the galaxy distance changes only the charge: `lerp(jump_charge_min_sec 4, jump_charge_max_sec 10,
+  distance / destination warp_range)` (same scaling as the old travel timer). Departure → arrival is fixed:
+  `jump_flash_sec` 0.4 + `jump_dark_sec` 2.5 (server timer; `warp_transition_started.travel_time` carries
+  it). `jump_min_sec` / `jump_max_sec` and `_travel_time` removed.
+- `WarpDrive.begin_charge(duration, jump)`: the jump charge length is set by `LocationManager`; the in-system
+  charge keeps the ship's `charge_time`. `get_charge_ratio` uses the actual charge length. Interrupts
+  (damage, cancel, power) are unchanged and apply for the whole longer charge. Power: every shipped hull
+  regenerates more than `charge_energy_rate` 15/s, so the longer charge does not trip `"power"`.
+- New signal `warp_charge_started(ship, charge_time, jump)` [I+M] from `begin_charge`, added to
+  `InstanceRelay.MIRRORED` so remote peers get it in the event stream. Needed because the charge length
+  and the jump flag are not in `warp_state_changed`.
+- Who sees the charge glow: every peer that shows the instance (host and remote clients), for any
+  player's jump, on the lead and on the owner's `player_fleet` ships (same `owner_peer`) within
+  `escort_warp_radius` at charge start. The server takes the escort queue at charge completion; the client
+  approximation is a visual only. The glow ends when the lead leaves CHARGING: IDLE = fade out
+  (`fold_pop_sec`), IN_TRANSIT = halo reparented to the instance and flared (departure pop).
+- `FoldCharge` (client, child of `WarpEffect`): per ship a additive halo disc under the hull, an
+  OmniLight3D, and a screen-texture distortion disc (spatial shader, `hint_screen_texture`), grown with
+  charge progress (light and halo ∝ k²). Ship radius from the mesh AABBs once per charge. The arrival ring
+  is a world-space additive ring under the player ship in the new instance (waits until the player ship is
+  in the tree), radius 0 → `arrival_ring_radius` 250 m over `arrival_ring_sec` 1.4. Only the jumping owner
+  sees the ring; other peers in B see the ships appear (no signal says "arrived by jump"; not worth one).
+- The existing `warp_field` shell effect (EffectsService on CHARGING) also plays during a jump charge;
+  kept, it reads as part of the glow.
+- `WarpEffect`: tunnel shader, `tunnel_color` and its ColorRect deleted. Jump: white (`fold_flash_color`)
+  at once, colour tween to black over `jump_flash_sec`, black holds with "JUMP → name  n s", arrival fades
+  it out (`arrival_fade_sec`) and starts the ring.
+- System map during a jump: jumps send no `warp_transit_changed`, so no transit marker or path is drawn for
+  them (checked; no code change needed).
+- Galaxy route: `GalaxyContainer` draws an unshaded BoxMesh stretched from the current star to the selected
+  star (layer 2, no depth test) while the map is open and the selection is reachable and not the current
+  system. Width = `GalaxyMapCameraConfig.route_width` 0.004 × camera distance (constant on screen at any
+  zoom). Colour `UITokens.MAP_ROUTE` (ACCENT). Reachable stars were already marked (`set_reachable`).
+- Tests: LocationWarpTest jump step now first interrupts a jump charge by a test hit above
+  `interrupt_damage` (checks the glow is gone), waits out the combat lock, then jumps and checks the charge
+  by distance, the fixed flash + dark, and the escort's formation offset after arrival. Export
+  `test_fold_slowdown` (screenshots). HostedSessionTest: the host jumps `host_jump_after` s after the
+  client's warp into the same location; the client logs the fold charge and the glow it sees.
+Spec updated: yes
+
+## 2026-11-27 — Q6 (pre-merge polish): arrival banner, pip selection rings, drag-select box
+
+Plan: `docs/plan/pre_merge_polish.md` §6, §7. Spec: system-ui_design.md (new Ship Pips and Arrival Banner
+sections, Selection Rings note, events table), system-fleet_command.md §5.2, §6, §11,
+system-game_event_bus.md, SIGNAL_CATALOG.md.
+- New signal `tactical_drag_box_changed(rect: Rect2, ship_ids: Array, additive: bool)` [G], client only,
+  from `TacticalInputHandler` on each drag motion and on a Shift press/release; `Rect2()` = drag ended.
+  Chosen over a get_node from ShipPips into the fleet-command layer (signal rule). Screen space, like
+  `context_menu_requested`.
+- Coordinates: `InputEvent.position` and `Camera3D.unproject_position` are both viewport canvas
+  coordinates (UI units under the 2x `content_scale_factor`: banner node size 1718×966 in a 3436×1932
+  window). Verified live: the box corners land under the injected mouse positions.
+- Drag start was never set (`_dragging` stayed false, so motion was ignored). Now `_pressed` on press,
+  `_dragging` once past the 8 px threshold. A motion without the left button held drops the drag (a
+  release eaten by a GUI control). The box-hit test is shared by the preview and the release
+  (`_fleet_ids_in`), so the preview matches the result; it also skips ships behind the camera.
+- Preview rule: without Shift, current selected rings outside the box are hidden (they will be dropped);
+  with Shift they stay; box ships not yet selected get the fainter preview ring.
+- Rings are drawn by `ShipPips` (own local id set from `tactical_selection_changed`) and fade with the pips.
+  Tactical zoom floor 500 m keeps pip alpha > 0 in Tactical. No 3D selection rings exist (the ui spec's
+  overlay was never built), so the pip ring is the only selection indicator; spec notes it.
+- Colours: `PIP_SELECT_RING` = TAC_ACCENT, `PIP_PREVIEW_RING` = TAC_ACCENT_DIM, box fill TAC_ACCENT_FAINT,
+  border TAC_ACCENT_DIM. Sizes as ShipPips exports (`ring_radius` 7, `ring_width` 1.5, border 1).
+- Banner: `ArrivalBanner` Control under `UILayer` in Main.tscn (added through the editor, scene saved by
+  it). On `shown_location_changed` it shows at once unless a cinematic is active; then it waits for
+  `cinematic_active_changed(false)`, which WarpEffect emits after its arrival fade, so it never overlaps
+  the warp view or its WARP/JUMP label. A cinematic start hides it. Line 2 uses the system id upper case
+  (same as the system map title) and the kind id with `_` → space. Timings 0.6 / 3.0 / 1.0 s, top margin
+  40 UI px (UITokens).
+Spec updated: yes
+
+## 2026-11-27 — Q7 (pre-merge polish): remote replica polish (speed, turret aim, heat, muzzle flashes)
+
+Plan: `docs/plan/pre_merge_polish.md` §9 (last bullet). Spec: system-netcode.md §5.1.3 (new), §5.3 (fire
+events, known limits), system-weapons_and_projectiles.md (turret tracking as built).
+- Found missing: replica bodies are frozen, so `linear_velocity` read 0 (HUD speed 0 on a client) although
+  the snapshot already carried velocity; replica heat never changed; muzzle flashes played only on the
+  host; turret aim was not replicated — and weapon models never turned on the host either (the weapons
+  spec says gimbals and turrets turn the model; it was never built). Projectile visuals existed, but a
+  fire event spawned the shot where the ship is "now" while the replica is drawn `interp_delay_ms` in the
+  past, so shots started ~v × 0.1 s ahead of the gun.
+- Speed: the snapshot velocity is kept per sample; `Ship.replica_velocity` set from the newest one;
+  `Ship.get_display_velocity()` used by PilotHUD speed and GameCamera lead. No new bytes.
+- Turret aim: built for all peers. `HardpointComponent.aim_yaw` = signed angle from the hardpoint base
+  forward to `get_aim_direction()`; the weapon model turns by it about the hardpoint's local world-up axis
+  (rest basis kept). No traverse speed (snaps to the arc-clamped aim) — kept minimal; a traverse rate can
+  be added later as a weapon stat. Replicas take it from the network and do not aim or cool by themselves.
+- Weapon state = a separate unreliable message per snapshot tick to remote peers only (the snapshot entry
+  stride stays 23 bytes, asteroids pay nothing): `u32` time, then per ship `net_id u32 | len u8 | s8 yaw
+  per turning hardpoint | u8 heat per weapon (own ship only)`. Unchanged payloads skipped except a 1 s
+  refresh; far ships follow the snapshot far rule; parts at 1200 B. Hardpoint order = `Ship.get_hardpoints()`
+  (weaponed, sorted by id). s8 = 1.4° per step (gimbal arc 25° → ~18 steps), good enough for a visual.
+- Muzzle flashes: `client_fire` now carries server time and the firing hardpoint index (dumb/guided: found
+  on the server as the nearest muzzle to the spawn position, exact in the same frame). Pulse/beam flashes
+  come from `hitscan_resolved` in the replica WeaponComponent (beam flash stops with the beam timer).
+  Chosen over a per-hardpoint fire counter in the weapon-state message so the flash, the projectile and
+  the beam share one event and one time.
+- Fire events are delayed on the client by clamp(server_ms − render_time, 0, interp_delay_ms), so shots
+  start at the drawn gun.
+- Bandwidth: weapon state ≤ 5 + turning hardpoints (+ weapons for the own ship) bytes per changed ship per
+  tick; in the 2-player test (8 fighters, 2 gimbals each) ≤ ~1.2 kB/s worst case per client; fire events
+  +~16 B each (two ints). Snapshot unchanged.
+- Found, not fixed (gameplay, outside Q7): a weapon whose trigger stays held after an overheat never cools
+  (`HardpointComponent` does not cool during the lockout, and the first shot after it re-overheats at
+  100 %), so it stays locked until the trigger is released. Seen in HostedSessionTest (bots hold fire).
+- Test: HostedSessionTest logs `[CLI] replica speed / heat / turret_yaw_deg / flashes` and `[HST] peer …
+  speed / heat / turret_yaw_deg` for comparison; `MuzzleFlashPlayer.plays` static counter (diagnostics).
+Spec updated: yes
+
+## 2026-11-27 — Pre-merge warp fixes: zoom kept after warp, fleet forms up before warp
+
+User reports: "zoom is reset when exiting warp"; "escorts must get into warp formation before the warp".
+Spec: system-warp_transition.md §2 step 4, §2.5 (new), §3, §5, §6, §7, §10; system-camera.md Zoom per mode;
+system-fleet_command.md Formation State; SIGNAL_CATALOG + system-game_event_bus.md; system-ui_design.md
+Warp Panel (new); feature_spec-pilot_galaxy_transition.md (map exit height).
+- Zoom cause: the streak view has its own camera and does not touch GameCamera. Two resets: (1) a warp
+  cinematic forces Tactical → Pilot (`_exit_tactical` set `default_zoom_height_pilot`) and never returned
+  to Tactical; (2) closing the galaxy map (the fold jump path) snapped to `default_zoom_height_pilot`.
+  An in-system warp in Pilot did not change the height.
+- Fix: GameCamera stores the last target height of Pilot and Tactical when a mode is left and restores it
+  when the mode is entered (defaults only the first time). This also applies to Tab: each mode keeps its
+  own zoom (was: default height on each Tab). PlayerState returns to Tactical at the end of a cinematic
+  that left it (only if the mode is still Pilot). The galaxy map still always returns to Pilot (unchanged).
+- Forming up: `WarpFormUp` (server RefCounted, driven by LocationManager `_update_forming`) runs from the
+  accepted request until the departure. The escort set is fixed at the request (3 km rule; was: at charge
+  end). Heading = `_travel_dir` (map dir in-system, galaxy dir for a jump). Slots = `WarpConfig.form_up_slots`
+  (heading frame, +X right, +Z behind; default 8-slot wedge, 60 m steps), tolerance 40 m (> AI
+  arrival_distance 25 m, else never "in slot"), align 12°, timeout 8 s.
+- Hold: `WarpDrive.hold` keeps a full charge in CHARGING (no drain, still interruptible) until formed up
+  or timeout, so the in-system burn starts at max(charge, forming up) and a jump waits only if the charge
+  ends first. Chosen over a new drive state: no state-name change for HUD / FoldCharge / EffectsService.
+- Escort flight: `request_formation_destination` gets a third arg `facing: Vector3` (ZERO = old behaviour);
+  AIController aims along it in FORMATION mode while it flies the existing (strafing) formation path.
+  Pushed every `formation_tick_interval`; FormationController pauses while `PlayerRecord.warp_heading` is
+  set. Away-on-orders coming escorts and the lead get `request_tactical_stop` at the request.
+- Lead: Session replaces the owner's command with a neutral command aimed along `PlayerRecord.warp_heading`
+  (no thrust, no fire) while forming up. Same path for every session player (server authority).
+- Same offsets everywhere: transfer records take the slot offset (escorts past the slot count keep their
+  measured offset), so the streak view stand-ins and the arrival use the warp formation.
+- UI: new I+M signal `warp_forming_changed(ship, forming)` (mirrored); PilotHUD warp panel shows
+  `UITokens.WARP_FORMING_TEXT` "WARP: FORMING UP". The warp panel was hidden under the session / escort
+  panels (top right) — moved to top left under the mode tag.
+- Live input note: godot-ai mouse button events did not reach the GUI in this session (hover worked), so
+  the live run used LocationWarpTest (Main.tscn + scripted requests), which now also checks forming up,
+  the arrival formation and the camera zoom / mode after each warp.
+Spec updated: yes
+
+## 2026-11-27 — F3: AI flight per system-ai_pilot.md (AIPilot), no sideways slide
+
+User report: "a controller was overriding actual physics and the ships just slide sideways toward their
+target". Cause: `AIController._flight_update` projected the destination direction (and the brake
+direction) on forward AND strafe, so ships thrust sideways at the target; it ignored the current
+velocity (no lateral cancel, no target-velocity match) and completed an order at 25 m with any speed
+(fighter: 85 m/s at "arrival"). `_emergency_stop_update` braked the same way. AIPilot was specified
+but never built.
+Spec: system-ai_pilot.md §2, §4, §5, §6 (algorithm as built), §7, §9, §10, §11; system-ai_behavior.md
+§2, §7, §12; system-fleet_command.md §5.9 + signal table; SIGNAL_CATALOG, system-game_event_bus.md,
+system-warp_transition.md (`facing` from FormationController); core_spec file tree; SYSTEMS.md.
+- Structure: new node `AIPilot` (`gameplay/ai/AIPilot.gd`, added with new() by ShipFactory on every
+  simulated ship) owns the goal stack (EMERGENCY_BRAKE > tactical REACH_POSITION > HOLD_FORMATION >
+  behavior goal) and all flight. `AIController` stays as the behavior node (the spec's AIBehavior):
+  the name is kept because Session (N-20), LocationManager transfer records, tests and the metric
+  names use it. AIController sets REACH_POSITION / MAINTAIN_DISTANCE goals on its sibling each frame;
+  tree order (AIController before AIPilot) runs behavior first in the frame.
+- One profile resource: the pilot fields stay in `AIProfile` (no separate AIPilotProfile); new fields
+  `arrival_speed` 3 m/s, `velocity_response_sec` 0.15 s, `station_keep_distance` 60 m.
+- Algorithm (spec §6): desired velocity = target velocity + closing speed min(sqrt(2ad/margin),
+  d/(4·tau)) (physics-honest braking curve + critically damped final approach); acceleration =
+  (desired − v)/tau + v·linear_damp (drag feed-forward: without it an escort lagged 25 m behind a
+  100 m/s slot), limited to the thrust fraction. Nose toward the target, tilted toward the drift to
+  cancel; near the target the goal facing. Main thrust always; reverse / strafe only to cancel motion
+  relative to the target, except in station keeping and combat orbit. Arrival = within
+  arrival_distance AND slower than arrival_speed.
+- No flip-and-burn: Ship.gd gives reverse and lateral thrust the same force as main thrust, so a flip
+  has no physical gain and would turn every short hop around. Ships face the target and brake with
+  reverse thrust (velocity is on the nose axis, so no slide).
+- Formation: the slot velocity is estimated from two pushes in a row, stepped forward by half a push
+  (a braking leader was followed 0.125 s late: 39 m overshoot → 17 m), and the slot is extrapolated
+  between pushes; after 2 push intervals with no push (leader in Tactical) the slot is held still.
+  FormationController now sends the leader heading as `facing` (escorts no longer spin toward a slot
+  point 20 m away). The goal is the base for F4 (leader + offset).
+- Emergency stop: full thrust against the velocity (limited to what stops the ship this frame), nose
+  along the velocity line; still a method call (`AIPilot.request_emergency_stop()`), no caller yet.
+- Attack orders: an attack order clears the pilot's move and formation goals (bug: an escort in
+  FORMATION ignored the Defensive fan-out attack, because the old controller never ran its state
+  machine while in FORMATION). A move order ends a tactical attack (was: the attack resumed after
+  arrival).
+- Player ship attack orders: the player ship gets an attack-only AIController (no detection, no
+  wander, active count unchanged) that runs TACTICAL_ATTACK: MAINTAIN_DISTANCE via AIPilot, lead aim,
+  primary fire within fire_angle_threshold. Spec was silent on firing: it fires like an escort with
+  the queue stance (`StanceController.get_effective_stance` returns the queue stance for the
+  controlled ship and pushes it on change). `has_tactical_order()` now also covers an attack, so N-20
+  cancels it in Pilot mode.
+- Metric: both nodes time their work as `AIController.state_updates` (spec §10 "one metric").
+  StressTest (dedicated server, 250 AI ships, 750 asteroids, this machine): per-frame AI 0.90–1.01 ms
+  before, 1.17–1.30 ms after (+~0.27 ms ≈ 1 µs per ship, partly the second begin/end pair); frame
+  6.0 → 6.4 ms.
+- `fleet_default.formation_thrust_fraction` 0.85 → 1.0: at 0.85 an escort's top speed (thrust / drag)
+  is below a same-class leader at full thrust, so escorts fell behind for as long as the player held
+  thrust (seen live in Main.tscn; same before F3). At 1.0 they match the leader but cannot close a gap
+  at top speed (group speed is F4).
+- Forming up before a warp takes 4.2–7.1 s in LocationWarpTest (Q8: 3.3–4.5 s), still inside the
+  8 s timeout: escorts now turn toward a slot farther than 2 × station_keep_distance (120 m) instead
+  of strafing to it, then turn to the heading. Station-keeping zone: nose = facing within 60 m,
+  blend to the chase direction up to 120 m, free strafe within 120 m (with a narrower zone a run hit
+  the 8 s timeout: escorts in the 40 m slot tolerance were still turned toward the slot).
+- Unused now (left in GameplayBalance, as other unused default_ai_* fields): engagement_ratio_close /
+  _far, retreat_distance.
+- Test: `test/FlightCheck.tscn` (headless). Before (old code): fighter 3 km "arrival" at 85 m/s,
+  corvette at 5.7 m/s, formation mean slot error 49 m with 180° heading error, 31 m overshoot,
+  emergency stop braking sideways. After: fighter 3 km from rest / with 150 m/s sideways: cruise
+  lateral ≤ 0.9 m/s, overshoot 0, order completed at 15.3 s at 2.8 m/s 1.1 m from the point; corvette
+  200 m arrives at 2.9 m/s; formation mean slot error 3.2 m, lateral 0.3 m/s, heading error 0.1°,
+  17 m past the slot when the leader brakes 100 m/s²; emergency stop 0.62 s / 55 m (as before);
+  combat case: enemy engages at a mean 359 m (preferred 350), the player ship under an attack order
+  fires.
+Spec updated: yes
+
+## 2026-11-27 — F5: warp interrupt by summed damage, clear warp messages, LocationWarpTest ends
+
+- Interrupt rule (user-approved): `WarpDrive` sums `ship_damaged.amount` for its ship while
+  `CHARGING` (the charge and the forming-up hold) and interrupts with `"damage"` when the sum
+  reaches `interrupt_damage` (20, data). `begin_charge` resets the sum. Was: one hit ≥ 20, which no
+  weapon reaches (autocannon 8, pulse laser 15, beam per frame).
+- Found while reproducing: `DamageResolver` emitted `ship_damaged` only for hull damage. A hit the
+  shield absorbed fully was invisible to the warp interrupt, the combat lock, the Defensive
+  stance fan-out and the HUD hit flash. Decision: `ship_damaged` fires for every impact with
+  `amount = shield absorbed + hull damage` > 0. All four subscribers want "the ship was hit". An
+  autocannon hit on shields counts 3.2 (8 × vs_shields 0.4), so 7 shield hits interrupt.
+- Problem 2 (warp never started under fire), cause: the server path is correct. Reproductions in
+  a scratch scene (Main.tscn, 2 pirate fighters ordered to attack the player; autocannon impacts
+  sent through DamageResolver every 0.5 s on the shield, then on the hull at 12 each) all depart
+  when the hold releases (form-up 3.5–5 s, under the 8 s timeout). A request made within `combat_lock_sec` (5 s) of any damage
+  taken **or dealt** is rejected `"combat"`. In a fight that rejection repeats on every try. The
+  HUD showed it only as a small grey `Rejected: combat` line for 3 s, so it looked like nothing
+  happened. Fix: the warp panel header shows `WARP REJECTED: IN COMBAT` /
+  `WARP INTERRUPTED: DAMAGE` (UITokens `WARP_REJECTED_TEXT`, `WARP_INTERRUPTED_TEXT`,
+  `WARP_REASON_TEXT`, `WARP_ALERT`, `WARP_MSG_SEC`; `WARP_MSG_MS` const removed from PilotHUD).
+  Interrupt cleanup was checked and is correct (`warp_forming_changed(false)` emitted, `_pending`
+  erased, `hold` cleared on leaving CHARGING).
+- Not changed (design, reported): during the forming-up hold the lead gets a neutral command
+  (no thrust, no fire) for up to `form_up_timeout_sec`; under fire this is a long time without
+  control.
+- LocationWarpTest: the fly-out step stops the push when the ship is lost or after
+  `fly_out_timeout_sec`, prints `SUMMARY <ok> ok, <fail> FAIL` and `DONE`, and quits after
+  `quit_delay_sec` (exit 1 on any FAIL line). The Q5 interrupt uses 8-damage hits (2 keep the
+  charge, the 3rd interrupts); a new step interrupts an in-system warp during the forming-up hold
+  (charge 100 %, wingman teleported 1.5 km away so it is not in slot), then a request at once is
+  rejected `"combat"`. Result: 33 ok, 0 FAIL, DONE, quits by itself. The interrupt no longer
+  chains the jump from the `warp_interrupted` handler; one step function runs the sequence.
+- New headless `test/WarpInterruptCheck.tscn`: 2 × 8 keep, 3rd interrupts, hits on another ship do
+  not count, a new charge resets, the hold interrupts, a shield-only impact emits `ship_damaged`.
+Spec updated: yes (system-warp_transition.md §2.5, §3, §6, §10; system-ui_design.md Warp Panel;
+system-game_event_bus.md ship_damaged row; SIGNAL_CATALOG.md ship_damaged comment)
+
+## 2026-11-27 — F4: group movement as a unit
+
+User decisions (plan `docs/plan/pre_merge_polish.md` "F4 group movement"): a move order moves its
+ships as a unit (leader path + escort formation slots), group speed = slowest ship, leader path around
+large obstacles, a follower whose slot is blocked dodges by itself, player-only order in Tactical =
+escorts follow, all paths on the server.
+Spec: system-fleet_command.md §4 Formation State, §5.1, §5.7, §5.9, §5.10 (new), §6, §7, §8;
+system-ai_pilot.md §4.1 (new), §7, §8, §9, §10, §11; system-ai_behavior.md §5, §10;
+system-command_input.md §3 step 3; system-ui_design.md pips; SIGNAL_CATALOG; system-game_event_bus.md;
+core_spec §7; SYSTEMS.md.
+- Structure: server `GroupMove` (static, `gameplay/fleet_command/GroupMove.gd`) runs after the
+  RequestRouter ownership check, per instance, and emits the new [I] signal
+  `request_group_move(group_id, ship_ids, offsets, speed)` right after `request_tactical_move`.
+  AIPilot turns the order into a leader path or a follower slot. Path geometry: `GroupPath`
+  (`gameplay/ai/GroupPath.gd`, static). Followers read the leader node through the instance registry
+  each frame (no pushes; same instance by construction).
+- Every move order through the router is a group (a one-ship order = a leader with no followers: it
+  gets the obstacle path, no speed limit). Plain `request_tactical_move` on the bus (tests) stays a
+  straight REACH_POSITION.
+- Leader rule as the plan; slots: with the player leading, an escort follower keeps its queue slot
+  index (the slot FormationController gives it), so a follower never shares a slot with an escort
+  that follows by formation; otherwise slots 0.. in queue order then order order. Extra rows past the
+  slot count: `group_extra_row_depth`.
+- Formation frame = the leader's current path segment (turns only at waypoints; on the last segment it
+  is the heading toward the destination). Chosen over the ship nose (turns during braking and
+  corrections) and over "leader → destination" (undefined at arrival).
+- Group speed: `group_speed_fraction` (0.9) × the lowest cruise speed, cruise = min(max_speed,
+  autopilot_thrust_fraction × thrust / mass / linear_damp) (the real terminal speed, not a
+  constant). The fraction leaves the slowest follower speed to close gaps. A player-only order also
+  counts the escorts that will follow it.
+- Obstacles: asteroids (`nav_radius` = collision radius) and stations (registered in the instance
+  registry as kind `station`, radius = half the mesh XZ diagonal around the mesh, which sits 800 m off
+  the node). Leader: radius ≥ `group_obstacle_min_radius` 5 m, clearance `group_path_clearance` 40 m;
+  waypoint = crossing of the tangent lines from both segment ends (side: shorter, not inside another
+  circle), split recursively to `group_path_max_depth` 4; built for a 2 % larger circle
+  (`GroupPath.TANGENT_SLACK`) — without it the tangent segments read as blocked again and the live
+  belt path had near-duplicate waypoints. Re-check of the segment ahead every `group_replan_sec` 0.5 s.
+  Intermediate waypoints are flown at the speed limit (no braking), passed within
+  `group_waypoint_radius` 40 m.
+- Follower avoidance: every `group_avoid_check_sec` 0.25 s, all obstacles, clearance
+  `group_avoid_clearance` 25 m, checks the line to the slot `group_avoid_lookahead_sec` 1.5 s ahead
+  (without lookahead a ship in its slot saw the obstacle only when it was on it: 4 m from the edge in
+  GroupMoveCheck; with it 14 m).
+- Ending: leader arrives → followers fix their slot around the stopped leader and complete on arrival;
+  leader order ends early (stop, new order, attack, N-20) → followers complete at once (escorts are
+  then not away and fall back to formation on the player); leader destroyed → followers go to their
+  slot at the destination. `queue_mode` "append" = "replace" as before F4 (no order queue exists).
+- Formation in Tactical (user decision + this decision): FormationController ticks in Pilot mode and
+  in Tactical while the player ship has a move order. Not when the player ship is idle in Tactical
+  (deviates from the plan's recommendation "both modes"): with formation always on, an escort sent to
+  a point in Tactical would fly back to the player the moment it arrives. Now it stays until the
+  player ship moves again. The plan left this to me.
+- Fixes found on the way:
+  1. FormationController slot transform mirrored every slot through the player ship (`UP × forward`
+     is left, and `forward × z` put "+Z behind" in front): the V-wing flew ahead of the player. Now the
+     same basis as WarpFormUp (`FormationController.frame`).
+  2. A new move order did not clear the pilot's HOLD_FORMATION goal: after arrival an escort flew
+     back to its stale slot point. `_on_tactical_move` clears it (formation returns with the next
+     push, as after an attack order).
+  3. Fleet ships wandered back to their spawn point after an order (wander anchor fixed at spawn,
+     `fleet_default.wander_radius` 50). Now the anchor moves to the arrival point on
+     `navigation_order_completed` (player_fleet only) and `fleet_default.wander_radius` = 0 (hold).
+  4. **The player ship never moved under a tactical order in a running game** (pre-existing since the
+     P2 command path, not seen by headless checks that have no command stream): Session (priority −10)
+     copied the neutral Tactical command into the ship inputs, `Ship._physics_process` (parent) applied
+     the forces, and only then the child AIPilot wrote its inputs, which the next copy replaced. Seen live
+     (leader at input_forward 0.82, speed 0). Session no longer copies a non-pilot command while the
+     ship has a tactical order (and is not forming up for a warp).
+- Path display: new [I+M owner] `group_path_changed(ship, path)` (remaining points; empty = end),
+  mirrored to the leader's owner; ShipPips draws it in Tactical (UITokens GROUP_PATH_*).
+- Metric: `AIPilot.path_plan` (plan, re-plan checks, follower avoidance checks).
+Spec updated: yes
+
+## 2026-11-28 — R1b: AI and fleet findings of the spec review (stances, orders, selection, metrics)
+
+Source: `docs/plan/spec_review.md` Review B, user decisions 2026-11-28. Results per finding:
+spec_review.md "R1b results".
+- B-1 stances (user decision): built as `system-ai_behavior.md` §4.1. Hold Fire never engages on
+  its own. Defensive engages only an attacker of itself (self-defence; technical choice: a ship
+  outside the queue is its own group) and escorts fan out when a queue member **or the player
+  ship** is hit. Aggressive engages any contact, also en route and in formation. Idle fleet ships
+  follow the same rules. Mechanism: `AIController` keeps a contact list (bodies of the profile's
+  `detection_groups` inside DetectionVolume) and an attacker set (from `ship_damaged` on its
+  instance bus); in PURSUE / ENGAGE it sets `AIPilot.engaging`, and the pilot flies the behavior
+  goal instead of the order / formation slot (priority 1b) but keeps both, so the ship returns
+  after. Autonomous engagement is not an order (not "away"). Ships with no owner have no stance
+  and act as AGGRESSIVE (hostile AI as before). An explicit attack order still runs at every
+  stance; Hold Fire flies and aims without fire (as built since F3; open for the designer).
+  Spec updated: yes
+- B-2: a repeat `request_tactical_attack` on the current target is ignored (no re-entry, circle
+  held). Spec updated: yes
+- B-3: PURSUE / ENGAGE end when the target leaves DetectionVolume. `ai_target_acquired` now on
+  entering PURSUE, `ai_target_lost` on leaving PURSUE / ENGAGE (both reserved, no listeners).
+  Spec updated: yes
+- B-4: `EscortQueue.remove` sends `request_tactical_stop`; `AIPilot` stop also clears
+  HOLD\_FORMATION; `AIController` stop moves a fleet ship's anchor to its position.
+  Spec updated: yes
+- B-5: mine orders no longer mark a ship away. Spec updated: yes
+- B-9: `TacticalInputHandler` selects / drags / opens the menu only on fleet ships whose
+  `owner_peer` is the local peer (0 = the server's own peer on the server). Spec updated: yes
+- B-11 (user decision): `InputManager` sends a neutral command while the system map is open.
+  Spec updated: yes (command_input §3, fleet §5.1; UI spec line reported to the combat/UI agent)
+- B-12: `ShipDefinition.default_stance` (default 1). `StanceController` records it on spawn and
+  falls back to it; a ship leaving the queue clears its per-ship value (= class default; was
+  fixed DEFENSIVE, same value today). Spec updated: yes
+- B-14: `FleetCommand.mode_switch` (PlayerState.request_mode emission), `.selection_size`
+  (SelectionState), `.escort_queue_size` (EscortQueue of the local peer), `Physics.active_bodies`
+  (GameBootstrap, group `physics_bodies`, 1 Hz). Spec updated: yes (core_spec §7, SYSTEMS.md,
+  physics spec §12, fleet §7)
+- B-20: `AIProfile.detection_groups` (PackedStringArray; default `player`, fleet `enemies`); the
+  unbuilt `flee_*`, `faction`, `personality` lines removed from both `.tres` and the spec.
+  `InstanceIsolationTest` fleet ships now use `fleet_default` (with `default` they would target
+  the player ship). Spec updated: yes
+- B-8: Shift-append removed; every order is sent `"replace"`. B-7 / B-10 / B-15: spec text per the
+  user decisions. B-32: drag threshold → `GameplayBalance.tactical_drag_threshold_px` (8).
+  Spec updated: yes
+- B-19 deviation logged (server direct reads kept: EscortQueue / StanceController →
+  `Session.router`, FormationController / GroupMove ship reads, follower reads the leader node,
+  Session reads `AIController.has_tactical_order()`): same process, server only; a signal
+  round trip would add delay or a request/answer pair for a plain read. Spec updated: yes
+  (fleet spec §2 "Direct reads (deviation)")
+- Spec-only: B-13, B-16, B-17, B-18, B-21, B-22, B-24, B-25, B-27, B-28, B-29, B-30, B-31.
+- Test: new headless `test/StanceCheck.tscn` (numbers in spec_review.md R1b results).
+Spec updated: yes
+
+## 2026-11-28 — R1a: weapons, core, world and UI findings of the spec review
+
+Findings from `docs/plan/spec_review.md` (D-1, D-2, D-3, D-4/A-1, A-2, A-5..A-9, D-26, C-13,
+C-16, C-19, C-21, C-22, C-24, D-13, D-16, D-25).
+
+- **D-1 heat:** passive cooling runs always, also during the overheat lockout (weapons spec §7
+  already said so; `HardpointComponent` stopped cooling while locked, so heat stayed at capacity,
+  the first shot after the lockout overheated again and a held trigger never fired again). The
+  `phase-heat_power_timing.md` pseudo-code had the same bug and is fixed. Spec updated: yes
+- **D-2 shields (user decision):** any hit, shield or hull, resets the shield regen delay.
+  `DamageResolver` sets `time_since_last_hit = 0` on a shield hit; `Ship.apply_damage` already
+  did it for hull hits. Spec updated: yes
+- **D-3 beam:** damage per beam hit = `damage_per_second × physics tick` in `DamageResolver`
+  (one hitscan per tick). Before: full `damage_per_second` per tick (about 60× too much). No
+  loadout uses the beam yet. The phase-heat accumulator plan is marked as not built. Spec updated: yes
+- **D-4 / A-1 hardpoint damage (user 2026-11-28, revised):** deferred to `docs/todo.md`. No code
+  change. Specs mark hardpoint damage states, the component split and `hardpoint_destroyed` /
+  `hardpoint_state_changed` as "not built yet (todo)": all hits are hull hits now. The re-emit of
+  `hardpoint_destroyed` on every hit is left: it is dead code (the lookup never finds a hardpoint)
+  and needs more than a one-line guard. A-8's hardpoint thresholds stay for the same reason.
+  Spec updated: yes
+- **A-2:** `ship_hull_changed`, `ship_shield_changed`, `ship_power_changed` deleted (bus,
+  catalog, emits). They fired every frame per ship with no listener; the HUD polls (N-10).
+  Spec updated: yes
+- **A-5:** starting escorts join the escort queue with `rec.escort.add()` on the server, not by
+  emitting the client request `request_tactical_add_to_escort`. Spec updated: no (no spec text)
+- **A-6:** `GalaxyContainer` uses the viewport camera (no `/root/Main/GameCamera` path, no
+  group); `ShipPips` reads ships from the shown instance's `EntityRegistry` (like Radar), not
+  the `ships` group. Spec updated: no (rule already in core_spec)
+- **A-7:** `Vector2` world-space math in SnapshotServer and FoldCharge replaced by `Vector3`
+  with Y = 0. Spec updated: no
+- **A-8:** `GroupPath.TANGENT_SLACK` → `GameplayBalance.group_path_tangent_slack`, asteroid spin
+  → `GameplayBalance.asteroid_spin_max`. Spec updated: no
+- **A-9 / D-26 metrics:** `HitDetection.component_resolve` wraps
+  `DamageResolver._on_projectile_impact`; `Camera.update` wraps `GameCamera._physics_process`.
+  Weapons spec §13 now names `dumb_active_count` / `guided_active_count`. `Physics.active_bodies`
+  is set by GameBootstrap (R1b). Spec updated: yes
+- **C-13:** `StarField` listens to `shown_location_changed` and sets `current_system` itself;
+  the temporary record for systems outside the catalog moved to `StarField.record_for()`.
+  Emitter of `shown_location_changed` is `LocationManager` in the locations and warp specs.
+  Spec updated: yes
+- **C-16 / C-21:** stale comments fixed (WarpConfig, FoldCharge, Asteroid). The unread
+  generator manifest keys stay (their rng draws fix every generated system and the golden
+  file); a comment in `SolarSystemGenerator.generate` lists them. Spec updated: no
+- **C-19:** a sleeping body beyond the far distance is now sent once asleep (it was marked as
+  sent on a turn it was skipped). Spec updated: no
+- **C-22:** `LocationsConfig.entry_ring_fraction` default 0.05 (= data). Spec updated: no
+- **C-24:** WarpStreakView lighting and camera values → `WarpConfig` (`camera_fov`,
+  `camera_far`, `view_*`); LocationDirectory seed fallback from `world_config.galaxy_data`;
+  temporary star record values → `GalaxyDataConfig.fallback_*`. Spec updated: no
+- **D-13:** literal colours in PilotHUD, Radar, GalaxyStar → `UITokens`. UI spec now says
+  UITokens is an autoload script with constants, not a `.tres`. Spec updated: yes
+- **D-16:** `ui/UITheme.tres` deleted (only CombatTest applied it; the game never did).
+  Spec updated: yes
+- **D-25:** old `ui/pilot/PilotHUD.gd` deleted; `test/PilotHudTest` uses `ui/PilotHUD.tscn`.
+  Spec updated: no
+- New headless check `test/CombatRulesCheck.tscn` (D-1, D-2, D-3).
+
+## 2026-11-28 — R2 (reduced scope): physics-only audit, spawn heading, Hold Fire attack order, leftovers
+Scope cut by the user (close the branch): flown warp departure / arrival, middle drag retune and
+PhysicsOnlyCheck are not built; they are in `docs/todo.md` "Physics". Results per item:
+`docs/plan/spec_review.md` "R2 results".
+- Audit of ship motion writes (gameplay, core, ui): allowed = spawn placement (ShipFactory),
+  Y = 0 backstop, client replicas (SnapshotClient, client_spawn yaw), warp streak stand-ins (not
+  ships). Gap against the rule: warp arrival spawns the fleet at rest and pre-turned; departure has
+  no burn (todo). `SpaceBody.apply_impulse_at` has no caller (left). Rule and exception table:
+  `system-physics_and_movement.md` §2.1. Spec updated: yes
+- Spawn heading: `ShipFactory.spawn_ship(..., yaw)` (new last argument, default 0) sets the heading
+  with the position before the body enters the tree. LocationManager passes it for the new game,
+  the starting escorts (player heading; no rotation after spawn), peer join, client replicas and
+  warp arrival. No `rotation` write on a ship remains in LocationManager. Spec updated: yes
+- Hold Fire + explicit attack order (user decision 2026-11-28): the order overrides Hold Fire, the
+  ship attacks and fires (`AIController._attack` skips the hold-fire check in TACTICAL_ATTACK).
+  Hold Fire only stops autonomous engagement. StanceCheck case "hold fire attack order".
+  Spec updated: yes (system-ai_behavior.md §4.1; one-line pointer in system-fleet_command.md)
+- SnapshotServer `!is_inside_tree` errors (FlightCheck): entities registered on spawn but added to
+  the tree a frame later (deferred add) are skipped, also the controlled ship for the far rule.
+  FlightCheck now 0 errors. Spec updated: no (no behaviour change)
+- NetLagTest quits after DONE. The ProjectileManager `!is_inside_tree` errors at its end did not
+  appear in the R2 run (0 errors; they came from the battle running on after DONE); the C# was not
+  changed. Spec updated: no
+- Shield mesh radius heuristic moved to GameplayBalance (`shield_radius_min` 3, `_scale` 4,
+  `_mass_ref` 1000, `_exponent` 0.33; same result). Spec updated: no (placeholder visual tunable)
+- Spec drift in the owned specs: C-2 (camera-fly sentence deleted), C-5 (sky body `offset_deg`),
+  C-6 (entry point wording: the side the fleet came from), C-11 (`disable_mode` not used), C-15
+  (`warp_transition_started` jump only, `PlayerRecord.loadout`), C-26 (passed boxes ticked), B-6
+  (drag sets top speed and coast time; middle drag is a todo). Spec updated: yes
+
+## 2026-11-28 — R3: spec drift pass (documentation only)
+No code, scene or data change. Every spec text was checked against the code (code = truth unless a
+user decision says otherwise). Results per finding: `docs/plan/spec_review.md` "R3 results".
+- Archived with `git mv` to `docs/spec/.archive/`: `CODE_CLEANUP_SPEC.md` (A-24),
+  `TIER3_BREAKDOWN_PLAN.md` (A-25), `system-vfx/system-combat_vfx.md` (D-24). Empty folder
+  `docs/spec/system-chunk_streamer/` removed (C-20). Spec updated: yes
+- `core_spec.md §7` is the one canonical metric table (A-11): added the `EffectsService.*`,
+  `GalaxyMap.*`, `StarField.generate`, `UI.pilot_hud_update` metrics that the code writes; removed
+  the ChunkStreamer rows. `system-performance_monitor.md` and `docs/SYSTEMS.md` point to it; the
+  perf spec lists the 21 debugger monitors as built (A-10, A-12, A-13). Spec updated: yes
+- Major rewrites to as-built text: `system-game_event_bus.md` (scope table without deleted rows,
+  reserved signals marked, emitter / listener columns from the code, EntityRegistry instead of
+  `instance_from_id`, `ship_damaged.amount`, warp states / reasons; A-3, A-4, A-14..A-20),
+  `system-camera.md` (no CameraSettingsResource: `@export`s on GameCamera; tilt curve 45°→90°;
+  speed-based cursor blend; visual layer convention moved here from the solar system spec; C-4,
+  C-23, C-25), `system-galaxy_map.md` (container navigation, instant open / close, three config
+  resources, GalaxyStar as Area3D overlay; C-1, C-10, C-23), `feature_spec-pilot_galaxy_transition.md`
+  (ascent / crossfade / Star.gd text removed, selection built; C-3, C-9), `system-solar_system.md`
+  (generator + planet visuals only; SolarSystem, OriginShifter, exclusion zone, orbit drift,
+  layer section, old signals and metrics removed; C-7, C-25), `phase-damage_resolution.md` and
+  `phase-heat_power_timing.md` (implemented, per-instance DamageResolver, as-built algorithm;
+  D-5..D-7), `system-weapons_and_projectiles.md` (WeaponDefinition + weapon.tres, 4 weapons,
+  DamageTypeData, signals on LocationEventBus, guidance auto_lock only, heat from GameplayBalance;
+  D-8..D-10, D-27), `system-effects.md` (signals and payloads, warp field on CHARGING, Q4/Q5 warp
+  visuals, 17 atoms / 16 composites, editor not built, no BeamRenderer metric; D-12, D-22, D-23),
+  `system-ui_design.md` (real UI tree, UI_SCALE 2, one slot per hardpoint, square panels, tactical
+  HUD as built, target lock not built, hit flash on shield hits, system map neutral command;
+  D-14, D-15, D-17..D-21, B-11), `system-ship.md` §3/§4/§15 (ShipDefinition, FactionData; B-23),
+  `system-netcode.md` (§3 P1 text, start location, fire events, 100 km radius, no loadout request;
+  C-8, C-17, C-27), `system-instance_isolation.md` (celestial world set on show, registry kinds;
+  C-12, C-14), `CLAUDE.md` directory map + addon autoloads (A-26), `agent_brief.md` (ServiceLocator,
+  old star rows, Jolt version; A-22). Spec updated: yes
+- Not edited (owned by R2): physics, AI pilot, AI behavior, locations, warp transition specs. Their
+  dead refs (B-26: `phase-physics_forces.md`, ChunkStreamer) stay for that owner.

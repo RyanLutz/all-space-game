@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/LocationSeedCheck.gd" id="1_lsc"]
+
+[node name="LocationSeedCheck" type="Node"]
+script = ExtResource("1_lsc")

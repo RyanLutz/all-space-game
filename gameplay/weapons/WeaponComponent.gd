@@ -2,7 +2,7 @@ extends Node
 class_name WeaponComponent
 
 ## Firing logic for weapon archetypes. Attached to weapon model node.
-## Reads weapon data from JSON and emits GameEventBus signals to spawn projectiles.
+## Reads weapon data from JSON and emits LocationEventBus signals to spawn projectiles.
 
 # ─── Configuration (set at assembly time) ────────────────────────────────────
 var weapon_id: String = ""
@@ -45,7 +45,7 @@ var _last_beam_endpoint: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_perf = PerformanceMonitor
 	_pulse_beam_duration = _BALANCE.pulse_beam_duration
 	_event_bus.hitscan_resolved.connect(_on_hitscan_resolved)
@@ -64,6 +64,12 @@ func _discover_vfx_players() -> void:
 func _physics_process(delta: float) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
+	_perf.begin("Weapons.update")
+	_weapon_update(delta)
+	_perf.end("Weapons.update")
+
+
+func _weapon_update(delta: float) -> void:
 
 	# Update cooldown
 	if _fire_cooldown > 0.0:
@@ -86,6 +92,8 @@ func _physics_process(delta: float) -> void:
 		if _pulse_beam_timer <= 0.0 and _beam_renderer != null:
 			_beam_renderer.stop()
 			_has_beam_endpoint = false
+		if _pulse_beam_timer <= 0.0 and _muzzle_flash != null and hardpoint.owner_ship.replica:
+			_muzzle_flash.stop()   # replica beam flash (sustained) ends with its beam
 
 	# Update continuous beam visual
 	if _is_firing_beam and _beam_renderer != null:
@@ -290,7 +298,7 @@ func _spawn_dumb_projectile() -> void:
 		velocity,
 		projectile_lifetime,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id()
+		EntityRegistry.id_of(hardpoint.owner_ship)
 	)
 
 
@@ -313,6 +321,7 @@ func _spawn_guided_projectile() -> void:
 
 	# Build weapon data dictionary for the pool
 	var weapon_data := {
+		"weapon_id": weapon_id,   # DamageResolver looks the damage up by id
 		"archetype": archetype,
 		"stats": stats
 	}
@@ -322,7 +331,7 @@ func _spawn_guided_projectile() -> void:
 		velocity,
 		guidance_mode,
 		weapon_data,
-		hardpoint.owner_ship.get_instance_id()
+		EntityRegistry.id_of(hardpoint.owner_ship)
 	)
 
 
@@ -360,7 +369,7 @@ func _fire_hitscan() -> void:
 		aim_dir,
 		range_val,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id(),
+		EntityRegistry.id_of(hardpoint.owner_ship),
 		hardpoint.hardpoint_id
 	)
 
@@ -379,7 +388,7 @@ func _fire_hitscan_beam(_delta: float) -> void:
 		aim_dir,
 		range_val,
 		weapon_id,
-		hardpoint.owner_ship.get_instance_id(),
+		EntityRegistry.id_of(hardpoint.owner_ship),
 		hardpoint.hardpoint_id
 	)
 
@@ -390,7 +399,7 @@ func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 						  w_id: String, owner_id: int, hp_id: String) -> void:
 	if hardpoint == null or hardpoint.owner_ship == null:
 		return
-	if owner_id != hardpoint.owner_ship.get_instance_id():
+	if owner_id != EntityRegistry.id_of(hardpoint.owner_ship):
 		return
 	if w_id != weapon_id:
 		return
@@ -398,11 +407,24 @@ func _on_hitscan_resolved(_origin: Vector3, end: Vector3, hit: bool,
 		return
 	_last_beam_endpoint = end
 	_has_beam_endpoint = true
+	if hardpoint.owner_ship.get(&"replica") == true:
+		# Client replica (system-netcode.md §5.3): draw the server's shot. A beam's
+		# per-tick events keep the timer up while it fires. A pulse flashes per shot, a
+		# beam once when it starts (system-netcode.md §5.3, Q7).
+		if archetype == "energy_pulse" or _pulse_beam_timer <= 0.0:
+			play_muzzle_flash()
+		_pulse_beam_timer = _pulse_beam_duration
 	if hit and _beam_renderer != null:
 		_beam_renderer.trigger_hit_flash()
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
+
+## Replica fire events (system-netcode.md §5.3) play the flash without firing.
+func play_muzzle_flash() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.play()
+
 
 func get_muzzle_pos() -> Vector3:
 	if _muzzle_node != null:

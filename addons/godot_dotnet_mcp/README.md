@@ -1,5 +1,5 @@
 # Godot .NET MCP
-[![Latest Stable](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FLuoxuanLove%2Fgodot-dotnet-mcp%2Freleases%2Flatest&query=%24.tag_name&label=stable&color=orange)](https://github.com/LuoxuanLove/godot-dotnet-mcp/releases/latest) [![Chinese README](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-1677ff)](README.zh-CN.md)
+[![Latest Stable](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FLuoxuanLove%2Fgodot-dotnet-mcp%2Freleases%2Flatest&query=%24.tag_name&label=stable&color=orange)](https://github.com/LuoxuanLove/godot-dotnet-mcp/releases/latest) [![Chinese Docs](https://img.shields.io/badge/docs-%E4%B8%AD%E6%96%87-1677ff)](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E8%AF%B4%E6%98%8E.md)
 
 > An MCP server plugin running inside the Godot editor. MCP clients can read live project state, manipulate scenes and scripts, and diagnose C# bindings without any external process.
 
@@ -11,13 +11,13 @@ An MCP service embedded in the Godot editor process. Call `system_project_state`
 
 The System layer is the intended starting point for agents. It provides project-level snapshots, project file-tree changes, editor-session snapshots, editor UI control, editor log access, runtime diagnostics, scene analysis, current scene-tree changes, script structure inspection, C# binding auditing, and symbol search —all reading from the live editor, not disk snapshots.
 
-After connecting, MCP clients can also use the built-in resources and prompts surface to read project info, diagnostics, selected scene/script/resource files, and guided workflow prompts. Call `system_help` for the current capability guide and schema version. For any Dock, popup, layout, focus, or button-visibility task, prefer `system_editor_control(action=activate_ui)` and `system_editor_control(action=capture_editor)` through Godot editor APIs before acting; do not use OS mouse/window automation unless the user explicitly authorizes foreground automation. If visible control enumeration misses the target, retry `system_editor_control(action=list_controls, include_hidden=true)`. Dock-owned popup UI keeps coordinate spaces explicit: Control-local click positions must be converted through viewport or screen helpers as appropriate, and `PopupMenu.popup(Rect2i)` receives screen coordinates rather than local or canvas-global positions.
+After connecting, MCP clients can also use the built-in resources and prompts surface to read project info, diagnostics, selected scene/script/resource files, and guided workflow prompts. Call `system_help` for the current capability guide and schema version. For any Dock, popup, layout, focus, or button-visibility task, prefer semantic workflow tools first, then `system_editor_control(action=activate_ui)` and other control-level operations through Godot editor APIs. For visual checks, prefer `system_editor_evidence(action=capture, surface=auto/editor/control/popup/active_dialog)` so the screenshot metadata explains the captured surface, target, fallback, and degradation state; do not use OS mouse/window automation unless the user explicitly authorizes foreground automation. If visible control enumeration misses the target, retry `system_editor_control(action=list_controls, include_hidden=true)`. Dock-owned popup UI keeps coordinate spaces explicit: Control-local click positions must be converted through viewport or screen helpers as appropriate, and `PopupMenu.popup(Rect2i)` receives screen coordinates rather than local or canvas-global positions.
 
 For plugin-side runtime introspection, use `plugin_runtime_state` instead of a separate self-check tool. `action=get_lsp_diagnostics_status` is the detailed LSP diagnostics status entry; System tools only expose lightweight health summaries, including `project_state(include_runtime_health=true)` for `self_diagnostics`, `lsp_diagnostics`, and `tool_loader` status.
 
 For GDScript diagnostics, `system_script_analyze(include_diagnostics=true)` returns structure data immediately and fills LSP diagnostics in the background from the saved file content on disk. The first call may return `pending`; later calls return the cached result. Unsaved editor buffer changes are excluded.
 
-To extend the tool set: place a `.gd` file in `custom_tools/` implementing `handles / get_tools / execute`, with all tool names prefixed `user_`. The plugin picks it up automatically. `plugin_evolution` tools handle scaffolding, auditing, and removal from the Dock or via MCP.
+To extend the tool set: place a `.gd` file in `custom_tools/` implementing `handles / get_tools / execute`. User tools are exposed publicly with the `user_` MCP prefix; inside `get_tools()`, prefer declaring the logical name without that public domain prefix. The plugin picks it up automatically. `plugin_evolution` tools handle scaffolding, auditing, and removal from the Dock or via MCP.
 
 ## Why This Plugin
 
@@ -146,14 +146,12 @@ Use `system_runtime_diagnose` to read structured runtime information —errors, 
 
 ## Docs
 
-- [README.zh-CN.md](README.zh-CN.md)
-- Release notes are maintained in [`CHANGELOG.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/CHANGELOG.md) and [`CHANGELOG.zh-CN.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/CHANGELOG.zh-CN.md).
-- [docs/模块/System工具层.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/System%E5%B7%A5%E5%85%B7%E5%B1%82.md)
-- [docs/模块/工具系统.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/%E5%B7%A5%E5%85%B7%E7%B3%BB%E7%BB%9F.md)
-- [docs/模块/用户扩展.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/%E7%94%A8%E6%88%B7%E6%89%A9%E5%B1%95.md)
-- [docs/架构/服务与路由.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E6%9C%8D%E5%8A%A1%E4%B8%8E%E8%B7%AF%E7%94%B1.md)
-- [docs/架构/配置与界面.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%95%8C%E9%9D%A2.md)
-- [docs/架构/安装与发布.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E5%AE%89%E8%A3%85%E4%B8%8E%E5%8F%91%E5%B8%83.md)
+- [简体中文说明](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E8%AF%B4%E6%98%8E.md)
+- Release notes and changelogs are maintained under [`docs/en/CHANGELOG.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/en/CHANGELOG.md), [`docs/zh-CN/变更日志.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E5%8F%98%E6%9B%B4%E6%97%A5%E5%BF%97.md), [`docs/ja/変更履歴.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/ja/%E5%A4%89%E6%9B%B4%E5%B1%A5%E6%AD%B4.md), and [`docs/ko/변경-로그.md`](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/ko/%EB%B3%80%EA%B2%BD-%EB%A1%9C%EA%B7%B8.md).
+- [docs/en/overview.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/en/overview.md)
+- [docs/en/interface/server-and-config-pages.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/en/interface/server-and-config-pages.md)
+- [docs/en/interface/tools-page.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/en/interface/tools-page.md)
+- [docs/en/process/release-runbook.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/en/process/release-runbook.md)
 
 ## Current Boundaries
 

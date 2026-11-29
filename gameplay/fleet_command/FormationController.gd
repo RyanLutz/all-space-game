@@ -1,14 +1,14 @@
 extends Node
 class_name FormationController
 
-## Pushes formation slot destinations for escort queue members in Pilot mode.
+## Per-player formation (server, child of PlayerRecord; N-14). Pushes formation slot
+## destinations for escort queue members while the owner pilots (Pilot-mode commands)
+## and, in Tactical, while the player ship has a move order (F4, system-fleet_command.md §5.1).
 ##
 ## Runs on a timer (~0.25s). Each tick reads the escort queue, skips ships
 ## that are away on orders, and emits request_formation_destination for each
 ## active slot. Slot destination = player ship position + offset rotated by
-## player ship's yaw.
-##
-## The formation definition is loaded from JSON at startup.
+## player ship's yaw (+X right, +Z behind).
 
 # ─── Formation data ────────────────────────────────────────────────────────
 var _formation_def: FormationData = null
@@ -20,30 +20,17 @@ var _tick_interval: float = 0.25
 
 const _BALANCE = preload("res://core/resources/default_balance.tres")
 
-# ─── State ─────────────────────────────────────────────────────────────────
-var _active: bool = true    # active in pilot mode, halted in tactical
+# ─── Owner (server; set by PlayerRecord) ───────────────────────────────────
+var record: PlayerRecord
 
-# ─── Sibling references (set via setter, same pattern as TacticalInputHandler) ─
-var _escort_queue: EscortQueue
-
-# ─── Cached services ──────────────────────────────────────────────────────
-var _event_bus: Node
 var _perf: Node
-var _player_state: Node
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
 	_perf = PerformanceMonitor
-	_player_state = PlayerState
 	_tick_interval = _BALANCE.formation_tick_interval
-
-	if _event_bus:
-		_event_bus.game_mode_changed.connect(_on_game_mode_changed)
-
 	_load_default_formation()
 
-	# Set up tick timer
 	_tick_timer = Timer.new()
 	_tick_timer.wait_time = _tick_interval
 	_tick_timer.autostart = true
@@ -51,15 +38,11 @@ func _ready() -> void:
 	add_child(_tick_timer)
 
 
-func set_escort_queue(eq: EscortQueue) -> void:
-	_escort_queue = eq
-
-
 # ─── Formation Loading ────────────────────────────────────────────────────
 
 func _load_default_formation() -> void:
 	var path := "res://content/formations/v_wing/formation.tres"
-	if not FileAccess.file_exists(path):
+	if not ResourceLoader.exists(path):   # N-09: works in exports (.remap)
 		push_error("[FormationController] Default formation not found: %s" % path)
 		return
 
@@ -78,28 +61,43 @@ func _load_default_formation() -> void:
 			_formation_def.display_name, _slots.size()])
 
 
-# ─── Mode Handling ────────────────────────────────────────────────────────
+# ─── Slots ────────────────────────────────────────────────────────────────
 
-func _on_game_mode_changed(_old_mode: String, new_mode: String) -> void:
-	_active = (new_mode == "pilot")
+func slot_count() -> int:
+	return _slots.size()
+
+
+## Leader-frame offset of slot i (+X right, +Z behind). Past the slot count: the slot
+## i mod n, moved back by (i div n) extra rows (group moves, F4).
+func slot_offset(i: int) -> Vector3:
+	if _slots.is_empty():
+		return Vector3(0.0, 0.0, float(i + 1) * _BALANCE.group_extra_row_depth)
+	var o: Array = _slots[i % _slots.size()].get("offset", [0.0, 0.0, 0.0])
+	return Vector3(o[0], 0.0, float(o[2]) + floorf(float(i) / float(_slots.size())) * _BALANCE.group_extra_row_depth)
+
+
+## Leader-frame rotation for a heading on the play plane.
+static func frame(heading: Vector3) -> Basis:
+	return Basis(Vector3.UP, atan2(-heading.x, -heading.z))
 
 
 # ─── Formation Tick ───────────────────────────────────────────────────────
 
 func _formation_tick() -> void:
-	if not _active:
+	if record == null or record.warp_heading != Vector3.ZERO:
+		return   # forming up before a warp: WarpFormUp pushes the slots
+	var player_ship := record.controlled_ship()
+	if player_ship == null:
 		return
-	if _escort_queue == null:
-		return
+	if not record.pilot:   # Tactical: only while the player ship has a move order (F4)
+		var pilot := player_ship.get_node_or_null("AIPilot") as AIPilot
+		if pilot == null or not pilot.has_tactical_order():
+			return
 
 	_perf.begin("FleetCommand.formation_tick")
-
-	var player_ship := _player_state.get_active_ship() as Node3D
-	if player_ship == null:
-		_perf.end("FleetCommand.formation_tick")
-		return
-
-	var queue := _escort_queue.get_queue()
+	var queue := record.escort.get_queue()
+	var registry := EntityRegistry.of(player_ship)
+	var bus := LocationEventBus.of(player_ship)
 	var player_pos := player_ship.global_position
 	player_pos.y = 0.0
 
@@ -110,32 +108,26 @@ func _formation_tick() -> void:
 		player_yaw = Vector3.FORWARD
 	player_yaw = player_yaw.normalized()
 
-	# Build rotation basis from player's forward direction
 	var forward := player_yaw
-	var right := Vector3.UP.cross(forward).normalized()
+	var basis := frame(forward)
 
 	for i in queue.size():
 		if i >= _slots.size():
 			break    # more ships than slots; surplus ships idle
 
 		var ship_id: int = queue[i]
-		if _escort_queue.is_away(ship_id):
+		if record.escort.is_away(ship_id):
 			continue    # slot reserved but empty — no destination push
 
-		var ship := instance_from_id(ship_id) as Node3D
-		if ship == null or not is_instance_valid(ship):
+		var ship := registry.get_entity(ship_id) as Node3D
+		if ship == null:
 			continue
 
-		var slot_def: Dictionary = _slots[i]
-		var offset_arr: Array = slot_def.get("offset", [0.0, 0.0, 0.0])
-		var local_offset := Vector3(offset_arr[0], 0.0, offset_arr[2])
-
-		# Transform local offset by player's facing direction
-		# local_offset.x = right, local_offset.z = forward (positive z = behind = +forward in Godot terms)
-		var world_offset := right * local_offset.x + forward * local_offset.z
-		var destination := player_pos + world_offset
+		# F4 fix: was right = UP × forward (= left) and forward × z, which mirrored every slot
+		# through the player ship.
+		var destination := player_pos + basis * slot_offset(i)
 		destination.y = 0.0
 
-		_event_bus.request_formation_destination.emit(ship_id, destination)
+		bus.request_formation_destination.emit(ship_id, destination, forward)   # face the leader heading near the slot (F3)
 
 	_perf.end("FleetCommand.formation_tick")

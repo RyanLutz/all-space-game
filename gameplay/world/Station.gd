@@ -5,6 +5,8 @@ extends Node3D
 ## Docking, trading, and combat logic deferred to the Station spec.
 
 var station_type: String = "generic"
+## Obstacle radius around the mesh for group paths (F4): half the mesh diagonal on the XZ plane.
+var nav_radius: float = 0.0
 
 var _mesh_instance: MeshInstance3D
 
@@ -12,6 +14,16 @@ var _mesh_instance: MeshInstance3D
 func setup(data: Dictionary) -> void:
 	station_type = data.get("station_type", "generic")
 	_build_visual()
+	var size := _mesh_instance.mesh.get_aabb().size
+	nav_radius = sqrt(size.x * size.x + size.z * size.z) * 0.5
+	if is_inside_tree():
+		EntityRegistry.of(self).register(self, &"station")
+
+
+## Obstacle centre on the play plane (the mesh sits off the node, F4).
+func nav_center() -> Vector3:
+	var p := _mesh_instance.global_position if _mesh_instance and _mesh_instance.is_inside_tree() else global_position
+	return Vector3(p.x, 0.0, p.z)
 
 
 func _build_visual() -> void:

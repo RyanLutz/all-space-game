@@ -1,45 +1,32 @@
 extends Node
 class_name EscortQueue
 
+## Per-player escort queue (server, child of PlayerRecord; N-14, system-fleet_command.md).
 ## Ordered list of escort ship ids. Ships in the queue fly in formation with the
 ## player in Pilot mode. Queue-shared stance overrides per-ship stance.
 ##
 ## Slot index is always _queue.find(ship_id). Removing a ship compacts indices.
 ## A ship "away on orders" retains its slot position (reserved but empty).
+## Requests arrive from RequestRouter (ownership checked); changes go out as the
+## local signals below (PlayerRecord sends them to the owner peer).
+
+signal queue_changed(ship_ids: Array)
+signal stance_changed(stance: int)
 
 enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }
 
-# ─── State ─────────────────────────────────────────────────────────────────
-var _queue: Array[int] = []
-var _away_on_orders: Dictionary = {}    # { ship_instance_id: bool }
-var _stance: Stance = Stance.DEFENSIVE
+## Mine / dock orders do not mark a ship away: nothing acts on them yet, so nothing would
+## clear the flag (B-5).
+const _AWAY_ORDERS: Array[StringName] = [&"request_tactical_move", &"request_tactical_attack"]
 
-# ─── Cached services ──────────────────────────────────────────────────────
-var _event_bus: Node
+var _queue: Array[int] = []
+var _away_on_orders: Dictionary = {}    # { ship net_id: bool }
+var _stance: Stance = Stance.DEFENSIVE
 var _perf: Node
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
 	_perf = PerformanceMonitor
-
-	if _event_bus:
-		# Queue management
-		_event_bus.request_tactical_add_to_escort.connect(_on_request_add_to_escort)
-		_event_bus.request_tactical_remove_from_escort.connect(_on_request_remove_from_escort)
-		_event_bus.request_tactical_set_escort_stance.connect(_on_request_set_escort_stance)
-
-		# Track "away on orders" — mark when queue members receive orders
-		_event_bus.request_tactical_move.connect(_on_tactical_order_issued)
-		_event_bus.request_tactical_attack.connect(_on_tactical_attack_issued)
-		_event_bus.request_tactical_mine.connect(_on_tactical_order_issued)
-
-		# Mark returned when order completes or is stopped
-		_event_bus.request_tactical_stop.connect(_on_tactical_stop)
-		_event_bus.navigation_order_completed.connect(_on_order_completed)
-
-		# Prune destroyed ships
-		_event_bus.ship_destroyed.connect(_on_ship_destroyed)
 
 
 # ─── Public Getters ────────────────────────────────────────────────────────
@@ -64,78 +51,63 @@ func get_stance() -> Stance:
 	return _stance
 
 
-# ─── Queue Operations ─────────────────────────────────────────────────────
+# ─── Requests (from RequestRouter) ────────────────────────────────────────
 
-func _on_request_add_to_escort(ship_id: int) -> void:
+func add(ship_id: int) -> void:
 	if ship_id in _queue:
 		return
 	_perf.begin("FleetCommand.escort_queue_op")
-
-	# Cancel any active orders — escort takes priority
-	_event_bus.request_tactical_stop.emit([ship_id])
-
+	# Cancel any active orders — escort takes priority.
+	Session.router.emit_server(&"request_tactical_stop", [ship_id], [])
 	_queue.append(ship_id)
 	_away_on_orders[ship_id] = false
-
-	# Ship adopts queue stance — clear per-ship stance via signal
-	_event_bus.request_tactical_set_stance.emit(ship_id, -1)  # -1 = clear
-
-	_event_bus.escort_queue_changed.emit(_queue.duplicate())
+	_changed()
 	_perf.end("FleetCommand.escort_queue_op")
 
 
-func _on_request_remove_from_escort(ship_id: int) -> void:
+func remove(ship_id: int) -> void:
 	if ship_id not in _queue:
 		return
 	_perf.begin("FleetCommand.escort_queue_op")
-
 	_queue.erase(ship_id)
 	_away_on_orders.erase(ship_id)
-
-	# Per-ship stance resets to DEFENSIVE when leaving the queue
-	_event_bus.request_tactical_set_stance.emit(ship_id, Stance.DEFENSIVE)
-
-	_event_bus.escort_queue_changed.emit(_queue.duplicate())
+	_changed()
+	# B-4: the ship drops its formation goal (and any order) and acts as a fleet ship.
+	Session.router.emit_server(&"request_tactical_stop", [ship_id], [])
 	_perf.end("FleetCommand.escort_queue_op")
 
 
-func _on_request_set_escort_stance(stance: int) -> void:
+func set_stance(stance: int) -> void:
 	_perf.begin("FleetCommand.escort_queue_op")
 	_stance = stance as Stance
-	_event_bus.escort_stance_changed.emit(_stance)
+	stance_changed.emit(_stance)
 	_perf.end("FleetCommand.escort_queue_op")
 
 
 # ─── Away-on-Orders Tracking ──────────────────────────────────────────────
 
-func _on_tactical_order_issued(ship_ids: Array, _dest_or_id, _queue_mode: String) -> void:
+func note_order(sig: StringName, ship_ids: Array) -> void:
+	var away := sig in _AWAY_ORDERS
+	if not away and sig != &"request_tactical_stop":
+		return
 	for id in ship_ids:
-		if id in _queue:
-			_away_on_orders[id] = true
+		if int(id) in _queue:
+			_away_on_orders[int(id)] = away
 
 
-func _on_tactical_attack_issued(ship_ids: Array, _target_id: int, _queue_mode: String) -> void:
-	for id in ship_ids:
-		if id in _queue:
-			_away_on_orders[id] = true
-
-
-func _on_tactical_stop(ship_ids: Array) -> void:
-	for id in ship_ids:
-		if id in _queue:
-			_away_on_orders[id] = false
-
-
-func _on_order_completed(ship_id: int) -> void:
+func on_order_completed(ship_id: int) -> void:
 	if ship_id in _queue:
 		_away_on_orders[ship_id] = false
 
 
-# ─── Cleanup ──────────────────────────────────────────────────────────────
-
-func _on_ship_destroyed(ship: Node, _pos: Vector3, _faction: String) -> void:
-	var ship_id := ship.get_instance_id()
+func on_ship_destroyed(ship_id: int) -> void:
 	if ship_id in _queue:
 		_queue.erase(ship_id)
 		_away_on_orders.erase(ship_id)
-		_event_bus.escort_queue_changed.emit(_queue.duplicate())
+		_changed()
+
+
+func _changed() -> void:
+	queue_changed.emit(_queue.duplicate())
+	if Session.is_local(get_parent().peer_id):
+		_perf.set_count("FleetCommand.escort_queue_size", _queue.size())

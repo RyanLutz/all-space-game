@@ -6,12 +6,19 @@ class_name GuidedProjectilePool
 ## GDScript implementation — missiles are less numerous than bullets.
 
 # ─── Configuration ───────────────────────────────────────────────────────────
+const _BALANCE = preload("res://core/resources/default_balance.tres")
 @export var pool_capacity: int = 128
-@export var collision_layer_mask: int = 0b1110  # Ship layer + debris + stations
+## Physics layers missiles hit. All layers, same as dumb projectiles: ships and asteroids
+## are on layer 1 (the old 0b1110 missed them). Areas (AI detection) are never hit.
+@export_flags_3d_physics var collision_layer_mask: int = 0xFFFFFFFF
+## XZ distance from the location centre past which missiles despawn (radius + lost_margin).
+## 0 = off. Set by LocationInstance.install_services.
+var lost_radius: float = 0.0
 
 # ─── Guided Projectile Data ────────────────────────────────────────────────────
 var _projectiles: Array[GuidedProjectile] = []
 var _active_count: int = 0
+var _reported_count: int = 0   # this pool's share of ProjectileManager.guided_active_count
 
 # ─── Service References ────────────────────────────────────────────────────────
 var _event_bus: Node = null
@@ -30,14 +37,15 @@ class GuidedProjectile:
 	var damage_type: String
 	var component_damage_ratio: float
 	var weapon_id: String
-	var owner_id: int
+	var owner_id: int             # owner ship net_id
+	var owner_rid: RID            # owner body, excluded from collision rays
 	var active: bool = false
 	var lock_cone_degrees: float  # For auto_lock acquisition
 	var blast_radius: float       # Area damage radius
 
 # ─── Lifecycle ─────────────────────────────────────────────────────────────────
 func _ready() -> void:
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 	_perf = PerformanceMonitor
 
 	# Pre-allocate pool
@@ -60,7 +68,13 @@ func _physics_process(delta: float) -> void:
 	_process_collisions()
 	_perf.end("ProjectileManager.collision_checks")
 
-	_perf.set_count("ProjectileManager.active_count", _active_count)
+	_perf.add_count("ProjectileManager.guided_active_count", _active_count - _reported_count)
+	_reported_count = _active_count
+
+
+func _exit_tree() -> void:
+	_perf.add_count("ProjectileManager.guided_active_count", -_reported_count)
+	_reported_count = 0
 
 
 # ─── Pool Update ───────────────────────────────────────────────────────────────
@@ -103,6 +117,9 @@ func _update_pool(delta: float) -> void:
 		# Update position
 		proj.position += proj.velocity * delta
 		proj.position.y = 0.0
+		if lost_radius > 0.0 and proj.position.length_squared() > lost_radius * lost_radius:
+			_deactivate(proj)
+			continue
 
 		_active_count += 1
 
@@ -124,7 +141,7 @@ func _resolve_target_position(proj: GuidedProjectile) -> Vector3:
 			pass
 
 	# Fallback: project forward based on current heading (dumb fire continuation)
-	return proj.position + proj.velocity.normalized() * 1000.0
+	return proj.position + proj.velocity.normalized() * _BALANCE.missile_fallback_lead_distance
 
 
 # ─── Collision Detection ───────────────────────────────────────────────────────
@@ -153,9 +170,8 @@ func _process_collisions() -> void:
 		query.collision_mask = collision_layer_mask
 
 		# Exclude owner ship
-		var owner_node := instance_from_id(proj.owner_id) as PhysicsBody3D
-		if owner_node != null:
-			query.exclude = [owner_node.get_rid()]
+		if proj.owner_rid.is_valid():
+			query.exclude = [proj.owner_rid]
 
 		var result := space_state.intersect_ray(query)
 		if result.is_empty():
@@ -272,6 +288,8 @@ func _activate_projectile(
 	proj.component_damage_ratio = stats.get("component_damage_ratio", 0.2)
 	proj.weapon_id = weapon_data.get("_id", weapon_data.get("weapon_id", ""))
 	proj.owner_id = owner_id
+	var owner_node := EntityRegistry.of(self).get_entity(owner_id) as PhysicsBody3D
+	proj.owner_rid = owner_node.get_rid() if owner_node != null else RID()
 	proj.blast_radius = stats.get("blast_radius", 0.0)
 	proj.lock_cone_degrees = stats.get("lock_cone_degrees", 60.0)
 	proj.target = null
@@ -296,12 +314,9 @@ func _acquire_auto_lock(proj: GuidedProjectile) -> void:
 	var launch_forward := proj.velocity.normalized()
 
 	# Query all ships, exclude owner
-	var owner_node := instance_from_id(proj.owner_id)
-	var ships := get_tree().get_nodes_in_group("ships")
+	var ships := EntityRegistry.of(self).query(&"ship")
 	for ship in ships:
-		if not is_instance_valid(ship):
-			continue
-		if ship == owner_node:
+		if ship.net_id == proj.owner_id:
 			continue
 
 		var to_ship: Vector3 = (ship.global_position - proj.position).normalized()

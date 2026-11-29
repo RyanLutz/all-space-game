@@ -10,6 +10,7 @@ const RUNTIME_VALIDATION_PROMPT := "godot.runtime_validation"
 const EDITOR_UI_CONTROL_PROMPT := "godot.editor_ui_control"
 const MCPPathArgumentNormalizerScript = preload("res://addons/godot_dotnet_mcp/plugin/runtime/mcp_path_argument_normalizer.gd")
 const LocalizationServiceScript = preload("res://addons/godot_dotnet_mcp/localization/localization_service.gd")
+const MAX_PROMPT_TEXT_BYTES := 32768
 
 var _get_tool_loader_status := Callable()
 
@@ -77,7 +78,7 @@ func build_prompts_list_result(_params: Dictionary = {}) -> Dictionary:
 			"description": _text("prompt_editor_ui_control_desc", "Control Godot editor docks, panels, popups, screenshots, visible and hidden controls, and control-local input through editor APIs."),
 			"arguments": [
 				{"name": "ui_goal", "description": _text("prompt_arg_ui_goal_desc", "Optional editor UI outcome such as opening a dock, clicking a button, entering text, or verifying layout."), "required": false},
-				{"name": "target_path", "description": _text("prompt_arg_target_path_desc", "Optional control path returned by list_controls/list_popups that should receive focused inspection or interaction."), "required": false}
+				{"name": "target_path", "description": _text("prompt_arg_target_path_desc", "Optional control or popup path returned by list_controls/list_popups that should receive focused inspection, capture, or interaction."), "required": false}
 			]
 		}]
 	}
@@ -180,7 +181,7 @@ func _build_runtime_validation_prompt(arguments: Dictionary) -> Dictionary:
 	var scene_path := str(scene_path_result.get("path", ""))
 	var goal := str(arguments.get("goal", "")).strip_edges()
 	var success_marker := str(arguments.get("success_marker", "")).strip_edges()
-	var text := _text("prompt_runtime_validation_body", "Use when: Start here when behavior must be proven by running a project or scene, waiting for structured markers, driving runtime input, or capturing one or more frames. Recommended workflow: 1. Call system_project_state and inspect runtime_capabilities before launching; do not request background, minimized, or no-focus launch unless the capability state says it is supported. 2. Call system_project_run with a scene path when needed, and use success_markers and failure_markers when the project emits structured runtime bridge events that can prove the check. 3. Pair every run with system_project_stop or marker-mode auto_stop unless the user explicitly needs the run to remain active. 4. For interactive checks, call system_runtime_control(action=enable), then system_runtime_step(action=input), system_runtime_step(action=step), or system_runtime_step(action=capture) with bounded waits and capture labels. 5. Use system_runtime_diagnose only when validation produces errors, then transfer root-cause work to godot.debug_triage. Validation: report the run result, matched marker or timeout status, runtime control state, capture path or skipped reason, and whether the evidence satisfies the user goal. Avoid: do not treat launch success as behavior success, do not leave runs active by accident, and do not use runtime automation before arming a commandable session.")
+	var text := _text("prompt_runtime_validation_body", "Use when: Start here when behavior must be proven by running a project or scene, waiting for structured markers, driving runtime input, or capturing one or more frames. Recommended workflow: 1. Call system_project_state and inspect runtime_capabilities before launching; do not request background, minimized, or no-focus launch unless the capability state says it is supported. 2. Call system_project_lifecycle(action=start) with a scene path when needed, and use success_markers and failure_markers when the project emits structured runtime bridge events that can prove the check. 3. Pair every start with system_project_lifecycle(action=stop) or marker-mode auto_stop unless the user explicitly needs the run to remain active. 4. For interactive checks, call system_runtime_control(action=enable), then system_runtime_step(action=input), system_runtime_step(action=step), or system_runtime_step(action=capture) with bounded waits and capture labels. 5. Use system_runtime_diagnose only when validation produces errors, then transfer root-cause work to godot.debug_triage. Validation: report the lifecycle result, matched marker or timeout status, runtime control state, capture path or skipped reason, and whether the evidence satisfies the user goal. Avoid: do not treat launch success as behavior success, do not leave runs active by accident, and do not use runtime automation before arming a commandable session.")
 	if not scene_path.is_empty():
 		text += " Scene to run: %s." % scene_path
 	if not goal.is_empty():
@@ -193,7 +194,7 @@ func _build_runtime_validation_prompt(arguments: Dictionary) -> Dictionary:
 func _build_editor_ui_control_prompt(arguments: Dictionary) -> Dictionary:
 	var ui_goal := str(arguments.get("ui_goal", "")).strip_edges()
 	var target_path := str(arguments.get("target_path", "")).strip_edges()
-	var text := _text("prompt_editor_ui_control_body", "Use when: Start here when a task depends on the current Godot editor UI, including docks, plugin panels, bottom panels, popups, layout, focus, button visibility, screenshots, or control-local text and clicks. Recommended workflow: 1. Call system_editor_state to capture the current main screen, selections, inspector summary, runtime state, and editor capability context. 2. Use system_editor_control(action=activate_ui), activate_dock_tab, or set_main_screen to bring the relevant editor surface into view without OS window automation. 3. Capture evidence with system_editor_control(action=capture_editor) before judging layout or visibility. 4. Call list_controls with include_hidden=false first, then retry include_hidden=true when the visible enumeration misses the target; use get_control or capture_control before interacting. 5. Dispatch focus_control, activate_control, click_control, right_click_control, set_control_text, list_popups, press_popup_button, or close_popup using Control-local coordinates and popup paths returned by the tools. Validation: capture or list the resulting control state, popup state, or editor log evidence after the UI action. Avoid: do not use OS mouse or window automation unless explicitly authorized, do not guess screen coordinates, and do not use editor UI control when scene_patch or script_patch can safely make the file-level change.")
+	var text := _text("prompt_editor_ui_control_body", "Use when: Start here when a task depends on the current Godot editor UI, including docks, plugin panels, bottom panels, popups, settings dialogs, Inspector properties, layout, focus, button visibility, screenshots, or control-local text and value edits. Recommended workflow: 1. Call system_editor_state to capture the current main screen, selections, inspector summary, runtime state, and editor capability context. 2. Semantic/workflow tools first: for Project Settings or Editor Settings use system_settings_dialog(action=run_task) for trusted locate/read/set/verify/capture tasks, then use open, observe, search, list or activate settings tabs, list or focus category tree items, list read-only row models, resolve_row, read current values, focus value editors, set supported values, verify expected values, capture, or close the settings surface when you need individual steps; for Inspector properties use system_inspector(action=run_task), then list_properties, resolve_property, read_value, focus_value, set_value, verify_value, or capture when you need individual steps. 3. Evidence before interaction: use system_editor_evidence(action=capture) with surface=auto/editor/control/popup/active_dialog before layout or visibility judgment so the result reports the requested surface, actual backend, target path, visible popup metadata, fallback reasons, and degraded state; use list_controls with include_hidden=false then include_hidden=true when needed, and use get_control or list_popups/get_popup when choosing a precise target_path. 4. Editor navigation and control-level operations second: for other editor surfaces use system_editor_control(action=activate_ui), activate_dock_tab, set_main_screen, list_menus/open_menu/select_menu_item, and list_tree_items/select_tree_item before raw control actions; use focus_control or activate_control for focus/buttons, set_control_text for text, set_value for numeric values, and press_popup_button, select_popup_menu_item, set_popup_text, or close_popup for popup controls. 5. Mouse/coordinate events are fallback only: use click_control, right_click_control, hover_control, or leave_control only when no semantic/workflow or control-level action exists, for context menus, tooltip checks, or pointer-event validation, and only with Control-local coordinates returned by these tools. Validation: capture or list the resulting control state, popup state, settings dialog status, Inspector property status, or editor log evidence after the UI action. Avoid: do not use OS mouse or window automation unless explicitly authorized, do not guess screen coordinates, and do not use editor UI control when scene_patch or script_patch can safely make the file-level change.")
 	if not ui_goal.is_empty():
 		text += " UI goal: %s." % ui_goal
 	if not target_path.is_empty():
@@ -210,13 +211,26 @@ func _text(key: String, fallback: String) -> String:
 
 
 func _prompt_response(description: String, text: String) -> Dictionary:
-	return {
+	var limited := _limit_text_output(text, MAX_PROMPT_TEXT_BYTES)
+	var result := {
 		"description": description,
 		"messages": [{
 			"role": "user",
-			"content": {"type": "text", "text": text}
+			"content": {"type": "text", "text": str(limited.get("text", ""))}
 		}]
 	}
+	if bool(limited.get("truncated", false)):
+		result["_meta"] = {
+			"godotDotnetMcp": {
+				"output": {
+					"truncated": true,
+					"originalByteSize": int(limited.get("original_byte_size", 0)),
+					"returnedByteSize": int(limited.get("returned_byte_size", 0)),
+					"maxByteSize": int(limited.get("max_byte_size", MAX_PROMPT_TEXT_BYTES))
+				}
+			}
+		}
+	return result
 
 
 func _optional_res_path(arguments: Dictionary, key: String, allowed_extensions: Array[String]) -> Dictionary:
@@ -234,3 +248,35 @@ func _get_loader_status_safe() -> Dictionary:
 		if status is Dictionary:
 			return (status as Dictionary).duplicate(true)
 	return {}
+
+
+func _limit_text_output(text: String, max_byte_size: int) -> Dictionary:
+	var original_byte_size := text.to_utf8_buffer().size()
+	if original_byte_size <= max_byte_size:
+		return {
+			"text": text,
+			"truncated": false,
+			"original_byte_size": original_byte_size,
+			"returned_byte_size": original_byte_size,
+			"max_byte_size": max_byte_size
+		}
+	var limited_text := _truncate_text_to_utf8_byte_limit(text, max_byte_size)
+	return {
+		"text": limited_text,
+		"truncated": true,
+		"original_byte_size": original_byte_size,
+		"returned_byte_size": limited_text.to_utf8_buffer().size(),
+		"max_byte_size": max_byte_size
+	}
+
+
+func _truncate_text_to_utf8_byte_limit(text: String, max_byte_size: int) -> String:
+	var low := 0
+	var high := text.length()
+	while low < high:
+		var mid := int(ceil(float(low + high + 1) / 2.0))
+		if text.substr(0, mid).to_utf8_buffer().size() <= max_byte_size:
+			low = mid
+		else:
+			high = mid - 1
+	return text.substr(0, low)

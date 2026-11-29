@@ -9,14 +9,17 @@ namespace AllSpace;
 /// immediate hitscan resolution (beams, pulses).
 ///
 /// C# only — this is the sole C# gameplay system per architecture rules.
-	/// Communicates with GDScript systems via GameEventBus signals and
-	/// direct autoload node references.
+/// One node per location instance (system-instance_isolation.md §5); talks to its
+/// instance's LocationEventBus only and ray-casts in its instance's physics space.
 /// </summary>
 public partial class ProjectileManager : Node3D
 {
-	[Export] public int DumbPoolCapacity = 1024;
+	[Export] public int DumbPoolCapacity = 4096;   // P7: 250 ships opening fire at once overflowed 1024
 	[Export] public int DebugMeshCount = 128;  // Max simultaneously rendered projectile spheres
 	[Export] public float ProjectileRenderRadius = 1.5f;
+	/// XZ distance from the location centre past which projectiles despawn
+	/// (radius + lost_margin). 0 = off. Set by LocationInstance.install_services.
+	[Export] public float LostRadius = 0f;
 
 	// ── Dumb projectile pool ────────────────────────────────────────────
 
@@ -29,12 +32,15 @@ public partial class ProjectileManager : Node3D
 		public float ComponentDamageRatio;
 		public string DamageType;
 		public string WeaponId;
-		public ulong OwnerEntityId;
+		public ulong OwnerEntityId;   // owner ship net_id (EntityRegistry)
+		public Rid OwnerRid;          // owner body, excluded from collision rays
 		public bool Active;
 	}
 
 	private DumbProjectile[] _dumbPool;
 	private int _activeDumbCount;
+	private bool _exhaustedWarned;
+	private int _reportedCount;   // this pool's share of ProjectileManager.dumb_active_count
 
 	// ── Hitscan queue ───────────────────────────────────────────────────
 
@@ -47,7 +53,8 @@ public partial class ProjectileManager : Node3D
 		public float ComponentDamageRatio;
 		public string DamageType;
 		public string WeaponId;
-		public ulong OwnerEntityId;
+		public ulong OwnerEntityId;   // owner ship net_id (EntityRegistry)
+		public Rid OwnerRid;
 		public string HardpointId;
 	}
 
@@ -80,7 +87,7 @@ public partial class ProjectileManager : Node3D
 	public override void _Ready()
 	{
 		_perf = GetNode("/root/PerformanceMonitor");
-		_eventBus = GetNode("/root/GameEventBus");
+		_eventBus = LocationEventBusScript.Call("of", this).AsGodotObject() as Node;
 		_contentRegistry = GetNode("/root/ContentRegistry");
 
 		_dumbPool = new DumbProjectile[DumbPoolCapacity];
@@ -153,10 +160,17 @@ public partial class ProjectileManager : Node3D
 		ProcessDumbCollisions();
 		_perf.Call("end", "ProjectileManager.collision_checks");
 
-		// Report active count
-		_perf.Call("set_count", "ProjectileManager.active_count", _activeDumbCount);
+		// Report active count (summed over instances, N-07)
+		_perf.Call("add_count", "ProjectileManager.dumb_active_count", _activeDumbCount - _reportedCount);
+		_reportedCount = _activeDumbCount;
 
 		UpdateProjectileVisuals();
+	}
+
+	public override void _ExitTree()
+	{
+		_perf?.Call("add_count", "ProjectileManager.dumb_active_count", -_reportedCount);
+		_reportedCount = 0;
 	}
 
 	// ── Projectile/tracer visualization ────────────────────────────────
@@ -206,6 +220,11 @@ public partial class ProjectileManager : Node3D
 
 			proj.Position += proj.Velocity * delta;
 			proj.Position = new Vector3(proj.Position.X, 0f, proj.Position.Z);
+			if (LostRadius > 0f && proj.Position.LengthSquared() > LostRadius * LostRadius)
+			{
+				proj.Active = false;
+				continue;
+			}
 			activeCount++;
 		}
 
@@ -237,10 +256,9 @@ public partial class ProjectileManager : Node3D
 			var query = PhysicsRayQueryParameters3D.Create(prevPos, proj.Position);
 
 			// Exclude the owner ship from collision
-			var ownerNode = GodotObject.InstanceFromId(proj.OwnerEntityId) as PhysicsBody3D;
-			if (ownerNode != null)
+			if (proj.OwnerRid.IsValid)
 			{
-				query.Exclude = new Godot.Collections.Array<Rid> { ownerNode.GetRid() };
+				query.Exclude = new Godot.Collections.Array<Rid> { proj.OwnerRid };
 			}
 
 			var result = spaceState.IntersectRay(query);
@@ -282,10 +300,9 @@ public partial class ProjectileManager : Node3D
 
 			var query = PhysicsRayQueryParameters3D.Create(req.Origin, endPoint);
 
-			var ownerNode = GodotObject.InstanceFromId(req.OwnerEntityId) as PhysicsBody3D;
-			if (ownerNode != null)
+			if (req.OwnerRid.IsValid)
 			{
-				query.Exclude = new Godot.Collections.Array<Rid> { ownerNode.GetRid() };
+				query.Exclude = new Godot.Collections.Array<Rid> { req.OwnerRid };
 			}
 
 			var result = spaceState.IntersectRay(query);
@@ -366,12 +383,15 @@ public partial class ProjectileManager : Node3D
 			proj.DamageType = weaponData.DamageType;
 			proj.WeaponId = weaponId;
 			proj.OwnerEntityId = (ulong)ownerId;
+			proj.OwnerRid = ResolveOwnerRid(ownerId);
 			proj.Active = true;
 			_activeDumbCount++;
 			return;
 		}
 
-		GD.PushWarning("[ProjectileManager] Dumb pool exhausted — projectile dropped");
+		if (!_exhaustedWarned)   // once per instance: per-drop warnings cost more than the drop (P7)
+			GD.PushWarning("[ProjectileManager] Dumb pool exhausted — projectiles dropped");
+		_exhaustedWarned = true;
 	}
 
 	private void OnRequestFireHitscan(Vector3 origin, Vector3 direction,
@@ -389,8 +409,27 @@ public partial class ProjectileManager : Node3D
 			DamageType = weaponData.DamageType,
 			WeaponId = weaponId,
 			OwnerEntityId = (ulong)ownerId,
+			OwnerRid = ResolveOwnerRid(ownerId),
 			HardpointId = hardpointId
 		});
+	}
+
+	// ── Owner lookup ────────────────────────────────────────────────────
+
+	private static readonly GDScript EntityRegistryScript =
+		GD.Load<GDScript>("res://gameplay/world/EntityRegistry.gd");
+	private static readonly GDScript LocationEventBusScript =
+		GD.Load<GDScript>("res://gameplay/world/LocationEventBus.gd");
+
+	/// Resolves an owner net_id to its body RID once, at spawn
+	/// (system-instance_isolation.md §4; replaces InstanceFromId).
+	private Rid ResolveOwnerRid(long ownerNetId)
+	{
+		if (ownerNetId <= 0)
+			return new Rid();
+		var registry = EntityRegistryScript.Call("of", this).AsGodotObject();
+		var owner = registry?.Call("get_entity", ownerNetId).AsGodotObject() as PhysicsBody3D;
+		return owner?.GetRid() ?? new Rid();
 	}
 
 	// ── Weapon data cache ───────────────────────────────────────────────
@@ -420,7 +459,8 @@ public partial class ProjectileManager : Node3D
 					damage = stats.ContainsKey("damage")
 						? (float)stats["damage"].AsDouble() : 0f;
 
-					// Beams use damage_per_second — store as-is; caller adjusts per frame
+					// Beams: damage_per_second, stored as-is. Not used for damage: DamageResolver does the
+					// math (damage per hit = damage_per_second × physics tick, D-3).
 					if (damage == 0f && stats.ContainsKey("damage_per_second"))
 						damage = (float)stats["damage_per_second"].AsDouble();
 

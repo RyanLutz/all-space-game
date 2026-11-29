@@ -12,8 +12,9 @@ config_version=5
 
 config/name="All Space"
 run/main_scene="res://Main.tscn"
-config/features=PackedStringArray("4.6", "C#", "Forward Plus")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.svg"
+run/flush_stdout_on_print=true
 
 [autoload]
 
@@ -22,9 +23,7 @@ GameEventBus="*res://core/GameEventBus.gd"
 ContentRegistry="*res://core/services/ContentRegistry.gd"
 PlayerState="*res://core/services/PlayerState.gd"
 EffectsService="*res://gameplay/effects/EffectsService.gd"
-StanceController="*res://gameplay/fleet_command/StanceController.gd"
-ProjectileManager="*res://gameplay/weapons/ProjectileManager.cs"
-DamageResolver="*res://gameplay/weapons/DamageResolver.gd"
+Session="*res://gameplay/net/Session.gd"
 GameBootstrap="*res://core/GameBootstrap.gd"
 UITokens="*res://ui/UITokens.gd"
 StarField="*res://core/starfield/StarField.gd"
@@ -92,7 +91,7 @@ preset_3={
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":51,"key_label":0,"unicode":51,"location":0,"echo":false,"script":null)
 ]
 }
-warp_initiate={
+toggle_system_map={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":89,"key_label":0,"unicode":121,"location":0,"echo":false,"script":null)
 ]
@@ -118,10 +117,16 @@ toggle_galaxy_map={
 ]
 }
 
+[layer_names]
+
+3d_physics/layer_9="player_ships"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
 
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 
 rendering_device/driver.windows="d3d12"

@@ -1,5 +1,5 @@
 @tool
-extends RefCounted
+extends "res://addons/godot_ai/handlers/command_handler.gd"
 
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")
 
@@ -38,6 +38,9 @@ func set_points(params: Dictionary) -> Dictionary:
 	var node: Node = null
 	var curve_created := false
 	if has_file_target:
+		var rpath_err = McpPathValidator.loadable_error(resource_path, "resource_path")
+		if rpath_err != null:
+			return rpath_err
 		if not ResourceLoader.exists(resource_path):
 			return ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Resource not found: %s" % resource_path)
 		# ResourceLoader.load() returns Godot's cached Resource. Duplicate
@@ -63,10 +66,13 @@ func set_points(params: Dictionary) -> Dictionary:
 		node = McpScenePath.resolve(node_path, scene_root)
 		if node == null:
 			return ErrorCodes.make(ErrorCodes.NODE_NOT_FOUND, McpScenePath.format_node_error(node_path, scene_root))
+		var write_error := McpNodeValidator.writable_error(node, scene_root)
+		if not write_error.is_empty():
+			return write_error
 		if not (property in node):
 			return ErrorCodes.make(
 				ErrorCodes.PROPERTY_NOT_ON_CLASS,
-				"Property '%s' not found on %s" % [property, node.get_class()]
+				McpPropertyErrors.build_message(node, property)
 			)
 		curve = node.get(property)
 		# Auto-create a fresh Curve subclass if the slot is empty. Infer the

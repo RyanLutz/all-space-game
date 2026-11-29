@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NetConfig" format=3]
+
+[ext_resource type="Script" path="res://core/resources/NetConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+snapshot_hz = 20
+interp_delay_ms = 100
+snapshot_far_distance = 25000.0
+snapshot_far_divisor = 2
+sim_latency_ms = 0
+sim_jitter_ms = 0
+sim_loss_pct = 0.0
+default_port = 7777
+max_peers = 4
+disconnect_grace_sec = 30.0
+command_timeout_ticks = 10

@@ -2,442 +2,532 @@
 class_name McpUpdateManager
 extends Node
 
-## Self-update manager for pre-runner work. Owns release checks, HTTP ZIP
-## download, the install-in-flight gate, and install state signals back to
-## the dock. Once `_install_zip()` calls
-## `plugin.gd::install_downloaded_update(...)`, ownership transfers to
-## `update_reload_runner.gd`, which owns extract, scan, plugin re-enable,
-## and detached-dock cleanup.
-##
-## The dock owns banner rendering and forwards button clicks. The split
-## exists because the dock script is one of the files overwritten on disk
-## during install — keeping pipeline state on a separate Node lets the dock
-## tear down cleanly without losing the in-flight gate that other dock spawn
-## paths consult.
-##
-## `class_name McpUpdateManager` is retained because it shipped in a
-## published release. If this class is ever retired, follow CLAUDE.md's
-## never-delete-published-class_name shim policy instead of deleting the
-## declaration.
-##
-## `_plugin` and `_dock` are deliberately untyped: the same self-update
-## window that overwrites this script also overwrites the dock and plugin
-## scripts, and a static-typed reference into a script being hot-reloaded
-## crashes inside `GDScriptFunction::call`. `server_lifecycle.gd` follows
-## the same convention.
+## v4-only release discovery and download preparation. Python authenticates
+## and extracts the three canonical assets before this manager asks the root to
+## quiesce or disable anything; the transaction actor alone mutates live code.
 
-const RELEASES_URL := (
-	"https://api.github.com/repos/hi-godot/godot-ai/releases/latest"
-)
+const RELEASES_URL := "https://api.github.com/repos/hi-godot/godot-ai/releases/latest"
 const RELEASES_PAGE := "https://github.com/hi-godot/godot-ai/releases/latest"
-const UPDATE_TEMP_DIR := "user://godot_ai_update/"
-const UPDATE_TEMP_ZIP := "user://godot_ai_update/update.zip"
+const REPOSITORY := "hi-godot/godot-ai"
+const ASSET_NAME := "godot-ai-v4-plugin.zip"
+const MANIFEST_NAME := "godot-ai-v4-plugin.manifest.json"
+const SIGNATURE_NAME := "godot-ai-v4-plugin.manifest.sig"
+const LEGACY_ASSET_NAME := "godot-ai-plugin.zip"
+const LEGACY_CHECKSUM_NAME := "godot-ai-plugin.zip.sha256"
+const LEGACY_SIGNATURE_NAME := "godot-ai-plugin.zip.sha256.sig"
+const MAX_RELEASE_METADATA_BYTES := 1024 * 1024
+const MAX_ARCHIVE_SIZE_BYTES := 64 * 1024 * 1024
+const MAX_MANIFEST_SIZE_BYTES := 1024 * 1024
+const MAX_REDIRECTS := 5
+const QUALIFICATION_SWITCH_ENV := "GODOT_AI_QUALIFICATION_RELEASE"
+const QUALIFICATION_URL_ENV := "GODOT_AI_QUALIFICATION_RELEASE_URL"
+const QUALIFICATION_ASSET_PREFIX_ENV := "GODOT_AI_QUALIFICATION_ASSET_PREFIX"
+const QUALIFICATION_TOKEN_ENV := "GODOT_AI_QUALIFICATION_TOKEN"
+const _ASSET_LIMITS := {
+	ASSET_NAME: MAX_ARCHIVE_SIZE_BYTES,
+	MANIFEST_NAME: MAX_MANIFEST_SIZE_BYTES,
+	SIGNATURE_NAME: 512,
+}
+## Stable releases also carry one signed, temporary v3 migration capsule.
+## v4 never downloads it, but requires the exact six-name release envelope so
+## an unexpected extra executable asset remains a fail-closed condition.
+const _RELEASE_ASSET_LIMITS := {
+	ASSET_NAME: MAX_ARCHIVE_SIZE_BYTES,
+	MANIFEST_NAME: MAX_MANIFEST_SIZE_BYTES,
+	SIGNATURE_NAME: 512,
+	LEGACY_ASSET_NAME: 66 * 1024 * 1024,
+	LEGACY_CHECKSUM_NAME: 1024,
+	LEGACY_SIGNATURE_NAME: 512,
+}
 const ClientConfigurator := preload("res://addons/godot_ai/client_configurator.gd")
+const TransportCapability := preload("res://addons/godot_ai/utils/transport_capability.gd")
 
-## Emitted after `check_for_updates()` resolves a newer remote version.
-## Payload mirrors the Dictionary returned by `parse_releases_response`:
-##   {has_update, version, forced, label_text, download_url}
+## Kept byte-for-byte aligned with src/godot_ai/release_verify.py and the
+## standalone verifier. Python performs the mandatory strict verification;
+## embedding it here also lets release packaging fail on trust-anchor drift.
+const RELEASE_SIGNING_PUBLIC_KEY_PEM := """-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAr4OmbONFTONGFcXSUQ2p
+e54YaUhWDA75wxeDWhOc476vsdo53YnXEFT7EPr2hUKqeNxv++LqKOkFuAsxSNZy
+wBe6P1tmQA4Og6Ezv4CGnZdEj1uhlDJFK9ShQ29oWfC6bf/84625SvvBxZos2Br9
+yPKl7h5wzqDoeUSpv+f0ynTiC0i/HAUo/NQBlkgGwkomK2Fr3pP1VDxxq2xvgHSk
+lU6Qcomr9WjJxI+HkDN5tRPPn0pDrg6YFx2J18OfD8KIa/kMGxuXOcHlPyRYpjyu
+qTtg2oL0NyUIG+1TmJ3DcN4GlKC55eOrkfJ04vudS5pxdnUIFRmkGBXZLdaetoPc
+ixtlD4w6gi8KIH1CTG+/TtHP1KVdOogCWDcjRCAmMJPFZe6eEKXmGQUZDb9wfnbx
+h++XiVe5tq83BTLWmaFTy+fZbNo12uhNCNS1LJ42/yj+S1xvo0yMbkkNr1hIYk0P
+584XnBQeBSVJDf3667NZXaxnWv94K9zbb+1OvOvPwhbOdgi2Ymcw5QEOQIavtg86
+XLLcWzG+SJsycz1imikjv6sStWh8WHneKSTMq6A7V6PBj7oJyEJp10696BDw287k
+YlH+9VGqowPEMXpWX57wOBKiWb4K1kw1LfxjT8W1e/pcX9pJqiv0DkjTXUxo9CDG
+1X1+ZXBBR3MkGuFAOCjy0x8CAwEAAQ==
+-----END PUBLIC KEY-----
+"""
+
+const _TRUSTED_PATHS := {
+	"github.com": "/hi-godot/godot-ai/releases/download/",
+	"www.github.com": "/hi-godot/godot-ai/releases/download/",
+	"api.github.com": "/repos/hi-godot/godot-ai/releases/assets/",
+	"objects.githubusercontent.com": "/github-production-release-asset-",
+	"release-assets.githubusercontent.com": "/github-production-release-asset-",
+}
+
 signal update_check_completed(result: Dictionary)
-
-## Emitted at every UI-relevant step of the install pipeline. Payload
-## keys are all optional and apply on top of the current banner state:
-##   label_text: String              ## banner label override
-##   button_text: String             ## update button text override
-##   button_disabled: bool           ## update button disabled state
-##   banner_visible: bool            ## banner visibility override
-##   outcome: String                 ## "success" -> dock paints green
 signal install_state_changed(state: Dictionary)
+signal activation_requested(package: Dictionary)
 
-var _plugin
-var _dock
-
-var _http_request: HTTPRequest
-var _download_request: HTTPRequest
-var _latest_download_url: String = ""
-
-## Set for the duration of `_install_zip` — extract-overwrite of plugin
-## scripts on disk would crash any worker mid-`GDScriptFunction::call`
-## (confirmed via SIGABRT in the dock's refresh worker). Dock spawn paths
-## consult this via `is_install_in_flight()`; in-flight workers are
-## drained before any disk write.
-var _install_in_flight: bool = false
+var _check_request: HTTPRequest
+var _asset_request: HTTPRequest
+var _release: Dictionary = {}
+var _queue: Array[String] = []
+var _active_asset := ""
+var _redirect_count := 0
+var _qualification: Dictionary = {}
+var _download_root := ""
 
 
-# ---- Setup -------------------------------------------------------------
-
-func setup(plugin, dock) -> void:
-	_plugin = plugin
-	_dock = dock
-
-
-# ---- Public API ---------------------------------------------------------
-
-## Kick off the GitHub Releases API check. No-ops in dev checkouts —
-## `addons/godot_ai/` is a symlink into canonical `plugin/` source there,
-## and an extract would clobber tracked files (#116). `is_dev_checkout()`
-## honours the mode override (dock dropdown > GODOT_AI_MODE env), so
-## testers can force `user` to exercise the AssetLib flow from a dev tree;
-## `_install_zip` still gates on the physical symlink check so a forced-
-## user mode can never clobber source.
 func check_for_updates() -> void:
+	_release.clear()
+	_qualification = _qualification_from_environment()
+	if bool(_qualification.get("invalid", false)):
+		_qualification.clear()
+		push_error("MCP | invalid private qualification release capability")
+		return
 	if ClientConfigurator.is_dev_checkout():
 		return
-	if _http_request == null:
-		_http_request = HTTPRequest.new()
-		_http_request.request_completed.connect(_on_update_check_completed)
-		add_child(_http_request)
-	_http_request.request(RELEASES_URL, ["Accept: application/vnd.github+json"])
+	if _check_request != null:
+		_check_request.queue_free()
+	_check_request = HTTPRequest.new()
+	_check_request.max_redirects = 0
+	_check_request.body_size_limit = MAX_RELEASE_METADATA_BYTES
+	_check_request.request_completed.connect(_on_check_completed)
+	add_child(_check_request)
+	var url := str(_qualification.get("release_url", RELEASES_URL))
+	if _check_request.request(url, _request_headers(url, _qualification, true)) != OK:
+		_check_request.queue_free()
+		_check_request = null
 
 
-## Cancel any in-flight check. The dock calls this before re-issuing a
-## check after a mode-override flip — without the cancel, `request()`
-## returns ERR_BUSY and the dropdown change silently fails to repaint.
-func cancel_check() -> void:
-	if _http_request != null:
-		_http_request.cancel_request()
-
-
-## Reset the cached download URL. The dock calls this on mode-override
-## flips so a fresh check paints over a clean banner.
-func clear_pending_download() -> void:
-	_latest_download_url = ""
-
-
-## True when the running Godot can self-update in place. Godot < 4.4 takes
-## the `_install_zip_inline` extract-then-restart path, and that engine's
-## stricter `GDScript::reload()` (`!p_keep_state && has_instances` ->
-## `ERR_ALREADY_IN_USE`) turns the extract-over-live-scripts into a reload
-## error flood plus a SIGSEGV in `EditorDockManager::remove_dock` /
-## `SceneTree::finalize` on the restart/quit (#475). So on < 4.4 we don't
-## run the in-editor pipeline at all — the user updates manually.
-## Guards `major` too so a future Godot 5.x (minor 0) isn't misclassified.
-func _can_self_update() -> bool:
-	var v := Engine.get_version_info()
-	return _version_can_self_update(int(v.get("major", 0)), int(v.get("minor", 0)))
-
-
-## Pure version predicate, split out so it's testable without faking the
-## running engine. In-editor self-update needs Godot >= 4.4.
-static func _version_can_self_update(major: int, minor: int) -> bool:
-	return major > 4 or (major == 4 and minor >= 4)
-
-
-## Banner guidance for the gated (< 4.4) path. Shown up-front at check time
-## (with the available version) and again on click, so the user understands
-## the manual-update flow before they press anything. Single source of truth
-## so check-time and click-time text never drift.
-static func _manual_update_label(version: String) -> String:
-	var prefix := "Update available"
-	if not version.is_empty():
-		prefix = "Update v%s available" % version
-	return (
-		prefix
-		+ " — in-editor update needs Godot 4.4+. Open the download page, then "
-		+ "replace addons/godot_ai/ manually and relaunch."
-	)
-
-
-## Driven by the dock's Update button. On Godot < 4.4 (see `_can_self_update`)
-## the in-editor install is disabled — we open the release page for a manual
-## download instead, never entering the extract pipeline that crashes those
-## engines. With no resolved download URL — either the check never completed,
-## or the release didn't ship a matching asset — also falls back to opening
-## the release page. Otherwise kicks off the download → extract → reload
-## pipeline.
-func start_install() -> void:
-	if not _can_self_update():
-		## Only claim success + lock the button if the browser actually opened.
-		## On failure (no handler, headless) keep the button enabled so the
-		## user can retry. Either way, leave the version-bearing guidance label
-		## from check time in place — don't re-emit label_text.
-		if OS.shell_open(RELEASES_PAGE) == OK:
-			install_state_changed.emit({
-				"button_text": "Opened download page",
-				"button_disabled": true,
-			})
-		else:
-			install_state_changed.emit({
-				"button_text": "Couldn't open browser — retry",
-				"button_disabled": false,
-			})
+func start_install(preflight: Dictionary) -> void:
+	if is_install_in_flight():
+		install_state_changed.emit({
+			"status_text": "Update already in progress",
+			"button_disabled": true,
+		})
 		return
-
-	if _latest_download_url.is_empty():
+	if _release.is_empty():
 		OS.shell_open(RELEASES_PAGE)
 		return
-
-	install_state_changed.emit({
-		"button_text": "Downloading...",
-		"button_disabled": true,
-	})
-
-	if _download_request != null:
-		_download_request.queue_free()
-	_download_request = HTTPRequest.new()
-	var global_zip := ProjectSettings.globalize_path(UPDATE_TEMP_ZIP)
-	var global_dir := ProjectSettings.globalize_path(UPDATE_TEMP_DIR)
-	DirAccess.make_dir_recursive_absolute(global_dir)
-	_download_request.download_file = global_zip
-	_download_request.max_redirects = 10
-	_download_request.request_completed.connect(_on_download_completed)
-	add_child(_download_request)
-	var err := _download_request.request(_latest_download_url)
-	if err != OK:
-		## `request_completed` never fires when `request()` itself errors,
-		## so cleanup (queue_free + null + drop the staged zip) has to land
-		## inline — otherwise the HTTPRequest stays parented under the
-		## manager until the next click.
-		_download_request.queue_free()
-		_download_request = null
-		DirAccess.remove_absolute(global_zip)
+	if not bool(preflight.get("ok", false)):
 		install_state_changed.emit({
-			"button_text": "Request failed",
+			"install_in_flight": false,
+			"status_text": "Update blocked — resolve recovery state",
 			"button_disabled": false,
 		})
+		return
+	var directory := str(preflight.get("download_root", ""))
+	if (
+		directory.is_empty()
+		or not directory.is_absolute_path()
+		or not _directory_is_empty(directory)
+	):
+		install_state_changed.emit({
+			"install_in_flight": false,
+			"status_text": "Update blocked — private download directory unavailable",
+			"button_disabled": false,
+		})
+		return
+	_download_root = directory
+	_queue.assign([ASSET_NAME, MANIFEST_NAME, SIGNATURE_NAME])
+	install_state_changed.emit({
+		"install_in_flight": true,
+		"status_text": "Downloading…",
+		"button_disabled": true,
+	})
+	_download_next()
 
 
-## Consulted by the dock's spawn paths (focus-in refresh, manual button,
-## deferred initial refresh) — true while plugin scripts are being
-## overwritten. A worker mid-`GDScriptFunction::call` into a half-
-## overwritten script SIGABRTs the editor.
 func is_install_in_flight() -> bool:
-	return _install_in_flight
+	return _asset_request != null or not _download_root.is_empty()
 
 
-# ---- Releases-API parse (pure, testable) -------------------------------
+func has_install_candidate() -> bool:
+	return not is_install_in_flight() and not _release.is_empty()
 
-## Parses the GitHub Releases API JSON response. Returns:
-##   has_update: bool                ## true if remote tag > local version
-##   version: String                 ## remote tag minus leading "v"
-##   forced: bool                    ## mode_override() == "user" (banner-only hint)
-##   label_text: String              ## "Update available: vX.Y.Z" + " (forced)"
-##   download_url: String            ## matching `godot-ai-plugin.zip` asset URL
-##
-## Static so tests drive it without instancing the manager.
+
+static func _directory_is_empty(path: String) -> bool:
+	var directory := DirAccess.open(path)
+	if directory == null:
+		return false
+	directory.list_dir_begin()
+	var first := directory.get_next()
+	directory.list_dir_end()
+	return first.is_empty()
+
+
+func cancel_install() -> void:
+	if _asset_request != null:
+		_asset_request.cancel_request()
+		_asset_request.queue_free()
+		_asset_request = null
+	_queue.clear()
+	_qualification.clear()
+	discard_downloads()
+
+
+func _exit_tree() -> void:
+	cancel_install()
+
+
+## Download roots are exclusively allocated by the Python transaction actor.
+## This manager never creates, reuses, or recursively deletes a predictable
+## user:// namespace; it removes only the three exact files it requested and
+## then the now-empty transaction directory.
+func discard_downloads() -> void:
+	if _download_root.is_empty():
+		return
+	for name in [ASSET_NAME, MANIFEST_NAME, SIGNATURE_NAME]:
+		DirAccess.remove_absolute(_download_root.path_join(name))
+	DirAccess.remove_absolute(_download_root)
+	_download_root = ""
+
+
+func _download_path(name: String) -> String:
+	if _download_root.is_empty() or not _ASSET_LIMITS.has(name):
+		return ""
+	return _download_root.path_join(name)
+
+
 static func parse_releases_response(
-	result: int, response_code: int, body: PackedByteArray
+	result: int,
+	response_code: int,
+	body: PackedByteArray,
+	local_version: String = "",
+	qualification: Dictionary = {},
 ) -> Dictionary:
-	var out := {
+	var empty := {
 		"has_update": false,
 		"version": "",
-		"forced": false,
+		"tag": "",
+		"channel": "",
 		"label_text": "",
-		"download_url": "",
+		"urls": {},
+		"sizes": {},
 	}
-	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		return out
-	var parsed = JSON.parse_string(body.get_string_from_utf8())
-	if parsed == null or not (parsed is Dictionary):
-		return out
-	var json: Dictionary = parsed
-	var tag: String = String(json.get("tag_name", ""))
-	if tag.is_empty():
-		return out
-	var remote_version := tag.trim_prefix("v")
-	var local_version := ClientConfigurator.get_plugin_version()
-	if not _is_newer(remote_version, local_version):
-		return out
-
-	var url := ""
-	var assets: Array = json.get("assets", [])
-	for asset in assets:
-		var asset_dict: Dictionary = asset
-		if String(asset_dict.get("name", "")) == "godot-ai-plugin.zip":
-			url = String(asset_dict.get("browser_download_url", ""))
-			break
-
-	var forced := ClientConfigurator.mode_override() == "user"
-	var label_text := "Update available: v%s" % remote_version
-	if forced:
-		## Forced-user mode (dropdown or env) is the only way the banner
-		## lights up in a dev tree; suffix so the operator notices.
-		label_text += " (forced)"
-
-	out["has_update"] = true
-	out["version"] = remote_version
-	out["forced"] = forced
-	out["label_text"] = label_text
-	out["download_url"] = url
-	return out
+	if (
+		result != HTTPRequest.RESULT_SUCCESS
+		or response_code != 200
+		or body.size() > MAX_RELEASE_METADATA_BYTES
+	):
+		return empty
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if not parsed is Dictionary:
+		return empty
+	var tag := str(parsed.get("tag_name", ""))
+	var version := tag.trim_prefix("v")
+	var local := local_version if not local_version.is_empty() else ClientConfigurator.get_plugin_version()
+	if not tag.begins_with("v4.") or not _is_newer(version, local):
+		return empty
+	var assets: Variant = parsed.get("assets", [])
+	if not assets is Array or assets.size() != _RELEASE_ASSET_LIMITS.size():
+		return empty
+	var urls := {}
+	var sizes := {}
+	for value in assets:
+		if not value is Dictionary:
+			return empty
+		var name := str(value.get("name", ""))
+		if not _RELEASE_ASSET_LIMITS.has(name) or sizes.has(name):
+			return empty
+		var size := int(value.get("size", -1))
+		if size <= 0 or size > int(_RELEASE_ASSET_LIMITS[name]):
+			return empty
+		if name in [SIGNATURE_NAME, LEGACY_SIGNATURE_NAME] and size != 512:
+			return empty
+		var url := str(value.get("browser_download_url", ""))
+		if not _is_trusted_download_url(url, qualification):
+			return empty
+		sizes[name] = size
+		if _ASSET_LIMITS.has(name):
+			urls[name] = url
+	if urls.size() != 3:
+		return empty
+	return {
+		"has_update": true,
+		"version": version,
+		"tag": tag,
+		"channel": "stable",
+		"label_text": "Update available: %s" % tag,
+		"urls": urls,
+		"sizes": sizes,
+	}
 
 
 static func _is_newer(remote: String, local: String) -> bool:
-	var r := remote.split(".")
-	var l := local.split(".")
-	for i in range(max(r.size(), l.size())):
-		var rv := int(r[i]) if i < r.size() else 0
-		var lv := int(l[i]) if i < l.size() else 0
-		if rv > lv:
-			return true
-		if rv < lv:
-			return false
+	var remote_parts := _version_parts(remote)
+	var local_parts := _version_parts(local)
+	if remote_parts.is_empty() or local_parts.is_empty():
+		return false
+	for index in 3:
+		if remote_parts[index] != local_parts[index]:
+			return remote_parts[index] > local_parts[index]
 	return false
 
 
-# ---- HTTPRequest callbacks (instance-side) -----------------------------
+static func _version_parts(version: String) -> Array[int]:
+	var expression := RegEx.new()
+	if expression.compile("^4\\.(\\d+)\\.(\\d+)$") != OK:
+		return []
+	var found := expression.search(version)
+	if found == null:
+		return []
+	return [4, int(found.get_string(1)), int(found.get_string(2))]
 
-func _on_update_check_completed(
+
+static func _https_url_parts(url: String) -> Dictionary:
+	const SCHEME := "https://"
+	if not url.begins_with(SCHEME) or url.contains("\\") or url.contains("#"):
+		return {}
+	for index in url.length():
+		var code: int = url.unicode_at(index)
+		if code <= 0x20 or code == 0x7f:
+			return {}
+	var rest := url.substr(SCHEME.length())
+	var slash := rest.find("/")
+	if slash < 0:
+		return {}
+	var authority := rest.substr(0, slash)
+	var path := rest.substr(slash)
+	if authority.is_empty() or authority.contains("@") or authority.count(":") > 1:
+		return {}
+	var host := authority
+	var colon := authority.find(":")
+	if colon >= 0:
+		if authority.substr(colon + 1) != "443":
+			return {}
+		host = authority.substr(0, colon)
+	if (
+		host.is_empty()
+		or host != host.to_lower()
+		or host.begins_with(".")
+		or host.ends_with(".")
+		or host.contains("..")
+	):
+		return {}
+	for index in host.length():
+		var code := host.unicode_at(index)
+		if not (code >= 97 and code <= 122) and not (code >= 48 and code <= 57) and code not in [45, 46]:
+			return {}
+	var query := path.find("?")
+	if query >= 0:
+		path = path.substr(0, query)
+	var lower := path.to_lower()
+	for needle in ["/../", "/..", "%2e", "%2f", "%5c"]:
+		if lower.contains(needle):
+			return {}
+	return {"host": host, "origin": SCHEME + host, "path": path}
+
+
+static func _is_trusted_download_url(url: String, qualification: Dictionary = {}) -> bool:
+	var parts := _https_url_parts(url)
+	if parts.is_empty():
+		return false
+	## Current GitHub release assets use a slash-delimited repository ID;
+	## retain the older CDN namespace below for existing release URLs.
+	if (
+		parts.host == "release-assets.githubusercontent.com"
+		and str(parts.path).begins_with("/github-production-release-asset/1208239711/")
+	):
+		return true
+	if (
+		str(parts.origin) == str(qualification.get("asset_origin", ""))
+		and str(parts.path).begins_with(str(qualification.get("asset_path", "")))
+		and not str(qualification.get("asset_path", "")).is_empty()
+	):
+		return true
+	return _TRUSTED_PATHS.has(parts.host) and str(parts.path).begins_with(
+		str(_TRUSTED_PATHS[parts.host])
+	)
+
+
+static func _qualification_config(
+	enabled: String, release_url: String, asset_prefix: String, token: String
+) -> Dictionary:
+	if enabled.is_empty() and release_url.is_empty() and asset_prefix.is_empty() and token.is_empty():
+		return {}
+	var release := _https_url_parts(release_url)
+	var assets := _https_url_parts(asset_prefix)
+	if (
+		enabled != "1"
+		or release.is_empty()
+		or assets.is_empty()
+		or not asset_prefix.ends_with("/")
+		or asset_prefix.contains("?")
+		or release.origin != assets.origin
+		or not TransportCapability.is_http_capability(token)
+	):
+		return {"invalid": true}
+	return {
+		"asset_origin": str(assets.origin),
+		"asset_path": str(assets.path),
+		"release_url": release_url,
+		"token": token,
+	}
+
+
+static func _qualification_from_environment() -> Dictionary:
+	return _qualification_config(
+		OS.get_environment(QUALIFICATION_SWITCH_ENV),
+		OS.get_environment(QUALIFICATION_URL_ENV),
+		OS.get_environment(QUALIFICATION_ASSET_PREFIX_ENV),
+		OS.get_environment(QUALIFICATION_TOKEN_ENV),
+	)
+
+
+static func _request_headers(
+	url: String, qualification: Dictionary, metadata: bool = false
+) -> PackedStringArray:
+	var headers := PackedStringArray(["Accept: application/vnd.github+json"] if metadata else [])
+	var authorized := url == str(qualification.get("release_url", ""))
+	if not authorized:
+		var parts := _https_url_parts(url)
+		authorized = (
+			not parts.is_empty()
+			and parts.origin == qualification.get("asset_origin", "")
+			and str(parts.path).begins_with(str(qualification.get("asset_path", "")))
+			and not str(qualification.get("asset_path", "")).is_empty()
+		)
+	if authorized:
+		headers.append("Authorization: Bearer " + str(qualification.token))
+	return headers
+
+
+static func _redirect_url(headers: PackedStringArray) -> String:
+	var location := ""
+	for header in headers:
+		var colon := header.find(":")
+		if colon < 0 or header.substr(0, colon).strip_edges().to_lower() != "location":
+			continue
+		if not location.is_empty():
+			return ""
+		location = header.substr(colon + 1).strip_edges()
+	return location
+
+
+func _on_check_completed(
 	result: int,
 	response_code: int,
 	_headers: PackedStringArray,
 	body: PackedByteArray
 ) -> void:
-	var parsed := parse_releases_response(result, response_code, body)
-	if not bool(parsed.get("has_update", false)):
+	if _check_request != null:
+		_check_request.queue_free()
+		_check_request = null
+	var release := parse_releases_response(result, response_code, body, "", _qualification)
+	if not bool(release.get("has_update", false)):
+		_release.clear()
+		_qualification.clear()
 		return
-	_latest_download_url = String(parsed.get("download_url", ""))
-	update_check_completed.emit(parsed)
-	## On engines that can't self-update (Godot < 4.4, #475), surface the
-	## full manual-update guidance AND relabel the button up-front — before
-	## any click — so the user knows what the button does and why.
-	if not _can_self_update():
-		install_state_changed.emit({
-			"button_text": "Open download page",
-			"label_text": _manual_update_label(String(parsed.get("version", ""))),
-		})
+	_release = release.duplicate(true)
+	update_check_completed.emit(release.duplicate(true))
 
 
-func _on_download_completed(
+func _download_next() -> void:
+	if _queue.is_empty():
+		_finish_downloads()
+		return
+	_active_asset = _queue.pop_front()
+	_redirect_count = 0
+	_request_active_asset(str((_release.get("urls", {}) as Dictionary).get(_active_asset, "")))
+
+
+func _request_active_asset(url: String) -> void:
+	_asset_request = HTTPRequest.new()
+	## Follow redirects ourselves so every hop remains inside the pinned GitHub
+	## release/CDN namespace; HTTPRequest's automatic mode exposes no hop hook.
+	_asset_request.max_redirects = 0
+	_asset_request.body_size_limit = int((_release.get("sizes", {}) as Dictionary).get(_active_asset, 0))
+	_asset_request.download_file = _download_path(_active_asset)
+	_asset_request.request_completed.connect(_on_asset_completed)
+	add_child(_asset_request)
+	if _asset_request.request(url, _request_headers(url, _qualification)) != OK:
+		_fail_download("request failed")
+
+
+func _on_asset_completed(
 	result: int,
 	response_code: int,
-	_headers: PackedStringArray,
+	headers: PackedStringArray,
 	_body: PackedByteArray
 ) -> void:
-	if _download_request != null:
-		_download_request.queue_free()
-		_download_request = null
-
+	if _asset_request != null:
+		_asset_request.queue_free()
+		_asset_request = null
+	## With max_redirects = 0 Godot returns REDIRECT_LIMIT_REACHED on the
+	## first redirect, including its status and Location. Validate that hop
+	## ourselves; other transport failures must still fail closed.
+	if (
+		result in [HTTPRequest.RESULT_SUCCESS, HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED]
+		and response_code in [301, 302, 303, 307, 308]
+	):
+		var redirect := _redirect_url(headers)
+		DirAccess.remove_absolute(_download_path(_active_asset))
+		if (
+			_redirect_count >= MAX_REDIRECTS
+			or not _is_trusted_download_url(redirect, _qualification)
+		):
+			_fail_download("untrusted or excessive redirect")
+			return
+		_redirect_count += 1
+		_request_active_asset(redirect)
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		print("MCP | update download failed: result=%d code=%d" % [result, response_code])
-		install_state_changed.emit({
-			"button_text": "Download failed (%d)" % response_code,
-			"button_disabled": false,
-		})
+		_fail_download("download failed (%d)" % response_code)
 		return
-
-	install_state_changed.emit({"button_text": "Installing..."})
-	# Deferred so the HTTPRequest callback returns before the extract starts.
-	_install_zip.call_deferred()
-
-
-# ---- Install orchestration ---------------------------------------------
-
-func _install_zip() -> void:
-	## Symlinked addons dir means an extract would clobber canonical
-	## `plugin/` source through the link. Symlink detection is independent
-	## of the mode override: even forced-user aborts here. See #116.
-	if ClientConfigurator.addons_dir_is_symlink():
-		install_state_changed.emit({
-			"button_text": "Dev checkout — update via git",
-			"button_disabled": true,
-			"banner_visible": false,
-		})
+	var path := _download_path(_active_asset)
+	var file := FileAccess.open(path, FileAccess.READ)
+	var expected := int((_release.get("sizes", {}) as Dictionary).get(_active_asset, -1))
+	if file == null:
+		_fail_download("downloaded asset size differs from release metadata")
 		return
-
-	## Drain in-flight workers + block new ones BEFORE any disk write.
-	## Without this, focus-in landing in the extract→reload window spawns
-	## a worker that walks into a partially-overwritten script and
-	## SIGABRTs in `GDScriptFunction::call`.
-	_install_in_flight = true
-	_drain_dock_workers()
-
-	var version := Engine.get_version_info()
-	var has_runner: bool = (
-		_plugin != null
-		and _plugin.has_method("install_downloaded_update")
-	)
-	## Same major-aware predicate as the _can_self_update() gate, so a future
-	## Godot 5.x (minor 0) takes the runner path the gate promised — not the
-	## pre-4.4 inline extract. A bare `minor >= 4` here would route 5.0 to the
-	## crash-prone inline path even though the gate let it in.
-	if _version_can_self_update(int(version.get("major", 0)), int(version.get("minor", 0))) and has_runner:
-		install_state_changed.emit({"button_text": "Reloading..."})
-		## Runner takes over: plugin tears down, runner extracts + scans +
-		## re-enables. `install_downloaded_update` calls
-		## `prepare_for_update_reload()` internally (kills the server,
-		## resets the spawn guard) — see plugin.gd::install_downloaded_update.
-		_plugin.install_downloaded_update(UPDATE_TEMP_ZIP, UPDATE_TEMP_DIR, _dock)
+	var actual_size := file.get_length()
+	file.close()
+	if actual_size != expected:
+		_fail_download("downloaded asset size differs from release metadata")
 		return
+	_download_next()
 
-	_install_zip_inline(version)
 
-
-func _install_zip_inline(version: Dictionary) -> void:
-	## Pre-4.4 fallback. EditorInterface.set_plugin_enabled off/on is
-	## re-entry-unsafe on older Godot; we extract in-process and ask the
-	## user to restart.
-	var zip_path := ProjectSettings.globalize_path(UPDATE_TEMP_ZIP)
-	var install_base := ProjectSettings.globalize_path("res://")
-
-	var reader := ZIPReader.new()
-	if reader.open(zip_path) != OK:
-		_install_in_flight = false
-		install_state_changed.emit({
-			"button_text": "Extract failed",
-			"button_disabled": false,
-		})
+func _finish_downloads() -> void:
+	var directory := _download_root
+	var manifest_path := directory.path_join(MANIFEST_NAME)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not parsed is Dictionary or str(parsed.get("source_commit", "")).is_empty():
+		_fail_download("manifest is unreadable")
 		return
-
-	var files := reader.get_files()
-	for file_path in files:
-		if not file_path.begins_with("addons/godot_ai/"):
-			continue
-		if file_path.ends_with("/"):
-			DirAccess.make_dir_recursive_absolute(install_base.path_join(file_path))
-		else:
-			var dir := file_path.get_base_dir()
-			DirAccess.make_dir_recursive_absolute(install_base.path_join(dir))
-			var content := reader.read_file(file_path)
-			var f := FileAccess.open(install_base.path_join(file_path), FileAccess.WRITE)
-			if f != null:
-				f.store_buffer(content)
-				f.close()
-
-	reader.close()
-
-	DirAccess.remove_absolute(zip_path)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(UPDATE_TEMP_DIR))
-
-	## Kill the old server before the reload so the re-enabled plugin spawns
-	## a fresh one against the new plugin version (#132).
-	if _plugin != null and _plugin.has_method("prepare_for_update_reload"):
-		_plugin.prepare_for_update_reload()
-
-	if _version_can_self_update(int(version.get("major", 0)), int(version.get("minor", 0))):
-		install_state_changed.emit({"button_text": "Scanning..."})
-		## Filesystem scan must complete before plugin reload — otherwise
-		## plugin.gd re-parses against a ClassDB that hasn't seen the new
-		## files yet, parse errors, dock tears down silently. See #127.
-		var fs := EditorInterface.get_resource_filesystem()
-		if fs != null:
-			fs.filesystem_changed.connect(
-				_on_filesystem_scanned_for_update, CONNECT_ONE_SHOT
-			)
-			fs.scan()
-		else:
-			_reload_after_update.call_deferred()
-	else:
-		## Pre-4.4: no plugin reload; refreshes resume on the old dock
-		## instance until the user restarts.
-		_install_in_flight = false
-		install_state_changed.emit({
-			"button_text": "Restart editor to apply",
-			"button_disabled": true,
-			"label_text": "Updated! Restart the editor.",
-			"outcome": "success",
-		})
+	activation_requested.emit({
+		"archive": directory.path_join(ASSET_NAME),
+		"manifest": manifest_path,
+		"signature": directory.path_join(SIGNATURE_NAME),
+		"repository": REPOSITORY,
+		"channel": str(_release.channel),
+		"tag": str(_release.tag),
+		"version": str(_release.version),
+		"source": str(parsed.source_commit),
+		"download_root": directory,
+	})
+	_qualification.clear()
 
 
-func _on_filesystem_scanned_for_update() -> void:
-	install_state_changed.emit({"button_text": "Reloading..."})
-	_reload_after_update.call_deferred()
-
-
-func _reload_after_update() -> void:
-	EditorInterface.set_plugin_enabled("res://addons/godot_ai/plugin.cfg", false)
-	EditorInterface.set_plugin_enabled("res://addons/godot_ai/plugin.cfg", true)
-
-
-func _drain_dock_workers() -> void:
-	if _dock != null and _dock.has_method("prepare_for_self_update_drain"):
-		_dock.prepare_for_self_update_drain()
+func _fail_download(reason: String) -> void:
+	if _asset_request != null:
+		_asset_request.queue_free()
+		_asset_request = null
+	_queue.clear()
+	_qualification.clear()
+	discard_downloads()
+	push_error("MCP | v4 update preparation failed: %s" % reason)
+	## The click-time lock and any quiesced client work are the plugin's to
+	## release, and it only does so when it hears the install is over.
+	install_state_changed.emit({
+		"install_in_flight": false,
+		"status_text": "Update preparation failed",
+		"button_disabled": false,
+	})

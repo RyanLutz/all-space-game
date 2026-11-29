@@ -5,12 +5,21 @@ class_name Ship
 ## commands. Never writes velocity or position to produce motion — forces only.
 ## Stats are populated at spawn time via initialize_stats().
 
+const _BALANCE = preload("res://core/resources/default_balance.tres")
+
 # ─── Identity ─────────────────────────────────────────────────────────────────
 var class_id: String = ""
 var variant_id: String = ""
 var faction: String = ""
 var display_name: String = ""
 var is_player: bool = false
+## Peer that controls this ship (0 = none: AI, or the server's own player; system-netcode.md §3.1.1).
+var owner_peer: int = 0
+## Client copy driven by snapshots (system-netcode.md §5.3). Set by ShipFactory.
+var replica: bool = false
+## Replica only: newest snapshot velocity (system-netcode.md §5.1.3); a frozen body reports none.
+var replica_velocity: Vector3 = Vector3.ZERO
+var _hardpoints: Array = []
 
 # ─── Physics (populated from resolved stats) ─────────────────────────────────
 var thruster_force: float = 0.0
@@ -52,11 +61,15 @@ static var _active_ship_count: int = 0
 
 func _ready() -> void:
 	_perf = PerformanceMonitor
-	_event_bus = GameEventBus
+	_event_bus = LocationEventBus.of(self)
 
 	_warp_drive = get_node_or_null("WarpDrive") as WarpDrive
 
 	add_to_group("physics_bodies")
+	if replica:
+		# READY turns physics processing back on after ShipFactory turned it off (P7):
+		# a replica is driven by snapshots only (system-netcode.md §5.3).
+		set_physics_process(false)
 
 	_active_ship_count += 1
 	if _perf:
@@ -67,6 +80,23 @@ func _exit_tree() -> void:
 	_active_ship_count -= 1
 	if _perf:
 		_perf.set_count("Ships.active_count", _active_ship_count)
+
+
+## Velocity to show (HUD speed, camera lead): the snapshot velocity on a replica.
+func get_display_velocity() -> Vector3:
+	return replica_velocity if replica else linear_velocity
+
+
+## Hardpoints with a weapon, sorted by hardpoint_id: the same order on server and client
+## (weapon-state message, fire events; system-netcode.md §5.1.3). Cached after assembly.
+func get_hardpoints() -> Array:
+	if _hardpoints.is_empty():
+		for hp: HardpointComponent in find_children("*", "HardpointComponent", true, false):
+			if hp.has_weapon():
+				_hardpoints.append(hp)
+		_hardpoints.sort_custom(func(a: HardpointComponent, b: HardpointComponent) -> bool:
+			return a.hardpoint_id < b.hardpoint_id)
+	return _hardpoints
 
 
 ## Called by ShipFactory (or test scene) after instantiation.
@@ -94,11 +124,6 @@ func initialize_stats(stats: Dictionary) -> void:
 	shield_regen_rate = stats.get("shield_regen_rate", 0.0)
 	shield_regen_delay = stats.get("shield_regen_delay", 4.0)
 	shield_regen_power_draw = stats.get("shield_regen_power_draw", 0.0)
-
-	if _event_bus:
-		_event_bus.ship_hull_changed.emit(self, hull_hp, hull_max)
-		_event_bus.ship_shield_changed.emit(self, shield_hp, shield_max)
-		_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 
 
 # ─── Physics process ─────────────────────────────────────────────────────────
@@ -197,16 +222,11 @@ func _update_shield_regen(delta: float) -> void:
 	var regen := shield_regen_rate * delta
 	shield_hp = minf(shield_hp + regen, shield_max)
 	power_current -= shield_regen_power_draw * delta
-	if _event_bus:
-		_event_bus.ship_shield_changed.emit(self, shield_hp, shield_max)
-		_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 
 
 func _update_power_regen(delta: float) -> void:
 	if power_current < power_capacity:
 		power_current = minf(power_current + power_regen * delta, power_capacity)
-		if _event_bus:
-			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 
 
 # ─── Power Draw (for weapons) ────────────────────────────────────────────────
@@ -214,8 +234,6 @@ func _update_power_regen(delta: float) -> void:
 func draw_power(amount: float) -> bool:
 	if power_current >= amount:
 		power_current -= amount
-		if _event_bus:
-			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 		return true
 	return false
 
@@ -225,8 +243,6 @@ func drain_power(rate: float, delta: float) -> bool:
 	var cost := rate * delta
 	if power_current >= cost:
 		power_current -= cost
-		if _event_bus:
-			_event_bus.ship_power_changed.emit(self, power_current, power_capacity)
 		return true
 	return false
 
@@ -236,13 +252,12 @@ func drain_power(rate: float, delta: float) -> bool:
 func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	time_since_last_hit = 0.0
 
+	var was_above: bool = hull_hp / hull_max >= _BALANCE.hull_critical_fraction
 	hull_hp -= amount
-	if _event_bus:
-		_event_bus.ship_hull_changed.emit(self, hull_hp, hull_max)
 
 	if hull_hp <= 0.0:
 		_die()
-	elif hull_hp / hull_max < 0.25:
+	elif was_above and hull_hp / hull_max < _BALANCE.hull_critical_fraction and _event_bus:
 		_event_bus.hull_critical.emit(self, hull_hp / hull_max)
 
 
@@ -271,7 +286,3 @@ func is_warp_active() -> bool:
 		return _warp_drive.is_warp_active()
 	return false
 
-
-func queue_warp_move(destination: Vector3) -> void:
-	if _warp_drive != null:
-		_warp_drive.queue_move(destination)

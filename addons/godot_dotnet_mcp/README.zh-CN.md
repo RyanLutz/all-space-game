@@ -11,7 +11,7 @@
 
 System 工具层是推荐起点，覆盖项目快照、项目文件树修改、编辑器会话快照、编辑器界面控制、编辑器日志访问、运行时诊断、场景分析、当前场景树修改、脚本结构检查、C# 绑定审计与符号搜索，读取的是当前编辑器状态，而不是磁盘上的文件快照。
 
-连接后，MCP 客户端还可以通过内置 Resources 与 Prompts 读取服务能力元数据、以 JSON 查看当前工具目录，并获取项目起手或工具发现引导 prompt。可先调用 `system_help` 获取当前能力说明与工具结构版本。凡涉及 Dock、弹窗、布局、焦点或按钮可见性，优先通过 Godot 编辑器 API 使用 `system_editor_control(action=activate_ui)` 与 `system_editor_control(action=capture_editor)`；除非用户明确授权前台自动化，否则不要使用系统级鼠标/窗口控制。若可见控件枚举找不到目标，应使用 `system_editor_control(action=list_controls, include_hidden=true)` 重试。Dock 自建弹窗 UI 需要明确区分坐标空间：Control 本地点击坐标应按场景转换为 viewport 或 screen 坐标，`PopupMenu.popup(Rect2i)` 必须接收 screen 坐标，而不是 local 或 canvas global 坐标。
+连接后，MCP 客户端还可以通过内置 Resources 与 Prompts 读取服务能力元数据、以 JSON 查看当前工具目录，并获取项目起手或工具发现引导 prompt。可先调用 `system_help` 获取当前能力说明与工具结构版本。凡涉及 Dock、弹窗、布局、焦点或按钮可见性，优先使用语义工作流工具，其次通过 Godot 编辑器 API 使用 `system_editor_control(action=activate_ui)` 和其他控件级操作。视觉确认应优先使用 `system_editor_evidence(action=capture, surface=auto/editor/control/popup/active_dialog)`，让截图元数据说明捕获 surface、目标、fallback 与降级状态；除非用户明确授权前台自动化，否则不要使用系统级鼠标/窗口控制。若可见控件枚举找不到目标，应使用 `system_editor_control(action=list_controls, include_hidden=true)` 重试。Dock 自建弹窗 UI 需要明确区分坐标空间：Control 本地点击坐标应按场景转换为 viewport 或 screen 坐标，`PopupMenu.popup(Rect2i)` 必须接收 screen 坐标，而不是 local 或 canvas global 坐标。
 
 插件侧运行态细节仍推荐通过 `plugin_runtime_state` 获取；其中 `action=get_lsp_diagnostics_status` 是详细 LSP 自检入口，而 `system_project_state(include_runtime_health=true)` 只返回轻量 `self_diagnostics`、`lsp_diagnostics` 与 `tool_loader` 健康摘要。
 
@@ -146,14 +146,11 @@ POST http://127.0.0.1:3000/mcp
 ## 文档
 
 - [README.md](README.md)
-- [CHANGELOG.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/CHANGELOG.md)
-- [docs/概述.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A6%82%E8%BF%B0.md)
-- [docs/模块/System工具层.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/System%E5%B7%A5%E5%85%B7%E5%B1%82.md)
-- [docs/模块/工具系统.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/%E5%B7%A5%E5%85%B7%E7%B3%BB%E7%BB%9F.md)
-- [docs/模块/用户扩展.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%A8%A1%E5%9D%97/%E7%94%A8%E6%88%B7%E6%89%A9%E5%B1%95.md)
-- [docs/架构/服务与路由.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E6%9C%8D%E5%8A%A1%E4%B8%8E%E8%B7%AF%E7%94%B1.md)
-- [docs/架构/配置与界面.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E9%85%8D%E7%BD%AE%E4%B8%8E%E7%95%8C%E9%9D%A2.md)
-- [docs/架构/安装与发布.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/%E6%9E%B6%E6%9E%84/%E5%AE%89%E8%A3%85%E4%B8%8E%E5%8F%91%E5%B8%83.md)
+- [docs/zh-CN/变更日志.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E5%8F%98%E6%9B%B4%E6%97%A5%E5%BF%97.md)
+- [docs/zh-CN/概述.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E6%A6%82%E8%BF%B0.md)
+- [docs/zh-CN/界面/服务与配置页实现.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E7%95%8C%E9%9D%A2/%E6%9C%8D%E5%8A%A1%E4%B8%8E%E9%85%8D%E7%BD%AE%E9%A1%B5%E5%AE%9E%E7%8E%B0.md)
+- [docs/zh-CN/界面/工具页实现.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E7%95%8C%E9%9D%A2/%E5%B7%A5%E5%85%B7%E9%A1%B5%E5%AE%9E%E7%8E%B0.md)
+- [docs/zh-CN/流程/发布运行手册.md](https://github.com/LuoxuanLove/godot-dotnet-mcp/blob/dev/docs/zh-CN/%E6%B5%81%E7%A8%8B/%E5%8F%91%E5%B8%83%E8%BF%90%E8%A1%8C%E6%89%8B%E5%86%8C.md)
 
 ## 当前边界
 

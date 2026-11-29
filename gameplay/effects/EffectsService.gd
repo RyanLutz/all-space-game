@@ -57,6 +57,7 @@ func _ready() -> void:
 	_event_bus.missile_detonated.connect(_on_missile_detonated)
 	_event_bus.warp_state_changed.connect(_on_warp_state_changed)
 	_event_bus.ship_spawned.connect(_on_ship_spawned)
+	_event_bus.shown_location_changed.connect(_on_shown_location_changed)
 
 	_build_pools()
 
@@ -219,10 +220,14 @@ func _on_shield_hit(_ship: Node3D, _hit_position_local: Vector3) -> void:
 
 
 func _on_ship_destroyed(ship: Node, position: Vector3, _faction: String) -> void:
-	var id: int = ship.get_instance_id() if ship != null else 0
-	var slot: Array = _ship_explosion_cache.get(id, ["", {}])
-	_ship_explosion_cache.erase(id)
-	_ship_warp_handles.erase(id)
+	# Keyed by net_id: with network lag the ship may be gone when the event arrives
+	# (InstanceRelay.event_net_ids, system-netcode.md §5.1.1).
+	var nid: int = EntityRegistry.id_of(ship) if ship != null else \
+		(int(InstanceRelay.event_net_ids[0]) if not InstanceRelay.event_net_ids.is_empty() else 0)
+	var slot: Array = _ship_explosion_cache.get(nid, ["", {}])
+	_ship_explosion_cache.erase(nid)
+	if ship != null:
+		_ship_warp_handles.erase(ship.get_instance_id())
 	var explosion_id: String = slot[0]
 	if explosion_id.is_empty():
 		return
@@ -239,7 +244,7 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 	if ship == null:
 		return
 	var id := ship.get_instance_id()
-	var warping := new_state == "ACTIVE"
+	var warping := new_state == "CHARGING"   # warp field shows while the drive charges
 	if warping and not _ship_warp_handles.has(id):
 		var slot := _ship_effect_slot(ship, "warp_field")
 		var effect_id: String = slot[0]
@@ -255,12 +260,21 @@ func _on_warp_state_changed(ship: Node, _old_state: String, new_state: String) -
 		_ship_warp_handles.erase(id)
 
 
+## Another instance is shown: stop the warp fields (system-instance_isolation.md §5).
+## Engine plumes belong to their ships; pooled one-shot atoms expire on their own.
+func _on_shown_location_changed(_location_id: StringName) -> void:
+	for handle: SustainedHandle in _ship_warp_handles.values():
+		handle.stop()
+		_sustained.erase(handle)
+	_ship_warp_handles.clear()
+
+
 func _on_ship_spawned(ship: Node) -> void:
 	# Cache the resolved [id, params] slot now — the ship's class is gone by the
 	# time it's destroyed. params carries e.g. explosion scale per size tier.
 	var slot := _ship_effect_slot(ship, "explosion")
 	if not String(slot[0]).is_empty():
-		_ship_explosion_cache[ship.get_instance_id()] = slot
+		_ship_explosion_cache[EntityRegistry.id_of(ship)] = slot
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

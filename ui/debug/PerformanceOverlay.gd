@@ -18,21 +18,26 @@ const METRIC_DISPLAY_NAMES = {
 	"ProjectileManager.dumb_update": "Projectiles (dumb)",
 	"ProjectileManager.guided_update": "Projectiles (guided)",
 	"ProjectileManager.collision_checks": "Projectile collisions",
-	"ProjectileManager.active_count": "Projectiles active",
+	"ProjectileManager.dumb_active_count": "Projectiles active (dumb)",
+	"ProjectileManager.guided_active_count": "Projectiles active (guided)",
 	"AIController.state_updates": "AI state updates",
 	"AIController.active_count": "AI ships",
 	"Physics.thruster_allocation": "Physics (thrusters)",
 	"Physics.active_bodies": "Physics bodies",
 	"HitDetection.component_resolve": "Hit detection",
-	"ChunkStreamer.load": "Chunk load",
-	"ChunkStreamer.unload": "Chunk unload",
-	"ChunkStreamer.loaded_chunks": "Chunks loaded",
+	"LocationManager.activate": "Location activate",
+	"LocationManager.deactivate": "Location sleep/free",
+	"LocationManager.warp_transfer": "Warp transfer",
+	"LocationManager.entity_count": "Location entities",
+	"LocationManager.ship_count": "Location ships",
+	"LocationManager.active_instances": "Instances active",
+	"LocationManager.sleeping_instances": "Instances sleeping",
 	"ContentRegistry.load": "Content registry",
 	"ShipFactory.assemble": "Ship assembly",
 	"Ships.active_count": "Ships",
 	"Camera.update": "Camera",
 	"StarField.generate": "Star field generation",
-	"StarField.star_count": "Stars"
+	"StarField.system_count": "Star systems"
 }
 
 func _input(event: InputEvent) -> void:

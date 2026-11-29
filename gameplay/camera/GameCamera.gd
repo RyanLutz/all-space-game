@@ -47,10 +47,9 @@ class_name GameCamera
 
 # ─── Galaxy Map ───────────────────────────────────────────────────────────────
 @export_group("Galaxy Map")
-## Height the camera ascends to during the galaxy map entry transition.
+## Camera height while the galaxy map is open (far above the play plane). Open and close are
+## instant (feature_spec-pilot_galaxy_transition.md §10, §12).
 @export var galaxy_entry_height: float = 500000.0
-# Transition speed + fade are tuned in GalaxyMapCameraConfig (galaxy_camera_config.tres):
-# transition_duration (ascent/descent) and crossfade_duration (sun ↔ star fade).
 
 # ─── Runtime State ────────────────────────────────────────────────────────────
 var _follow_target: Node3D = null
@@ -65,9 +64,8 @@ var _height_max: float = 0.0             # active zoom ceiling (set by set_zoom_
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 var _galaxy_map_active: bool = false
-var _galaxy_map_entering: bool = false
-var _galaxy_map_exiting: bool = false
 var _rmb_held: bool = false
+var _mouse_in_window: bool = true   # OS mouse enter/exit (edge scroll gate)
 var _lmb_held: bool = false
 var _active_selection: SFStarRecord = null   # selection deferred (§13) — inert
 
@@ -88,18 +86,12 @@ var _proc_field_cell_size: float = 800.0
 var _proc_field_sphere_radius: float = 8000.0
 
 # Galaxy map interaction config (feature_spec-pilot_galaxy_transition.md §4)
-var _transition_duration: float = 2.5
-var _crossfade_duration: float = 0.6
 var _container_drag_speed: float = 1.0
 var _container_rotation_speed: float = 0.005
 var _container_zoom_speed: float = 0.1
 var _container_zoom_min: float = 50.0
 var _container_zoom_max: float = 10000.0
 var _container_drag_damping: float = 4.0
-
-# ─── Transition ────────────────────────────────────────────────────────────────
-var _is_transitioning: bool = false
-var _transition_tween: Tween = null
 
 var _event_bus: Node = null
 var _player_state: Node = null
@@ -116,6 +108,10 @@ const BACKDROP_LAYER := 2
 @export_group("Scene Backdrop")
 ## Far plane for the backdrop camera (planets, moons, star corona). Must be large enough to cover orbital distances.
 @export var backdrop_far: float = 2.0e6
+## Near plane for the backdrop camera. Keep backdrop_far / backdrop_near below ~1e6:
+## a larger ratio makes the far frustum plane degenerate in float32 and the light
+## culler errors every frame (system-camera.md, Scene / Backdrop Camera).
+@export var backdrop_near: float = 10.0
 
 var _celestial_viewport: SubViewport = null
 var _scene_camera: Camera3D = null
@@ -137,14 +133,14 @@ func _ready() -> void:
 	if _event_bus:
 			_event_bus.player_ship_changed.connect(_on_player_ship_changed)
 			_event_bus.game_mode_changed.connect(_on_game_mode_changed)
-			_event_bus.origin_shifted.connect(_on_origin_shifted)
+			_event_bus.shown_location_changed.connect(_on_shown_location_changed)
 
 	_galaxy_container = get_node_or_null("../GalaxyContainer")
 	_create_procedural_field()
 	_create_celestial_pass()
 
-	var player := get_tree().get_first_node_in_group("player")
-	if player is Node3D:
+	var player: Node = _player_state.get_active_ship() if _player_state else null
+	if player is Node3D and player.is_inside_tree():
 		follow(player)
 
 
@@ -164,14 +160,15 @@ func _create_celestial_pass() -> void:
 	_celestial_viewport.transparent_bg = true
 	_celestial_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_celestial_viewport.handle_input_locally = false
-	_celestial_viewport.size = get_viewport().get_visible_rect().size
-	# Defer World3D sharing until inside the tree (get_viewport() valid here).
-	_celestial_viewport.world_3d = get_viewport().world_3d
+	_celestial_viewport.size = get_viewport().size   # pixels, not the scaled UI rect
+	# No world_3d of its own: it inherits the root viewport's world, so it follows the
+	# shown instance when the root world changes (system-instance_isolation.md §2.1).
 	add_child(_celestial_viewport)
 
 	_scene_camera = Camera3D.new()
 	_scene_camera.name = "SceneCamera"
 	_scene_camera.cull_mask = 1 << (BACKDROP_LAYER - 1)
+	_scene_camera.near = backdrop_near
 	_scene_camera.far = backdrop_far
 	_scene_camera.current = true
 	_celestial_viewport.add_child(_scene_camera)
@@ -205,16 +202,16 @@ func _update_celestial_pass() -> void:
 		return
 
 	# Keep the SubViewport matched to the window so SCREEN_UV aligns 1:1.
-	var vp_size := get_viewport().get_visible_rect().size
+	var vp_size: Vector2i = get_viewport().size   # pixels, not the scaled UI rect (UITokens.UI_SCALE)
 	if _celestial_viewport.size != Vector2i(vp_size):
 		_celestial_viewport.size = Vector2i(vp_size)
 		_update_backdrop_quad()
 
-	# Scene camera mirrors transform/projection but keeps its own larger far.
+	# Scene camera mirrors transform/projection but keeps its own near/far.
 	_scene_camera.global_transform = global_transform
 	_scene_camera.fov = fov
 	_scene_camera.keep_aspect = keep_aspect
-	_scene_camera.near = near
+	_scene_camera.near = backdrop_near
 	_scene_camera.far = backdrop_far
 	_scene_camera.projection = projection
 
@@ -247,8 +244,6 @@ func _load_galaxy_camera_config() -> void:
 	if world_cfg == null or world_cfg.galaxy_camera == null:
 		return
 	var cfg: GalaxyMapCameraConfig = world_cfg.galaxy_camera
-	_transition_duration = cfg.transition_duration
-	_crossfade_duration = cfg.crossfade_duration
 	_container_drag_speed = cfg.container_drag_speed
 	_container_rotation_speed = cfg.container_rotation_speed
 	_container_zoom_speed = cfg.container_zoom_speed
@@ -317,46 +312,60 @@ func _on_player_ship_changed(ship: Node) -> void:
 		release()
 
 
-func _on_origin_shifted(offset: Vector3) -> void:
-	# Shift camera position by the same offset so the spring doesn't bounce.
-	# OriginShifter moves all physics_bodies but not the camera; without this the
-	# spring sees the ship suddenly jump by the full shift distance.
-	global_position += offset
-	# Zero spring velocity so accumulated momentum from before the shift is dropped.
+## Location Boundary Hold (system-camera.md): radius of the shown location.
+## INF until a location is shown (test scenes without locations never hold).
+var _hold_radius: float = INF
+
+func _on_shown_location_changed(location_id: StringName) -> void:
+	var def := LocationDirectory.get_definition(location_id)
+	_hold_radius = LocationDirectory.radius_of(def) if def != null else INF
+	# New instance: snap to the next followed ship instead of springing across.
 	_spring_velocity = Vector3.ZERO
+	_snap_next = true
+	# The backdrop pass renders the shown world. An inheriting SubViewport keeps the scenario
+	# it entered with, so it is pointed at the new world explicitly (Q2).
+	if _celestial_viewport != null:
+		_celestial_viewport.world_3d = get_viewport().world_3d
+	# Arrival while the galaxy map is open: the new location's backdrop stays hidden.
+	if _galaxy_map_active:
+		_set_backdrop_shown.call_deferred(false)
+
+var _snap_next: bool = false
 
 
 # ─── Mode Switching ──────────────────────────────────────────────────────────
 
-func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
-	if _is_transitioning or _galaxy_map_entering or _galaxy_map_exiting:
-		return
+## Last target height of Pilot and Tactical (system-camera.md Zoom per mode): a warp, a jump or
+## the galaxy map does not change the zoom the player chose.
+var _mode_height: Dictionary = {}
 
-	if old_mode == "galaxy_map" and new_mode == "pilot":
-		_start_exit_galaxy_map()
-	elif old_mode == "pilot" and new_mode == "galaxy_map":
-		_start_enter_galaxy_map()
-	elif old_mode == "tactical" and new_mode == "pilot":
-		_exit_tactical()
-	elif old_mode == "pilot" and new_mode == "tactical":
-		_enter_tactical()
-	elif new_mode == "galaxy_map" and not _galaxy_map_active:
-		_start_enter_galaxy_map()
-	elif new_mode == "pilot" and _galaxy_map_active:
-		_start_exit_galaxy_map()
+
+## Stored height of a mode, clamped to its limits (the default the first time).
+func _height_for(mode: String) -> float:
+	if mode == "tactical":
+		return clampf(_mode_height.get(mode, default_zoom_height_tactical), zoom_height_min, zoom_height_max)
+	return clampf(_mode_height.get("pilot", default_zoom_height_pilot), zoom_height_min, zoom_height_max_pilot)
+
+
+func _on_game_mode_changed(old_mode: String, new_mode: String) -> void:
+	# Galaxy map open / close is instant (Q3); Pilot ↔ Tactical keeps its zoom ease.
+	if old_mode == "pilot" or old_mode == "tactical":
+		_mode_height[old_mode] = _target_height
+	if old_mode == "galaxy_map":
+		_exit_galaxy_map()
+	if new_mode == "galaxy_map":
+		_enter_galaxy_map()
 	elif new_mode == "tactical" and not _tactical_mode:
 		_enter_tactical()
-	elif old_mode == "tactical" and new_mode == "galaxy_map":
-		_start_enter_galaxy_map()
-	elif old_mode == "galaxy_map" and new_mode == "tactical":
-		_start_exit_galaxy_map()
+	elif new_mode == "pilot" and _tactical_mode:
+		_exit_tactical()
 
 
 func _enter_tactical() -> void:
 	_saved_pilot_target = _follow_target
 	release()
 	set_zoom_limits(zoom_height_min, zoom_height_max)
-	_target_height = clampf(default_zoom_height_tactical, zoom_height_min, zoom_height_max)
+	_target_height = _height_for("tactical")
 	_tactical_mode = true
 	print("[GameCamera] Entering tactical mode — free pan enabled")
 
@@ -364,7 +373,7 @@ func _enter_tactical() -> void:
 func _exit_tactical() -> void:
 	_tactical_mode = false
 	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
-	_target_height = clampf(default_zoom_height_pilot, zoom_height_min, zoom_height_max_pilot)
+	_target_height = _height_for("pilot")
 
 	var target := _saved_pilot_target
 	if target == null or not is_instance_valid(target):
@@ -378,89 +387,31 @@ func _exit_tactical() -> void:
 
 # ─── Galaxy Map Mode ───────────────────────────────────────────────────────────
 
-func _start_enter_galaxy_map() -> void:
-	_galaxy_map_entering = true
+func _enter_galaxy_map() -> void:
+	# The map always returns to Pilot (PlayerState: M from the map requests "pilot").
+	_tactical_mode = false
+	_saved_pilot_target = null
 	release()
-
-	# Pilot model is follow-camera + per-system tilt. During the ascent the field
-	# keeps following the camera (pinned each step) so it rides up with zero lag.
-	if _galaxy_container != null:
-		_galaxy_container.set_state_transition()
-
-	var start_pos := global_position
-	var start_height := _current_height
-	var start_quat := global_transform.basis.get_rotation_quaternion()
-	# Ease orientation to straight-down over the ascent so the map handoff is
-	# continuous (no rotation snap at the top). Position rises straight up.
-	var down_quat := Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)).get_rotation_quaternion()
-
-	# Sun ↔ galaxy-star crossfade runs in the first _crossfade_duration seconds,
-	# while the camera is still low and the two bodies are coincident (§10).
-	var dur := _transition_duration
-	var cf_frac: float = clampf(_crossfade_duration / dur, 0.0, 1.0) if dur > 0.0 else 1.0
-
-	if _transition_tween and _transition_tween.is_valid():
-		_transition_tween.kill()
-
-	_transition_tween = create_tween()
-	_transition_tween.set_trans(Tween.TRANS_QUAD)
-	_transition_tween.set_ease(Tween.EASE_IN_OUT)
-	_transition_tween.tween_method(
-		func(t: float) -> void:
-			var h := lerpf(start_height, galaxy_entry_height, t)
-			_current_height = h
-			_target_height = h
-			var new_cam := Vector3(start_pos.x, h, start_pos.z)
-			global_transform = Transform3D(Basis(start_quat.slerp(down_quat, t)), new_cam)
-			if _galaxy_container != null:
-				_galaxy_container.pin_to_camera()
-			var ct: float = clampf(t / cf_frac, 0.0, 1.0) if cf_frac > 0.0 else 1.0
-			_set_sun_alpha(1.0 - ct)
-			if _galaxy_container != null:
-				_galaxy_container.set_current_star_crossfade(ct),
-		0.0, 1.0, dur)
-	_transition_tween.finished.connect(_finish_enter_galaxy_map, CONNECT_ONE_SHOT)
-
-	# Hide the rest of the solar system (planets, etc.) in the last 0.5s of the
-	# ascent; the star itself is handled by the crossfade above (§10).
-	var fade_delay := maxf(dur - 0.5, 0.0)
-	get_tree().create_timer(fade_delay).timeout.connect(func():
-		var solar := get_tree().get_first_node_in_group("solar_systems")
-		if solar:
-			solar.visible = false
-	, CONNECT_ONE_SHOT)
-
-	print("[GameCamera] Galaxy map entry — ascending to %.0f" % galaxy_entry_height)
-
-
-func _finish_enter_galaxy_map() -> void:
-	_galaxy_map_entering = false
 	_galaxy_map_active = true
 
-	# Part two (§11): hand control to the player.
-	# 1. Fix the camera straight down; it does not move again until exit.
-	rotation = Vector3(-PI / 2.0, 0.0, 0.0)
-	# 2. Detach the container into MAP_FREE and spawn the close-detail star tier.
-	if _galaxy_container != null:
-		_galaxy_container.activate_map_rendering()
-		# 3. Current star + marker fully shown; sun fully out.
-		_galaxy_container.set_current_star_crossfade(1.0)
-	_set_sun_alpha(0.0)
-
-	_current_height = global_position.y
+	# Straight down, far above the play plane; the field is placed at the pilot pose for this
+	# camera pose, so the current system sits at screen centre.
+	global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)),
+		Vector3(global_position.x, galaxy_entry_height, global_position.z))
+	_current_height = galaxy_entry_height
 	_target_height = _current_height
 	set_zoom_limits(_container_zoom_min, _container_zoom_max)
 
+	_set_backdrop_shown(false)
+	if _galaxy_container != null:
+		_galaxy_container.activate_map_rendering()
+	_update_procedural_field()
+	_update_celestial_pass()
 	if _event_bus:
-		_event_bus.cinematic_active_changed.emit(false)
-		# 4 + 5. UI-facing open signal (§14); GalaxyMapUI reacts to this.
 		_event_bus.galactic_map_toggled.emit(true)
 
-	print("[GameCamera] Galaxy map active — container handoff (Y=%.1f)" % _current_height)
 
-
-func _start_exit_galaxy_map() -> void:
-	_galaxy_map_exiting = true
+func _exit_galaxy_map() -> void:
 	_galaxy_map_active = false
 	_rmb_held = false
 	_lmb_held = false
@@ -473,81 +424,26 @@ func _start_exit_galaxy_map() -> void:
 		_hovered_star.set_hovered(false)
 	_hovered_star = null
 	_last_hover_pos = Vector2(-1.0, -1.0)
-
-	# GameCamera owns the container transform for the descent (§12).
-	if _galaxy_container != null:
-		_galaxy_container.set_state_transition()
 	if _event_bus:
 		_event_bus.galactic_map_toggled.emit(false)
 
-	# Show the solar system again so planets fade in as the camera descends; the
-	# sun stays dark until the crossfade swaps it back at the bottom.
-	var solar := get_tree().get_first_node_in_group("solar_systems")
-	if solar:
-		solar.visible = true
-	_set_sun_alpha(0.0)
+	_set_backdrop_shown(true)
 
+	# Back over the ship at the stored pilot zoom in this frame (snap, no spring across the jump).
 	set_zoom_limits(zoom_height_min, zoom_height_max_pilot)
-
-	# Tween both Y (down to pilot height) and XZ (back above the ship).
+	_current_height = _height_for("pilot")
+	_target_height = _current_height
 	var ship = _player_state.get_active_ship() if _player_state else null
-	var start_pos := global_position
-	var target_x := start_pos.x
-	var target_z := start_pos.z
-	if ship:
-		target_x = ship.global_position.x
-		target_z = ship.global_position.z
-	var start_height := _current_height
-
-	# At the bottom the field resumes following the camera; interpolate from the
-	# (player-navigated) map pose to the live follow pose so there is no pop.
-	var c_from := _galaxy_container.global_transform if _galaxy_container else Transform3D.IDENTITY
-
-	var dur := _transition_duration
-	var cf_frac: float = clampf(_crossfade_duration / dur, 0.0, 1.0) if dur > 0.0 else 1.0
-
-	if _transition_tween and _transition_tween.is_valid():
-		_transition_tween.kill()
-
-	_transition_tween = create_tween()
-	_transition_tween.set_trans(Tween.TRANS_QUAD)
-	_transition_tween.set_ease(Tween.EASE_IN_OUT)
-	_transition_tween.tween_method(
-		func(t: float) -> void:
-			var h := lerpf(start_height, default_zoom_height_pilot, t)
-			_current_height = h
-			_target_height = h
-			global_position = Vector3(
-				lerpf(start_pos.x, target_x, t),
-				h,
-				lerpf(start_pos.z, target_z, t))
-			if _galaxy_container != null:
-				_galaxy_container.global_transform = c_from.interpolate_with(_galaxy_container.get_pilot_lock_transform(), t)
-			var ct: float = clampf((t - (1.0 - cf_frac)) / cf_frac, 0.0, 1.0) if cf_frac > 0.0 else 1.0
-			_set_sun_alpha(ct)
-			if _galaxy_container != null:
-				_galaxy_container.set_current_star_crossfade(1.0 - ct),
-		0.0, 1.0, dur)
-	_transition_tween.finished.connect(_finish_exit_galaxy_map, CONNECT_ONE_SHOT)
-
-	print("[GameCamera] Galaxy map exit — descending to %.0f" % default_zoom_height_pilot)
-
-
-func _finish_exit_galaxy_map() -> void:
-	_galaxy_map_exiting = false
-	_current_height = _target_height
-
-	# Hand the container back to PILOT_LOCK so its _process re-pins to the camera
-	# each frame. Without this it stays in TRANSITION (where _process is a no-op)
-	# and freezes wherever the descent tween left it — detached from the camera.
+	if ship is Node3D:
+		follow(ship)
+		_snap_next = true
+		global_position = _compute_desired_position()
+	else:
+		global_position.y = _current_height
+	_update_orientation()
 	if _galaxy_container != null:
 		_galaxy_container.set_state_pilot_lock()
-
-	var ship = _player_state.get_active_ship() if _player_state else null
-	if ship:
-		follow(ship)
-
-	print("[GameCamera] Pilot mode resumed (Y=%.1f)" % _current_height)
+	_update_celestial_pass()
 
 
 func _galaxy_map_input(event: InputEvent) -> void:
@@ -584,7 +480,7 @@ func _galaxy_map_input(event: InputEvent) -> void:
 			_lmb_drag_accum += m.relative.length()
 		if _rmb_held:
 			_pending_yaw += m.relative.x
-		# Hover: only raycast in MAP_FREE (stars exist; transitions in progress are excluded)
+		# Hover: only raycast in MAP_FREE (stars exist)
 		if _galaxy_map_active and _galaxy_container != null and _galaxy_container.is_map_free():
 			_update_galaxy_hover(m.position)
 
@@ -647,18 +543,24 @@ func _zoom_container(direction: float) -> void:
 	_galaxy_container.global_transform = t
 
 
-## Crossfade helper — fades every StarBody in the current system via the "stars"
-## group, so we never reach into SolarSystem internals (the star owns its fade).
+## Location backdrop (sky layers + star lights) on / off; off while the galaxy map is open.
+func _set_backdrop_shown(on: bool) -> void:
+	for backdrop in EntityRegistry.of(self).query(&"backdrop"):
+		backdrop.visible = on
+	_set_sun_alpha(1.0 if on else 0.0)
+
+
+## Crossfade helper — fades the star lights of the shown location (LocationBackdrop) via the instance
+## registry (the star owns its fade).
 func _set_sun_alpha(a: float) -> void:
-	for s in get_tree().get_nodes_in_group("stars"):
+	for s in EntityRegistry.of(self).query(&"backdrop"):
 		if s.has_method("set_fade_alpha"):
 			s.set_fade_alpha(a)
 
 
-# ─── Selection (deferred — §13) ────────────────────────────────────────────────
-# Left intact but inert: NOT wired into the new container navigation. A follow-up
-# spec defines how a warp destination is picked under the fixed-camera / movable-
-# container model. Kept (not deleted) so that work has a starting point.
+# ─── Selection ─────────────────────────────────────────────────────────────────
+# Click selects a star; a second click on the selected, reachable star confirms
+# the jump (warp_destination_selected → request_warp to its arrival location).
 
 func _try_select_or_focus(screen_pos: Vector2) -> void:
 	var space := get_world_3d().direct_space_state
@@ -669,6 +571,10 @@ func _try_select_or_focus(screen_pos: Vector2) -> void:
 	var hit := space.intersect_ray(query)
 	if hit and hit.collider is GalaxyStar:
 		var star := (hit.collider as GalaxyStar).star_record
+		# Second click on the selected star confirms the jump (system-galaxy_map.md).
+		if _active_selection != null and _active_selection.id == star.id:
+			_try_warp_select(screen_pos)
+			return
 		_active_selection = star
 		if _galaxy_container:
 			_galaxy_container.select_star(star)
@@ -718,22 +624,9 @@ func _is_reachable(star: SFStarRecord) -> bool:
 
 
 func _close_galaxy_map() -> void:
-	_galaxy_map_active = false
-	if _event_bus:
-		_event_bus.game_mode_changed.emit("galaxy_map", "pilot")
-
-
-# ─── Transition Helpers ───────────────────────────────────────────────────────
-
-func _start_camera_tween(target_pos: Vector3, target_rot_degrees: Vector3, duration: float) -> void:
-	if _transition_tween and _transition_tween.is_valid():
-		_transition_tween.kill()
-
-	_transition_tween = create_tween()
-	_transition_tween.set_trans(Tween.TRANS_QUAD)
-	_transition_tween.set_ease(Tween.EASE_IN_OUT)
-	_transition_tween.parallel().tween_property(self, "global_position", target_pos, duration)
-	_transition_tween.parallel().tween_property(self, "rotation_degrees", target_rot_degrees, duration)
+	# The mode owner emits game_mode_changed; _on_game_mode_changed runs the exit sequence.
+	if _player_state:
+		_player_state.request_mode("pilot")
 
 
 # ─── Cursor ───────────────────────────────────────────────────────────────────
@@ -759,6 +652,10 @@ func _compute_desired_position() -> Vector3:
 		return global_position
 
 	var ship_pos: Vector3 = _follow_target.global_position
+	# Past the location radius the camera holds on the nearest point of the circle.
+	var flat := Vector3(ship_pos.x, 0.0, ship_pos.z)
+	if flat.length() > _hold_radius:
+		ship_pos = flat.normalized() * _hold_radius
 
 	# Speed-based cursor blend: at rest the camera centres on the ship; at full
 	# speed the look-point drifts up to cursor_blend_max toward the cursor so the
@@ -770,7 +667,8 @@ func _compute_desired_position() -> Vector3:
 		if _follow_target is RigidBody3D:
 			var rb := _follow_target as RigidBody3D
 			var max_spd: float = rb.get("max_speed") if rb.get("max_speed") != null else 300.0
-			speed_ratio = clampf(rb.linear_velocity.length() / maxf(max_spd, 1.0), 0.0, 1.0)
+			var vel: Vector3 = rb.get_display_velocity() if rb is Ship else rb.linear_velocity
+			speed_ratio = clampf(vel.length() / maxf(max_spd, 1.0), 0.0, 1.0)
 		var raw_offset := (cursor_world - ship_pos) * speed_ratio * cursor_blend_max
 		# Cap drift so the camera never wanders more than cursor_blend_cap from ship
 		if raw_offset.length() > cursor_blend_cap:
@@ -815,6 +713,13 @@ func _update_orientation() -> void:
 
 # ─── Tactical Pan ────────────────────────────────────────────────────────────
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_ENTER:
+		_mouse_in_window = true
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse_in_window = false
+
+
 func _compute_pan_velocity(delta: float) -> Vector3:
 	var pan := Vector3.ZERO
 
@@ -825,9 +730,10 @@ func _compute_pan_velocity(delta: float) -> Vector3:
 	pan.z -= fwd   # forward = -Z in world
 	pan.x += strafe
 
-	# Edge scroll
+	# Edge scroll: only while the mouse is inside a focused window
+	# (the last mouse position stays at the edge after the mouse leaves).
 	var viewport := get_viewport()
-	if viewport:
+	if viewport and _mouse_in_window and get_window().has_focus():
 		var mouse_pos := viewport.get_mouse_position()
 		var screen_size := viewport.get_visible_rect().size
 		if mouse_pos.x < edge_scroll_margin:
@@ -873,30 +779,17 @@ func _update_zoom(delta: float) -> void:
 # ─── Main Loop ────────────────────────────────────────────────────────────────
 
 func _physics_process(delta: float) -> void:
+	PerformanceMonitor.begin("Camera.update")
+	_camera_update(delta)
+	PerformanceMonitor.end("Camera.update")
+
+
+func _camera_update(delta: float) -> void:
 	if not is_inside_tree():
 		return
 
 	if _follow_target != null and not is_instance_valid(_follow_target):
 		release()
-
-	if _is_transitioning:
-		_update_celestial_pass()
-		return
-
-	if _galaxy_map_entering:
-		# Full transform (vertical zoom + look-at slerp) is driven by the entry tween;
-		# just keep the dependent passes in sync.
-		_update_procedural_field()
-		_update_celestial_pass()
-		return
-
-	if _galaxy_map_exiting:
-		# Position is driven by the exit tween; update orientation so tilt eases in
-		# as the camera descends back to pilot height.
-		_update_orientation()
-		_update_procedural_field()
-		_update_celestial_pass()
-		return
 
 	_update_zoom(delta)
 
@@ -920,7 +813,11 @@ func _physics_process(delta: float) -> void:
 		_update_orientation()
 	else:
 		var desired: Vector3 = _compute_desired_position()
-		global_position = _smooth_follow(desired, delta)
+		if _snap_next and _follow_target != null:
+			global_position = desired
+			_snap_next = false
+		else:
+			global_position = _smooth_follow(desired, delta)
 		_update_orientation()
 
 	_update_celestial_pass()

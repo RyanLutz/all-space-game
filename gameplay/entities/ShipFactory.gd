@@ -5,15 +5,11 @@ class_name ShipFactory
 ## happens entirely at spawn time from class/variant data.
 
 var _content_registry: Node
-var _player_state: Node
 var _perf: Node
-var _event_bus: Node
 
 func _ready() -> void:
 	_content_registry = ContentRegistry
-	_player_state = PlayerState
 	_perf = PerformanceMonitor
-	_event_bus = GameEventBus
 
 
 # ─── Public API ─────────────────────────────────────────────────────────────
@@ -25,8 +21,15 @@ func spawn_ship(
 	faction: String,
 	is_player: bool = false,
 	weapon_loadout_override: Dictionary = {},
-	ai_profile_id: String = "default"
+	ai_profile_id: String = "default",
+	parent: Node = null,
+	net_id: int = 0,
+	replica: bool = false,
+	yaw: float = 0.0
 ) -> RigidBody3D:
+	## parent: the location instance node (null = scene root, used by test scenes).
+	## net_id: keep an existing id when a warp rebuilds a ship (system-warp_transition.md §5).
+	## replica: client copy driven by snapshots (system-netcode.md §5.3): frozen, no AI.
 	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
 	if class_data == null:
 		push_error("ShipFactory: unknown class '%s'" % class_id)
@@ -44,8 +47,11 @@ func spawn_ship(
 	# 2. Instantiate base scene
 	var ship_scene := preload("res://gameplay/entities/Ship.tscn")
 	var ship: RigidBody3D = ship_scene.instantiate()
+	# Spawn placement (the only allowed pose write besides replicas, physics spec §2): position and
+	# heading are set once here, before the body enters the tree; nothing turns it after.
 	ship.position = pos
 	ship.position.y = 0.0
+	ship.rotation.y = yaw
 
 	# 3. Resolve loadout
 	var loadout: Dictionary = class_data.default_loadout.duplicate(true)
@@ -64,7 +70,7 @@ func spawn_ship(
 		child.free()
 
 	var parts_path: String = _content_registry.get_asset_path(class_data, "parts")
-	if not parts_path.is_empty() and FileAccess.file_exists(parts_path):
+	if not parts_path.is_empty() and ResourceLoader.exists(parts_path):
 		_assemble_parts(ship, ship_visual, variant_data, parts_path)
 	else:
 		push_warning("ShipFactory: no parts.glb found for %s" % class_id)
@@ -104,14 +110,18 @@ func spawn_ship(
 	if is_player:
 		ship.add_to_group("player")
 		ship.add_to_group("player_fleet")
-		_player_state.set_active_ship(ship)
-
-		# Player ship gets an AIController in autopilot-only mode for tactical
-		# move orders, formation following, and warp emergency-stop.
-		_attach_ai_components(ship, ai_profile_id, true)
+		ship.collision_layer |= AIController.PLAYER_DETECT_LAYER
 	else:
 		ship.add_to_group("ai_ships")
-		_attach_ai_components(ship, ai_profile_id, false)
+	if replica:
+		ship_script.replica = true
+		ship.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		ship.freeze = true
+		ship.set_physics_process(false)
+	else:
+		# Player ship gets an AIPilot (tactical move orders, formation, emergency stop)
+		# and an attack-only AIController (tactical attack orders).
+		_attach_ai_components(ship, ai_profile_id, is_player)
 
 	ship.add_to_group("ships")
 	ship.add_to_group("physics_bodies")
@@ -123,16 +133,37 @@ func spawn_ship(
 	warp.setup(resolved_stats.get("warp", {}))
 	ship.add_child(warp)
 
-	# Add to scene tree
-	var world := get_tree().get_first_node_in_group("world")
-	if world:
-		world.add_child.call_deferred(ship)
-	else:
-		get_tree().get_root().add_child.call_deferred(ship)
-	_event_bus.ship_spawned.emit.call_deferred(ship)
+	# Identity: net_id from the instance registry (system-instance_isolation.md §4).
+	if parent == null:
+		parent = get_tree().get_root()
+	ship_script.net_id = net_id
+	EntityRegistry.of(parent if parent.is_inside_tree() else self).register(ship, &"ship")
+
+	parent.add_child.call_deferred(ship)
+	# The controlled ship reaches the client through Session (ship_spawned → PlayerState).
+	LocationEventBus.of(parent if parent.is_inside_tree() else self).ship_spawned.emit.call_deferred(ship)
 
 	print("[ShipFactory] Spawned %s (%s) for %s at %s" % [display_name, variant_id, faction, pos])
 	return ship
+
+
+## Visual-only hull (parts + faction colours; no body, weapons, stats or registry entry), for
+## client stand-ins such as the warp streak view (system-warp_transition.md §2.2).
+func build_visual(class_id: String, variant_id: String, faction: String) -> Node3D:
+	var class_data: ShipDefinition = _content_registry.get_ship(class_id)
+	if class_data == null or not class_data.variants.has(variant_id):
+		return null
+	var root := Node3D.new()
+	var visual := Node3D.new()
+	visual.name = "ShipVisual"
+	root.add_child(visual)
+	var parts_path: String = _content_registry.get_asset_path(class_data, "parts")
+	if not parts_path.is_empty() and ResourceLoader.exists(parts_path):
+		var tmp := RigidBody3D.new()   # receives the -colonly collision shapes; dropped
+		_assemble_parts(tmp, visual, class_data.variants[variant_id], parts_path)
+		tmp.free()
+	_apply_color_material(root, class_data, faction)
+	return root
 
 
 # ─── AI Component Attachment ────────────────────────────────────────────────
@@ -141,13 +172,16 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 	var profile_data: AIProfile = _content_registry.get_ai_profile(profile_id)
 	if profile_data == null:
 		push_warning("ShipFactory: AI profile '%s' not found, using empty profile" % profile_id)
+		profile_data = AIProfile.new()  # default values; avoids null deref below
 
 	# DetectionVolume — only for combat AI ships, not the player.
 	if not is_player:
 		var detection := Area3D.new()
 		detection.name = "DetectionVolume"
 		detection.collision_layer = 0
-		detection.collision_mask = 1  # detect player physics layer
+		# Player ships only (P7 budget: a mask of 1 overlapped every body in a battle);
+		# AIController widens it for escort fleet ships (system-ai_behavior.md §9).
+		detection.collision_mask = AIController.PLAYER_DETECT_LAYER
 		detection.monitoring = true
 		detection.monitorable = false
 
@@ -158,13 +192,20 @@ func _attach_ai_components(ship: RigidBody3D, profile_id: String, is_player: boo
 		detection.add_child(shape)
 		ship.add_child(detection)
 
-	# AIController — flight + state machine (autopilot-only on player ships).
-	# Must be added after DetectionVolume so its _ready() can find the sibling.
+	# AIPilot flies the ship (system-ai_pilot.md); AIController is the behavior node
+	# (attack-only on player ships). AIController must come before AIPilot in the tree
+	# (it sets the goal, then the pilot writes inputs in the same physics frame) and after
+	# DetectionVolume so its _ready() can find both siblings.
+	var pilot := AIPilot.new()
+	pilot.name = "AIPilot"
+	pilot.profile = profile_data
+	ship.add_child(pilot)
 	const _AI_SCENE := preload("res://gameplay/ai/AIController.tscn")
 	var ai := _AI_SCENE.instantiate() as AIController
 	ai.name = "AIController"
 	ai.profile = profile_data
 	ship.add_child(ai)
+	ship.move_child(ai, pilot.get_index())
 
 
 # ─── Stat Resolution ────────────────────────────────────────────────────────
@@ -323,7 +364,7 @@ func _attach_weapon(hp_node: Node3D, hardpoint: HardpointComponent, weapon_id: S
 
 	# Load weapon model
 	var model_path: String = _content_registry.get_asset_path(weapon_data, "model")
-	if model_path.is_empty() or not FileAccess.file_exists(model_path):
+	if model_path.is_empty() or not ResourceLoader.exists(model_path):
 		push_warning("ShipFactory: weapon model not found for '%s'" % weapon_id)
 		return
 
@@ -500,9 +541,10 @@ func _create_shield_mesh(ship: Ship, ship_visual: Node3D,
 		push_warning("ShipFactory: shield_ripple.gdshader not found — skipping shield mesh")
 		return
 
-	# Radius heuristic: cube-root scale from 1000-unit baseline.
-	# Art pass will tune per-ship via JSON later.
-	var radius: float = maxf(3.0, pow(mass / 1000.0, 0.33) * 4.0)
+	# Radius heuristic from mass (GameplayBalance shield_radius_*; R2: was hardcoded).
+	var bal: GameplayBalance = preload("res://core/resources/default_balance.tres")
+	var radius: float = maxf(bal.shield_radius_min,
+		pow(mass / bal.shield_radius_mass_ref, bal.shield_radius_exponent) * bal.shield_radius_scale)
 
 	const _SHIELD_MESH_SCENE := preload("res://gameplay/entities/ShieldMesh.tscn")
 	var shield_mesh := _SHIELD_MESH_SCENE.instantiate() as ShieldMesh

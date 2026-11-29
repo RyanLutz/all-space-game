@@ -24,7 +24,7 @@ func _process(delta: float) -> void:
 	_simulate_projectile_manager()
 	_simulate_ai_controller()
 	_simulate_physics()
-	_simulate_chunk_streamer()
+	_simulate_location_manager()
 
 	# Update count metrics every 30 frames
 	if _frame_counter % 30 == 0:
@@ -32,9 +32,9 @@ func _process(delta: float) -> void:
 		_fake_ai_ships = 5 + int(cos(_frame_counter * 0.02) * 3)
 		_fake_chunks = 9 + int(sin(_frame_counter * 0.005) * 4)
 
-		_perf.set_count("ProjectileManager.active_count", _fake_projectiles)
+		_perf.set_count("ProjectileManager.dumb_active_count", _fake_projectiles)
 		_perf.set_count("AIController.active_count", _fake_ai_ships)
-		_perf.set_count("ChunkStreamer.loaded_chunks", _fake_chunks)
+		_perf.set_count("LocationManager.entity_count", _fake_chunks)
 		_perf.set_count("Ships.active_count", _fake_ai_ships + 1)  # +1 for player
 
 func _simulate_projectile_manager() -> void:
@@ -79,18 +79,17 @@ func _simulate_physics() -> void:
 
 	_perf.end("Physics.thruster_allocation")
 
-func _simulate_chunk_streamer() -> void:
-	# Occasionally simulate chunk load/unload
+func _simulate_location_manager() -> void:
+	# Occasionally simulate instance activation / sleep
 	if _frame_counter % 120 == 0:
-		_perf.begin("ChunkStreamer.load")
-		# Simulate chunk loading work
+		_perf.begin("LocationManager.activate")
+		# Simulate spawn-table work
 		var data = []
 		for i in range(100):
 			data.append(i * 0.5)
-		_perf.end("ChunkStreamer.load")
+		_perf.end("LocationManager.activate")
 
 	if _frame_counter % 180 == 0:
-		_perf.begin("ChunkStreamer.unload")
-		# Simulate chunk cleanup
-		_perf.end("ChunkStreamer.unload")
+		_perf.begin("LocationManager.deactivate")
+		_perf.end("LocationManager.deactivate")
 

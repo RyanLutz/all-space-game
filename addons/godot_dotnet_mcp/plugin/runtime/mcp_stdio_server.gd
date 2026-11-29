@@ -14,6 +14,7 @@ const MCPResourcesServiceScript = preload("res://addons/godot_dotnet_mcp/plugin/
 const MCPResourcesServiceContextScript = preload("res://addons/godot_dotnet_mcp/plugin/runtime/mcp_resources_service_context.gd")
 const MCPPromptsServiceScript = preload("res://addons/godot_dotnet_mcp/plugin/runtime/mcp_prompts_service.gd")
 const MCPPromptsServiceContextScript = preload("res://addons/godot_dotnet_mcp/plugin/runtime/mcp_prompts_service_context.gd")
+const MCPToolActivityRegistry = preload("res://addons/godot_dotnet_mcp/plugin/runtime/mcp_tool_activity_registry.gd")
 const ToolPresentationService = preload("res://addons/godot_dotnet_mcp/plugin/runtime/tool_presentation_service.gd")
 
 signal request_received(method: String, params: Dictionary)
@@ -25,7 +26,12 @@ var _debug_mode: bool = false
 var _disabled_tools: Dictionary = {}
 var _resources_service = MCPResourcesServiceScript.new()
 var _prompts_service = MCPPromptsServiceScript.new()
+var _processing_stdin := false
+var _transport_generation := 0
+var _last_written_response: Dictionary = {}
 const STDIN_READ_SIZE := 1 # Read incrementally to preserve partial JSON-RPC frames.
+const MAX_STDIN_FRAMES_PER_TICK := 16
+const MAX_STDIN_BYTES_PER_TICK := 8192
 
 
 func _ready() -> void:
@@ -40,11 +46,15 @@ func initialize(tool_loader, debug_mode: bool = false) -> void:
 
 func start() -> void:
 	_enabled = true
+	_transport_generation += 1
+	_buffer = PackedByteArray()
 	_log("stdio transport started", "info")
 
 
 func stop() -> void:
 	_enabled = false
+	_transport_generation += 1
+	_buffer = PackedByteArray()
 	_log("stdio transport stopped", "info")
 
 
@@ -67,21 +77,38 @@ func get_gdscript_lsp_diagnostics_service():
 
 
 func _process(_delta: float) -> void:
-	if _enabled:
-		while true:
-			var chunk: PackedByteArray = OS.read_buffer_from_stdin(STDIN_READ_SIZE)
-			if chunk.is_empty():
+	if _enabled and not _processing_stdin:
+		_processing_stdin = true
+		var generation := _transport_generation
+		var frames_processed := 0
+		var bytes_read := 0
+		while _enabled and generation == _transport_generation and frames_processed < MAX_STDIN_FRAMES_PER_TICK:
+			if await _try_parse_frame(generation):
+				frames_processed += 1
+				continue
+			if bytes_read >= MAX_STDIN_BYTES_PER_TICK:
 				break
-			_buffer.append_array(chunk)
-			if await _try_parse_frame():
+			var read_any := false
+			while bytes_read < MAX_STDIN_BYTES_PER_TICK:
+				var read_size = mini(STDIN_READ_SIZE, MAX_STDIN_BYTES_PER_TICK - bytes_read)
+				var chunk: PackedByteArray = OS.read_buffer_from_stdin(read_size)
+				if chunk.is_empty():
+					break
+				read_any = true
+				bytes_read += chunk.size()
+				_buffer.append_array(chunk)
+			if not read_any:
 				break
+		_processing_stdin = false
 
 	if _tool_loader != null and _tool_loader.has_method("tick"):
 		_tool_loader.tick(_delta)
 
 
-func _try_parse_frame() -> bool:
+func _try_parse_frame(generation: int) -> bool:
 	while true:
+		if not _enabled or generation != _transport_generation:
+			return false
 		var buffer_text: String = _buffer.get_string_from_ascii()
 		var header_end: int = buffer_text.find("\r\n\r\n")
 		if header_end == -1:
@@ -103,13 +130,15 @@ func _try_parse_frame() -> bool:
 		var body_bytes: PackedByteArray = _buffer.slice(body_start, body_start + content_length)
 		var body: String = body_bytes.get_string_from_utf8()
 		_buffer = _buffer.slice(body_start + content_length)
-		await _handle_request(body)
+		await _handle_request(body, generation)
 		return true
 
 	return false
 
 
-func _handle_request(body: String) -> void:
+func _handle_request(body: String, generation: int = -1) -> void:
+	if generation < 0:
+		generation = _transport_generation
 	_log("Parsing request (%d bytes)" % body.length(), "debug")
 	var json := JSON.new()
 	if json.parse(body) != OK:
@@ -124,12 +153,17 @@ func _handle_request(body: String) -> void:
 	var request_dict: Dictionary = request
 	var method: String = str(request_dict.get("method", ""))
 	var params: Variant = request_dict.get("params", {})
-	var signal_params: Dictionary = params if params is Dictionary else {}
 	var has_id: bool = request_dict.has("id")
 	var id: Variant = request_dict.get("id")
+	if not (params is Dictionary):
+		if not has_id:
+			return
+		_write_response(_create_json_rpc_error(-32602, "Invalid params: expected object", id))
+		return
+	var params_dict := params as Dictionary
 
 	_log("Method: %s" % method, "debug")
-	request_received.emit(method, signal_params)
+	request_received.emit(method, params_dict)
 
 	# Notifications (no id) get no response
 	if not has_id:
@@ -150,22 +184,25 @@ func _handle_request(body: String) -> void:
 		"tools/list":
 			response = _handle_tools_list(id)
 		"tools/call":
-			response = await _handle_tools_call_async(params, id)
+			response = await _handle_tools_call_async(params_dict, id)
 		"resources/list":
-			response = _handle_resources_list(params, id)
+			response = _handle_resources_list(params_dict, id)
 		"resources/templates/list":
-			response = _handle_resources_templates_list(params, id)
+			response = _handle_resources_templates_list(params_dict, id)
 		"resources/read":
-			response = _handle_resources_read(params, id)
+			response = _handle_resources_read(params_dict, id)
 		"prompts/list":
-			response = _handle_prompts_list(params, id)
+			response = _handle_prompts_list(params_dict, id)
 		"prompts/get":
-			response = _handle_prompts_get(params, id)
+			response = _handle_prompts_get(params_dict, id)
 		"ping":
 			response = _create_json_rpc_response({}, id)
 		_:
 			response = _create_json_rpc_error(-32601, "Method not found: %s" % method, id)
 
+	if not _enabled or generation != _transport_generation:
+		_log("Dropping stdio response after transport stop or restart", "debug")
+		return
 	_write_response(response)
 
 
@@ -190,15 +227,26 @@ func _handle_tools_list(id) -> Dictionary:
 	}, id)
 
 
-func _handle_tools_call(params: Dictionary, id) -> Dictionary:
+func _handle_tools_call(params, id) -> Dictionary:
 	return await _handle_tools_call_async(params, id)
 
 
-func _handle_tools_call_async(params: Dictionary, id) -> Dictionary:
+func _handle_tools_call_async(params, id) -> Dictionary:
+	if not (params is Dictionary):
+		return _create_json_rpc_error(-32602, "Invalid params: expected object", id)
+	var params_dict := params as Dictionary
+	if params_dict.has("arguments") and not (params_dict.get("arguments") is Dictionary):
+		return _create_tool_response({"success": false, "error": "Tool arguments must be an object"}, id)
 	if _tool_loader == null:
 		return _create_json_rpc_error(-32603, "Tool loader not initialized", id)
-	var tool_name := str(params.get("name", ""))
-	var arguments = params.get("arguments", {})
+	var tool_name := str(params_dict.get("name", ""))
+	var arguments = params_dict.get("arguments", {})
+	if not (arguments is Dictionary):
+		arguments = {}
+	else:
+		arguments = (arguments as Dictionary).duplicate(true)
+	if not (arguments as Dictionary).has("_mcp_context") and params_dict.get("_mcp_context", null) is Dictionary:
+		(arguments as Dictionary)["_mcp_context"] = (params_dict.get("_mcp_context", {}) as Dictionary).duplicate(true)
 
 	if tool_name.is_empty():
 		return _create_tool_response({"success": false, "error": "Missing tool name"}, id)
@@ -330,6 +378,8 @@ func _normalize_tool_result(result) -> Dictionary:
 	var normalized: Dictionary = result.duplicate(true)
 	normalized["success"] = bool(normalized.get("success", true))
 	var reserved := {"success": true, "data": true, "message": true, "error": true, "hints": true}
+	if MCPToolActivityRegistry.is_protocol_activity_summary(normalized.get("activity", null)):
+		reserved["activity"] = true
 	var extra := {}
 	for key in normalized.keys():
 		if not reserved.has(key):
@@ -360,6 +410,7 @@ func _create_json_rpc_error(code: int, message: String, id) -> Dictionary:
 
 
 func _write_response(obj: Dictionary) -> void:
+	_last_written_response = obj.duplicate(true)
 	var body := JSON.stringify(_sanitize_for_json(obj))
 	var body_bytes := body.to_utf8_buffer()
 	# Content-Length frame; print() appends \n which is fine as inter-frame whitespace

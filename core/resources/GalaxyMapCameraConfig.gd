@@ -15,16 +15,6 @@ class_name GalaxyMapCameraConfig
 @export var focus_distance_max: float = 600.0
 @export var focus_default_distance: float = 100.0
 
-# ── Transition tuning (feature_spec-pilot_galaxy_transition.md §4, §10) ──────────
-@export_group("Transition")
-## Pilot ↔ galaxy-map zoom-out/zoom-in (ascent/descent) duration, in seconds.
-## This is the overall transition speed.
-@export var transition_duration: float = 2.5
-## Sun ↔ galaxy-star crossfade duration, in seconds. The fade runs in the first
-## (enter) / last (exit) `crossfade_duration` seconds of the transition. Keep ≤
-## transition_duration.
-@export var crossfade_duration: float = 0.6
-
 # ── Pilot offset + map interaction (feature_spec-pilot_galaxy_transition.md §4) ──
 @export_group("Pilot & Map Interaction")
 ## Tiny height above the play plane (along the tilted up-axis) where the current
@@ -46,3 +36,6 @@ class_name GalaxyMapCameraConfig
 ## Momentum decay rate (1/seconds; higher = faster stop). Applied to translation
 ## and rotation independently after input ends: velocity *= exp(-damping * delta).
 @export var container_drag_damping: float = 4.0
+## Route line (Q5) width as a fraction of the camera's distance to the line's midpoint
+## (keeps a near-constant width on screen at every zoom).
+@export var route_width: float = 0.004

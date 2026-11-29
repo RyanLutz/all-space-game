@@ -4,21 +4,12 @@
 [ext_resource type="Resource" uid="uid://4vcdbnx4q3a1" path="res://data/galaxy_data_config.tres" id="2"]
 [ext_resource type="Resource" uid="uid://casvhx024lvl8" path="res://data/galaxy_scene_config.tres" id="3"]
 [ext_resource type="Resource" path="res://data/galaxy_camera_config.tres" id="4"]
+[ext_resource type="Resource" path="res://data/net_config.tres" id="5"]
+[ext_resource type="Resource" path="res://data/locations_config.tres" id="6"]
+[ext_resource type="Resource" path="res://data/warp_config.tres" id="7"]
 
 [resource]
 script = ExtResource("1")
-asteroid_fields = {
-"asteroids_per_field_max": 12,
-"asteroids_per_field_min": 3,
-"field_radius_max": 300,
-"field_radius_min": 80,
-"max_fields_per_chunk": 3,
-"size_weights": {
-"large": 0.1,
-"medium": 0.35,
-"small": 0.55
-}
-}
 asteroid_hp = {
 "large": 250,
 "medium": 100,
@@ -28,10 +19,6 @@ asteroid_scale = {
 "large": 1.8,
 "medium": 1,
 "small": 0.6
-}
-ai_spawn_points = {
-"max_per_chunk": 2,
-"min_distance_from_center": 400
 }
 debris = {
 "count_max": 5,
@@ -44,13 +31,7 @@ galaxy_data = ExtResource("2")
 galaxy_scene = ExtResource("3")
 galaxy_camera = ExtResource("4")
 orchestrator = {
-"cinematic_thrust_fraction": 1,
-"entry_distance": 4500,
-"exit_thrust_duration": 2,
-"fade_duration": 0.6,
-"fly_in_duration": 2.5,
-"fly_in_thrust_fraction": 0.7,
-"player_faction": "axum",
+"player_faction": "independent",
 "player_ship_class": "axum-fighter-1",
 "player_ship_variant": "axum_fighter_patrol",
 "player_starting_loadout": {
@@ -67,11 +48,25 @@ orchestrator = {
 "sharps_hp_wing_stbd": "pulse_laser"
 }
 },
+"player_starting_escorts": [{
+"ai_profile": "fleet_default",
+"offset": [-60.0, 60.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}, {
+"ai_profile": "fleet_default",
+"offset": [60.0, 60.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}, {
+"ai_profile": "fleet_default",
+"offset": [0.0, 120.0],
+"ship_class": "axum-fighter-1",
+"variant": "axum_fighter_patrol"
+}],
+"start_location_id": "sol_start/station_1",
 "starting_system_id": "sol_start"
 }
-solar_system = {
-"icon_lod_distance": 8000,
-"origin_shift_threshold": 10000,
-"physics_bodies_group": "physics_bodies",
-"warp_key": "warp"
-}
+net = ExtResource("5")
+locations = ExtResource("6")
+warp = ExtResource("7")

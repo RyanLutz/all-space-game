@@ -48,7 +48,7 @@ func _draw() -> void:
 		return
 
 	# ── Background ────────────────────────────────────────────────────────────
-	draw_circle(_center, _radius, Color(0.016, 0.039, 0.078, 0.96))
+	draw_circle(_center, _radius, UITokens.RADAR_BG)
 
 	# ── Inner range rings ─────────────────────────────────────────────────────
 	for i in RING_COUNT:
@@ -73,7 +73,7 @@ func _draw() -> void:
 
 	# ── Sweep line ────────────────────────────────────────────────────────────
 	var sweep_end := _center + Vector2(cos(_sweep_angle), sin(_sweep_angle)) * _radius
-	draw_line(_center, sweep_end, Color(0.133, 0.800, 0.659, 0.65), 1.5)
+	draw_line(_center, sweep_end, UITokens.RADAR_SWEEP, 1.5)
 
 	# ── Outer border ─────────────────────────────────────────────────────────
 	draw_arc(_center, _radius, 0.0, TAU, 128, UITokens.GREY_20, 1.5)
@@ -88,12 +88,14 @@ func _draw() -> void:
 	var player_pos := player_ship.global_position
 	var range_sq   := radar_range * radar_range
 
-	for node in get_tree().get_nodes_in_group("ships"):
+	for node in EntityRegistry.of(player_ship).query(&"ship"):
 		if node == player_ship:
 			continue
 		if not node is Node3D:
 			continue
 		var target := node as Node3D
+		if not target.is_inside_tree():
+			continue   # registered on spawn, added to the tree a frame later (deferred add)
 		var delta_world := target.global_position - player_pos
 		# Cull before coordinate conversion
 		var dist_sq := delta_world.x * delta_world.x + delta_world.z * delta_world.z

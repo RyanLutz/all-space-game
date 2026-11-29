@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="LocationKind" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
+[ext_resource type="Script" path="res://core/resources/LocationBackgroundLayer.gd" id="2"]
+
+[sub_resource type="Resource" id="layer_nebula"]
+script = ExtResource("2")
+source = "nebula"
+params = {
+"angular_radius_deg": 40.0,
+"chance": 1.0,
+"distance": 1200000.0,
+"offset_deg": 25.0,
+"opacity_max": 0.55,
+"opacity_min": 0.3
+}
+
+[sub_resource type="Resource" id="layer_star_body"]
+script = ExtResource("2")
+source = "star_body"
+params = {
+"distance": 1000000.0,
+"offset_deg": 24.0,
+"max_angular_radius_deg": 30.0,
+"orbit_fraction": 1.0
+}
+
+[resource]
+script = ExtResource("1")
+display_name = "Site"
+order = 40
+placement = "random"
+id_format = "site_{n}"
+name_format = "Site {n}"
+count_min = 0
+count_max = 0
+distance = 6000.0
+distance_max = 30000.0
+background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body")])

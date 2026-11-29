@@ -3,20 +3,11 @@ class_name WorldConfig
 
 ## Typed resource for world configuration. Replaces raw JSON world_config.
 
-@export var chunk_size: float = 2000.0
-@export var load_radius: int = 2
-
-# ─── Asteroid Fields ────────────────────────────────────────────────────────────
-@export var asteroid_fields: Dictionary = {}
-
 # ─── Asteroid HP & Scale ────────────────────────────────────────────────────────
 @export var asteroid_hp: Dictionary = {}
 @export var asteroid_scale: Dictionary = {}
 
-# ─── AI Spawn Points ────────────────────────────────────────────────────────────
-@export var ai_spawn_points: Dictionary = {}
-
-# ─── Debris ─────────────────────────────────────────────────────────────────────
+# ─── Debris (asteroid break-up fragments) ────────────────────────────────────────
 @export var debris: Dictionary = {}
 
 # ─── Galaxy Data (procedural generation) ────────────────────────────────────────
@@ -31,5 +22,9 @@ class_name WorldConfig
 # ─── Orchestrator ───────────────────────────────────────────────────────────────
 @export var orchestrator: Dictionary = {}
 
-# ─── Solar System ───────────────────────────────────────────────────────────────
-@export var solar_system: Dictionary = {}
+# ─── Locations + warp (system-locations.md §4.2, system-warp_transition.md §6) ───
+@export var locations: LocationsConfig = null
+@export var warp: WarpConfig = null
+
+# ─── Net / command path (system-netcode.md §6) ─────────────────────────────────────
+@export var net: NetConfig = null

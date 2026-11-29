@@ -1,12 +1,9 @@
 extends Node3D
 
-const EscortQueue := preload("res://gameplay/fleet_command/EscortQueue.gd")
-const FormationController := preload("res://gameplay/fleet_command/FormationController.gd")
-const StanceController := preload("res://gameplay/fleet_command/StanceController.gd")
 const TacticalContextMenu := preload("res://ui/tactical/ContextMenu.gd")
 const EscortPanel := preload("res://ui/tactical/EscortPanel.gd")
 
-## Step 12/13/14/15 — Player vs AI, Pilot + Tactical mode loop, Fleet Command, ChunkStreamer.
+## Step 12/13/14 — Player vs AI, Pilot + Tactical mode loop, Fleet Command, asteroid field.
 ##
 ## Controls (Pilot mode):
 ##   W / S / A / D  — thrust (InputMap: move_forward, move_backward, move_left, move_right)
@@ -44,15 +41,15 @@ var _ship_factory: ShipFactory = null
 var _input_manager: InputManager = null
 var _selection_state: SelectionState = null
 var _tactical_input: TacticalInputHandler = null
-var _escort_queue: EscortQueue = null
-var _formation_controller: FormationController = null
-var _stance_controller: Node = null
 var _context_menu: TacticalContextMenu = null
 var _escort_panel: EscortPanel = null
-var _chunk_streamer: ChunkStreamer = null
 var _cursor_indicator: MeshInstance3D = null
 var _debug_grid: MeshInstance3D = null
 var _debug_visible: bool = false
+
+@export_group("Asteroids")
+@export var asteroid_count: int = 40
+@export var asteroid_area_radius: float = 2500.0
 
 @export_group("Player ship")
 @export var player_class_id: String = "axum-fighter-1"
@@ -107,21 +104,8 @@ func _ready() -> void:
 	_tactical_input.set_selection_state(_selection_state)
 	add_child(_tactical_input)
 
-	_escort_queue = EscortQueue.new()
-	_escort_queue.name = "EscortQueue"
-	add_child(_escort_queue)
-
-	_stance_controller = preload("res://gameplay/fleet_command/StanceController.gd").new()
-	_stance_controller.name = "StanceController"
-	add_child(_stance_controller)
-
-	# Register StanceController so AIController can find it
-
-
-	_formation_controller = FormationController.new()
-	_formation_controller.name = "FormationController"
-	_formation_controller.set_escort_queue(_escort_queue)
-	add_child(_formation_controller)
+	# EscortQueue / StanceController / FormationController are per-player server
+	# components in Session (P5); nothing to create here.
 
 	# ─── Tactical UI (CanvasLayer) ─────────────────────────────────────
 	var tactical_ui := CanvasLayer.new()
@@ -131,7 +115,6 @@ func _ready() -> void:
 
 	_context_menu = TacticalContextMenu.new()
 	_context_menu.name = "ContextMenu"
-	_context_menu.set_escort_queue(_escort_queue)
 	tactical_ui.add_child(_context_menu)
 
 	_escort_panel = EscortPanel.new()
@@ -198,11 +181,13 @@ func _ready() -> void:
 		else:
 			push_error("[PilotLoopTest] Failed to spawn fleet ship %d." % (i + 1))
 
-	# ─── Chunk Streamer ────────────────────────────────────────────────
-	_chunk_streamer = ChunkStreamer.new()
-	_chunk_streamer.name = "ChunkStreamer"
-	add_child(_chunk_streamer)
-	_chunk_streamer.set_follow_target(_player_ship)
+	# ─── Asteroid field (same spawn-table path as locations; replaces ChunkStreamer) ──
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	LocationSpawner.run(self, [{
+		"type": "asteroids", "count": asteroid_count, "area_radius": asteroid_area_radius,
+		"center": [0.0, 0.0], "size_weights": {"small": 0.55, "medium": 0.35, "large": 0.1},
+	}], rng, null, 1000, 250)
 
 	print("[PilotLoopTest] Player: %s  |  Enemy: %s  |  Fleet ships: 2" % [
 		_player_ship.display_name,
@@ -264,7 +249,7 @@ func _create_debug_grid() -> MeshInstance3D:
 
 	# Load the grid texture
 	var texture_path := "res://assets/textures/debug/grid.png"
-	if FileAccess.file_exists(texture_path):
+	if ResourceLoader.exists(texture_path):
 		var texture := load(texture_path)
 		material.albedo_texture = texture
 		material.uv1_scale = Vector3(50, 50, 1)

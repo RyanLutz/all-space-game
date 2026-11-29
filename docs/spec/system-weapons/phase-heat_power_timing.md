@@ -3,17 +3,18 @@
 
 ## Overview
 
-WeaponComponent and HardpointComponent currently run all per-frame logic in
-`_process()` (render frame), which makes fire rates, cooldowns, heat generation,
-and passive cooling **framerate-dependent**. A player at 30fps fires half as fast
-as one at 60fps. This spec defines the migration to `_physics_process()` and the
-proper delta-based integration for all weapon timing.
+WeaponComponent and HardpointComponent run all gameplay timing in `_physics_process()`:
+fire cooldowns, heat generation, passive cooling, the overheat lockout, beam hitscans and power
+draw. This spec records that integration.
 
-**Status:** NOT YET IMPLEMENTED. Code review found `_process` used for:
-- Weapon firing logic (all archetypes)
-- Beam duration and hitscan ticks
-- Heat generation and passive cooling
-- Overheat lockout timers
+**Status:** Implemented (rewritten as built 2026-11-28, R3, D-5). On a client replica ship
+(`owner_ship.replica`) `HardpointComponent._physics_process` returns early: heat and aim come
+from the server weapon-state message (`system-netcode.md §5.1.3`).
+
+Heat tunables are per hardpoint from `GameplayBalance` (`core/resources/default_balance.tres`):
+`default_heat_capacity`, `default_passive_cooling`, `default_overheat_cooldown`, and the
+damage-state heat multipliers `damaged_heat_multiplier` / `critical_heat_multiplier` (D-27).
+`heat_per_shot` is copied from the weapon at assembly.
 
 **Design goals:**
 - Fire rate, heat, and power are deterministic at any framerate
@@ -35,15 +36,13 @@ proper delta-based integration for all weapon timing.
 ## Architecture
 
 ```
-Ship.gd _physics_process
-    └── WeaponComponent._physics_process
-            ├── _update_cooldown(delta)       ← was in _process
-            ├── _update_heat(delta)           ← was in _process
-            ├── _update_beam(delta)           ← was in _process
-            └── _try_fire()                    ← was in _process
-    └── HardpointComponent._physics_process
-            ├── _update_cooling(delta)        ← was in _process
-            └── _update_overheat_timer(delta)  ← was in _process
+WeaponComponent._physics_process (wrapped in Weapons.update)
+    ├── fire cooldown -= delta
+    └── fire (per archetype): power draw, heat (HardpointComponent.apply_heat), request_* signal
+HardpointComponent._physics_process
+    ├── turret / gimbal aim
+    ├── passive cooling (always, also during the lockout)
+    └── overheat timer
 ```
 
 **Key design decision:** Move all game-state-mutating logic to `_physics_process`.
@@ -58,92 +57,58 @@ remain in `_process` for smoothness, but must never affect gameplay state.
 
 ```gdscript
 # In WeaponComponent._physics_process(delta)
-func _update_cooldown(delta: float) -> void:
-    if _cooldown_remaining > 0.0:
-        _cooldown_remaining -= delta
-        if _cooldown_remaining <= 0.0:
-            _cooldown_remaining = 0.0
-            _ready_to_fire = true
+if _fire_cooldown > 0.0:
+    _fire_cooldown -= delta
+# a shot is allowed when _fire_cooldown <= 0; firing sets _fire_cooldown = cooldown
 ```
-
-**Was:** `_cooldown_remaining -= delta` in `_process(delta)` where `delta` is frame time.
-**Now:** Same math, but `delta` is physics timestep (constant at 60fps unless time scaling).
 
 ### Heat Integration
 
 ```gdscript
 # In HardpointComponent._physics_process(delta)
 func _update_cooling(delta: float) -> void:
-    if heat_current > 0.0 and not _overheat_locked:
-        heat_current = maxf(0.0, heat_current - passive_cooling * delta)
+    # Cools always, also during the overheat lockout (weapons spec §7; D-1 2026-11-28:
+    # the old `and not _overheat_locked` left heat at capacity, so the weapon overheated
+    # again on its first shot after the lockout and never fired with the trigger held).
+    heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 
-# In WeaponComponent._physics_process(delta) — when firing
-func _apply_heat(amount: float) -> void:
-    hardpoint.heat_current += amount
-    if hardpoint.heat_current >= hardpoint.heat_capacity:
-        hardpoint.heat_current = hardpoint.heat_capacity
-        _enter_overheat()
+# HardpointComponent.apply_heat(amount) — called by WeaponComponent when it fires
+func apply_heat(amount: float) -> void:
+    heat_current += amount * _get_damage_state_heat_multiplier()
+    if heat_current >= heat_capacity:
+        heat_current = heat_capacity
+        trigger_overheat()   # is_overheated = true; _overheat_timer = overheat_cooldown
 ```
-
-**Was:** Heat added per render frame (inconsistent at different framerates).
-**Now:** Heat added per physics tick. `heat_per_shot` stays the same — the shot
-happens in `_physics_process`, so the heat is applied at the same tick.
 
 ### Beam Integration
 
-```gdscript
-# In WeaponComponent._physics_process(delta)
-func _update_beam(delta: float) -> void:
-    if not _beam_active:
-        return
-    
-    # Damage tick accumulator
-    _beam_damage_accumulator += damage_per_second * delta
-    
-    if _beam_damage_accumulator >= 1.0:
-        var ticks := floori(_beam_damage_accumulator)
-        _beam_damage_accumulator -= ticks
-        for i in ticks:
-            _fire_hitscan()  # one hitscan per accumulated unit
-    
-    # Heat and power per second
-    hardpoint.heat_current += heat_per_second * delta
-    _draw_power(power_per_second * delta)
-    
-    # Visual update (can stay in _process for smoothness)
-    _update_beam_visuals()
-```
-
-**Was:** `_fire_hitscan()` called every `_process` frame. At 144fps = 144 hits/sec.
-**Now:** Damage accumulates in `_physics_process` and fires discrete hitscans when
-the accumulator crosses integer thresholds. At 60fps physics tick = consistent
-damage regardless of render framerate.
+As built (D-3, 2026-11-28): there is no accumulator. While the beam fires, `WeaponComponent`
+draws `power_per_second × delta`, adds `heat_per_second × delta`, and sends one hitscan per
+physics tick; `DamageResolver` deals `damage_per_second × physics tick` per hit. So beam DPS does
+not depend on the frame rate.
 
 ### Overheat Lockout
 
 ```gdscript
 # In HardpointComponent._physics_process(delta)
-func _update_overheat_timer(delta: float) -> void:
-    if _overheat_locked:
-        _overheat_timer -= delta
-        if _overheat_timer <= 0.0:
-            _overheat_locked = false
-            _overheat_timer = 0.0
+if is_overheated:
+    _overheat_timer -= delta
+    if _overheat_timer <= 0.0:
+        is_overheated = false
 ```
 
-**Was:** Timer decremented by render `delta`. Lockout duration varies with framerate.
-**Now:** Timer decremented by physics `delta`. Lockout duration is exact.
+While `is_overheated`, the hardpoint refuses to fire.
 
 ---
 
 ## Files
 
-| Path | Action | Description |
-|---|---|---|
-| `gameplay/weapons/WeaponComponent.gd` | **Modify** | Move all gameplay logic from `_process` to `_physics_process` |
-| `gameplay/weapons/HardpointComponent.gd` | **Modify** | Move heat cooling and overheat timer from `_process` to `_physics_process` |
-| `gameplay/weapons/BeamRenderer.gd` | **No change** | Visual-only; may stay in `_process` |
-| `gameplay/weapons/MuzzleFlashPlayer.gd` | **No change** | Visual-only; may stay in `_process` |
+| Path | Description |
+|---|---|
+| `gameplay/weapons/WeaponComponent.gd` | Fire timing, power, heat, beam hitscans in `_physics_process` |
+| `gameplay/weapons/HardpointComponent.gd` | Cooling, overheat timer, aim in `_physics_process` |
+| `gameplay/effects/BeamRenderer.gd` | Visual only (`_process`) |
+| `gameplay/effects/MuzzleFlashPlayer.gd` | Visual only |
 
 ---
 
@@ -158,11 +123,9 @@ that calls them changes.
 
 | Metric | Name | Where |
 |---|---|---|
-| Weapon update total | `WeaponComponent.update` | Wrap `_physics_process` body |
-| Hardpoint update total | `HardpointComponent.update` | Wrap `_physics_process` body |
+| Weapon update, per weapon | `Weapons.update` | Wraps `WeaponComponent._physics_process` |
 
-*(Note: these metrics do not yet exist in the canonical table. Add them to
-`system-performance_monitor.md` before implementing.)*
+`HardpointComponent` has no metric of its own (small per-hardpoint work).
 
 ---
 
@@ -179,9 +142,8 @@ that calls them changes.
 
 - Physics timestep is 60fps (Godot default). If physics timestep changes, heat/cool
   rates scale naturally with `delta`.
-- Beam damage accumulator starts at 0.0 and carries over between frames.
 - Discrete firing (ballistic, pulse, missile) does not need an accumulator — one shot
-  per `_physics_process` call where `_ready_to_fire` is true and fire input is active.
+  per `_physics_process` call when the cooldown is 0 and fire input is active.
 
 ---
 
@@ -191,5 +153,6 @@ that calls them changes.
 - [ ] Beam DPS is identical at 30fps, 60fps, and 120fps
 - [ ] Heat generation and cooling rates are identical at any framerate
 - [ ] Overheat lockout duration is exact (e.g., 2.0s = 120 physics ticks at 60fps)
+- [x] Heat cools during the lockout (CombatRulesCheck, D-1)
 - [ ] No `_process` function in WeaponComponent or HardpointComponent mutates gameplay state
 - [ ] Visual effects (muzzle flash, beam mesh) remain smooth at high framerates

@@ -13,6 +13,8 @@ var _active: bool = false
 # resource supplies authored materials (those manage their own appearance).
 var _proc_placeholder: ParticleProcessMaterial = null
 var _draw_placeholder: StandardMaterial3D = null
+var _scale_curve_tex: CurveTexture = null
+var _proc_source: Material = null   # authored or placeholder material; never mutated
 
 
 func configure(res: ParticleAtomResource) -> void:
@@ -27,11 +29,13 @@ func configure(res: ParticleAtomResource) -> void:
 	amount = maxi(1, res.particle_count)
 	visibility_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 
-	if res.process_material != null:
-		process_material = res.process_material
-	else:
-		_proc_placeholder = _build_placeholder_process(res)
-		process_material = _proc_placeholder
+	# Own copy, built once and edited in place per spawn: per-spawn duplicates
+	# swapped the process material on every play and left the GPU uniform set
+	# null ("uniform_set is null" spam, audit_findings.md N-18).
+	_proc_source = res.process_material if res.process_material != null else _build_placeholder_process(res)
+	process_material = _proc_source.duplicate()
+	if res.process_material == null:
+		_proc_placeholder = process_material
 	draw_pass_1 = _build_draw_mesh(res)
 
 	set_process(false)
@@ -60,12 +64,9 @@ func _apply_particle_params(params: Dictionary) -> void:
 	if pm == null:
 		return
 
-	# Always duplicate before mutating so Godot detects all property changes
-	# (especially scale_curve) when the material is re-assigned.
-	pm = pm.duplicate()
-	process_material = pm
-	if _proc_placeholder != null:
-		_proc_placeholder = pm
+	# Reset this node's own material copy from the authored source, then mutate
+	# it in place (see configure()).
+	_reset_process_material(pm)
 
 	if params.has("speed"):
 		# speed is a multiplier on the authored material values, not an absolute.
@@ -88,13 +89,17 @@ func _apply_particle_params(params: Dictionary) -> void:
 		var es := float(params["end_size"])
 		var start_s := float(params.get("start_size", 1.0))
 		var ratio := es / maxf(start_s, 0.001)
-		var curve := Curve.new()
-		curve.add_point(Vector2(0.0, 1.0))
-		curve.add_point(Vector2(1.0, ratio))
-		curve.bake()
-		var ct := CurveTexture.new()
-		ct.curve = curve
-		pm.scale_curve = ct
+		# One CurveTexture per node, edited in place: a new texture per spawn left
+		# the particle material bound to a texture RID that was not created yet
+		# or already freed ("uniform_set is null" spam, audit_findings.md N-18).
+		if _scale_curve_tex == null:
+			_scale_curve_tex = CurveTexture.new()
+			_scale_curve_tex.curve = Curve.new()
+			_scale_curve_tex.curve.add_point(Vector2(0.0, 1.0))
+			_scale_curve_tex.curve.add_point(Vector2(1.0, ratio))
+		else:
+			_scale_curve_tex.curve.set_point_value(1, ratio)
+		pm.scale_curve = _scale_curve_tex
 
 	if params.has("direction"):
 		pm.direction = params["direction"] as Vector3
@@ -114,6 +119,21 @@ func _apply_particle_params(params: Dictionary) -> void:
 		explosiveness = clampf(float(params["explosiveness"]), 0.0, 1.0)
 
 
+## Restore the per-spawn-mutable fields of this node's material from its source.
+func _reset_process_material(pm: Material) -> void:
+	var src := _proc_source as ParticleProcessMaterial
+	var dst := pm as ParticleProcessMaterial
+	if dst == null or src == null:
+		return
+	dst.initial_velocity_min = src.initial_velocity_min
+	dst.initial_velocity_max = src.initial_velocity_max
+	dst.spread = src.spread
+	dst.direction = src.direction
+	dst.scale_min = src.scale_min
+	dst.scale_max = src.scale_max
+	dst.scale_curve = src.scale_curve
+
+
 ## Per-spawn colour/alpha override. Always reapply so pooled reuse falls back
 ## to the resource default when a param is absent.
 func _apply_color_override(params: Dictionary) -> void:
@@ -122,14 +142,14 @@ func _apply_color_override(params: Dictionary) -> void:
 		col.a *= float(params["alpha"])
 	if _proc_placeholder != null:
 		_proc_placeholder.color = col
-		if _res.use_color_ramp:
-			var end_col: Color = params.get("color_end", _res.color_end)
-			var ramp := Gradient.new()
+		if _res.use_color_ramp and _proc_placeholder.color_ramp is GradientTexture1D:
+			# Recolour the existing ramp in place. A new GradientTexture1D per spawn
+			# left the particle material bound to a texture whose RID was not yet
+			# created / already freed, and the GPU uniform set failed every draw
+			# ("uniform_set is null" spam, audit_findings.md N-18).
+			var ramp := (_proc_placeholder.color_ramp as GradientTexture1D).gradient
 			ramp.set_color(0, col)
-			ramp.set_color(1, end_col)
-			var ramp_tex := GradientTexture1D.new()
-			ramp_tex.gradient = ramp
-			_proc_placeholder.color_ramp = ramp_tex
+			ramp.set_color(1, params.get("color_end", _res.color_end))
 	if _draw_placeholder != null:
 		_draw_placeholder.albedo_color = col
 		_draw_placeholder.emission = Color(col.r, col.g, col.b)

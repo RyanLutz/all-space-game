@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/WarpTransitCheck.gd" id="1_wtc"]
+
+[node name="WarpTransitCheck" type="Node"]
+script = ExtResource("1_wtc")

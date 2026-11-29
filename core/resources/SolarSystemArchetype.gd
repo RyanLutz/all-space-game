@@ -6,6 +6,4 @@ class_name SolarSystemArchetype
 @export var archetypes: Dictionary = {}
 @export var generation: Dictionary = {}
 @export var visual: Dictionary = {}
-@export var exclusion_zone: Dictionary = {}
-@export var warp: Dictionary = {}
 @export var belt: Dictionary = {}

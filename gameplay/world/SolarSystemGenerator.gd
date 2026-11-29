@@ -2,10 +2,33 @@ class_name SolarSystemGenerator
 extends RefCounted
 
 ## Pure generation logic — no scene manipulation.
-## Returns a Dictionary manifest; SolarSystem reads it and instantiates nodes.
+## Returns a Dictionary manifest with the system's LocationDefinitions;
+## LocationDirectory caches it and LocationInstance builds backdrops from it.
 ## Deterministic: same system_id + galaxy_seed always produces the same manifest.
 
+## Manifest plus "locations": Array[LocationDefinition] (system-locations.md §5.1).
 func generate(system_id: String, galaxy_seed: int, cfg: Dictionary) -> Dictionary:
+	var manifest := _generate_manifest(system_id, galaxy_seed, cfg)
+	var loc_cfg := LocationDirectory.config()
+	manifest["locations"] = _generate_locations(manifest, system_id, galaxy_seed, loc_cfg)
+	return manifest
+
+
+## The archetype config Dictionary the generator reads, built from the resource.
+static func load_archetype_config() -> Dictionary:
+	var res: SolarSystemArchetype = ResourceLoader.load("res://data/solar_system_archetypes.tres")
+	if res == null:
+		push_error("SolarSystemGenerator: cannot load solar_system_archetypes.tres")
+		return {}
+	return {
+		"archetypes": res.archetypes,
+		"generation": res.generation,
+		"visual":     res.visual,
+		"belt":       res.belt,
+	}
+
+
+func _generate_manifest(system_id: String, galaxy_seed: int, cfg: Dictionary) -> Dictionary:
 	# Hand-authored override takes precedence over procedural generation
 	var override_path := "res://content/systems/%s/system.tres" % system_id
 	if ResourceLoader.exists(override_path):
@@ -20,6 +43,10 @@ func generate(system_id: String, galaxy_seed: int, cfg: Dictionary) -> Dictionar
 	var planets  := _generate_planets(rng, archetype, cfg)
 	var belts    := _generate_belts(rng, archetype, planets, cfg)
 
+	# Keys no system reads since the chunk streamer and Star.gd went (C-21): stars
+	# star_center_depth / exclusion_radius / light_range, planets planet_depth / orbit_speed /
+	# moons, belts density_multiplier / asteroid_type_weights. Kept on purpose: their rng draws
+	# fix the sequence, so removing them changes every generated system (LocationKindCheck golden).
 	return {
 		"system_id": system_id,
 		"seed":      system_seed,
@@ -43,8 +70,6 @@ func _generate_stars(rng: RandomNumberGenerator, archetype: String,
 		cfg: Dictionary) -> Array:
 	var arch: Dictionary = cfg.get("archetypes", {}).get(archetype, {})
 	var vis:  Dictionary = cfg.get("visual", {})
-	var ez:   Dictionary = cfg.get("exclusion_zone", {})
-	var dps: float = float(ez.get("damage_per_second", 150.0))
 
 	var is_binary := rng.randf() < float(arch.get("binary_star_chance", 0.05))
 
@@ -57,7 +82,6 @@ func _generate_stars(rng: RandomNumberGenerator, archetype: String,
 				"star_center_depth": float(vis.get("star_center_depth_binary", 1200.0)),
 				"visual_radius":     float(vis.get("star_visual_radius_binary", 2200.0)),
 				"exclusion_radius":  float(vis.get("star_exclusion_radius_binary", 1800.0)),
-				"damage_per_second": dps,
 				"light_energy":      1.4,
 				"light_range":       80000.0,
 			},
@@ -67,7 +91,6 @@ func _generate_stars(rng: RandomNumberGenerator, archetype: String,
 				"star_center_depth": float(vis.get("star_center_depth_binary", 1200.0)),
 				"visual_radius":     float(vis.get("star_visual_radius_binary", 2200.0)),
 				"exclusion_radius":  float(vis.get("star_exclusion_radius_binary", 1800.0)),
-				"damage_per_second": dps,
 				"light_energy":      1.2,
 				"light_range":       80000.0,
 			},
@@ -80,7 +103,6 @@ func _generate_stars(rng: RandomNumberGenerator, archetype: String,
 				"star_center_depth": float(vis.get("star_center_depth_single", 2000.0)),
 				"visual_radius":     float(vis.get("star_visual_radius_single", 3500.0)),
 				"exclusion_radius":  float(vis.get("star_exclusion_radius_single", 2800.0)),
-				"damage_per_second": dps,
 				"light_energy":      1.2,
 				"light_range":       100000.0,
 			},
@@ -221,6 +243,189 @@ func _generate_belts(rng: RandomNumberGenerator, archetype: String,
 		})
 
 	return belts
+
+
+# ── Location generation (system-locations.md §5.1) ───────────────────────────
+
+func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: int,
+		cfg: LocationsConfig) -> Array[LocationDefinition]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(galaxy_seed) + system_id + "/locations")
+	var planets: Array = manifest.get("planets", [])
+
+	# Kinds in ascending order, then id: shared RNG draws follow this order (§5.1).
+	var kind_ids: Array = ContentRegistry.location_kinds.keys()
+	kind_ids.sort_custom(func(a: String, b: String) -> bool:
+		var oa: int = ContentRegistry.location_kinds[a].order
+		var ob: int = ContentRegistry.location_kinds[b].order
+		return oa < ob if oa != ob else a < b)
+
+	# Each entry: { "key": [phase, anchor, order, seq], "loc": LocationDefinition }.
+	var placed: Array = []
+	for kind_id: String in kind_ids:
+		var kind: LocationKind = ContentRegistry.location_kinds[kind_id]
+		var kind_rng := RandomNumberGenerator.new()
+		kind_rng.seed = hash(str(galaxy_seed) + system_id + "/kind/" + kind_id)
+		var n := 0
+		var add := func(phase: int, anchor: int, num: int, pos: Vector3, vars: Dictionary) -> LocationDefinition:
+			if kind.chance < 1.0 and kind_rng.randf() >= kind.chance:
+				return null
+			vars["n"] = num
+			var loc := _make_location(system_id, kind.id_format.format(vars), StringName(kind_id),
+				kind.name_format.format(vars), pos)
+			placed.append({ "key": [phase, anchor, kind.order, placed.size()], "loc": loc })
+			if phase == 1:
+				loc.set_meta(&"planet", anchor)   # backdrop anchor planet (system-locations.md §4.5)
+			return loc
+		match kind.placement:
+			"near_star":
+				for _j in _roll_count(rng, kind):
+					var a := rng.randf() * TAU
+					if add.call(0, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * kind.distance, {}) != null:
+						n += 1
+			"at_planet", "at_station":
+				for i in planets.size():
+					var p: Dictionary = planets[i]
+					var ppos := _planet_map_pos(p)
+					var dir := ppos.normalized() if ppos.length() > 0.001 else Vector3.FORWARD
+					var vars := { "planet_type": String(p.get("planet_type", "planet")).capitalize() }
+					if kind.placement == "at_planet":
+						add.call(1, i, i + 1, ppos + dir * kind.distance, vars)
+						continue
+					var stations: Array = p.get("stations", [])
+					for k in stations.size():
+						var sdir := dir.rotated(Vector3.UP, kind.spread_angle * float(k + 1))
+						var loc: LocationDefinition = add.call(1, i, n + 1, ppos + sdir * kind.distance, vars.duplicate())
+						if loc != null:
+							n += 1
+							loc.faction = StringName(stations[k].get("faction", ""))
+			"along_belt":
+				var belts: Array = manifest.get("belts", [])
+				for b in belts.size():
+					var belt: Dictionary = belts[b]
+					var r := (float(belt.get("inner_radius", 0.0)) + float(belt.get("outer_radius", 0.0))) * 0.5
+					for _j in _roll_count(rng, kind):
+						var ba := rng.randf() * TAU
+						var loc: LocationDefinition = add.call(2, b, n + 1, Vector3(cos(ba), 0.0, sin(ba)) * r, {})
+						if loc != null:
+							n += 1
+							loc.set_meta(&"density", float(belt.get("density_multiplier", 1.0)))
+			"random":
+				# Own RNG only: a random-placement kind never shifts other kinds.
+				for _j in _roll_count(kind_rng, kind):
+					var a := kind_rng.randf() * TAU
+					var d := kind_rng.randf_range(kind.distance, maxf(kind.distance, kind.distance_max))
+					if add.call(3, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * d, {}) != null:
+						n += 1
+
+	# Map order: system-level, then per planet (orbit before its stations), belts, random.
+	placed.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.key < y.key)
+	var out: Array[LocationDefinition] = []
+	for e: Dictionary in placed:
+		out.append(e.loc)
+
+	# Per-kind default tables, scaled by belt density where it applies.
+	for loc in out:
+		var kind: LocationKind = ContentRegistry.location_kinds[String(loc.kind)]
+		for entry: Dictionary in kind.spawn_tables:
+			var e := entry.duplicate(true)
+			if loc.has_meta(&"density") and e.has("count") and e.get("type") == "asteroids":
+				e["count"] = int(round(float(e["count"]) * float(loc.get_meta(&"density"))))
+			loc.spawn_tables.append(e)
+		if loc.has_meta(&"density"):
+			loc.remove_meta(&"density")
+
+	# Authored spawn zones attach to the nearest location.
+	for zone: Dictionary in manifest.get("spawn_zones", []):
+		var zp: Array = zone.get("position", [0, 0, 0])
+		var zpos := Vector3(float(zp[0]), 0.0, float(zp[2]))
+		var nearest: LocationDefinition = null
+		for loc in out:
+			if nearest == null or loc.system_position.distance_to(zpos) < nearest.system_position.distance_to(zpos):
+				nearest = loc
+		var local := (zpos - nearest.system_position).limit_length(cfg.spawn_zone_max_offset)
+		var e := zone.duplicate(true)
+		e["type"] = "ships"
+		e["count"] = int(zone.get("ship_count", 1))
+		e["center"] = [local.x, local.z]
+		nearest.spawn_tables.append(e)
+
+	# Backdrop + entry points + radius.
+	for loc in out:
+		loc.backdrop = {
+			"center": [-loc.system_position.x, -loc.system_position.z],
+			"stars": manifest.get("stars", []),
+			"planets": _strip_stations(planets),
+		}
+		if loc.has_meta(&"planet"):
+			loc.backdrop["planet"] = loc.get_meta(&"planet")
+			loc.remove_meta(&"planet")
+		loc.radius = minf(cfg.default_radius, cfg.max_radius)
+		loc.entry_points = make_entry_points(loc.radius * cfg.entry_ring_fraction)
+		_place_at_entry(loc)
+	return out
+
+
+## Entries with `entry_inset` sit that many metres inside a random entry point, and
+## only appear with probability `chance` (system-locations.md §4.4). Own RNG per
+## location so the system's generation sequence does not change.
+static func _place_at_entry(loc: LocationDefinition) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(loc.id))
+	var kept: Array[Dictionary] = []
+	for e: Dictionary in loc.spawn_tables:
+		if e.has("entry_inset") and not loc.entry_points.is_empty():
+			if rng.randf() >= float(e.get("chance", 1.0)):
+				continue
+			var ep: Vector3 = loc.entry_points[rng.randi() % loc.entry_points.size()]["position"]
+			var c := ep.move_toward(Vector3.ZERO, float(e["entry_inset"]))
+			e["center"] = [c.x, c.z]
+		kept.append(e)
+	loc.spawn_tables = kept
+
+
+## Four entry points on a ring, each facing the origin (system-locations.md §5.2).
+static func make_entry_points(ring: float) -> Array[Dictionary]:
+	var pts: Array[Dictionary] = []
+	for i in 4:
+		var ang := TAU * float(i) / 4.0
+		var pos := Vector3(cos(ang), 0.0, sin(ang)) * ring
+		# Ship forward is -Z; heading_deg is the yaw that points it at the origin.
+		pts.append({ "position": pos, "heading_deg": rad_to_deg(atan2(pos.x, pos.z)) })
+	return pts
+
+
+func _make_location(system_id: String, local_id: String, kind: StringName,
+		display_name: String, map_pos: Vector3) -> LocationDefinition:
+	var d := LocationDefinition.new()
+	d.id = StringName("%s/%s" % [system_id, local_id])
+	d.system_id = StringName(system_id)
+	d.kind = kind
+	d.display_name = display_name
+	d.system_position = Vector3(map_pos.x, 0.0, map_pos.z)
+	return d
+
+
+func _planet_map_pos(p: Dictionary) -> Vector3:
+	var r := float(p.get("orbit_radius", 0.0))
+	var a := float(p.get("orbit_angle", 0.0))
+	return Vector3(cos(a) * r, 0.0, sin(a) * r)
+
+
+func _strip_stations(planets: Array) -> Array:
+	var out: Array = []
+	for p: Dictionary in planets:
+		var c := p.duplicate(true)
+		c["stations"] = []
+		out.append(c)
+	return out
+
+
+## count_min..count_max; no draw when they are equal.
+static func _roll_count(rng: RandomNumberGenerator, kind: LocationKind) -> int:
+	if kind.count_min >= kind.count_max:
+		return maxi(kind.count_min, 0)
+	return rng.randi_range(kind.count_min, kind.count_max)
 
 
 # ── Shared helpers ───────────────────────────────────────────────────────────

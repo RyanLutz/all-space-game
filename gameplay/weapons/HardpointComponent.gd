@@ -31,12 +31,20 @@ const _BALANCE = preload("res://core/resources/default_balance.tres")
 var owner_ship: Ship = null
 var _weapon_component: Node = null
 var _weapon_model: Node3D = null
+var _model_rest: Basis = Basis.IDENTITY
 var _event_bus: Node = null
+
+## Weapon model yaw from the hardpoint's base forward (radians, about world up). Set each
+## physics tick from the aim on the server, from the weapon-state message on a replica
+## (system-weapons_and_projectiles.md, system-netcode.md §5.1.3).
+var aim_yaw: float = 0.0
 
 
 func _ready() -> void:
-	_event_bus = GameEventBus
-	fire_arc_degrees = _BALANCE.default_fire_arc_degrees
+	_event_bus = LocationEventBus.of(self)
+	# ShipFactory sets the per-type arc before the component enters the tree; keep it (N-19).
+	if fire_arc_degrees <= 0.0:
+		fire_arc_degrees = _BALANCE.default_fire_arc_degrees
 	heat_capacity = _BALANCE.default_heat_capacity
 	passive_cooling = _BALANCE.default_passive_cooling
 	overheat_cooldown = _BALANCE.default_overheat_cooldown
@@ -45,14 +53,17 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Handle overheat lockout
+	if owner_ship != null and owner_ship.replica:
+		return   # heat and aim come from the server (system-netcode.md §5.1.3)
+	if turns():
+		var base := _base_forward()
+		set_aim_yaw(base.signed_angle_to(get_aim_direction(), Vector3.UP) if base != Vector3.ZERO else 0.0)
+	# Passive cooling runs always, also during the overheat lockout (weapons spec §7, D-1).
+	heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 	if is_overheated:
 		_overheat_timer -= delta
 		if _overheat_timer <= 0.0:
 			is_overheated = false
-	else:
-		# Passive cooling
-		heat_current = maxf(0.0, heat_current - passive_cooling * delta)
 
 
 # ─── Fire Group Check ───────────────────────────────────────────────────────
@@ -78,9 +89,7 @@ func get_aim_direction() -> Vector3:
 		return Vector3.FORWARD
 
 	# Hardpoint's base forward direction (baked into mesh)
-	var hardpoint_fwd := -hardpoint_empty.global_transform.basis.z
-	hardpoint_fwd.y = 0.0
-	hardpoint_fwd = hardpoint_fwd.normalized()
+	var hardpoint_fwd := _base_forward()
 
 	# Fixed hardpoints don't track
 	if hardpoint_type == "fixed":
@@ -117,6 +126,34 @@ func get_aim_direction() -> Vector3:
 
 	# Target outside arc - rotate to arc edge toward target
 	return hardpoint_fwd.slerp(desired_dir, half_arc / angle_off).normalized()
+
+
+## True for a gimbal or turret with a weapon: its model turns to the aim.
+func turns() -> bool:
+	return hardpoint_type != "fixed" and _weapon_model != null
+
+
+func _base_forward() -> Vector3:
+	var hardpoint_empty := get_parent() as Node3D
+	if hardpoint_empty == null:
+		return Vector3.FORWARD
+	var f := -hardpoint_empty.global_transform.basis.z
+	f.y = 0.0
+	return f.normalized()
+
+
+## Turn the weapon model `yaw` radians about world up from its rest pose.
+func set_aim_yaw(yaw: float) -> void:
+	aim_yaw = yaw
+	var hardpoint_empty := get_parent() as Node3D
+	if _weapon_model == null or hardpoint_empty == null or not is_inside_tree():
+		return
+	var up := (hardpoint_empty.global_transform.basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	_weapon_model.basis = Basis(up, yaw) * _model_rest
+
+
+func get_weapon() -> WeaponComponent:
+	return _weapon_component as WeaponComponent
 
 
 # ─── Heat Management ─────────────────────────────────────────────────────────
@@ -177,6 +214,7 @@ func _update_damage_state() -> void:
 
 func set_weapon_model(model: Node3D, component: Node) -> void:
 	_weapon_model = model
+	_model_rest = model.basis
 	_weapon_component = component
 	if component != null:
 		component.hardpoint = self
