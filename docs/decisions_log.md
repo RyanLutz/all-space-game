@@ -3480,3 +3480,15 @@ user decision says otherwise). Results per finding: `docs/plan/spec_review.md` "
   old star rows, Jolt version; A-22). Spec updated: yes
 - Not edited (owned by R2): physics, AI pilot, AI behavior, locations, warp transition specs. Their
   dead refs (B-26: `phase-physics_forces.md`, ChunkStreamer) stay for that owner.
+
+## 2026-11-28 — Warp view: no flip, system backdrop (user decision)
+
+- In-system warp streak view: the stand-ins face the travel direction for the whole transit and do
+  not flip to brake. A retarget still turns the formation smoothly (`flip_sec` renamed `turn_sec`).
+  The map kinematics keep the flip point. Spec updated: yes (warp_transition §2.2, §6)
+- The streak view shows the system backdrop: its own `GalaxyContainer` (PILOT_LOCK, bound to the
+  view camera) for the galaxy stars, the departure kind's `nebula` layer (new static
+  `LocationBackdrop.build_nebula`, same system seed), and `LocationBackdrop.star_lights` at the
+  fleet's sampled map position every `light_update_sec` (replaces the fixed `view_sun_*` light).
+  Location content (ships, asteroids, star bodies, planets) stays out. Spec updated: yes
+- Verified in LocationWarpTest: stars, nebula and lit ships during transit; no turn at T/2.

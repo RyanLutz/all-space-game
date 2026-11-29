@@ -1,12 +1,12 @@
 extends SubViewportContainer
 class_name WarpStreakView
 
-## In-system warp view (client, system-warp_transition.md §2.2). Its own World3D: only visual
-## stand-ins of the warping fleet (lead + escorts that warp with it) and bright streaks that pass
-## in the travel direction. Everything else (location, other ships, backdrop) is not in this
-## world. Driven each frame by WarpTransit.sample(): streak speed follows the fleet speed, the
-## ships face the travel direction and flip 180° when the fleet starts to decelerate. The camera
-## frames the formation. Built in code; WarpEffect owns it.
+## In-system warp view (client, system-warp_transition.md §2.2). Its own World3D: visual
+## stand-ins of the warping fleet (lead + escorts that warp with it), bright streaks that pass
+## in the travel direction, and the system backdrop (galaxy stars, system nebula, star lights at
+## the fleet's map position). No location content is in this world. Driven each frame by
+## WarpTransit.sample(): streak speed follows the fleet speed, the ships face the travel
+## direction (no flip to brake). The camera frames the formation. Built in code; WarpEffect owns it.
 
 const _STREAK_SHADER := """
 shader_type spatial;
@@ -31,9 +31,12 @@ var _streaks: PackedVector3Array = []
 var _w: WarpTransit = null
 var _half: float = 100.0         # streak box half-width
 var _depth: float = 100.0
-var _frame_yaw: float = 0.0      # formation frame (travel direction)
-var _ship_yaw: float = 0.0       # ship facing (travel direction, +180° while decelerating)
+var _yaw: float = 0.0            # formation frame and ship facing (travel direction)
 var _snap: bool = true
+var _nebula: Node3D = null       # system nebula, follows the camera
+var _lights: Array[DirectionalLight3D] = []
+var _light_src: Dictionary = {}  # { stars, kind, system_id } of the departure location
+var _light_timer: float = 0.0
 
 
 func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
@@ -59,14 +62,13 @@ func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(_cfg.view_sun_pitch_deg), deg_to_rad(_cfg.view_sun_yaw_deg), 0.0)
-	_vp.add_child(sun)
 
 	_cam = Camera3D.new()
 	_cam.fov = _cfg.camera_fov
 	_cam.far = _cfg.camera_far
 	_vp.add_child(_cam)
+	# Galaxy stars as in Pilot mode: its own container, bound to this view's camera.
+	_vp.add_child(GalaxyContainer.new())
 	_fleet = Node3D.new()
 	_vp.add_child(_fleet)
 
@@ -113,9 +115,49 @@ func begin(w: WarpTransit) -> void:
 	_streaks.resize(_cfg.streak_count)
 	for i in _streaks.size():
 		_streaks[i] = Vector3(randf_range(-_half, _half), -randf_range(5.0, _depth), randf_range(-_half, _half))
+	_build_backdrop(w)
 	_snap = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_update(0.0)
+
+
+## System nebula and star lights of the departure location's system (§2.2).
+func _build_backdrop(w: WarpTransit) -> void:
+	var def := LocationDirectory.get_definition(w.from_id)
+	if def == null:
+		return
+	var kind: LocationKind = ContentRegistry.location_kinds.get(String(def.kind))
+	_light_src = { "stars": def.backdrop.get("stars", []), "kind": kind, "system_id": def.system_id }
+	for i in (_light_src.stars as Array).size():
+		var light := DirectionalLight3D.new()
+		light.shadow_enabled = false
+		_vp.add_child(light)
+		_lights.append(light)
+	_light_timer = 0.0
+	if kind == null:
+		return
+	for layer: LocationBackgroundLayer in kind.background_layers:
+		if layer.source != "nebula":
+			continue
+		_nebula = Node3D.new()
+		_vp.add_child(_nebula)
+		if not LocationBackdrop.build_nebula(_nebula, layer, def.system_id):
+			break
+		# Sky quads sit at `distance`; scale them inside the far plane (angular size kept).
+		var k := _cfg.camera_far * 0.5 / float(layer.params.get("distance", 1.0e6))
+		_nebula.global_transform = Transform3D(_cam.global_basis.scaled(Vector3.ONE * k), _cam.global_position)
+		break
+
+
+## Star lights for map position `pos`: the light comes from the star toward the fleet.
+func _update_lights(pos: Vector3) -> void:
+	var bd := { "center": [-pos.x, -pos.z], "stars": _light_src.stars }
+	var ls := LocationBackdrop.star_lights(bd, _light_src.kind, LocationDirectory.config(), _light_src.system_id)
+	for i in mini(ls.size(), _lights.size()):
+		var dir: Vector3 = ls[i].direction
+		_lights[i].basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.999 else Vector3.FORWARD)
+		_lights[i].light_color = ls[i].color
+		_lights[i].light_energy = ls[i].energy
 
 
 ## Retarget: same stand-ins, new kinematics.
@@ -128,6 +170,13 @@ func end() -> void:
 	for s: Array in _ships:
 		(s[0] as Node).queue_free()
 	_ships.clear()
+	for l in _lights:
+		l.queue_free()
+	_lights.clear()
+	_light_src = {}
+	if _nebula != null:
+		_nebula.queue_free()
+		_nebula = null
 	if _vp:
 		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -141,20 +190,21 @@ func _update(delta: float) -> void:
 	var st := _w.sample(_w.now())
 	var dir: Vector3 = st.dir
 	var travel_yaw := atan2(-dir.x, -dir.z)
-	var face_yaw := travel_yaw + (PI if st.decelerating else 0.0)
-	var turn := PI / maxf(_cfg.flip_sec, 0.01) * delta
 	if _snap:
-		_frame_yaw = travel_yaw
-		_ship_yaw = face_yaw
+		_yaw = travel_yaw
+		_light_timer = 0.0
 		_snap = false
 	else:
-		_frame_yaw = rotate_toward(_frame_yaw, travel_yaw, turn)
-		_ship_yaw = rotate_toward(_ship_yaw, face_yaw, turn)
-	var frame := Basis(Vector3.UP, _frame_yaw)
+		_yaw = rotate_toward(_yaw, travel_yaw, PI / maxf(_cfg.turn_sec, 0.01) * delta)
+	var frame := Basis(Vector3.UP, _yaw)
 	for s: Array in _ships:
 		var n: Node3D = s[0]
 		n.position = frame * (s[1] as Vector3)
-		n.rotation = Vector3(0.0, _ship_yaw, 0.0)
+		n.rotation = Vector3(0.0, _yaw, 0.0)
+	_light_timer -= delta
+	if _light_timer <= 0.0 and not _lights.is_empty():
+		_light_timer = _cfg.light_update_sec
+		_update_lights(st.pos)
 
 	# Streaks move past the fleet opposite to its velocity; speed ∝ sqrt(map speed).
 	var speed := _cfg.streak_speed_scale * sqrt(float(st.speed))

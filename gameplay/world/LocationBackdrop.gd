@@ -106,22 +106,7 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 	var bd := def.backdrop
 	match layer.source:
 		"nebula":
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash(str(StarField.get_galaxy_seed()) + String(def.system_id) + "/nebula")
-			if rng.randf() >= float(p.get("chance", 1.0)):
-				return null
-			var colors: Array = StarField.get_config().nebula_colors
-			var col := StarFieldAutoload._arr_to_color(colors[rng.randi() % colors.size()]) \
-				if not colors.is_empty() else Color.WHITE
-			col.a = rng.randf_range(float(p.get("opacity_min", 0.3)), float(p.get("opacity_max", 0.6)))
-			var yaw := rng.randf() * TAU
-			var mat := ShaderMaterial.new()
-			mat.shader = _NEBULA_SHADER
-			mat.set_shader_parameter("nebula_color", col)
-			mat.set_shader_parameter("noise_offset", Vector2(rng.randf(), rng.randf()))
-			mat.set_shader_parameter("noise_tex", _noise(false))
-			_sky_quad(root, Vector3(cos(yaw), 0.0, sin(yaw)), p,
-				deg_to_rad(float(p.get("angular_radius_deg", 50.0))) * layer.scale, mat)
+			build_nebula(root, layer, def.system_id)
 		"star_body":
 			var planets: Array = bd.get("planets", [])
 			var first := INF
@@ -171,6 +156,29 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 	return null
 
 
+## The system nebula of a `nebula` layer under `root` (same seed in every location of the
+## system; also used by the warp view, system-warp_transition.md §2.2). False if it rolled none.
+static func build_nebula(root: Node3D, layer: LocationBackgroundLayer, system_id: StringName) -> bool:
+	var p := layer.params
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(StarField.get_galaxy_seed()) + String(system_id) + "/nebula")
+	if rng.randf() >= float(p.get("chance", 1.0)):
+		return false
+	var colors: Array = StarField.get_config().nebula_colors
+	var col := StarFieldAutoload._arr_to_color(colors[rng.randi() % colors.size()]) \
+		if not colors.is_empty() else Color.WHITE
+	col.a = rng.randf_range(float(p.get("opacity_min", 0.3)), float(p.get("opacity_max", 0.6)))
+	var yaw := rng.randf() * TAU
+	var mat := ShaderMaterial.new()
+	mat.shader = _NEBULA_SHADER
+	mat.set_shader_parameter("nebula_color", col)
+	mat.set_shader_parameter("noise_offset", Vector2(rng.randf(), rng.randf()))
+	mat.set_shader_parameter("noise_tex", _noise(false))
+	_sky_quad(root, Vector3(cos(yaw), 0.0, sin(yaw)), p,
+		deg_to_rad(float(p.get("angular_radius_deg", 50.0))) * layer.scale, mat)
+	return true
+
+
 ## Direction of a sky body in the layer root's space (the root carries the camera basis,
 ## so this is view space): `offset_deg` from the screen centre, toward the screen side of
 ## the map yaw (+X = right, -Z = up). Stays on screen at every zoom; never moves.
@@ -187,7 +195,7 @@ static func _apparent(r: float, d: float, p: Dictionary) -> float:
 
 
 ## Quad on the sky sphere, facing the camera.
-func _sky_quad(root: Node3D, toward: Vector3, p: Dictionary, ang_radius: float, mat: Material) -> void:
+static func _sky_quad(root: Node3D, toward: Vector3, p: Dictionary, ang_radius: float, mat: Material) -> void:
 	var dist := float(p.get("distance", 1.0e6))
 	var mi := MeshInstance3D.new()
 	var quad := QuadMesh.new()

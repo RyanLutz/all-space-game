@@ -68,15 +68,15 @@ class_name WarpConfig
 @export var camera_pitch_deg: float = 60.0
 @export var camera_fov: float = 60.0
 @export var camera_far: float = 20000.0
-## Streak view lighting (its own World3D: no location light or environment).
+## Streak view lighting (its own World3D). Star lights follow the fleet's map position (§2.2).
 @export var view_ambient_color: Color = Color(0.4, 0.45, 0.6)
 @export var view_ambient_energy: float = 0.4
 @export var view_glow_intensity: float = 1.0
 @export var view_glow_bloom: float = 0.1
-@export var view_sun_pitch_deg: float = -60.0
-@export var view_sun_yaw_deg: float = 30.0
-## Seconds for the 180° flip (and for turning onto a new course after a retarget).
-@export var flip_sec: float = 1.2
+## Seconds between star light updates during a transit.
+@export var light_update_sec: float = 0.1
+## Seconds for a 180° turn onto a new course after a retarget (ships never flip to brake).
+@export var turn_sec: float = 1.2
 @export var fade_in_sec: float = 0.4
 @export var arrival_fade_sec: float = 0.8
 

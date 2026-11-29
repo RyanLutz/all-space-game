@@ -107,10 +107,22 @@ the sleep timeout while the transit is under way.
 below the map window 7) starts `WarpStreakView` when `warp_transit_changed` names the local peer
 as owner. The view is a SubViewport with its own World3D: visual-only stand-ins of the warping
 ships (`ShipFactory.build_visual`: hull parts and faction colours, no body or weapons) and a
-MultiMesh of bright streaks. Nothing else of the location is in it. Each frame it samples the
-transit: streaks move opposite to the travel direction at `streak_speed_scale × sqrt(map speed)`
-and stretch with speed; the stand-ins face the travel direction and turn 180° (over `flip_sec`)
-when the fleet decelerates; a new course after a retarget turns the formation the same way. The
+MultiMesh of bright streaks. No location content is in it (no other ships, asteroids, planets or
+star bodies). It has the system backdrop (user decision 2026-11-28):
+- **Stars:** a `GalaxyContainer` of its own in `PILOT_LOCK`, bound to the view camera, so the
+  galaxy stars look as they do in Pilot mode.
+- **Nebula:** the `nebula` layer of the departure location's kind (`LocationBackdrop.build_nebula`,
+  same system seed, so the same nebula as in every location of the system). It follows the view
+  camera (parallax 0), scaled into the view camera's far plane.
+- **Star light:** `LocationBackdrop.star_lights` at the fleet's sampled map position (backdrop
+  `center` = −map position, the departure location's `stars`), updated every `light_update_sec`.
+  The light direction changes as the fleet flies past the star. Ambient (`view_ambient_*`) stays.
+
+Each frame it samples the transit: streaks move opposite to the travel direction at
+`streak_speed_scale × sqrt(map speed)` and stretch with speed. The stand-ins face the travel
+direction for the whole transit: they do not flip when the fleet decelerates (user decision
+2026-11-28; the map kinematics keep the flip point). A new course after a retarget turns the
+formation and the ships smoothly onto it (`turn_sec` for 180°). The
 camera height frames the formation: `max(camera_min_height, (max offset + camera_ship_radius) ×
 camera_frame_factor)`. The view fades in (`fade_in_sec`); on arrival (`shown_location_changed`)
 the streaks are at rest and the view fades out (`arrival_fade_sec`) over the new location. The
@@ -314,7 +326,7 @@ the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_r
 streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `streak_width` 1.5,
 `streak_min_length` 2, `streak_length_per_speed` 0.06, `streak_speed_scale` 20,
 `streak_field_scale` 2.5, `streak_depth_scale` 1, `camera_min_height` 60, `camera_frame_factor`
-2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `flip_sec` 1.2, `fade_in_sec` 0.4,
+2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `turn_sec` 1.2, `light_update_sec` 0.1, `fade_in_sec` 0.4,
 `arrival_fade_sec` 0.8, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
 `fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
 `fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
