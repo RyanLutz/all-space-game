@@ -104,3 +104,8 @@ class_name GameplayBalance
 @export var shield_radius_scale: float = 4.0
 @export var shield_radius_mass_ref: float = 1000.0
 @export var shield_radius_exponent: float = 0.33
+
+# ─── Ship Visuals ────────────────────────────────────────────────────────────
+@export_group("Ship Visuals")
+## Emission strength of B-coded engine faces; fixed for every faction (system-ship.md).
+@export var engine_glow_strength: float = 4.0

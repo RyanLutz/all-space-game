@@ -198,9 +198,9 @@ node naming convention, and `Muzzle` marker requirements live in the Ship spec.
 ### Weapon Colorization
 
 Weapon models use the same shared material instance as the ship hull. The weapon
-artist paints vertex colors using the same four-channel convention (R = primary hull,
-G = accent, B = faction marking, A = glow / energy conduits). When the ship's faction
-color scheme is applied, weapons inherit it automatically.
+artist paints the same vertex colour codes as ship parts (R primary, G secondary,
+R+G glow, B engine; system-ship.md §Faction colour scheme). When the ship's faction
+colours are applied, weapons inherit them automatically.
 
 ---
 

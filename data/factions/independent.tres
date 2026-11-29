@@ -1,10 +1,35 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="FactionData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://core/resources/FactionData.gd" id="1"]
+
+[ext_resource type="Script" path="res://core/resources/ShipSurface.gd" id="2"]
+
+[sub_resource type="Resource" id="surface_primary"]
+script = ExtResource("2")
+roughness = 0.3
+metallic = 0.85
+clearcoat = 0.0
+clearcoat_roughness = 0.3
+rim = 0.2
+rim_tint = 0.3
+
+[sub_resource type="Resource" id="surface_secondary"]
+script = ExtResource("2")
+roughness = 0.7
+metallic = 0.3
+clearcoat = 0.0
+clearcoat_roughness = 0.3
+rim = 0.1
+rim_tint = 0.5
 
 [resource]
 script = ExtResource("1")
 id = "independent"
 name = "Independent"
-color_scheme = {"primary": "#C0C0C0", "secondary": "#808080", "accent": "#FFD700"}
+color_scheme = {"primary": "#C0C0C0", "secondary": "#808080"}
+primary_surface = SubResource("surface_primary")
+secondary_surface = SubResource("surface_secondary")
+glow_color = Color(1, 0.82, 0.48, 1)
+glow_strength = 2.5
+engine_color = Color(0.48, 0.72, 1, 1)
 culture = "independent"

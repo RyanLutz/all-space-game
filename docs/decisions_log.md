@@ -3559,3 +3559,26 @@ instance to that many screen pixels at its view depth (`2 · depth / (P[1][1] ·
 pixel), replacing its instance scale. Dust uses 1 px (first 2 px, halved after user review); `size_min` / `size_max` removed from the
 dust layers. Rocks keep `pixel_size` 0 (world size).
 Spec updated: yes (system-locations.md §4.5, §4.6)
+
+## 2026-11-29 — Ship parts from .blend; per-part collision fixed
+
+`axum-fighter-1` now loads `parts.blend` (copy of `assets/blender/axum-light-craft.blend`)
+through Godot's Blender import; `assets.parts` names the file. Collision objects renamed
+`<part>-hitbox-convcolonly`. Bug found: Godot strips `-colonly` on import, so the body took the
+part mesh's name and was auto-renamed; `ShipFactory` never found it and every ship used the
+2×1×4 placeholder box. The factory now looks for `<part>-hitbox`; shapes are convex (dynamic
+Jolt body). Checked all four variants: same visual bounds and hardpoint directions as
+`parts.glb`; donut port/stbd hardpoints were swapped in the old GLB (the .blend is correct).
+Spec updated: yes (system-ship.md §5)
+
+## 2026-11-29 — Ship vertex colour codes, faction surfaces, engine points
+
+User decision: vertex colours are codes, not blend weights. R primary, G secondary, R+G glow,
+B engine; other codes reserved (fall back to primary), alpha reserved. New `ShipSurface`
+resource (roughness, metallic, clearcoat, clearcoat roughness, rim, rim tint) per faction slot;
+faction `glow_color` / `glow_strength` / `engine_color`; engine strength fixed in
+`GameplayBalance.engine_glow_strength`. `accent` removed from faction colours (no channel).
+`ShipFactory` caches one material per (class, faction) and derives `EngineEmpty_*` markers
+from B face islands (cached per mesh). First-pass B paint on the axum-fighter-1 engine nozzles.
+Spec updated: yes (system-ship.md §Faction colour scheme, system-weapons §Weapon Colorization,
+system-effects §follow-ups)

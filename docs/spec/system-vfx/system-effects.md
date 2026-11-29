@@ -549,9 +549,10 @@ alpha, and size are now caller params. Three items are
 intentionally **shipped but not yet active**, matching prior behavior, and are
 follow-ups (flagged, not regressions):
 
-- **Engine plume** — `EnginePlumePlayer` + `engine_plume_standard` exist, but ship GLB
-  parts carry no `EngineEmpty_*` markers and there is no `ThrusterComponent` calling
-  `set_intensity()`. Wiring it needs marker authoring + a thruster caller.
+- **Engine plume** — `EnginePlumePlayer` + `engine_plume_standard` exist. `ShipFactory` now
+  adds `EngineEmpty_*` markers from B-coded faces (system-ship.md §Faction colour scheme),
+  but nothing attaches the player and there is no `ThrusterComponent` calling
+  `set_intensity()`. Wiring it needs a thruster caller.
 - **Projectile trails** — `trail_ballistic` / `trail_missile_exhaust` ship as disabled
   atoms (`pool_size = 0`), exactly as before. Enabling needs `ProjectileManager` to
   attach `projectile_trail` at spawn and manage trail lifetimes.

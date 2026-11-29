@@ -260,10 +260,13 @@ func _assemble_parts(ship: RigidBody3D, ship_visual: Node3D, variant_data: Dicti
 		if part_node == null:
 			push_error("ShipFactory: part '%s' not found in parts.glb" % node_name)
 			continue
-		ship_visual.add_child(part_node.duplicate())
+		var part := part_node.duplicate()
+		ship_visual.add_child(part)
+		_add_engine_points(part, category)
 
-		# Look for matching -colonly collision mesh
-		var col_name := node_name + "-colonly"
+		# Matching collision body: Blender "<part>-hitbox-convcolonly" imports as "<part>-hitbox"
+		# (system-ship.md §5 Collision Meshes).
+		var col_name := node_name + "-hitbox"
 		var col_node := parts_root.find_child(col_name, true, false)
 		if col_node != null:
 			_extract_and_attach_collision(ship, col_node, category)
@@ -279,7 +282,7 @@ func _assemble_parts(ship: RigidBody3D, ship_visual: Node3D, variant_data: Dicti
 
 
 func _extract_and_attach_collision(ship: RigidBody3D, col_node: Node, category: String) -> void:
-	# -colonly exports as StaticBody3D with CollisionShape3D child
+	# -convcolonly imports as StaticBody3D with CollisionShape3D child
 	# Extract the CollisionShape3D and attach directly to RigidBody3D
 	var collision_shape: CollisionShape3D = null
 
@@ -494,38 +497,44 @@ func _dominant_part_category(variant_data: Dictionary) -> String:
 
 # ─── Color Material Application ─────────────────────────────────────────────
 
+## One shared material per (class, faction) (system-ship.md §Faction colour scheme).
+static var _material_cache: Dictionary = {}   # "class|faction" -> ShaderMaterial
+
+
 func _apply_color_material(ship: Node3D, class_data: ShipDefinition, faction: String) -> void:
-	var scheme := _resolve_color_scheme(class_data, faction)
-
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/shaders/ship_colorize.gdshader")
-	material.set_shader_parameter("color_primary", _hex_to_color(scheme["primary"]))
-	material.set_shader_parameter("color_trim", _hex_to_color(scheme.get("trim", "#DDDDDD")))
-	material.set_shader_parameter("color_accent", _hex_to_color(scheme.get("accent", "#FFD700")))
-	material.set_shader_parameter("color_glow", _hex_to_color(scheme.get("glow", scheme["primary"])))
-
-	var ship_visual := ship.get_node("ShipVisual")
-	_apply_material_recursive(ship_visual, material)
+	var key := "%s|%s" % [class_data.get_id(), faction]
+	var material: ShaderMaterial = _material_cache.get(key)
+	if material == null:
+		material = _build_color_material(class_data, faction)
+		_material_cache[key] = material
+	_apply_material_recursive(ship.get_node("ShipVisual"), material)
 
 
-func _resolve_color_scheme(class_data: ShipDefinition, faction: String) -> Dictionary:
-	# Check for class-level override
-	if class_data.color_scheme != null and not class_data.color_scheme.is_empty():
-		return class_data.color_scheme
-
-	# Get from faction data
+func _build_color_material(class_data: ShipDefinition, faction: String) -> ShaderMaterial:
 	var faction_data: FactionData = _content_registry.get_faction(faction)
 	if faction_data == null:
-		return {"primary": "#808080", "trim": "#AAAAAA", "accent": "#FFFFFF", "glow": "#808080"}
+		faction_data = FactionData.new()   # defaults; avoids null deref below
 	var scheme: Dictionary = faction_data.color_scheme
+	if not class_data.color_scheme.is_empty():
+		scheme = class_data.color_scheme
+	var bal: GameplayBalance = preload("res://core/resources/default_balance.tres")
 
-	# Map faction scheme to expected keys
-	return {
-		"primary": scheme.get("primary", "#808080"),
-		"trim": scheme.get("secondary", "#AAAAAA"),
-		"accent": scheme.get("accent", "#FFFFFF"),
-		"glow": scheme.get("primary", "#808080")
-	}
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://assets/shaders/ship_colorize.gdshader")
+	m.set_shader_parameter("color_primary", Color.html(scheme.get("primary", "#808080")))
+	m.set_shader_parameter("color_secondary", Color.html(scheme.get("secondary", "#AAAAAA")))
+	m.set_shader_parameter("glow_color", faction_data.glow_color)
+	m.set_shader_parameter("glow_strength", faction_data.glow_strength)
+	m.set_shader_parameter("engine_color", faction_data.engine_color)
+	m.set_shader_parameter("engine_strength", bal.engine_glow_strength)
+	for slot in ["primary", "secondary"]:
+		var surf: ShipSurface = faction_data.get(slot + "_surface")
+		if surf == null:
+			surf = ShipSurface.new()
+		m.set_shader_parameter("surface_" + slot,
+				Vector4(surf.roughness, surf.metallic, surf.clearcoat, surf.clearcoat_roughness))
+		m.set_shader_parameter("rim_" + slot, Vector2(surf.rim, surf.rim_tint))
+	return m
 
 
 func _apply_material_recursive(node: Node, material: Material) -> void:
@@ -537,16 +546,91 @@ func _apply_material_recursive(node: Node, material: Material) -> void:
 		_apply_material_recursive(child, material)
 
 
-func _hex_to_color(hex: String) -> Color:
-	if hex.begins_with("#"):
-		hex = hex.substr(1)
-	if hex.length() == 6:
-		return Color(
-			hex.substr(0, 2).hex_to_int() / 255.0,
-			hex.substr(2, 2).hex_to_int() / 255.0,
-			hex.substr(4, 2).hex_to_int() / 255.0
-		)
-	return Color.GRAY
+# ─── Engine Points ──────────────────────────────────────────────────────────
+
+## Engine points per mesh, computed once (system-ship.md §Faction colour scheme).
+static var _engine_point_cache: Dictionary = {}   # Mesh -> Array[Transform3D]
+
+
+## Adds EngineEmpty_<category>_<n> markers (-Z = exhaust) for each island of B-coded faces.
+func _add_engine_points(part: Node, category: String) -> void:
+	if not part is MeshInstance3D or (part as MeshInstance3D).mesh == null:
+		return
+	var mesh: Mesh = (part as MeshInstance3D).mesh
+	if not _engine_point_cache.has(mesh):
+		_engine_point_cache[mesh] = _find_engine_points(mesh)
+	var n := 0
+	for xform: Transform3D in _engine_point_cache[mesh]:
+		n += 1
+		var marker := Marker3D.new()
+		marker.name = "EngineEmpty_%s_%d" % [category, n]
+		marker.transform = xform
+		part.add_child(marker)
+
+
+static func _find_engine_points(mesh: Mesh) -> Array[Transform3D]:
+	# Faces whose three corners carry the B code, grouped into islands that share a vertex position.
+	var centres: Array[Vector3] = []
+	var normals: Array[Vector3] = []   # area-weighted (length = 2 × area)
+	var parent: Array[int] = []
+	var by_pos: Dictionary = {}        # snapped position -> first face index
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var cols = arr[Mesh.ARRAY_COLOR]
+		if cols == null or (cols as PackedColorArray).is_empty():
+			continue
+		var idx = arr[Mesh.ARRAY_INDEX]
+		var count: int = (idx as PackedInt32Array).size() if idx != null else verts.size()
+		for t in range(0, count, 3):
+			var c: Array[int] = []
+			for i in 3:
+				c.append(idx[t + i] if idx != null else t + i)
+			var engine := true
+			for i in c:
+				var col: Color = cols[i]
+				if not (col.b > 0.5 and col.r <= 0.5 and col.g <= 0.5):
+					engine = false
+			if not engine:
+				continue
+			var f := centres.size()
+			var a := verts[c[0]]; var b := verts[c[1]]; var d := verts[c[2]]
+			centres.append((a + b + d) / 3.0)
+			# Godot front faces wind clockwise: (d - a) × (b - a) points out.
+			normals.append((d - a).cross(b - a))
+			parent.append(f)
+			for i in c:
+				var key := verts[i].snapped(Vector3.ONE * 0.001)
+				if by_pos.has(key):
+					_union(parent, f, by_pos[key])
+				else:
+					by_pos[key] = f
+	var sum_c: Dictionary = {}; var sum_n: Dictionary = {}; var sum_w: Dictionary = {}
+	for f in centres.size():
+		var r := _root(parent, f)
+		var w := normals[f].length()
+		sum_c[r] = sum_c.get(r, Vector3.ZERO) + centres[f] * w
+		sum_w[r] = sum_w.get(r, 0.0) + w
+		sum_n[r] = sum_n.get(r, Vector3.ZERO) + normals[f]
+	var out: Array[Transform3D] = []
+	for r in sum_c:
+		var dir: Vector3 = (sum_n[r] as Vector3).normalized()
+		if dir == Vector3.ZERO or sum_w[r] <= 0.0:
+			continue
+		var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.99 else Vector3.FORWARD
+		out.append(Transform3D(Basis.looking_at(dir, up), sum_c[r] / sum_w[r]))
+	return out
+
+
+static func _root(parent: Array[int], i: int) -> int:
+	while parent[i] != i:
+		parent[i] = parent[parent[i]]
+		i = parent[i]
+	return i
+
+
+static func _union(parent: Array[int], a: int, b: int) -> void:
+	parent[_root(parent, a)] = _root(parent, b)
 
 
 # ─── Shield Mesh Creation ────────────────────────────────────────────────────

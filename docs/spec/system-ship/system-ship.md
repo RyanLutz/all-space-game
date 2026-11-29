@@ -113,15 +113,41 @@ Modules: `ModuleDefinition` (`/content/modules/<id>/module.tres`: `display_name`
 
 ### Faction colour scheme
 
-`FactionData.color_scheme` holds the vertex colour channels used to colorize ships of a
-faction via `assets/shaders/ship_colorize.gdshader` (R = primary hull, G = accent,
-B = faction marking, A = glow).
+Part and weapon meshes carry **vertex colour codes** (user decision 2026-11-29). Each channel is
+read as on (> 0.5) or off, and the code selects a material slot in
+`assets/shaders/ship_colorize.gdshader`. Codes do not blend; paint them per face (face-corner
+colours) so each face has one code.
+
+| Code | Slot | Controlled by |
+|---|---|---|
+| R | primary | faction colour + `primary_surface` |
+| G | secondary | faction colour + `secondary_surface` |
+| R+G | glow | faction `glow_color` + `glow_strength` |
+| B | engine | faction `engine_color`; strength fixed in `GameplayBalance.engine_glow_strength` (factions cannot change it) |
+| other (R+B, G+B, R+G+B, black) | primary (reserved for later slots) | — |
+
+Alpha is unused (reserved). A `ShipSurface` (`core/resources/ShipSurface.gd`) holds the
+non-glow surface look of one slot: `roughness`, `metallic`, `clearcoat`,
+`clearcoat_roughness`, `rim`, `rim_tint` (Godot spatial shader built-ins).
+
+`ShipFactory` builds one `ShaderMaterial` per (class, faction) and caches it; every ship of
+that pair shares it. `ShipDefinition.color_scheme` (keys `primary`, `secondary`) overrides
+the faction colours for a class.
+
+**Engine points.** Each connected island of B faces on a part is one engine point:
+position = area-weighted centre of the island, exhaust direction = area-weighted average
+face normal. `ShipFactory` adds a `Marker3D` named `EngineEmpty_<category>_<n>` under the
+part (`-Z` = exhaust direction), computed once per mesh and cached. Plumes and streamers
+attach to these markers. Paint each nozzle as its own B island, with its faces pointing aft;
+nozzles that touch merge into one point.
 
 ### FactionData
 
 `FactionData` (`core/resources/FactionData.gd`), one per faction in `/data/factions/<id>.tres`
-(`axum`, `independent`, `militia`, `pirate`): `id`, `name`, `color_scheme`, `culture`,
-`name_vocabulary` for procedural ship naming.
+(`axum`, `independent`, `militia`, `pirate`): `id`, `name`, `color_scheme` (`primary`,
+`secondary` hex colours), `primary_surface` and `secondary_surface` (`ShipSurface`),
+`glow_color`, `glow_strength`, `engine_color`, `culture`, `name_vocabulary` for procedural
+ship naming.
 
 Faction `independent` (`data/factions/independent.tres`, 2026-11-26 Q0) is the neutral faction:
 the player, the starting escorts (`world_config.orchestrator.player_faction`) and the start
@@ -162,7 +188,7 @@ is never a faction (a hull maker such as Axum builds ships for every faction).
 
 ## 5. Parts GLB Structure
 
-Each ship class has one `parts.glb` containing all part variant meshes as separate named objects. This is the single Blender source for that class.
+Each ship class has one parts file (`parts.blend` or `parts.glb`) containing all part variant meshes as separate named objects. This is the single Blender source for that class.
 
 ```
 # corvette_patrol/parts.glb contains:
@@ -175,6 +201,21 @@ corvette_bridge_armored
 ```
 
 Each class owns its namespace entirely. Part node names across different class GLBs never interact.
+
+The parts file may be the Blender source itself (`parts.blend`, imported by Godot through
+Blender's glTF exporter) or an exported `parts.glb`; `assets.parts` names the file. A
+`.blend` needs Blender on every machine that imports the project. Godot imports hidden
+objects only with the import option **Nodes → Visible = All** (the default).
+
+### Collision Meshes
+
+Each part has one top-level collision object named `<part>-hitbox-convcolonly`
+(convex; the ship is a dynamic Jolt body, so no concave `-colonly` shapes). Godot strips
+the suffix on import and names the body `<part>-hitbox`; the `-hitbox` tag keeps that name
+apart from the part mesh (a bare `<part>-colonly` collides with the mesh name and Godot
+renames the body, so the factory cannot find it). `ShipFactory` copies the
+`CollisionShape3D` onto the ship and tags it with `part_category`. A part without a hitbox
+keeps the placeholder box collider.
 
 ### Hardpoint Empties
 
@@ -410,7 +451,7 @@ Local signals (within the ship scene itself) between `Ship.gd` and its child com
 - `WeaponComponent.gd` and `HardpointComponent.gd` from the Weapons spec
 - `AIPilot.gd` and `AIBehavior.gd` from the AI specs — AIPilot executes goals on every ship; AIBehavior drives autonomous decision-making
 - `parts.glb` for each ship class authored with hardpoint empty nodes named per convention
-- Vertex colors painted on all part meshes per the four-channel convention (R=hull, G=accent, B=glow, A=window)
+- Vertex colour codes painted on all part meshes (R primary, G secondary, R+G glow, B engine; §Faction colour scheme)
 
 ---
 
