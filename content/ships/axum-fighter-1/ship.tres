@@ -14,5 +14,5 @@ part_stats = {"appendage_1-sharps": {"mass": -20, "max_speed": 15, "angular_drag
 hardpoint_types = {"sharps_hp_wing_port": "fixed", "sharps_hp_wing_stbd": "fixed", "donut_hp_wing_port": "gimbal", "donut_hp_wing_stbd": "gimbal"}
 module_slots = [{"id": "slot_shield", "type": "shield", "size": "small"}, {"id": "slot_engine", "type": "engine", "size": "small"}, {"id": "slot_power", "type": "powerplant", "size": "small"}]
 default_loadout = {"weapons": {"sharps_hp_wing_port": "autocannon_light", "sharps_hp_wing_stbd": "autocannon_light", "donut_hp_wing_port": "autocannon_light", "donut_hp_wing_stbd": "autocannon_light"}, "fire_groups": {"sharps_hp_wing_port": [1], "sharps_hp_wing_stbd": [1], "donut_hp_wing_port": [1], "donut_hp_wing_stbd": [1]}, "modules": {"slot_shield": "shield_standard", "slot_engine": "engine_standard", "slot_power": "powerplant_standard"}}
-assets = {"parts": "parts.blend", "icon": "icon.png"}
+assets = {"parts": "parts.blend", "detail_normal": "detail_normal.png", "icon": "icon.png"}
 effects = {"explosion": "explosion", "shield_hit": "shield_ripple"}

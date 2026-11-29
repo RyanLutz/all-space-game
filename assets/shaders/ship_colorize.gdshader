@@ -16,6 +16,8 @@ uniform vec4 surface_secondary = vec4(0.5, 0.2, 0.0, 0.3);
 // Rim per slot: x rim, y rim tint.
 uniform vec2 rim_primary = vec2(0.0, 0.5);
 uniform vec2 rim_secondary = vec2(0.0, 0.5);
+// Baked detail (rivets, vents) per class, in the mesh UV (prototype, system-ship.md). Unset = flat.
+uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic;
 
 void fragment() {
     vec3 k = step(vec3(0.5), COLOR.rgb);
@@ -35,6 +37,8 @@ void fragment() {
     CLEARCOAT_ROUGHNESS = surf.w;
     RIM = rim.x;
     RIM_TINT = rim.y;
+
+    NORMAL_MAP = texture(detail_normal, UV).rgb;
 
     EMISSION = glow_color.rgb * glow * glow_strength + engine_color.rgb * engine * engine_strength;
 }

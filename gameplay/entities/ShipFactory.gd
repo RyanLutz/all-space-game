@@ -527,6 +527,9 @@ func _build_color_material(class_data: ShipDefinition, faction: String) -> Shade
 	m.set_shader_parameter("glow_strength", faction_data.glow_strength)
 	m.set_shader_parameter("engine_color", faction_data.engine_color)
 	m.set_shader_parameter("engine_strength", bal.engine_glow_strength)
+	var detail_path: String = _content_registry.get_asset_path(class_data, "detail_normal")
+	if not detail_path.is_empty() and ResourceLoader.exists(detail_path):
+		m.set_shader_parameter("detail_normal", load(detail_path))
 	for slot in ["primary", "secondary"]:
 		var surf: ShipSurface = faction_data.get(slot + "_surface")
 		if surf == null:

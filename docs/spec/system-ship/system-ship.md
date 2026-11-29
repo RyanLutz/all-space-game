@@ -134,6 +134,11 @@ non-glow surface look of one slot: `roughness`, `metallic`, `clearcoat`,
 that pair shares it. `ShipDefinition.color_scheme` (keys `primary`, `secondary`) overrides
 the faction colours for a class.
 
+**Detail normal map (prototype, 2026-11-29).** Optional `assets.detail_normal`: a tangent-space
+normal map baked in Blender from rule-placed detail (rivets along the primary/secondary paint
+border, vents on side faces) onto the part meshes, in the meshes' UV map. The ship shader applies
+it as `NORMAL_MAP`; a class without one shades flat.
+
 **Engine points.** Each connected island of B faces on a part is one engine point:
 position = area-weighted centre of the island, exhaust direction = area-weighted average
 face normal. `ShipFactory` adds a `Marker3D` named `EngineEmpty_<category>_<n>` under the
