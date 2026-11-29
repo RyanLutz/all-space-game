@@ -209,7 +209,7 @@ distance to the body, clamped to `max_angular_radius_deg`.
 | `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `offset_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
 | `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `offset_deg`, `distance`, `max_angular_radius_deg` |
 | `planet` | the planet's orbit (`PlanetBody`) | The anchor planet (`backdrop.planet`), procedural surface, lit from its star. Nothing when the location has no anchor | `offset_deg`, `distance`, `max_angular_radius_deg` |
-| `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color` |
+| `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color`, `emission` (self-lit colour, default black; space dust sets it, seed suffix `/dust`), `tumble_speed` (rad/s, default 0: each instance spins on a random axis in the shader), `glint_power` (emission × \|facing\|^power, default 1), `pixel_size` (> 0: each instance is this many screen pixels across at any depth; `size_min`/`size_max` then unused) |
 
 The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. Planets and star
 bodies use parallax 0 (static); `asteroid_field` uses a small parallax (belt: 0.15). A future
@@ -243,7 +243,9 @@ Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, sma
 + pirates at 0.6 chance), `site` (random, count 0: no site is generated; authored sites use the kind).
 Authored locations are never generated from kinds; their own `spawn_tables` apply.
 Background layers (Q2): every kind has `nebula` and `star_body`; `planet_orbit` adds `planet`,
-`belt` adds `asteroid_field` (parallax 0.15). Authored locations use their kind's layers.
+`belt` adds `asteroid_field` (parallax 0.15). Every kind also has a space dust layer (2026-11-29):
+an `asteroid_field` of 500 tiny self-lit specks (`emission`, black `color`; one flat triangle each that tumbles, `tumble_speed` 1.5, `glint_power` 3, so it flashes face-on: a sparkle), depth 0.1–1.5,
+`pixel_size` 1 (same screen size at every depth), spread 4, parallax 0.5, so the player sees motion in empty space. Authored locations use their kind's layers.
 
 ---
 

@@ -3534,3 +3534,28 @@ user decision says otherwise). Results per finding: `docs/plan/spec_review.md` "
   fleet's sampled map position every `light_update_sec` (replaces the fixed `view_sun_*` light).
   Location content (ships, asteroids, star bodies, planets) stays out. Spec updated: yes
 - Verified in LocationWarpTest: stars, nebula and lit ships during transit; no turn at T/2.
+
+## 2026-11-29 — Space dust
+
+Every location kind gets a space dust background layer: an `asteroid_field` layer with tiny
+self-lit specks (new optional `emission` param on `asteroid_field`, `backdrop_debris.gdshader`
+`emission` uniform). Gives a motion cue in empty space. No new layer source or code path: dust
+is data. Each speck is one flat triangle (an `emission` layer uses a 1-triangle mesh, yaw-only rotation). Values: count 500, depth 0.1–1.5, size 0.003–0.008, spread 4, parallax 0.5.
+Spec updated: yes (system-locations.md §4.5, §4.6)
+
+## 2026-11-29 — Space dust sparkle
+
+Dust triangles tumble on the GPU: `backdrop_debris.gdshader` rotates each MultiMesh instance
+about a random axis (`tumble_speed`, per-instance speed 0.5–1.5×) and scales emission by
+|facing|^`glint_power`, so a speck flashes when face-on and thins to an edge. The shader now
+uses `cull_disabled` (back faces of a tumbling triangle must show; closed rocks are unchanged).
+Dust: `tumble_speed` 1.5, `glint_power` 3, emission raised to (0.9, 0.93, 1.0) for the peaks.
+Spec updated: yes (system-locations.md §4.5, §4.6)
+
+## 2026-11-29 — Space dust fixed screen size
+
+New `asteroid_field` param `pixel_size` (shader uniform): when > 0 the vertex shader scales each
+instance to that many screen pixels at its view depth (`2 · depth / (P[1][1] · viewport_h)` per
+pixel), replacing its instance scale. Dust uses 1 px (first 2 px, halved after user review); `size_min` / `size_max` removed from the
+dust layers. Rocks keep `pixel_size` 0 (world size).
+Spec updated: yes (system-locations.md §4.5, §4.6)

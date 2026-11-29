@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LocationKind" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="LocationKind" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
 [ext_resource type="Script" path="res://core/resources/LocationBackgroundLayer.gd" id="2"]
@@ -25,6 +25,22 @@ params = {
 "orbit_fraction": 1.0
 }
 
+[sub_resource type="Resource" id="layer_dust"]
+script = ExtResource("2")
+source = "asteroid_field"
+parallax = 0.5
+params = {
+"color": Color(0, 0, 0, 1),
+"count": 500,
+"depth_max": 1.5,
+"depth_min": 0.1,
+"emission": Color(0.9, 0.93, 1, 1),
+"glint_power": 3.0,
+"pixel_size": 1.0,
+"spread": 4.0,
+"tumble_speed": 1.5
+}
+
 [resource]
 script = ExtResource("1")
 display_name = "Site"
@@ -36,4 +52,4 @@ count_min = 0
 count_max = 0
 distance = 6000.0
 distance_max = 30000.0
-background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body")])
+background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body"), SubResource("layer_dust")])

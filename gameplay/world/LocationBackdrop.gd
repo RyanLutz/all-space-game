@@ -145,7 +145,7 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 			planet.position = _sky_dir(to_planet, p) * dist
 			planet.scale = Vector3.ONE * (dist * tan(ang) / vr)
 		"asteroid_field":
-			return _asteroid_field(root, p, layer.scale, hash(String(def.id) + "/debris"))
+			return _asteroid_field(root, p, layer.scale, hash(String(def.id) + ("/dust" if p.has("emission") else "/debris")))
 		_:
 			if layer.source.begins_with("res://") and ResourceLoader.exists(layer.source):
 				var scene := ResourceLoader.load(layer.source) as PackedScene
@@ -225,12 +225,17 @@ func _asteroid_field(root: Node3D, p: Dictionary, scale_mult: float, seed_value:
 	sphere.rings = 4
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = sphere
+	var dust := p.has("emission")   # space dust: one flat triangle per speck, facing the camera
+	mm.mesh = _dust_triangle() if dust else sphere
 	mm.instance_count = count
 	for i in count:
 		var sz := rng.randf_range(float(p.get("size_min", 0.05)), float(p.get("size_max", 0.3))) * scale_mult
-		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
-		b = b * Basis.from_scale(Vector3(sz * rng.randf_range(0.6, 1.4), sz * rng.randf_range(0.5, 1.0), sz))
+		var b: Basis
+		if dust:
+			b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sz)
+		else:
+			b = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
+			b = b * Basis.from_scale(Vector3(sz * rng.randf_range(0.6, 1.4), sz * rng.randf_range(0.5, 1.0), sz))
 		# Root sits at the camera: 1 height unit down is the play plane.
 		var pos := Vector3(rng.randf_range(-spread, spread),
 			-1.0 - rng.randf_range(float(p.get("depth_min", 1.0)), float(p.get("depth_max", 4.0))),
@@ -239,6 +244,10 @@ func _asteroid_field(root: Node3D, p: Dictionary, scale_mult: float, seed_value:
 	var mat := ShaderMaterial.new()
 	mat.shader = _DEBRIS_SHADER
 	mat.set_shader_parameter("albedo", p.get("color", Color(0.35, 0.33, 0.31)))
+	mat.set_shader_parameter("emission", p.get("emission", Color.BLACK))
+	mat.set_shader_parameter("tumble_speed", float(p.get("tumble_speed", 0.0)))
+	mat.set_shader_parameter("glint_power", float(p.get("glint_power", 1.0)))
+	mat.set_shader_parameter("pixel_size", float(p.get("pixel_size", 0.0)))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat
@@ -248,6 +257,18 @@ func _asteroid_field(root: Node3D, p: Dictionary, scale_mult: float, seed_value:
 	mmi.custom_aabb = AABB(Vector3.ONE * -1.0e5, Vector3.ONE * 2.0e5)
 	root.add_child(mmi)
 	return mat
+
+
+## One triangle in the XZ plane, front face up (toward the top-down camera), unit radius.
+static func _dust_triangle() -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0.0, 0.0, -1.0),
+		Vector3(0.866, 0.0, 0.5), Vector3(-0.866, 0.0, 0.5)])
+	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## Shared noise textures: high frequency for coronae, low for nebulae.
