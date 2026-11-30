@@ -87,8 +87,17 @@ class_name WarpConfig
 @export var light_update_sec: float = 0.1
 ## Seconds for a 180° turn onto a new course after a retarget (ships never flip to brake).
 @export var turn_sec: float = 1.2
-@export var fade_in_sec: float = 0.4
+## Streak view start fade; 0 = hard cut (§2.2, camera matched instead).
+@export var fade_in_sec: float = 0.0
+## Fold (jump) arrival: black fades out over this.
 @export var arrival_fade_sec: float = 0.8
+## Streak view arrival fade; 0 = hard cut.
+@export var streak_arrival_fade_sec: float = 0.0
+## Seconds the view camera blends from the shown camera pose to the framing pose (and back
+## before arrival). Each capped to half the transit.
+@export var camera_blend_sec: float = 1.0
+## Streak speed (view units/s) at which streaks reach full energy; dark at rest (cuts).
+@export var streak_dim_speed: float = 150.0
 ## Sky bodies (planet, star_body) of both ends in the streak view (§2.2): seconds the departure
 ## set takes to leave and the destination set takes to arrive (each capped to half the transit).
 @export var sky_approach_sec: float = 2.5

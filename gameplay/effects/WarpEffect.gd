@@ -81,7 +81,8 @@ func _on_jump_started(to_location_id: StringName, travel_time: float) -> void:
 	_fold.visible = true
 	_begin(to_location_id)
 	# Flash: the screen is white at once, then fades to black; black holds until the arrival.
-	_tween.kill()
+	if _tween:
+		_tween.kill()
 	_root.modulate.a = 1.0
 	_fold.color = _cfg.fold_flash_color
 	create_tween().tween_property(_fold, "color", Color.BLACK, _cfg.jump_flash_sec)
@@ -121,19 +122,28 @@ func _on_shown_changed(_location_id: StringName) -> void:
 	_streak.arrive()
 	if _fold.visible:
 		_fold_charge.arrival_ring()
-	_fade(0.0, _cfg.arrival_fade_sec).finished.connect(func() -> void:
+	var sec := _cfg.arrival_fade_sec if _fold.visible else _cfg.streak_arrival_fade_sec
+	_fade(0.0, sec, func() -> void:
 		_streak.end()
 		_transit = null
 		_update_visible()
 		GameEventBus.cinematic_active_changed.emit(false))
 
 
-func _fade(to: float, sec: float) -> Tween:
+## Fade the view to `to` over `sec`; 0 s = cut at once (§2.2). `done` runs at the end.
+func _fade(to: float, sec: float, done: Callable = Callable()) -> void:
 	if _tween:
 		_tween.kill()
+	_tween = null
+	if sec <= 0.0:
+		_root.modulate.a = to
+		if done.is_valid():
+			done.call()
+		return
 	_tween = create_tween()
 	_tween.tween_property(_root, "modulate:a", to, sec)
-	return _tween
+	if done.is_valid():
+		_tween.finished.connect(done)
 
 
 ## Shown during a transition (and its fade-out), except over the galaxy map.

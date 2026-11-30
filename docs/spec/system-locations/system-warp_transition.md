@@ -130,8 +130,8 @@ the system backdrop (user decision 2026-11-28) and the sky bodies of both ends (
   (ease-in). The destination set is hidden until `sky_approach_sec` before `end_time`; it then
   enters from the travel direction, from `sky_entry_offset` ahead and `sky_start_scale`, and
   eases out to its location placement and scale 1 at `end_time`. On arrival (`shown_location_changed`) the
-  view hides both sets at once and fades out over the new location, whose backdrop has the same
-  bodies in the same place (a fading opaque planet would cover the arriving ships). A retarget
+  view hides both sets at once and cuts to the new location, whose backdrop has the same
+  bodies in the same place. A retarget
   rebuilds the destination set for the new `to_id`. Each set is capped to half the transit
   (short warps). Belts and dust (`asteroid_field`) are not in the view: they follow the
   play-plane camera height.
@@ -142,8 +142,16 @@ direction for the whole transit: they do not flip when the fleet decelerates (us
 2026-11-28; the map kinematics keep the flip point). A new course after a retarget turns the
 formation and the ships smoothly onto it (`turn_sec` for 180°). The
 camera height frames the formation: `max(camera_min_height, (max offset + camera_ship_radius) ×
-camera_frame_factor)`. The view fades in (`fade_in_sec`); on arrival (`shown_location_changed`)
-the streaks are at rest and the view fades out (`arrival_fade_sec`) over the new location. The
+camera_frame_factor)`.
+
+**Cut, no fade (user decision 2026-11-30).** The view starts and ends with a hard cut
+(`fade_in_sec` and `streak_arrival_fade_sec` are 0; values above 0 fade again). The cut is hidden
+by matching the camera: at `begin` the view reads the shown camera pose relative to its ground
+focus point (the forward ray at Y = 0) and starts there. It blends to the framing pose over
+`camera_blend_sec` (ease in-out) and blends back to the start pose over the last
+`camera_blend_sec` before `end_time` (each capped to half the transit). The arrival location's
+camera then shows the same view. Streak energy scales with
+`smoothstep(0, streak_dim_speed, speed)`, so the streaks are dark at rest at both cuts. The
 view is hidden while the galaxy map is open. Works the same on the host and on remote clients.
 The fold (§2.4, Q5) is the second transition type in `WarpEffect`.
 
@@ -353,8 +361,8 @@ the warp keys in the `solar_system` dictionary): `charge_time`, `charge_energy_r
 streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `streak_width` 1.5,
 `streak_min_length` 2, `streak_length_per_speed` 0.06, `streak_speed_scale` 20,
 `streak_field_scale` 2.5, `streak_depth_scale` 1, `camera_min_height` 60, `camera_frame_factor`
-2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `turn_sec` 1.2, `light_update_sec` 0.1, `fade_in_sec` 0.4,
-`arrival_fade_sec` 0.8, `sky_approach_sec` 2.5, `sky_entry_offset` 1.6, `sky_start_scale` 0.6, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
+2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `turn_sec` 1.2, `light_update_sec` 0.1, `fade_in_sec` 0,
+`arrival_fade_sec` 0.8 (fold), `streak_arrival_fade_sec` 0, `camera_blend_sec` 1.0, `streak_dim_speed` 150, `sky_approach_sec` 2.5, `sky_entry_offset` 1.6, `sky_start_scale` 0.6, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
 `fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
 `fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
 `arrival_ring_color`, `arrival_ring_energy` 5, `arrival_ring_radius` 250, `arrival_ring_width` 20,

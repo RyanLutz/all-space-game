@@ -3680,3 +3680,11 @@ the 60° warp camera). Fix: `Planet.gd` sets `sun_direction` each frame from the
 basis (`parent_basis × SKY_REFᵀ × to_sun`), so light turns with the body. At tilt 0 the result is
 the same as before.
 Spec updated: yes (system-solar_system.md, Lighting).
+
+## 2026-11-30 — Warp streak view: hard cut, no fade
+User decision: no fade in or out of an in-system warp. The view cuts at both ends. The cut is
+hidden by camera match: the view camera starts at the shown camera pose (relative to its ground
+focus point), blends to the framing pose over `camera_blend_sec`, and blends back before
+`end_time`. Streak energy dims at low speed (`streak_dim_speed`). The fold (jump) keeps its
+flash and black fade (`arrival_fade_sec`); the streak view uses `streak_arrival_fade_sec` (0).
+Spec updated: yes (system-warp_transition.md §2.2, defaults).

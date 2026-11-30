@@ -27,6 +27,9 @@ var _cfg: WarpConfig
 var _factory: ShipFactory
 var _vp: SubViewport
 var _cam: Camera3D
+var _mat: ShaderMaterial          # streak material (energy dims at low speed)
+var _frame_pose: Transform3D     # framing pose (camera_pitch_deg, height from the formation)
+var _shown_pose: Transform3D     # shown camera pose at begin (cut match)
 var _fleet: Node3D
 var _mm: MultiMesh
 var _ships: Array = []          # [[Node3D, offset: Vector3]]
@@ -90,6 +93,7 @@ func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
 	mat.set_shader_parameter("tint", _cfg.streak_color)
 	mat.set_shader_parameter("energy", _cfg.streak_energy)
 	mat.render_priority = _STREAK_PRIORITY
+	_mat = mat
 	quad.material = mat
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -119,6 +123,9 @@ func begin(w: WarpTransit) -> void:
 	var pitch := deg_to_rad(_cfg.camera_pitch_deg)
 	_cam.position = Vector3(0.0, h, h / tan(pitch))
 	_cam.look_at(Vector3.ZERO, Vector3.UP)
+	_frame_pose = _cam.transform
+	_shown_pose = _shown_camera_pose()
+	_cam.transform = _shown_pose
 	_half = h * _cfg.streak_field_scale
 	_depth = h * _cfg.streak_depth_scale
 	_streaks.resize(_cfg.streak_count)
@@ -234,6 +241,31 @@ func _update_sky(dir: Vector3) -> void:
 	_place_sky(_sky_to, u > 0.0, sd, _cfg.sky_entry_offset * (1.0 - e), lerpf(_cfg.sky_start_scale, 1.0, e))
 
 
+## Pose of the shown (location) camera relative to its ground focus point (forward ray at Y = 0):
+## the view starts and ends there, so the cuts match (§2.2). Framing pose if there is none.
+func _shown_camera_pose() -> Transform3D:
+	var c := get_tree().root.get_camera_3d()
+	if c == null:
+		return _frame_pose
+	var t := c.global_transform.orthonormalized()
+	var fwd := -t.basis.z
+	if fwd.y > -0.01:
+		return _frame_pose
+	return Transform3D(t.basis, t.origin - (t.origin + fwd * (-t.origin.y / fwd.y)))
+
+
+## Shown pose → framing pose over camera_blend_sec, and back before end_time.
+func _update_camera() -> void:
+	var now := _w.now()
+	var span := maxf(_w.end_time(), 0.001)
+	var blend := clampf(_cfg.camera_blend_sec, 0.001, span * 0.5)
+	var k := minf(clampf(now / blend, 0.0, 1.0),
+		clampf((_w.end_time() - now) / blend, 0.0, 1.0))
+	k = smoothstep(0.0, 1.0, k)
+	_cam.transform = Transform3D(_shown_pose.basis.slerp(_frame_pose.basis, k),
+		_shown_pose.origin.lerp(_frame_pose.origin, k))
+
+
 ## Arrival (shown_location_changed): the view fades out over the location, which draws the same
 ## bodies in the same place. Hide ours now, or they cover the arriving ships during the fade.
 func arrive() -> void:
@@ -301,6 +333,7 @@ func _update(delta: float) -> void:
 	if _light_timer <= 0.0 and not _lights.is_empty():
 		_light_timer = _cfg.light_update_sec
 		_update_lights(st.pos)
+	_update_camera()
 	if not _arrived:
 		_update_sky(dir)
 
@@ -310,6 +343,7 @@ func _update(delta: float) -> void:
 	var length := _cfg.streak_min_length + speed * _cfg.streak_length_per_speed
 	var look := Basis.looking_at(dir if dir.length() > 0.5 else Vector3.FORWARD, Vector3.UP)
 	var b := Basis(look.x * _cfg.streak_width, look.y, look.z * length)
+	_mat.set_shader_parameter("energy", _cfg.streak_energy * smoothstep(0.0, maxf(_cfg.streak_dim_speed, 0.001), speed))
 	for i in _streaks.size():
 		var p := _streaks[i] + step
 		p.x = wrapf(p.x, -_half, _half)
