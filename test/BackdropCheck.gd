@@ -4,8 +4,9 @@ extends Node
 ## [BackdropCheck] lines and quits. Builds real LocationInstances for sol_start and the first
 ## `systems` catalog systems (at least one binary) and checks every location:
 ## one light per star, elevation 35° (kind override honoured), yaw toward the star, energy
-## falloff with the floor, star body only inside the first planet orbit, planet layer on
-## planet orbits, debris on belts, one nebula per system shared by its locations.
+## falloff with the floor, star body only inside the first planet orbit, sky bodies from
+## geometry (a planet orbit sees its planet), dust everywhere plus debris on belts, one nebula
+## per system shared by its locations.
 ## Godot --headless --path . res://test/BackdropCheck.tscn
 
 @export var systems: int = 30
@@ -89,9 +90,9 @@ func _check_layers(def: LocationDefinition, bd: LocationBackdrop) -> Variant:
 				neb = ((n as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("nebula_color")
 			elif root.name == "Layer_star_body":
 				star_body += 1
-			elif root.name == "Layer_planet" and n is PlanetBody:
+			elif root.name == "Layer_bodies" and n is PlanetBody:
 				planet += 1
-			elif root.name == "Layer_asteroid_field" and n is MultiMeshInstance3D:
+			elif n is MultiMeshInstance3D:   # asteroid_field roots (duplicate names get renamed)
 				field += 1
 	var bdd := def.backdrop
 	var c: Array = bdd.get("center", [0.0, 0.0])
@@ -102,9 +103,12 @@ func _check_layers(def: LocationDefinition, bd: LocationBackdrop) -> Variant:
 	var want_star: int = (bdd.get("stars", []) as Array).size() if inside else 0
 	if star_body != want_star:
 		_fail("%s (%s): %d star bodies, want %d" % [def.id, def.kind, star_body, want_star])
-	if planet != (1 if def.kind == &"planet_orbit" else 0):
-		_fail("%s (%s): %d planets" % [def.id, def.kind, planet])
-	if field != (1 if def.kind == &"belt" else 0):
+	var want_bodies := LocationBackdrop.visible_bodies(bdd, LocationDirectory.config()).size()
+	if planet != want_bodies:
+		_fail("%s (%s): %d sky bodies, want %d" % [def.id, def.kind, planet, want_bodies])
+	if def.kind == &"planet_orbit" and planet == 0:
+		_fail("%s: a planet orbit sees no planet" % def.id)
+	if field != (2 if def.kind == &"belt" else 1):   # dust in every kind (2026-11-29) + belt debris
 		_fail("%s (%s): %d asteroid fields" % [def.id, def.kind, field])
 	return neb
 

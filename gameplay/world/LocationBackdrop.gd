@@ -42,8 +42,11 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 		_lights.append(light)
 		_light_energy.append(l.energy)
 		_star_colors.append(l.color)
+	var star0_color: Color = _lights[0].light_color if not _lights.is_empty() else Color.WHITE
+	var bodies := _build_bodies(def, cfg, star0_color)
+	if bodies != null:
+		_layers.append([bodies, 0.0, cfg.sky_body_tilt_follow])
 	if kind != null:
-		var star0_color: Color = _lights[0].light_color if not _lights.is_empty() else Color.WHITE
 		for layer: LocationBackgroundLayer in kind.background_layers:
 			var root := Node3D.new()
 			root.name = "Layer_%s" % layer.source.get_file().get_basename()
@@ -59,18 +62,21 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 	PerformanceMonitor.end("LocationBackdrop.build")
 
 
-## Only the `planet` and `star_body` layers, no lights and no per-frame follow: the warp view's
-## approach (system-warp_transition.md §2.2). Returns [[root, layer distance, tilt_follow], …].
+## Only the sky bodies and the `star_body` layer, no lights and no per-frame follow: the warp
+## view's approach (system-warp_transition.md §2.2). Returns [[root, distance, tilt_follow], …].
 func build_sky_bodies(def: LocationDefinition, cfg: LocationsConfig) -> Array:
 	var out: Array = []
 	var kind: LocationKind = ContentRegistry.location_kinds.get(String(def.kind))
-	if kind == null:
-		return out
 	for l: Dictionary in star_lights(def.backdrop, kind, cfg, def.system_id):
 		_star_colors.append(l.color)
 	var c0: Color = _star_colors[0] if not _star_colors.is_empty() else Color.WHITE
+	var bodies := _build_bodies(def, cfg, c0)
+	if bodies != null:
+		out.append([bodies, cfg.sky_body_distance, cfg.sky_body_tilt_follow])
+	if kind == null:
+		return out
 	for layer: LocationBackgroundLayer in kind.background_layers:
-		if layer.source != "planet" and layer.source != "star_body":
+		if layer.source != "star_body":
 			continue
 		var root := Node3D.new()
 		add_child(root)
@@ -150,24 +156,6 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 				mat.set_shader_parameter("corona_noise", _noise(true))
 				_sky_quad(root, to_star, p, _apparent(layer.scale * float(s.get("visual_radius", 3000.0)),
 					to_star.length(), p), mat)
-		"planet":
-			var idx := int(bd.get("planet", -1))
-			var planets: Array = bd.get("planets", [])
-			if idx < 0 or idx >= planets.size():
-				return null
-			var pd: Dictionary = planets[idx]
-			var a := float(pd.get("orbit_angle", 0.0))
-			var r := float(pd.get("orbit_radius", 0.0))
-			var c: Array = bd.get("center", [0.0, 0.0])
-			var to_planet := Vector3(float(c[0]) + cos(a) * r, 0.0, float(c[1]) + sin(a) * r)
-			var planet := _PLANET_SCENE.instantiate() as PlanetBody
-			root.add_child(planet)
-			planet.setup(pd, light_color)
-			var vr := float(pd.get("visual_radius", 600.0))
-			var ang := _apparent(layer.scale * vr, to_planet.length(), p)
-			var dist := float(p.get("distance", 1.0e6))
-			planet.position = _sky_dir(to_planet, p) * dist
-			planet.scale = Vector3.ONE * (dist * tan(ang) / vr)
 		"asteroid_field":
 			return _asteroid_field(root, p, layer.scale, hash(String(def.id) + ("/dust" if p.has("emission") else "/debris")))
 		_:
@@ -178,6 +166,63 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 					return null
 			push_warning("[LocationBackdrop] Unknown background layer source '%s'" % layer.source)
 	return null
+
+
+## Planets and moons this location sees (§4.5 Sky bodies): [{data, to_body, to_sun, angle}],
+## largest apparent radius first, at most sky_body_max_count. Pure.
+static func visible_bodies(bd: Dictionary, cfg: LocationsConfig) -> Array:
+	var c: Array = bd.get("center", [0.0, 0.0])
+	var centre := Vector3(float(c[0]), 0.0, float(c[1]))
+	var stars: Array = bd.get("stars", [])
+	var star := Vector3.ZERO
+	if not stars.is_empty():
+		var off: Array = (stars[0] as Dictionary).get("position_offset", [0.0, 0.0, 0.0])
+		star = Vector3(float(off[0]), 0.0, float(off[2]))
+	var min_a := deg_to_rad(cfg.sky_body_min_angular_radius_deg)
+	var max_a := deg_to_rad(cfg.sky_body_max_angular_radius_deg)
+	var out: Array = []
+	var add := func(data: Dictionary, map_pos: Vector3) -> void:
+		var to_body := centre + map_pos
+		var a := atan(cfg.sky_body_scale * float(data.get("visual_radius", 600.0)) / maxf(to_body.length(), 1.0))
+		if a >= min_a:
+			out.append({ "data": data, "to_body": to_body, "to_sun": star - map_pos, "angle": minf(a, max_a) })
+	for pd: Dictionary in bd.get("planets", []):
+		var ppos := _orbit_pos(pd)
+		add.call(pd, ppos)
+		for md: Dictionary in pd.get("moons", []):
+			var m := md.duplicate()
+			m["planet_type"] = String(md.get("planet_type", "barren"))
+			add.call(m, ppos + _orbit_pos(md))
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.angle > y.angle)
+	return out.slice(0, maxi(cfg.sky_body_max_count, 0))
+
+
+static func _orbit_pos(d: Dictionary) -> Vector3:
+	var a := float(d.get("orbit_angle", 0.0))
+	return Vector3(cos(a), 0.0, sin(a)) * float(d.get("orbit_radius", 0.0))
+
+
+## One root holding the visible bodies (null when none). Nearer (larger) bodies sit closer.
+func _build_bodies(def: LocationDefinition, cfg: LocationsConfig, light_color: Color) -> Node3D:
+	var list := visible_bodies(def.backdrop, cfg)
+	if list.is_empty():
+		return null
+	var root := Node3D.new()
+	root.name = "Layer_bodies"
+	add_child(root)
+	var p := { "offset_deg": cfg.sky_body_offset_deg }
+	var n := list.size()
+	for i in n:
+		var b: Dictionary = list[i]
+		var t := float(i) / float(n - 1) if n > 1 else 0.0
+		var dist := cfg.sky_body_distance * (1.0 - cfg.sky_body_depth_spread * (1.0 - t))
+		var planet := _PLANET_SCENE.instantiate() as PlanetBody
+		root.add_child(planet)
+		planet.setup(b.data, light_color, b.to_sun)
+		var vr := float((b.data as Dictionary).get("visual_radius", 600.0))
+		planet.position = _sky_dir(b.to_body, p) * dist
+		planet.scale = Vector3.ONE * (dist * tan(float(b.angle)) / vr)
+	return root
 
 
 ## The system nebula of a `nebula` layer under `root` (same seed in every location of the

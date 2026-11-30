@@ -118,8 +118,8 @@ the system backdrop (user decision 2026-11-28) and the sky bodies of both ends (
 - **Star light:** `LocationBackdrop.star_lights` at the fleet's sampled map position (backdrop
   `center` = −map position, the departure location's `stars`), updated every `light_update_sec`.
   The light direction changes as the fleet flies past the star. Ambient (`view_ambient_*`) stays.
-- **Sky bodies (approach, 2026-11-29):** the `planet` and `star_body` layers of the departure
-  location's kind and of the destination location's kind (`LocationBackdrop.build_sky_bodies`,
+- **Sky bodies (approach, 2026-11-29):** the sky bodies (planets and moons, system-locations.md
+  §4.5) and the `star_body` layer of the departure and the destination location (`LocationBackdrop.build_sky_bodies`,
   the same builder and placement as in the location, §4.5 of system-locations.md). Distance is
   not real: it is emulated with transit time. Each set sits on the view camera position (parallax 0) with the root rotation rule of
   system-locations.md §4.5 (`tilt_follow`), scaled into the far plane like the nebula. Planet shaders write ALPHA (transparent pass, no

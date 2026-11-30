@@ -46,3 +46,21 @@ class_name LocationsConfig
 @export var star_light_colors: Dictionary = {}
 ## Mix of the star colour toward white, so tinted light keeps ships readable.
 @export_range(0.0, 1.0) var light_color_white_mix: float = 0.4
+
+@export_group("Sky bodies")
+# Planets and moons every location sees from its map position (system-locations.md §4.5).
+## Size factor in the apparent radius atan(scale × visual_radius / map distance).
+@export var sky_body_scale: float = 2.5
+## Bodies smaller than this apparent radius are not shown.
+@export var sky_body_min_angular_radius_deg: float = 2.0
+@export var sky_body_max_angular_radius_deg: float = 40.0
+## Most bodies shown per location (largest first).
+@export var sky_body_max_count: int = 3
+## Sky sphere distance of the farthest shown body.
+@export var sky_body_distance: float = 600000.0
+## The largest body sits at distance × (1 − spread): nearer bodies draw over farther ones.
+@export_range(0.0, 0.9) var sky_body_depth_spread: float = 0.3
+## Angle from the frame centre toward the body's map yaw (sky sphere rule).
+@export var sky_body_offset_deg: float = 22.0
+## Root rotation: 0 = world (like the stars), 1 = camera (§4.5).
+@export_range(0.0, 1.0) var sky_body_tilt_follow: float = 0.5

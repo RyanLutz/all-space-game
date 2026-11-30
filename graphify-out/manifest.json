@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "docs/decisions_log.md": {
-    "mtime": 1796072952.8967705,
-    "seen": 1796072956.625534,
-    "ast_hash": "5242f35f41493c1edc18e79c869ea97f",
+    "mtime": 1796073394.5618098,
+    "seen": 1796073600.544364,
+    "ast_hash": "8a60f91016a7951944ff4067a5aba373",
     "semantic_hash": ""
   },
   "docs/development_guide.md": {
@@ -600,15 +600,15 @@
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-locations.md": {
-    "mtime": 1796012419.3951757,
-    "seen": 1796012505.501472,
-    "ast_hash": "e630d32fca546a9705d3fe946ac6e83a",
+    "mtime": 1796073387.3715801,
+    "seen": 1796073600.5443861,
+    "ast_hash": "32cf800f16284d7f2d77362987a88c47",
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-warp_transition.md": {
-    "mtime": 1796072879.4728866,
-    "seen": 1796072956.625557,
-    "ast_hash": "04a4162af7d1fce8902fad099ce4e707",
+    "mtime": 1796073394.558063,
+    "seen": 1796073600.544387,
+    "ast_hash": "a133617b6db390dd608e0ba7310a90bc",
     "semantic_hash": ""
   },
   "docs/spec/system-netcode/system-command_input.md": {
@@ -630,9 +630,9 @@
     "semantic_hash": ""
   },
   "test/location_golden.txt": {
-    "mtime": 1795735482.32777,
-    "seen": 1795919381.4023428,
-    "ast_hash": "7a82da77af5b0fc4e19ad7d3d8f54477",
+    "mtime": 1796073495.2389169,
+    "seen": 1796073600.544404,
+    "ast_hash": "dd6702c84a4f13d6735bb88248f9bb55",
     "semantic_hash": ""
   },
   "assets/blender/README.md": {

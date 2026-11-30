@@ -41,15 +41,18 @@ var _last_sun_dir: Vector3 = Vector3.FORWARD
 var _sun_local: Vector3 = Vector3.FORWARD   # to_sun in the sky-root frame (SKY_REF⁻¹ × world)
 
 
-## `data`: a manifest planet. `light_color`: the colour of the star light that lights it.
-func setup(data: Dictionary, light_color: Color) -> void:
+## `data`: a manifest planet or moon. `light_color`: the colour of the star light that lights it.
+## `to_sun`: body → star on the map (zero = from the planet orbit angle).
+func setup(data: Dictionary, light_color: Color, to_sun: Vector3 = Vector3.ZERO) -> void:
 	planet_type   = data.get("planet_type", "terrestrial")
 	orbit_radius  = float(data.get("orbit_radius", 5000.0))
 	orbit_angle   = float(data.get("orbit_angle", 0.0))
 	visual_radius = float(data.get("visual_radius", 600.0))
 	sun_color     = light_color
-	# Planet → system centre, horizontal (planets are static, N-05).
-	var to_sun := -Vector3(cos(orbit_angle), 0.0, sin(orbit_angle))
+	# Body → star, horizontal (bodies are static, N-05).
+	if to_sun.length_squared() < 0.000001:
+		to_sun = -Vector3(cos(orbit_angle), 0.0, sin(orbit_angle))
+	to_sun = to_sun.normalized()
 	_last_sun_dir = to_sun
 	_sun_local = Vector3(to_sun.x, -to_sun.z, to_sun.y)   # LocationBackdrop.SKY_REFᵀ × to_sun
 	_build_visual()

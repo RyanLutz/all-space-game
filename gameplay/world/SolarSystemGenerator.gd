@@ -260,6 +260,15 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		var ob: int = ContentRegistry.location_kinds[b].order
 		return oa < ob if oa != ob else a < b)
 
+	# Body RNG streams (§5.1 Bodies and sites): sites anchored to a body roll on it, in kind order.
+	var body_rngs: Dictionary = {}
+	var body_rng := func(key: String) -> RandomNumberGenerator:
+		if not body_rngs.has(key):
+			var r := RandomNumberGenerator.new()
+			r.seed = hash(str(galaxy_seed) + system_id + "/body/" + key)
+			body_rngs[key] = r
+		return body_rngs[key]
+
 	# Each entry: { "key": [phase, anchor, order, seq], "loc": LocationDefinition }.
 	var placed: Array = []
 	for kind_id: String in kind_ids:
@@ -267,35 +276,45 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		var kind_rng := RandomNumberGenerator.new()
 		kind_rng.seed = hash(str(galaxy_seed) + system_id + "/kind/" + kind_id)
 		var n := 0
-		var add := func(phase: int, anchor: int, num: int, pos: Vector3, vars: Dictionary) -> LocationDefinition:
-			if kind.chance < 1.0 and kind_rng.randf() >= kind.chance:
+		# `roll`: the RNG for `chance` (a body's stream for body sites, else the kind's own).
+		var add := func(phase: int, anchor: int, num: int, pos: Vector3, vars: Dictionary,
+				roll: RandomNumberGenerator) -> LocationDefinition:
+			if kind.chance < 1.0 and roll.randf() >= kind.chance:
 				return null
 			vars["n"] = num
 			var loc := _make_location(system_id, kind.id_format.format(vars), StringName(kind_id),
 				kind.name_format.format(vars), pos)
 			placed.append({ "key": [phase, anchor, kind.order, placed.size()], "loc": loc })
-			if phase == 1:
-				loc.set_meta(&"planet", anchor)   # backdrop anchor planet (system-locations.md §4.5)
 			return loc
 		match kind.placement:
 			"near_star":
 				for _j in _roll_count(rng, kind):
 					var a := rng.randf() * TAU
-					if add.call(0, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * kind.distance, {}) != null:
+					if add.call(0, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * kind.distance, {}, kind_rng) != null:
 						n += 1
-			"at_planet", "at_station":
+			"at_planet", "at_station", "at_moon":
 				for i in planets.size():
 					var p: Dictionary = planets[i]
 					var ppos := _planet_map_pos(p)
 					var dir := ppos.normalized() if ppos.length() > 0.001 else Vector3.FORWARD
 					var vars := { "planet_type": String(p.get("planet_type", "planet")).capitalize() }
+					var prng: RandomNumberGenerator = body_rng.call(str(i))
 					if kind.placement == "at_planet":
-						add.call(1, i, i + 1, ppos + dir * kind.distance, vars)
+						add.call(1, i, i + 1, ppos + dir * kind.distance, vars, prng)
+						continue
+					if kind.placement == "at_moon":
+						var moons: Array = p.get("moons", [])
+						for j in moons.size():
+							var moff := _planet_map_pos(moons[j])
+							var mdir := moff.normalized() if moff.length() > 0.001 else dir
+							if add.call(1, i, n + 1, ppos + moff + mdir * kind.distance, vars.duplicate(),
+									body_rng.call("%d/%d" % [i, j])) != null:
+								n += 1
 						continue
 					var stations: Array = p.get("stations", [])
 					for k in stations.size():
 						var sdir := dir.rotated(Vector3.UP, kind.spread_angle * float(k + 1))
-						var loc: LocationDefinition = add.call(1, i, n + 1, ppos + sdir * kind.distance, vars.duplicate())
+						var loc: LocationDefinition = add.call(1, i, n + 1, ppos + sdir * kind.distance, vars.duplicate(), prng)
 						if loc != null:
 							n += 1
 							loc.faction = StringName(stations[k].get("faction", ""))
@@ -306,7 +325,7 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 					var r := (float(belt.get("inner_radius", 0.0)) + float(belt.get("outer_radius", 0.0))) * 0.5
 					for _j in _roll_count(rng, kind):
 						var ba := rng.randf() * TAU
-						var loc: LocationDefinition = add.call(2, b, n + 1, Vector3(cos(ba), 0.0, sin(ba)) * r, {})
+						var loc: LocationDefinition = add.call(2, b, n + 1, Vector3(cos(ba), 0.0, sin(ba)) * r, {}, kind_rng)
 						if loc != null:
 							n += 1
 							loc.set_meta(&"density", float(belt.get("density_multiplier", 1.0)))
@@ -315,7 +334,7 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 				for _j in _roll_count(kind_rng, kind):
 					var a := kind_rng.randf() * TAU
 					var d := kind_rng.randf_range(kind.distance, maxf(kind.distance, kind.distance_max))
-					if add.call(3, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * d, {}) != null:
+					if add.call(3, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * d, {}, kind_rng) != null:
 						n += 1
 
 	# Map order: system-level, then per planet (orbit before its stations), belts, random.
@@ -357,9 +376,6 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 			"stars": manifest.get("stars", []),
 			"planets": _strip_stations(planets),
 		}
-		if loc.has_meta(&"planet"):
-			loc.backdrop["planet"] = loc.get_meta(&"planet")
-			loc.remove_meta(&"planet")
 		loc.radius = minf(cfg.default_radius, cfg.max_radius)
 		loc.entry_points = make_entry_points(loc.radius * cfg.entry_ring_fraction)
 		_place_at_entry(loc)

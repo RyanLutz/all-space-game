@@ -3688,3 +3688,16 @@ focus point), blends to the framing pose over `camera_blend_sec`, and blends bac
 `end_time`. Streak energy dims at low speed (`streak_dim_speed`). The fold (jump) keeps its
 flash and black fade (`arrival_fade_sec`); the streak view uses `streak_arrival_fade_sec` (0).
 Spec updated: yes (system-warp_transition.md §2.2, defaults).
+
+## 2026-11-30 — Bodies and sites; sky bodies from geometry
+User decision: a planet can have many locations around it (orbit, stations, moons, later
+derelicts); a site can also have no body. Planets and moons are bodies. Body-anchored sites
+(`at_planet`, `at_station`, new `at_moon`) roll on a per-body RNG
+(`hash(galaxy_seed + system_id + "/body/" + i[/j])`), so a new body kind changes only that
+body's sites. The backdrop `planet` anchor and the `planet` kind layer are removed: every
+location shows the planets and moons it can see, by map geometry (apparent size threshold, max
+count, largest nearest), each lit from the star, so the far side of a planet sees a crescent.
+New kind `moon_orbit` (at_moon). Generated systems change once (user accepted 2026-11-30).
+Skipped: an `around_planet` placement with random angles (add with the first derelict kind);
+per-body bake cache (each instance bakes its bodies once).
+Spec updated: yes (system-locations.md §4.2, §4.5, §4.6, §5.1; system-warp_transition.md §2.2).

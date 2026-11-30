@@ -137,6 +137,14 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 | `boundary_warning_interval_sec` | 1.0 | Minimum time between `location_boundary_warning` emits per ship | §6 |
 | `ring_show_fraction` | 0.1 | The boundary ring shows when the player ship is within this fraction of `radius` from it | §6 |
 | `ring_color` | faint cyan | Boundary ring colour | §6 |
+| `sky_body_scale` | 2.5 | Size factor in the apparent radius of planets and moons (§4.5 Sky bodies) | 2026-11-30 |
+| `sky_body_min_angular_radius_deg` | 2.0 | Smaller bodies are not shown | 2026-11-30 |
+| `sky_body_max_angular_radius_deg` | 40.0 | Clamp | 2026-11-30 |
+| `sky_body_max_count` | 3 | Most bodies shown per location | 2026-11-30 |
+| `sky_body_distance` | 600000.0 | Sky sphere distance of the farthest shown body | 2026-11-30 |
+| `sky_body_depth_spread` | 0.3 | The largest body sits at `distance × (1 − spread)` | 2026-11-30 |
+| `sky_body_offset_deg` | 22.0 | Angle from the frame centre (sky sphere rule) | 2026-11-30 |
+| `sky_body_tilt_follow` | 0.5 | Root rotation rule (§4.5) | 2026-11-30 |
 
 Q1 (2026-11-26): `belt_locations_min/max`, `arrival_min_star_clearance`, `planet_location_offset` and
 `default_spawn_tables` moved out of `LocationsConfig` into the location kinds (§4.6).
@@ -170,9 +178,9 @@ Default: `belt` locations get 3 pirates 1500 m inside an entry point with `chanc
 ### 4.5 Backdrop and star light (P3, reworked Q2 2026-11-26)
 
 **Backdrop dictionary.** `{ "center": [x, z], "stars": <manifest stars>, "planets": <manifest
-planets>, "planet": i }`. `center` is the system origin relative to the location origin
-(`-system_position`). `planet` (Q2) is the index of the anchor planet in `planets`; only
-`at_planet` / `at_station` locations have it. Authored locations write the same keys.
+planets, with their moons> }`. `center` is the system origin relative to the location origin
+(`-system_position`). Authored locations write the same keys. (The Q2 anchor key `planet` is
+gone, 2026-11-30: sky bodies come from geometry, below.)
 
 **`LocationBackdrop`** (`gameplay/world/LocationBackdrop.gd`) is a child of each
 `LocationInstance`, so its lights and meshes live in that instance's World3D (isolation). It is
@@ -197,8 +205,24 @@ Layer 2 (backdrop pass, `system-camera.md`). Each layer has its own root; every 
 the instance is the shown one, the root is placed at `camera_position × (1 − parallax)`:
 parallax 0 = fixed to the camera (does not move on screen, like the sky), 1 = fixed in the
 world. Only this one transform write per layer runs per frame; meshes are built once.
-`LocationBackdrop.build_sky_bodies(def, cfg)` builds only the `planet` and `star_body` layers
-(no lights, no per-frame follow) for the warp view's approach (system-warp_transition.md §2.2).
+`LocationBackdrop.build_sky_bodies(def, cfg)` builds only the sky bodies (below) and the
+`star_body` layer (no lights, no per-frame follow) for the warp view's approach
+(system-warp_transition.md §2.2).
+
+**Sky bodies (bodies and sites, 2026-11-30).** Every location sees the planets and moons of its
+system from where it is; this is a system rule, not a kind layer. A body is a planet
+(`planets[i]`) or a moon (`planets[i].moons[j]`, map position = planet position +
+`orbit_radius × (cos orbit_angle, sin orbit_angle)`). For each body: `d` = map distance from
+the location, apparent radius `a = atan(sky_body_scale × visual_radius / d)`. Bodies with
+`a ≥ sky_body_min_angular_radius_deg` are shown, largest first, at most `sky_body_max_count`,
+each clamped to `sky_body_max_angular_radius_deg`. Direction: the map yaw from the location to
+the body (sky sphere rule below, `sky_body_offset_deg`). Sky distance: the largest body at
+`sky_body_distance × (1 − sky_body_depth_spread)`, the others evenly further up to
+`sky_body_distance`, so a nearer body draws over a farther one. Each body is lit from the system
+star (`sun_direction` = body → star 0 on the map), so a site on the night side sees a crescent.
+Root rotation uses `sky_body_tilt_follow`. Tunables: `LocationsConfig`, group *Sky bodies*.
+Moons use the `barren` visual profile; the body visual seed is its own orbit data, so a body
+looks the same from every location.
 
 Sky bodies are placed on a sphere around the layer root, in the root's frame: `offset_deg` from
 the frame's centre toward the side of the map yaw to the body, at `distance` (params) (R2, C-5:
@@ -217,7 +241,6 @@ distance to the body, clamped to `max_angular_radius_deg`.
 |---|---|---|---|
 | `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `offset_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
 | `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `offset_deg`, `distance`, `max_angular_radius_deg` |
-| `planet` | the planet's orbit (`PlanetBody`) | The anchor planet (`backdrop.planet`), procedural surface, lit from its star. Nothing when the location has no anchor | `offset_deg`, `distance`, `max_angular_radius_deg` |
 | `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color`, `emission` (self-lit colour, default black; space dust sets it, seed suffix `/dust`), `tumble_speed` (rad/s, default 0: each instance spins on a random axis in the shader), `glint_power` (emission × \|facing\|^power, default 1), `pixel_size` (> 0: each instance is this many screen pixels across at any depth; `size_min`/`size_max` then unused) |
 
 The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. Planets and star
@@ -235,12 +258,12 @@ A new kind that uses an existing placement strategy needs only a new folder.
 |---|---|---|
 | `display_name` | `String` | Kind label for the player (system map, arrival banner) |
 | `order` | `int` | Generation order (ties: kind id). Shared RNG draws follow it (§5.1) |
-| `placement` | enum `String` | Placement strategy (§5.1): `none`, `near_star`, `at_planet`, `at_station`, `along_belt`, `random` |
+| `placement` | enum `String` | Placement strategy (§5.1): `none`, `near_star`, `at_planet`, `at_station`, `at_moon`, `along_belt`, `random` |
 | `id_format` | `String` | Local id. `{n}` = planet number for `at_planet`, else the running count of this kind |
-| `name_format` | `String` | Map name. Same `{n}`; `{planet_type}` (capitalized) for `at_planet` / `at_station` |
+| `name_format` | `String` | Map name. Same `{n}`; `{planet_type}` (capitalized) for `at_planet` / `at_station` / `at_moon` (the parent planet's type) |
 | `count_min`, `count_max` | `int` | Locations per belt (`along_belt`) or per system (`near_star`, `random`). No RNG draw when equal. `at_planet` / `at_station`: one per planet / station entry |
 | `chance` | `float` 0–1 | Each location is kept with this probability. Rolled on the kind's own RNG, only when < 1 |
-| `distance` | `float` | `near_star` / `random`: distance from the star on the map. `at_planet` / `at_station`: distance from the planet |
+| `distance` | `float` | `near_star` / `random`: distance from the star on the map. `at_planet` / `at_station`: distance from the planet. `at_moon`: distance from the moon |
 | `distance_max` | `float` | `random`: locations sit between `distance` and `distance_max` from the star |
 | `spread_angle` | `float` (rad) | `at_station`: angle between successive stations of one planet |
 | `spawn_tables` | `Array[Dictionary]` | Spawn-table entries (§4.4) added to every generated location of this kind |
@@ -248,10 +271,12 @@ A new kind that uses an existing placement strategy needs only a new folder.
 | `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global star-light elevation (`LocationsConfig.light_min_elevation_deg`) for this kind (§4.5) |
 
 Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, small asteroid field),
+`moon_orbit` (at_moon, 800, chance 0.5, small asteroid field; 2026-11-30),
 `station` (at_station, 2500, 0.6 rad, station structure), `belt` (along_belt, 1–3 per belt, asteroids
 + pirates at 0.6 chance), `site` (random, count 0: no site is generated; authored sites use the kind).
 Authored locations are never generated from kinds; their own `spawn_tables` apply.
-Background layers (Q2): every kind has `nebula` and `star_body`; `planet_orbit` adds `planet`,
+Background layers (Q2): every kind has `nebula` and `star_body` (planets and moons are the
+system-wide sky bodies, §4.5; the `planet` layer was removed 2026-11-30),
 `belt` adds `asteroid_field` (parallax 0.15). Every kind also has a space dust layer (2026-11-29):
 an `asteroid_field` of 500 tiny self-lit specks (`emission`, black `color`; one flat triangle each that tumbles, `tumble_speed` 1.5, `glint_power` 3, so it flashes face-on: a sparkle), depth 0.1–1.5,
 `pixel_size` 1 (same screen size at every depth), spread 4, parallax 0.5, so the player sees motion in empty space. Authored locations use their kind's layers.
@@ -272,8 +297,9 @@ parameters are data:
 | Placement | Locations | RNG |
 |---|---|---|
 | `near_star` | `count` per system, random angle, `distance` from the star (arrival) | shared |
-| `at_planet` | One per planet, `distance` beyond the planet, away from the star | none |
-| `at_station` | One per station entry of each planet (`planets[].stations[]`), `distance` from the planet, rotated `spread_angle × (k + 1)` from the planet direction; takes the entry's `faction` | none |
+| `at_planet` | One per planet, `distance` beyond the planet, away from the star | body |
+| `at_station` | One per station entry of each planet (`planets[].stations[]`), `distance` from the planet, rotated `spread_angle × (k + 1)` from the planet direction; takes the entry's `faction` | body |
+| `at_moon` | One per moon of each planet (`planets[].moons[]`), `distance` beyond the moon, away from its planet | body |
 | `along_belt` | `count` per belt at random angles on the belt's middle radius; asteroid `count` × belt density | shared |
 | `random` | `count` per system, random angle, `distance`..`distance_max` from the star | kind's own |
 | `none` | Not generated (authored only) | — |
@@ -281,8 +307,13 @@ parameters are data:
 The shared RNG is seeded `hash(galaxy_seed + system_id + "/locations")`; a kind's own RNG is seeded
 `hash(galaxy_seed + system_id + "/kind/" + kind id)` and also rolls `chance`. A new kind with a
 higher `order` than every existing kind, or any `random` kind, never changes existing locations.
+**Bodies and sites (2026-11-30).** A site anchored to a body (`at_planet`, `at_station`,
+`at_moon`) rolls `chance` (and any future draw) on its body's RNG, seeded
+`hash(galaxy_seed + system_id + "/body/" + i)` (moon: `+ "/" + j`), in kind order. A new body
+kind then changes only that body's sites. Sites with no body (`near_star`, `along_belt`,
+`random`) keep the rules above.
 Map order: `near_star` kinds, then per planet (its `at_planet` location before its `at_station`
-locations), then `along_belt`, then `random`; inside each group by `order`, then generation order.
+and `at_moon` locations), then `along_belt`, then `random`; inside each group by `order`, then generation order.
 Then each location gets its kind's `spawn_tables`, authored `spawn_zones` attach to the nearest
 location, and the backdrop and entry points are set.
 

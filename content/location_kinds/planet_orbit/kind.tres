@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LocationKind" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="LocationKind" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://core/resources/LocationKind.gd" id="1"]
 [ext_resource type="Script" path="res://core/resources/LocationBackgroundLayer.gd" id="2"]
@@ -23,16 +23,6 @@ params = {
 "offset_deg": 24.0,
 "max_angular_radius_deg": 30.0,
 "orbit_fraction": 1.0
-}
-
-[sub_resource type="Resource" id="layer_planet"]
-script = ExtResource("2")
-source = "planet"
-scale = 2.5
-params = {
-"distance": 600000.0,
-"offset_deg": 22.0,
-"max_angular_radius_deg": 40.0
 }
 
 [sub_resource type="Resource" id="layer_dust"]
@@ -70,4 +60,4 @@ spawn_tables = Array[Dictionary]([{
 },
 "type": "asteroids"
 }])
-background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body"), SubResource("layer_planet"), SubResource("layer_dust")])
+background_layers = Array[ExtResource("2")]([SubResource("layer_nebula"), SubResource("layer_star_body"), SubResource("layer_dust")])

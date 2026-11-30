@@ -13,7 +13,7 @@ class_name LocationKind
 ## new kind with a higher order than every existing kind never changes their locations (§5.1).
 @export var order: int = 0
 ## Placement strategy (§5.1): none = never generated (authored only).
-@export_enum("none", "near_star", "at_planet", "at_station", "along_belt", "random") var placement: String = "none"
+@export_enum("none", "near_star", "at_planet", "at_station", "at_moon", "along_belt", "random") var placement: String = "none"
 ## Local id of each location. {n} = planet number for at_planet, else the running count of this kind.
 @export var id_format: String = ""
 ## Name on the system map. Same {n}; {planet_type} (capitalized) for at_planet and at_station.
@@ -24,6 +24,7 @@ class_name LocationKind
 ## Each location is kept with this probability (rolled on the kind's own RNG, only when < 1).
 @export_range(0.0, 1.0) var chance: float = 1.0
 ## near_star / random: distance from the star. at_planet / at_station: distance from the planet.
+## at_moon: distance beyond the moon, away from its planet.
 @export var distance: float = 0.0
 ## random: locations sit between distance and distance_max from the star.
 @export var distance_max: float = 0.0
