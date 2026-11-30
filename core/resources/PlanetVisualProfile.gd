@@ -52,7 +52,6 @@ class_name PlanetVisualProfile
 @export_group("Detail")
 @export var noise_scale: float = 2.6
 @export var spin_speed: float = 0.012
-@export_range(0.0, 0.5) var ambient: float = 0.04
 
 # ── Atmosphere shell ─────────────────────────────────────────────────────────
 @export_group("Atmosphere")
@@ -62,7 +61,10 @@ class_name PlanetVisualProfile
 @export_range(0.0, 4.0) var atmo_density: float = 1.0
 ## Shell thickness as a fraction of the planet radius.
 @export_range(0.0, 0.3) var atmo_height: float = 0.05
-@export_range(0.5, 8.0) var atmo_rim_power: float = 3.0
+## Density falloff with height, as a fraction of the shell thickness (§3.3).
+@export_range(0.05, 1.0) var atmo_scale_height: float = 0.25
+## Overall glow brightness (§3.3).
+@export var atmo_glow: float = 0.15
 
 # ── Gas giant ────────────────────────────────────────────────────────────────
 @export_group("Gas Giant")
@@ -74,5 +76,25 @@ class_name PlanetVisualProfile
 @export var flow_speed: float = 0.012
 @export var storm_color: Color = Color(0.90, 0.50, 0.38)
 @export_range(0.0, 2.0) var storm_strength: float = 1.0
-## Width (px) of the baked band texture (height = width / 2). Baked once per planet.
-@export var band_texture_width: int = 1024
+
+# ── Bake + shading (system-solar_system.md §3.1, §3.2) ───────────────────────
+@export_group("Shading")
+## Width (px) of the baked textures (height = width / 2). Baked once per planet.
+@export var bake_texture_width: int = 1024
+## Normal-map strength from the height field (gas giants: low).
+@export var relief_strength: float = 0.15
+## Weight of the detail normal against the sphere normal (× 2).
+@export var normal_detail_weight: float = 1.25
+## Half width of the soft day/night blend, in dot(normal, sun) units.
+@export_range(0.01, 1.0) var terminator_width: float = 0.25
+@export var brightness_add: float = 0.0
+@export var brightness_mul: float = 1.0
+@export var contrast: float = 1.0
+## Night side: dim grey terrain × this colour.
+@export var night_ambient: Color = Color(0.10, 0.11, 0.16)
+## Night side: fresnel rim colour.
+@export var night_rim_color: Color = Color(0.08, 0.12, 0.24)
+## Lava glow strength (molten worlds; cities use city_intensity).
+@export var lava_intensity: float = 1.3
+## Slow emissive pulse (molten worlds); 0 = none.
+@export var emissive_pulse_speed: float = 0.0

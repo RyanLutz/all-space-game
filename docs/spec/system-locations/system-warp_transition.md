@@ -121,8 +121,8 @@ the system backdrop (user decision 2026-11-28) and the sky bodies of both ends (
 - **Sky bodies (approach, 2026-11-29):** the `planet` and `star_body` layers of the departure
   location's kind and of the destination location's kind (`LocationBackdrop.build_sky_bodies`,
   the same builder and placement as in the location, §4.5 of system-locations.md). Distance is
-  not real: it is emulated with transit time. Each set sits on the view camera (parallax 0),
-  scaled into the far plane like the nebula. Planet shaders write ALPHA (transparent pass, no
+  not real: it is emulated with transit time. Each set sits on the view camera position (parallax 0) with the root rotation rule of
+  system-locations.md §4.5 (`tilt_follow`), scaled into the far plane like the nebula. Planet shaders write ALPHA (transparent pass, no
   depth), so the sky materials get render priority +1 (drawn after the far-pinned galaxy stars)
   and the streaks get priority 10 (drawn over the bodies). The departure set starts at its location placement
   and, over the first `sky_approach_sec` of the transit, slides off screen opposite to the

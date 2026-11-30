@@ -200,10 +200,17 @@ world. Only this one transform write per layer runs per frame; meshes are built 
 `LocationBackdrop.build_sky_bodies(def, cfg)` builds only the `planet` and `star_body` layers
 (no lights, no per-frame follow) for the warp view's approach (system-warp_transition.md §2.2).
 
-Sky bodies are placed on a sphere around the layer root (the root carries the camera basis, so
-this is view space): `offset_deg` from the screen centre toward the screen side of the map yaw
-to the body, at `distance` (params). The body stays on screen at every zoom (R2, C-5: was
-`elevation_deg` below the horizon). Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
+Sky bodies are placed on a sphere around the layer root, in the root's frame: `offset_deg` from
+the frame's centre toward the side of the map yaw to the body, at `distance` (params) (R2, C-5:
+was `elevation_deg` below the horizon). **Root rotation (2026-11-29):** the root follows the
+camera position, but its rotation is `REF.slerp(camera_basis, tilt_follow)`, `REF` = the
+straight-down camera (`Basis.from_euler(−90°, 0, 0)`). `tilt_follow` (layer field, default 0.5):
+0 = fixed in the world like the galaxy stars (bodies slide fully with the camera tilt), 1 = fixed
+to the camera (no slide; the old behaviour, which looked glued to the screen when the zoom tilts
+the camera from 90° to 45°). 0.5 keeps planets on screen at the closest zoom while they still
+move with the tilt. At full zoom-out (90°) all values give the same picture. The warp view uses
+the same rule with its own camera (system-warp_transition.md §2.2). `asteroid_field` roots
+already keep a world rotation and ignore `tilt_follow`. Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
 distance to the body, clamped to `max_angular_radius_deg`.
 
 | `source` | Seeded by | Shows | Params |
@@ -237,7 +244,7 @@ A new kind that uses an existing placement strategy needs only a new folder.
 | `distance_max` | `float` | `random`: locations sit between `distance` and `distance_max` from the star |
 | `spread_angle` | `float` (rad) | `at_station`: angle between successive stations of one planet |
 | `spawn_tables` | `Array[Dictionary]` | Spawn-table entries (§4.4) added to every generated location of this kind |
-| `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (§4.5). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `params` (source-specific extras) |
+| `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (§4.5). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `tilt_follow` (sky layers: 0 = world rotation like the stars, 1 = camera rotation; default 0.5), `params` (source-specific extras) |
 | `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global star-light elevation (`LocationsConfig.light_min_elevation_deg`) for this kind (§4.5) |
 
 Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, small asteroid field),

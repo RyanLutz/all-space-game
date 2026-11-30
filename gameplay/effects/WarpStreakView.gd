@@ -158,7 +158,8 @@ func _build_backdrop(w: WarpTransit) -> void:
 			break
 		# Sky quads sit at `distance`; scale them inside the far plane (angular size kept).
 		var k := _cfg.camera_far * 0.5 / float(layer.params.get("distance", 1.0e6))
-		_nebula.global_transform = Transform3D(_cam.global_basis.scaled(Vector3.ONE * k), _cam.global_position)
+		var nb := LocationBackdrop.sky_basis(_cam.global_basis.orthonormalized(), layer.tilt_follow)
+		_nebula.global_transform = Transform3D(nb.scaled(Vector3.ONE * k), _cam.global_position)
 		break
 
 
@@ -187,7 +188,8 @@ func _build_sky(id: StringName) -> Dictionary:
 	for r: Array in bd.build_sky_bodies(def, LocationDirectory.config()):
 		var root: Node3D = r[0]
 		var k := _cfg.camera_far * 0.5 / float(r[1])
-		root.global_transform = Transform3D(_cam.global_basis.scaled(Vector3.ONE * k), _cam.global_position)
+		var b := LocationBackdrop.sky_basis(_cam.global_basis.orthonormalized(), float(r[2]))
+		root.global_transform = Transform3D(b.scaled(Vector3.ONE * k), _cam.global_position)
 		for c in root.get_children():
 			if c is Node3D:
 				items.append([c, (c as Node3D).transform])

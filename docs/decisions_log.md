@@ -3623,3 +3623,60 @@ The storm no longer drifts relative to the bands. Live: ships stay on top of the
 the warp view and after arrival; bands render from the bake.
 Spec updated: yes (system-camera.md celestial pass, system-solar_system.md planet shaders,
 system-warp_transition.md §2.2)
+
+## 2026-11-29 — Planet bake + shading model (spec only)
+
+Reference: Sebastian Lague, Geographical Adventures (`Terrain.shader`): baked colour + normal
+maps, normal blended with the sphere normal, soft day/night blend, night colour (grey terrain ×
+night ambient + city lights + fresnel rim), `pow(dot(N, up), 3)` relief term. User approved
+steps 1 (rocky bake: colour, object-space normal, emissive mask; shared shading include) and 2
+(gas giant band normal). Step 3 (scattering atmosphere) deferred. Object-space normals chosen
+(sphere spins about Y only: no tangents). `ambient` replaced by `night_ambient`;
+`band_texture_width` renamed `bake_texture_width`. Molten flow animation becomes an emissive pulse.
+Spec updated: yes (system-solar_system.md §3, §7, §9)
+
+## 2026-11-29 — Planet bake + shading model (implemented)
+
+Implemented §3.1/§3.2 of system-solar_system.md: `planet_surface_bake.gdshader` (colour +
+specular, object-space normal + emissive mask), gas giant bake second pass (band normal),
+`planet_shading.gdshaderinc` (Lague-style day/night model), sphere shaders read 2 textures.
+Live fixes found in testing: (1) `return` is not allowed in a `fragment()` (bake shaders failed,
+planets rendered white) — passes moved into functions. (2) Bake viewports need `transparent_bg`
++ `blend_disabled` to keep the A channel masks. (3) `sin` hash lost precision at large noise
+coordinates (block grid) — replaced by a sine-free hash, seed range ×100. (4) Relief tuned down
+(rocky 0.15, gas giant 0.03), night colours brighter, gas giant bake 2048, sphere 128 × 64.
+Live: gas giant smooth bands, soft terminator, visible night side and rim; terrestrial relief at
+the limb. Atmosphere (step 3) not changed.
+Spec updated: yes (system-solar_system.md §3)
+
+## 2026-11-29 — Soft atmosphere edge; bake viewports under the scene root
+
+User: atmospheres had a hard edge. Cause: the fresnel rim peaked at the shell's outer silhouette.
+`planet_atmosphere.gdshader` now ray-marches the air segment (shell minus planet, 8 samples,
+exponential density, sunlight + twilight + forward scatter): the path length goes to zero at the
+silhouette, so the glow fades out. `atmo_rim_power` replaced by `atmo_scale_height` / `atmo_glow`.
+Also: bake viewports moved from the planet to the scene root (a bake nested in a location
+instance's UPDATE_DISABLED SubViewport rendered late: gas giant missing for a moment at first
+arrival). Live: soft blue / twilight rim on the terrestrial planet in the warp view and location;
+gas giant present at first arrival. FPS drop seen earlier was macOS Low Power Mode (user).
+Spec updated: yes (system-solar_system.md §3.1, §3.3)
+
+## 2026-11-29 — Sky layers slide with camera tilt (tilt_follow)
+
+User: nebula / planets / star bodies stayed fixed on screen while the zoom tilts the camera
+(45°–90°); galaxy stars move correctly. Stars: container follows the camera position with a
+world-fixed rotation (`GalaxyContainer._pilot_lock_transform`). Sky layer roots copied the
+camera basis. Options: A world-fixed like the stars (planets can leave the screen at close
+zoom), B partial follow. User chose B (try first; A if it does not work). New
+`LocationBackgroundLayer.tilt_follow` (default 0.5): root rotation =
+`SKY_REF.slerp(camera_basis, tilt_follow)`, `SKY_REF` = straight-down camera. Warp view uses the
+same rule. Asteroid fields unchanged (already world-rotated).
+Spec updated: yes (system-locations.md §4.5 and §4.6 table, system-warp_transition.md §2.2)
+
+## 2026-11-30 — Planet sun direction in the sky frame
+The terminator moved across planets during approach and zoom. Cause: `sun_direction` was a fixed
+world vector, but the planet sits under a sky root that turns with the camera (`tilt_follow`, and
+the 60° warp camera). Fix: `Planet.gd` sets `sun_direction` each frame from the parent sky-root
+basis (`parent_basis × SKY_REFᵀ × to_sun`), so light turns with the body. At tilt 0 the result is
+the same as before.
+Spec updated: yes (system-solar_system.md, Lighting).

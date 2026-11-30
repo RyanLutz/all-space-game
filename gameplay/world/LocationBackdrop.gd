@@ -10,6 +10,8 @@ const _CORONA_SHADER := preload("res://gameplay/world/star_corona.gdshader")
 const _NEBULA_SHADER := preload("res://gameplay/world/backdrop_nebula.gdshader")
 const _DEBRIS_SHADER := preload("res://gameplay/world/backdrop_debris.gdshader")
 const _BACKDROP_LAYER := 1 << 1   # visual Layer 2: backdrop pass only (system-camera.md)
+## Reference rotation of sky layers: the straight-down camera (§4.5, tilt_follow).
+const SKY_REF := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 
 static var _corona_noise: NoiseTexture2D = null
 static var _nebula_noise: NoiseTexture2D = null
@@ -17,7 +19,7 @@ static var _nebula_noise: NoiseTexture2D = null
 var _lights: Array[DirectionalLight3D] = []
 var _light_energy: Array[float] = []
 var _star_colors: Array[Color] = []   # light colour per star (corona tint)
-## [root: Node3D, parallax: float] per layer.
+## [root: Node3D, parallax: float, tilt_follow: float] per sky layer.
 var _layers: Array = []
 ## [root, parallax, debris material, mean depth, wrap] per asteroid_field layer (height-scaled).
 var _fields: Array = []
@@ -53,12 +55,12 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 					(float(p.get("depth_min", 1.0)) + float(p.get("depth_max", 4.0))) * 0.5,
 					float(p.get("spread", 12.0)) * 2.0])
 			else:
-				_layers.append([root, layer.parallax])
+				_layers.append([root, layer.parallax, layer.tilt_follow])
 	PerformanceMonitor.end("LocationBackdrop.build")
 
 
 ## Only the `planet` and `star_body` layers, no lights and no per-frame follow: the warp view's
-## approach (system-warp_transition.md §2.2). Returns [[root, layer distance], …].
+## approach (system-warp_transition.md §2.2). Returns [[root, layer distance, tilt_follow], …].
 func build_sky_bodies(def: LocationDefinition, cfg: LocationsConfig) -> Array:
 	var out: Array = []
 	var kind: LocationKind = ContentRegistry.location_kinds.get(String(def.kind))
@@ -73,7 +75,7 @@ func build_sky_bodies(def: LocationDefinition, cfg: LocationsConfig) -> Array:
 		var root := Node3D.new()
 		add_child(root)
 		_build_layer(root, layer, def, c0)
-		out.append([root, float(layer.params.get("distance", 1.0e6))])
+		out.append([root, float(layer.params.get("distance", 1.0e6)), layer.tilt_follow])
 	return out
 
 
@@ -325,8 +327,9 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		return
 	var cp := cam.global_position
+	var cb := cam.global_basis.orthonormalized()
 	for l: Array in _layers:
-		(l[0] as Node3D).global_transform = Transform3D(cam.global_basis, cp * (1.0 - float(l[1])))
+		(l[0] as Node3D).global_transform = Transform3D(sky_basis(cb, float(l[2])), cp * (1.0 - float(l[1])))
 	var h := maxf(cp.y, 1.0)
 	for f: Array in _fields:
 		var k := minf(float(f[1]) * (1.0 + float(f[3])), 1.0)
@@ -334,6 +337,12 @@ func _process(_delta: float) -> void:
 		root.global_position = Vector3(cp.x * (1.0 - k), cp.y, cp.z * (1.0 - k))
 		root.scale = Vector3.ONE * h
 		(f[2] as ShaderMaterial).set_shader_parameter("wrap_size", float(f[4]) * h)
+
+
+## Sky-layer root rotation (§4.5): between the straight-down reference (0, world-fixed like the
+## stars) and the camera rotation (1, fixed on screen).
+static func sky_basis(camera_basis: Basis, tilt_follow: float) -> Basis:
+	return SKY_REF.slerp(camera_basis, clampf(tilt_follow, 0.0, 1.0))
 
 
 ## Galaxy-map crossfade hook (GameCamera._set_sun_alpha): 1 = fully lit, 0 = dark.

@@ -1,12 +1,13 @@
 // Shared 3D gradient (Perlin-style) noise + FBM for the planet shaders.
 // Sampled in object space on the unit sphere so detail is seamless with no UV
-// seams. Included by planet_surface, planet_gas_giant. No shader_type here.
+// seams. Included by the bake shaders (planet_surface_bake, planet_gas_giant_bake). No shader_type here.
 
+// Sine-free hash (Dave Hoskins, "Hash without Sine"): stays stable at large coordinates,
+// where the old fract(sin(p) * 43758) hash lost float precision and showed a block grid.
 vec3 _hash33(vec3 p) {
-	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)),
-			 dot(p, vec3(269.5, 183.3, 246.1)),
-			 dot(p, vec3(113.5, 271.9, 124.6)));
-	return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return -1.0 + 2.0 * fract((p.xxy + p.yxx) * p.zyx);
 }
 
 // Gradient noise in [-1, 1].

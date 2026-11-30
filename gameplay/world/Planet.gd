@@ -5,8 +5,9 @@ extends Node3D
 ## LocationBackdrop places and scales it as a static background body
 ## (system-locations.md §4.5).
 ##
-## Appearance is procedural: a per-type PlanetVisualProfile (data/planet_visuals.tres)
-## configures the surface / gas-giant / atmosphere shaders, with small per-instance
+## Appearance is procedural, baked once into equirectangular textures (SubViewport, one
+## render) and shaded per frame (system-solar_system.md §3.1, §3.2). A per-type
+## PlanetVisualProfile (data/planet_visuals.tres) configures the bake and shading, with small per-instance
 ## jitter from a derived seed so no two worlds of a type look identical. The surface
 ## mesh spins slowly so continents scroll through a world-fixed day/night terminator
 ## lit by the system star (sun_direction: planet → system centre, from the orbit).
@@ -15,6 +16,7 @@ extends Node3D
 const _SURFACE_SHADER: Shader = preload("res://gameplay/world/planet_surface.gdshader")
 const _GAS_GIANT_SHADER: Shader = preload("res://gameplay/world/planet_gas_giant.gdshader")
 const _GAS_GIANT_BAKE_SHADER: Shader = preload("res://gameplay/world/planet_gas_giant_bake.gdshader")
+const _SURFACE_BAKE_SHADER: Shader = preload("res://gameplay/world/planet_surface_bake.gdshader")
 const _ATMOSPHERE_SHADER: Shader = preload("res://gameplay/world/planet_atmosphere.gdshader")
 const _LIBRARY_PATH := "res://data/planet_visuals.tres"
 
@@ -36,6 +38,7 @@ var _atmo_mat: ShaderMaterial
 var _spin_speed: float = 0.0
 var _spin_angle: float = 0.0
 var _last_sun_dir: Vector3 = Vector3.FORWARD
+var _sun_local: Vector3 = Vector3.FORWARD   # to_sun in the sky-root frame (SKY_REF⁻¹ × world)
 
 
 ## `data`: a manifest planet. `light_color`: the colour of the star light that lights it.
@@ -48,6 +51,7 @@ func setup(data: Dictionary, light_color: Color) -> void:
 	# Planet → system centre, horizontal (planets are static, N-05).
 	var to_sun := -Vector3(cos(orbit_angle), 0.0, sin(orbit_angle))
 	_last_sun_dir = to_sun
+	_sun_local = Vector3(to_sun.x, -to_sun.z, to_sun.y)   # LocationBackdrop.SKY_REFᵀ × to_sun
 	_build_visual()
 
 
@@ -74,8 +78,8 @@ func _build_surface(profile: PlanetVisualProfile, rng: RandomNumberGenerator) ->
 	var sphere := SphereMesh.new()
 	sphere.radius = visual_radius
 	sphere.height = visual_radius * 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
+	sphere.radial_segments = 128
+	sphere.rings = 64
 	_mesh_instance.mesh = sphere
 
 	_surface_mat = ShaderMaterial.new()
@@ -98,65 +102,98 @@ func _build_surface(profile: PlanetVisualProfile, rng: RandomNumberGenerator) ->
 
 
 func _configure_surface(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> void:
+	# Draw order of rng calls is fixed: it keeps every generated planet the same.
+	var bake := {
+		"surface_mode": p.surface_mode,
+		"seed": rng.randf() * 100.0,   # small offset: keeps noise coordinates precise
+		"noise_scale": p.noise_scale * rng.randf_range(0.9, 1.15),
+		"color_low": _jitter(p.color_low, rng, 0.05),
+		"color_high": _jitter(p.color_high, rng, 0.05),
+		"color_accent": _jitter(p.color_accent, rng, 0.06),
+		"color_polar": p.color_polar,
+		"has_water": p.has_water,
+		"water_level": clampf(p.water_level + rng.randf_range(-0.06, 0.06), 0.1, 0.85),
+		"color_water_deep": p.color_water_deep,
+		"color_water_shallow": p.color_water_shallow,
+		"water_specular": p.water_specular,
+		"polar_extent": clampf(p.polar_extent + rng.randf_range(-0.08, 0.08), 0.0, 0.9),
+		"has_cities": p.has_cities,
+		"city_density": clampf(p.city_density * rng.randf_range(0.6, 1.3), 0.0, 1.0),
+		"lava_color": p.lava_color,
+		"rock_color": p.rock_color,
+		"relief_strength": p.relief_strength,
+	}
 	_surface_mat.shader = _SURFACE_SHADER
-	var m := _surface_mat
-	m.set_shader_parameter("surface_mode", p.surface_mode)
-	m.set_shader_parameter("seed", rng.randf() * 1000.0)
-	m.set_shader_parameter("noise_scale", p.noise_scale * rng.randf_range(0.9, 1.15))
-	m.set_shader_parameter("color_low", _jitter(p.color_low, rng, 0.05))
-	m.set_shader_parameter("color_high", _jitter(p.color_high, rng, 0.05))
-	m.set_shader_parameter("color_accent", _jitter(p.color_accent, rng, 0.06))
-	m.set_shader_parameter("color_polar", p.color_polar)
-	m.set_shader_parameter("has_water", p.has_water)
-	m.set_shader_parameter("water_level", clampf(p.water_level + rng.randf_range(-0.06, 0.06), 0.1, 0.85))
-	m.set_shader_parameter("color_water_deep", p.color_water_deep)
-	m.set_shader_parameter("color_water_shallow", p.color_water_shallow)
-	m.set_shader_parameter("water_specular", p.water_specular)
-	m.set_shader_parameter("polar_extent", clampf(p.polar_extent + rng.randf_range(-0.08, 0.08), 0.0, 0.9))
-	m.set_shader_parameter("has_cities", p.has_cities)
-	m.set_shader_parameter("city_color", p.city_color)
-	m.set_shader_parameter("city_intensity", p.city_intensity)
-	m.set_shader_parameter("city_density", clampf(p.city_density * rng.randf_range(0.6, 1.3), 0.0, 1.0))
-	m.set_shader_parameter("lava_color", p.lava_color)
-	m.set_shader_parameter("rock_color", p.rock_color)
-	m.set_shader_parameter("ambient", p.ambient)
-	m.set_shader_parameter("sun_color", sun_color)
-	m.set_shader_parameter("sun_direction", _last_sun_dir)
+	_surface_mat.set_shader_parameter("colour_tex", _bake(_SURFACE_BAKE_SHADER, bake, 0, p))
+	_surface_mat.set_shader_parameter("detail_tex", _bake(_SURFACE_BAKE_SHADER, bake, 1, p))
+	var molten := p.surface_mode == 2
+	_set_shading(p)
+	_surface_mat.set_shader_parameter("emissive_color", p.lava_color if molten else p.city_color)
+	_surface_mat.set_shader_parameter("emissive_intensity", p.lava_intensity if molten else p.city_intensity)
+	_surface_mat.set_shader_parameter("emissive_on_day", molten)
 
 
 func _configure_gas_giant(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> void:
-	# Band colours baked once into an equirectangular texture (one render of a SubViewport);
-	# the sphere shader only samples it per frame (system-solar_system.md §3).
-	var bake := ShaderMaterial.new()
-	bake.shader = _GAS_GIANT_BAKE_SHADER
-	bake.set_shader_parameter("seed", rng.randf() * 1000.0)
-	bake.set_shader_parameter("noise_scale", p.noise_scale * rng.randf_range(0.9, 1.15))
-	bake.set_shader_parameter("band_color_a", _jitter(p.band_color_a, rng, 0.06))
-	bake.set_shader_parameter("band_color_b", _jitter(p.band_color_b, rng, 0.06))
-	bake.set_shader_parameter("band_color_c", _jitter(p.band_color_c, rng, 0.05))
-	bake.set_shader_parameter("band_count", maxf(3.0, p.band_count + rng.randf_range(-2.0, 2.0)))
-	bake.set_shader_parameter("band_turbulence", p.band_turbulence)
+	var bake := {
+		"seed": rng.randf() * 100.0,   # small offset: keeps noise coordinates precise
+		"noise_scale": p.noise_scale * rng.randf_range(0.9, 1.15),
+		"band_color_a": _jitter(p.band_color_a, rng, 0.06),
+		"band_color_b": _jitter(p.band_color_b, rng, 0.06),
+		"band_color_c": _jitter(p.band_color_c, rng, 0.05),
+		"band_count": maxf(3.0, p.band_count + rng.randf_range(-2.0, 2.0)),
+		"band_turbulence": p.band_turbulence,
+		"relief_strength": p.relief_strength,
+	}
 	var flow := p.flow_speed * rng.randf_range(0.8, 1.3)
-	bake.set_shader_parameter("storm_color", _jitter(p.storm_color, rng, 0.08))
-	bake.set_shader_parameter("storm_strength", p.storm_strength * rng.randf_range(0.7, 1.2))
+	bake["storm_color"] = _jitter(p.storm_color, rng, 0.08)
+	bake["storm_strength"] = p.storm_strength * rng.randf_range(0.7, 1.2)
+	_surface_mat.shader = _GAS_GIANT_SHADER
+	_surface_mat.set_shader_parameter("band_tex", _bake(_GAS_GIANT_BAKE_SHADER, bake, 0, p))
+	_surface_mat.set_shader_parameter("detail_tex", _bake(_GAS_GIANT_BAKE_SHADER, bake, 1, p))
+	_surface_mat.set_shader_parameter("flow_speed", flow)
+	_set_shading(p)
+
+
+## One bake pass (system-solar_system.md §3.1): a SubViewport that renders `shader` once into
+## an equirectangular texture. The viewport lives under the scene root, not under the planet: a
+## location instance is a SubViewport with UPDATE_DISABLED, and a bake nested in it rendered late
+## (planet missing for a moment at arrival). It is freed with the planet; its texture is the source.
+func _bake(shader: Shader, params: Dictionary, bake_pass: int, p: PlanetVisualProfile) -> ViewportTexture:
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	for k: String in params:
+		mat.set_shader_parameter(k, params[k])
+	var w := maxi(p.bake_texture_width, 2)
+	mat.set_shader_parameter("bake_pass", bake_pass)
+	mat.set_shader_parameter("texel_angle", TAU / float(w))
 	var vp := SubViewport.new()
-	vp.name = "BandBake"
-	vp.size = Vector2i(p.band_texture_width, maxi(p.band_texture_width / 2, 1))
+	vp.name = "Bake%d" % bake_pass
+	vp.size = Vector2i(w, w / 2)   # texture pixels (screen-space type, not world space)
 	vp.disable_3d = true
+	vp.transparent_bg = true       # keep the A channel (specular / emissive mask)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var rect := ColorRect.new()
 	rect.size = Vector2(vp.size)
-	rect.material = bake
+	rect.material = mat
 	vp.add_child(rect)
-	add_child(vp)
+	get_tree().root.add_child(vp)
+	tree_exiting.connect(vp.queue_free)
+	return vp.get_texture()
 
-	_surface_mat.shader = _GAS_GIANT_SHADER
+
+## Shading-model uniforms (planet_shading.gdshaderinc, §3.2).
+func _set_shading(p: PlanetVisualProfile) -> void:
 	var m := _surface_mat
-	m.set_shader_parameter("band_tex", vp.get_texture())
-	m.set_shader_parameter("flow_speed", flow)
-	m.set_shader_parameter("ambient", p.ambient)
 	m.set_shader_parameter("sun_color", sun_color)
 	m.set_shader_parameter("sun_direction", _last_sun_dir)
+	m.set_shader_parameter("normal_detail_weight", p.normal_detail_weight)
+	m.set_shader_parameter("terminator_width", p.terminator_width)
+	m.set_shader_parameter("brightness_add", p.brightness_add)
+	m.set_shader_parameter("brightness_mul", p.brightness_mul)
+	m.set_shader_parameter("contrast", p.contrast)
+	m.set_shader_parameter("night_ambient", p.night_ambient)
+	m.set_shader_parameter("night_rim_color", p.night_rim_color)
+	m.set_shader_parameter("emissive_pulse_speed", p.emissive_pulse_speed)
 
 
 func _build_atmosphere(p: PlanetVisualProfile, _rng: RandomNumberGenerator) -> void:
@@ -170,8 +207,8 @@ func _build_atmosphere(p: PlanetVisualProfile, _rng: RandomNumberGenerator) -> v
 	var sphere := SphereMesh.new()
 	sphere.radius = shell_radius
 	sphere.height = shell_radius * 2.0
-	sphere.radial_segments = 48
-	sphere.rings = 24
+	sphere.radial_segments = 128
+	sphere.rings = 64
 	_atmo_instance.mesh = sphere
 
 	_atmo_mat = ShaderMaterial.new()
@@ -179,7 +216,10 @@ func _build_atmosphere(p: PlanetVisualProfile, _rng: RandomNumberGenerator) -> v
 	_atmo_mat.set_shader_parameter("day_color", p.atmo_day_color)
 	_atmo_mat.set_shader_parameter("twilight_color", p.atmo_twilight_color)
 	_atmo_mat.set_shader_parameter("density", p.atmo_density)
-	_atmo_mat.set_shader_parameter("rim_power", p.atmo_rim_power)
+	_atmo_mat.set_shader_parameter("shell_radius", shell_radius)
+	_atmo_mat.set_shader_parameter("inner_ratio", visual_radius / shell_radius)
+	_atmo_mat.set_shader_parameter("scale_height", p.atmo_scale_height)
+	_atmo_mat.set_shader_parameter("glow_scale", p.atmo_glow)
 	_atmo_mat.set_shader_parameter("sun_direction", _last_sun_dir)
 	# Draw the shell after the opaque surface so it adds on top.
 	_atmo_mat.render_priority = 1
@@ -192,6 +232,18 @@ func _process(delta: float) -> void:
 	if _spin_speed != 0.0 and _mesh_instance != null:
 		_spin_angle += _spin_speed * delta
 		_mesh_instance.rotation.y = _spin_angle
+	# The sky root turns with the camera; turn the light with it (system-solar_system.md, Lighting).
+	var parent := get_parent_node_3d()
+	if parent == null:
+		return
+	var sun := (parent.global_basis.orthonormalized() * _sun_local).normalized()
+	if sun.is_equal_approx(_last_sun_dir):
+		return
+	_last_sun_dir = sun
+	if _surface_mat != null:
+		_surface_mat.set_shader_parameter("sun_direction", sun)
+	if _atmo_mat != null:
+		_atmo_mat.set_shader_parameter("sun_direction", sun)
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
