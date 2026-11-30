@@ -74,3 +74,5 @@ class_name PlanetVisualProfile
 @export var flow_speed: float = 0.012
 @export var storm_color: Color = Color(0.90, 0.50, 0.38)
 @export_range(0.0, 2.0) var storm_strength: float = 1.0
+## Width (px) of the baked band texture (height = width / 2). Baked once per planet.
+@export var band_texture_width: int = 1024

@@ -138,6 +138,7 @@ The Camera system is the **authoritative owner** of this pass; `LocationBackdrop
 - A dedicated `SubViewport` (the *celestial viewport*) renders the backdrop. It renders the **shown** instance's `World3D`: on each `shown_location_changed` the camera sets its `world_3d` to the root viewport's world explicitly (an inheriting SubViewport keeps the world it entered with, Q2). So the location lights and `WorldEnvironment` apply to backdrop bodies, which keep their real world-space transforms.
 - The celestial viewport contains the **scene camera** (`Camera3D`), which is set `current` within that viewport.
 - The celestial viewport's texture is drawn **behind** the gameplay render: a full-rect background node fed by the SubViewport, with the main viewport's background set transparent so gameplay composites on top.
+- The composite quad (`scene_backdrop.gdshader`) has its depth pinned to the far plane and is depth-tested, so opaque ships (which write depth) always stay on top of it. Render order in the transparent pass: galaxy billboards and the procedural field `render_priority` −2, composite −1 (planets cover stars), gameplay effects 0 and above (drawn over planets). (Fix 2026-11-29: the composite was depth-test-disabled at priority 10 and covered ships under a planet.)
 
 **Cull masks and far planes:**
 

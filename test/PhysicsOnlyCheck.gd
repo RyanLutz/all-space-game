@@ -29,7 +29,7 @@ const ALLOWED: Dictionary = {
 	"res://gameplay/effects/MeshAtomNode.gd": 7,
 	"res://gameplay/effects/ParticleAtomNode.gd": 2,
 	"res://gameplay/effects/WarpEffect.gd": 1,
-	"res://gameplay/effects/WarpStreakView.gd": 5,    # stand-ins in the streak view's own world
+	"res://gameplay/effects/WarpStreakView.gd": 8,    # stand-ins, camera, lights, nebula, sky bodies: visual nodes in the streak view's own world
 	"res://gameplay/weapons/GuidedProjectilePool.gd": 5,
 	"res://gameplay/weapons/HardpointComponent.gd": 1,
 	"res://gameplay/world/Asteroid.gd": 2,

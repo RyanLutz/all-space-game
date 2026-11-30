@@ -118,6 +118,7 @@ func _on_shown_changed(_location_id: StringName) -> void:
 		return
 	_active = false
 	_label.modulate.a = 0.0
+	_streak.arrive()
 	if _fold.visible:
 		_fold_charge.arrival_ring()
 	_fade(0.0, _cfg.arrival_fade_sec).finished.connect(func() -> void:

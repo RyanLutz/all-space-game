@@ -3592,3 +3592,34 @@ built headless; idle while not visible. Tunables in `GameplayBalance` "Ship Visu
 `EngineStreamer.update`. `PhysicsOnlyCheck`: `ShipFactory` reviewed count 4 → 5 (marker
 placement on its part). Known: `WarpStreakView` was already 1 over its reviewed count.
 Spec updated: yes (system-effects.md §6 and §9, core_spec.md §7)
+
+## 2026-11-29 — Sky bodies approach in the warp view
+
+User idea: a planet should move into view under the playfield at the end of a warp. Chosen:
+no persistent system backdrop and no real distances. Each location keeps its own `planet` /
+`star_body` layers; `WarpStreakView` builds the departure and destination sets
+(`LocationBackdrop.build_sky_bodies`) and drives them on transit time: the departure set slides
+off opposite to travel and shrinks over the first `sky_approach_sec`; the destination set enters
+from the travel direction and eases into its location placement at `end_time`, so the arrival
+fade hands off to the same body in the same place. Retarget rebuilds the destination set.
+Planet shaders write ALPHA (transparent pass, no depth), so sky materials get render priority
++1 (after the far-pinned galaxy stars) and streaks priority 10. `PhysicsOnlyCheck`:
+`WarpStreakView` reviewed count 5 → 8 (all visual nodes in the view's own world).
+Spec updated: yes (system-warp_transition.md §2.2, §6, §9; system-locations.md §4.5)
+
+## 2026-11-29 — Backdrop composite under ships; gas giant band bake
+
+User report: at the end of a warp to a gas giant the planet "swallowed" the ships, and the
+gas giant lagged. (1) The warp view now hides its sky bodies on arrival (`WarpStreakView.arrive`).
+(2) Root cause in the location view: `scene_backdrop.gdshader` was `depth_test_disabled` at
+`render_priority` 10, so the composite drew over opaque ships wherever a planet covered them.
+Now its depth is pinned to the far plane and tested (ships occlude it); priorities: galaxy
+billboards / proc field −2, composite −1, gameplay effects 0+. (3) Gas giant cost was 14 octaves
+of 3D gradient noise per pixel per frame, not a texture. A volume SDF was considered and
+rejected: raymarching adds steps and keeps the noise cost. Bands and storm are baked once per
+planet into a 1024 × 512 equirectangular texture (`planet_gas_giant_bake.gdshader` in a
+`SubViewport`, `UPDATE_ONCE`); the sphere shader samples it with per-latitude longitude scroll.
+The storm no longer drifts relative to the bands. Live: ships stay on top of the gas giant in
+the warp view and after arrival; bands render from the bake.
+Spec updated: yes (system-camera.md celestial pass, system-solar_system.md planet shaders,
+system-warp_transition.md §2.2)

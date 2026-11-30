@@ -61,7 +61,8 @@ Planets are a `SphereMesh` (backdrop, visual Layer 2) driven by a procedural sha
 |---|---|---|
 | `planet_noise.gdshaderinc` | all | Shared 3D gradient noise + FBM + ridged helpers (`#include`d) |
 | `planet_surface.gdshader` | rocky, terrestrial, ice, barren, molten | Continents/oceans, biomes, polar caps, night-side cities, molten lava |
-| `planet_gas_giant.gdshader` | gas giant | Domain-warped latitude bands with differential rotation + a drifting "great spot" storm |
+| `planet_gas_giant_bake.gdshader` | gas giant | Domain-warped latitude bands + a "great spot" storm, baked once per planet into an equirectangular texture (`PlanetVisualProfile.band_texture_width` 1024 × 512, a `SubViewport` with `UPDATE_ONCE`) |
+| `planet_gas_giant.gdshader` | gas giant | Samples the baked bands, with differential rotation (longitude scroll per latitude), lighting and limb darkening. One texture read per pixel (2026-11-29: the 14 noise octaves per pixel per frame lagged when the planet filled the screen) |
 | `planet_atmosphere.gdshader` | any type with `has_atmosphere` | Fresnel limb-glow shell; warms to a sunset tone at the terminator, forward-scatter crescent toward the star |
 
 **Lighting.** The shaders are `unshaded` and lit manually by a single star through a `sun_direction` uniform (world-space, body → system star, horizontal). `Planet.gd` sets it from the orbit angle (planet → system centre). This gives a controllable day/night terminator independent of the scene's actual lights, and lets the night side stay dark enough for city lights to read. The mesh spins slowly (`spin_speed`) so continents scroll through the world-fixed terminator; the spin is applied to the surface mesh only.
@@ -108,7 +109,7 @@ No metric of its own. Generation runs inside `LocationManager.activate` /
 |---|---|
 | `gameplay/world/SolarSystemGenerator.gd` | Pure generation logic; returns the manifest |
 | `gameplay/world/Planet.gd`, `Planet.tscn` | Planet backdrop body |
-| `gameplay/world/planet_noise.gdshaderinc`, `planet_surface.gdshader`, `planet_gas_giant.gdshader`, `planet_atmosphere.gdshader` | Planet shaders |
+| `gameplay/world/planet_noise.gdshaderinc`, `planet_surface.gdshader`, `planet_gas_giant.gdshader`, `planet_gas_giant_bake.gdshader`, `planet_atmosphere.gdshader` | Planet shaders |
 | `gameplay/world/Station.gd`, `Station.tscn` | Station placement (`StationPlacement`); spawned by `LocationSpawner`; docking is not built |
 | `core/resources/SolarSystemArchetype.gd`, `SystemData.gd`, `PlanetVisualLibrary.gd`, `PlanetVisualProfile.gd` | Resource scripts |
 | `data/solar_system_archetypes.tres`, `data/planet_visuals.tres` | Data |

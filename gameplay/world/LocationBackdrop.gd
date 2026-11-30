@@ -16,6 +16,7 @@ static var _nebula_noise: NoiseTexture2D = null
 
 var _lights: Array[DirectionalLight3D] = []
 var _light_energy: Array[float] = []
+var _star_colors: Array[Color] = []   # light colour per star (corona tint)
 ## [root: Node3D, parallax: float] per layer.
 var _layers: Array = []
 ## [root, parallax, debris material, mean depth, wrap] per asteroid_field layer (height-scaled).
@@ -38,6 +39,7 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 		add_child(light)
 		_lights.append(light)
 		_light_energy.append(l.energy)
+		_star_colors.append(l.color)
 	if kind != null:
 		var star0_color: Color = _lights[0].light_color if not _lights.is_empty() else Color.WHITE
 		for layer: LocationBackgroundLayer in kind.background_layers:
@@ -53,6 +55,26 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 			else:
 				_layers.append([root, layer.parallax])
 	PerformanceMonitor.end("LocationBackdrop.build")
+
+
+## Only the `planet` and `star_body` layers, no lights and no per-frame follow: the warp view's
+## approach (system-warp_transition.md §2.2). Returns [[root, layer distance], …].
+func build_sky_bodies(def: LocationDefinition, cfg: LocationsConfig) -> Array:
+	var out: Array = []
+	var kind: LocationKind = ContentRegistry.location_kinds.get(String(def.kind))
+	if kind == null:
+		return out
+	for l: Dictionary in star_lights(def.backdrop, kind, cfg, def.system_id):
+		_star_colors.append(l.color)
+	var c0: Color = _star_colors[0] if not _star_colors.is_empty() else Color.WHITE
+	for layer: LocationBackgroundLayer in kind.background_layers:
+		if layer.source != "planet" and layer.source != "star_body":
+			continue
+		var root := Node3D.new()
+		add_child(root)
+		_build_layer(root, layer, def, c0)
+		out.append([root, float(layer.params.get("distance", 1.0e6))])
+	return out
 
 
 ## One entry per star: { direction (light travel, unit), energy, color }. Pure (§4.5).
@@ -122,7 +144,7 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 				var to_star := _star_offset(bd, s)
 				var mat := ShaderMaterial.new()
 				mat.shader = _CORONA_SHADER
-				mat.set_shader_parameter("corona_color", _lights[i].light_color if i < _lights.size() else light_color)
+				mat.set_shader_parameter("corona_color", _star_colors[i] if i < _star_colors.size() else light_color)
 				mat.set_shader_parameter("corona_noise", _noise(true))
 				_sky_quad(root, to_star, p, _apparent(layer.scale * float(s.get("visual_radius", 3000.0)),
 					to_star.length(), p), mat)

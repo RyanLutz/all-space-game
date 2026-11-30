@@ -185,10 +185,10 @@ func _create_celestial_pass() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://gameplay/camera/scene_backdrop.gdshader")
 	mat.set_shader_parameter("backdrop", _celestial_viewport.get_texture())
-	# Draw AFTER transparent layer-1 objects (galaxy stars, proc field at priority 0)
-	# so planets composite over them. Opaque objects (ships) are unaffected —
-	# they render in the opaque pass before any transparent priority applies.
-	mat.render_priority = 10
+	# After the galaxy stars and proc field (-2) so planets cover them, before
+	# transparent gameplay effects (0). Depth is pinned to the far plane and
+	# tested (scene_backdrop.gdshader), so opaque ships stay on top.
+	mat.render_priority = -1
 	_backdrop_quad.material_override = mat
 	add_child(_backdrop_quad)
 
@@ -266,6 +266,7 @@ func _create_procedural_field() -> void:
 	mat.shader = preload("res://core/starfield/galaxy_map_field.gdshader")
 	mat.set_shader_parameter("galaxy_scale", _galaxy_scale)
 	mat.set_shader_parameter("proc_field_cell_size", _proc_field_cell_size)
+	mat.render_priority = -2   # before the backdrop composite (-1)
 	_proc_field.material_override = mat
 	_proc_field.layers = 1
 	_proc_field.visible = false

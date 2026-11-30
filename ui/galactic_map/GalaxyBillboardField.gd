@@ -22,6 +22,7 @@ func _ready() -> void:
 
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://ui/galactic_map/galaxy_billboard.gdshader")
+	mat.render_priority = -2   # before the backdrop composite (-1), so planets cover stars
 	material_override = mat
 
 	# Gameplay layer (1): the billboards are an additive, depth-pinned skybox that

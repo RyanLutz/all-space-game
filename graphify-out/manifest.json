@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "docs/agent_brief.md": {
-    "mtime": 1795926390.6333742,
-    "seen": 1795926394.772361,
-    "ast_hash": "7f2b676f8ae39be1eb37e994e046d3e0",
+    "mtime": 1796005246.8552117,
+    "seen": 1796005253.9295318,
+    "ast_hash": "5be8c9214c0435f31677d0926a7345c2",
     "semantic_hash": ""
   },
   "docs/architecture-overhaul-prompt.md": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "docs/decisions_log.md": {
-    "mtime": 1795926387.796317,
-    "seen": 1795926394.772363,
-    "ast_hash": "d1af1aa43f0fbbb5115b99da9f2b7088",
+    "mtime": 1796006444.420815,
+    "seen": 1796006448.3872168,
+    "ast_hash": "0d9237e9d09df2618b7a814d11a23ab1",
     "semantic_hash": ""
   },
   "docs/development_guide.md": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "docs/spec/core_spec.md": {
-    "mtime": 1795893635.4056413,
-    "seen": 1795919381.402324,
-    "ast_hash": "b9bf774122f9a84e6a63b45f0fd217d8",
+    "mtime": 1795980445.3040216,
+    "seen": 1796005253.929548,
+    "ast_hash": "4ee9d28759189a99507c942503cbb958",
     "semantic_hash": ""
   },
   "docs/spec/feature_spec-pilot_galaxy_transition.md": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "docs/spec/system-camera/system-camera.md": {
-    "mtime": 1795893787.1780715,
-    "seen": 1795919381.402326,
-    "ast_hash": "e0676f544e8482480903c94248fd26dc",
+    "mtime": 1796006444.415584,
+    "seen": 1796006448.387234,
+    "ast_hash": "6b5321cb3d11b6bb0964a4edf69e368e",
     "semantic_hash": ""
   },
   "docs/spec/system-galaxy_map/system-galaxy_map.md": {
@@ -360,21 +360,21 @@
     "semantic_hash": ""
   },
   "docs/spec/system-physics/system-physics_and_movement.md": {
-    "mtime": 1795924669.2605562,
-    "seen": 1795924674.512079,
-    "ast_hash": "4902490240558308c7be02279da26002",
+    "mtime": 1795985756.1515872,
+    "seen": 1796005253.929556,
+    "ast_hash": "a8e44f0ae60e759bf20ba299f0d2b67b",
     "semantic_hash": ""
   },
   "docs/spec/system-ship/system-ship.md": {
-    "mtime": 1795894233.5484068,
-    "seen": 1795919381.4023318,
-    "ast_hash": "1ae2271de8f5e035943a5af8b6d5b7c2",
+    "mtime": 1795985336.6302114,
+    "seen": 1796005253.929557,
+    "ast_hash": "495539087546b8af606a70fa1aed7e45",
     "semantic_hash": ""
   },
   "docs/spec/system-solar_system/system-solar_system.md": {
-    "mtime": 1795893844.483694,
-    "seen": 1795919381.402333,
-    "ast_hash": "e8cc3cb7f0f7d9be3f9d73eb7c3530cc",
+    "mtime": 1796006444.4158003,
+    "seen": 1796006448.387241,
+    "ast_hash": "933596e54cb4c767bf2a2f84c22f995a",
     "semantic_hash": ""
   },
   "docs/spec/system-tactical_mode/system-fleet_command.md": {
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "docs/spec/system-vfx/system-effects.md": {
-    "mtime": 1795894119.6344101,
-    "seen": 1795919381.402334,
-    "ast_hash": "3d627aebea3502a70aea985eaade73dc",
+    "mtime": 1795980445.3041992,
+    "seen": 1796005253.929559,
+    "ast_hash": "5614b5fa105dac577778c3d3ff8e8894",
     "semantic_hash": ""
   },
   "docs/spec/system-weapons/phase-damage_resolution.md": {
@@ -408,9 +408,9 @@
     "semantic_hash": ""
   },
   "docs/spec/system-weapons/system-weapons_and_projectiles.md": {
-    "mtime": 1795894044.8965707,
-    "seen": 1795919381.402336,
-    "ast_hash": "414b8e59e73b345befa956bcd6e9acaa",
+    "mtime": 1795980160.749817,
+    "seen": 1796005253.92956,
+    "ast_hash": "03a3f0755e60894ff7873a8d31e39995",
     "semantic_hash": ""
   },
   "docs/star_system_tuning_guide.md": {
@@ -600,15 +600,15 @@
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-locations.md": {
-    "mtime": 1795893893.9882324,
-    "seen": 1795919381.402328,
-    "ast_hash": "e6f9315f484f14ab8b5b2c7ab7858842",
+    "mtime": 1796004993.477836,
+    "seen": 1796005253.9295528,
+    "ast_hash": "9a318f4130069c6c3674d9e2423419c4",
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-warp_transition.md": {
-    "mtime": 1795926284.4922292,
-    "seen": 1795926394.772386,
-    "ast_hash": "be24c64d69dbf4576a0a34fda8a7932b",
+    "mtime": 1796006039.809429,
+    "seen": 1796006448.387237,
+    "ast_hash": "142e463d606b33156c4784e3beafcee2",
     "semantic_hash": ""
   },
   "docs/spec/system-netcode/system-command_input.md": {

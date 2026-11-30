@@ -1,18 +1,18 @@
-# Graph Report - all-space-game  (2026-11-28)
+# Graph Report - all-space-game  (2026-11-29)
 
 ## Corpus Check
-- 92 files · ~232,567 words
+- 92 files · ~234,840 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 1304 file(s) not represented in the graph (top: .uid 549, .gd 528, .tres 70)
-- WARNING: 1304 of 1410 files seen (92%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 1312 file(s) not represented in the graph (top: .uid 552, .gd 530, .tres 70)
+- WARNING: 1312 of 1418 files seen (93%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 1999 nodes · 1912 edges · 224 communities (112 shown, 112 thin omitted)
+- 2000 nodes · 1913 edges · 226 communities (114 shown, 112 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 76 edges (avg confidence: 0.9)
 - Token cost: 168,663 input · 20,233 output
 
 ## Graph Freshness
-- Built from commit: `236b8ad4`
+- Built from commit: `ebe28b2d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -101,14 +101,16 @@
 - All Space — Agent Brief
 - spec_review.md
 - Command Input
-- ProjectileManager.GetOrCacheWeapon
+- ProjectileManager.ApplyDamage
 - Tier 2 → Tier 3 Spec Breakdown Plan
 - All Space — Development Guide
 - Phase 2 — ServiceLocator → Godot Autoloads
 - Future design notes (out of scope for the instanced-multiplayer series)
 - 2026-05-02 — Star System Phase 5: LOD Crossfade + Performance Validation
 - ProjectileManager.cs
-- Weapons & Projectiles Spec
+- 3. Resource Definitions
+- 5. Key Behaviors
+- 7. Projectile Management
 - All Space — Agent Instructions
 - 2026-04-19 — Phase 13: Tactical mode camera + input layer
 - 2026-04-20 — Phase 14: Fleet Command — selection, orders, stance, escort queue
@@ -272,7 +274,11 @@
 - **Red livery graphic elements on hull texture** — content_ships_axum_fighter_1_model_fighter_base_color_vertical_stripe, content_ships_axum_fighter_1_model_fighter_base_color_circular_element, content_ships_axum_fighter_1_model_fighter_base_color_crescent_element, content_ships_axum_fighter_1_model_fighter_base_color_symmetrical_angled_pairs, content_ships_axum_fighter_1_model_fighter_base_color_bright_red_markings [INFERRED 0.84]
 - **GameBootstrap autoload cluster — core services through VFX (AGENTS)** — agents_autoload_servicelocator, agents_autoload_gameeventbus, agents_autoload_contentregistry, agents_autoload_projectilemanager, agents_autoload_vfxmanager [INFERRED 1.00]
 
-## Communities (224 total, 112 thin omitted)
+## Communities (226 total, 112 thin omitted)
+
+### Community 0 - "ProjectileManager"
+Cohesion: 0.15
+Nodes (5): DumbProjectile, HitscanRequest, ProjectileManager, WeaponCacheEntry, Weapons & Projectiles Spec
 
 ### Community 1 - "phase_plan-combat_vfx.md — Step 17 execution plan"
 Cohesion: 0.67
@@ -283,8 +289,8 @@ Cohesion: 0.67
 Nodes (3): Orbitron OFL.txt — SIL Open Font License 1.1, Reserved Font Name: Orbitron, Orbitron README — variable font wght axis
 
 ### Community 3 - "Weapons & Projectiles System Specification"
-Cohesion: 0.04
-Nodes (47): 10. Damage Type Matrix, 11. JSON Data Formats, 12. Performance Instrumentation, 13. Files, 14. Dependencies, 15. Assumptions, 16. Success Criteria, 1. Overview (+39 more)
+Cohesion: 0.05
+Nodes (42): 10. Damage Type Matrix, 11. JSON Data Formats, 12. Performance Instrumentation, 13. Files, 14. Dependencies, 15. Assumptions, 16. Success Criteria, 1. Overview (+34 more)
 
 ### Community 4 - "UI Design Specification"
 Cohesion: 0.04
@@ -459,8 +465,8 @@ Cohesion: 0.07
 Nodes (28): 0. Architecture Decisions, 1. Pre-Conditions, 2. Session Breakdown, 3. Complete File Inventory, 4. Signal Contract Changes, 5. Data Schema Quick Reference, 6. Test & Verification Plan, 7. Success Criteria Checklist (+20 more)
 
 ### Community 69 - "Combat VFX System"
-Cohesion: 0.07
-Nodes (29): 10. Assumptions, 11. Success Criteria, 1. Overview, 2. Architecture, 3. Resource Definitions, 4. Effect Categories, 5. Key Behaviors, 6. Signals (+21 more)
+Cohesion: 0.13
+Nodes (14): 10. Assumptions, 11. Success Criteria, 1. Overview, 2. Architecture, 4. Effect Categories, 6. Signals, 7. Performance Instrumentation, 8. Files (+6 more)
 
 ### Community 70 - "Locations System"
 Cohesion: 0.07
@@ -514,10 +520,6 @@ Nodes (11): Claude decisions (technical), R1a results (weapons, core, world, UI)
 Cohesion: 0.20
 Nodes (9): 1. Overview, 2. `ShipCommand`, 3. Flow, 4. Other Input, 5. Data, 6. Performance Instrumentation, 7. Files, 8. Success Criteria (+1 more)
 
-### Community 84 - "ProjectileManager.GetOrCacheWeapon"
-Cohesion: 0.31
-Nodes (3): DumbProjectile, HitscanRequest, WeaponCacheEntry
-
 ### Community 85 - "Tier 2 → Tier 3 Spec Breakdown Plan"
 Cohesion: 0.22
 Nodes (8): File Structure, How Tier 2 Specs Will Be Cleaned, Next Steps, Recommended Build Priority, Specs Requiring Breakdown, Tier 2 → Tier 3 Spec Breakdown Plan, Tier 3 Spec Template, Why This Is Needed
@@ -538,9 +540,17 @@ Nodes (5): Escorts after the owner dies, Friendly, Future design notes (out of s
 Cohesion: 0.25
 Nodes (8): 2026-05-02 — Star System Phase 5: LOD Crossfade + Performance Validation, All four overlay metrics confirmed, Crossfade state machine (StarRegistry._update_lod), Crossfade weight routing, Frustum-cull stub, mix() in all four shaders, Performance optimisation, `StarRecord` additions
 
-### Community 91 - "Weapons & Projectiles Spec"
-Cohesion: 0.50
-Nodes (3): Combat VFX Spec, Spec Deviations, Weapons & Projectiles Spec
+### Community 91 - "3. Resource Definitions"
+Cohesion: 0.25
+Nodes (8): 3. Resource Definitions, Additions to Weapon and Ship Resources, BeamEffectResource, EffectResource, ExplosionEffectResource, ExplosionLayerResource, ParticleBurstEffectResource, ShieldRippleEffectResource
+
+### Community 93 - "5. Key Behaviors"
+Cohesion: 0.29
+Nodes (7): 5. Key Behaviors, Beam Rendering, Explosion Sequencing, Impact Spawn, Muzzle Flash, Pool Construction, Projectile Trails
+
+### Community 94 - "7. Projectile Management"
+Cohesion: 0.40
+Nodes (5): 7. Projectile Management, Dumb Pool (Ballistic + Dumb Rocket), GuidedProjectilePool (GDScript), Hitscan (Beam and Pulse), ProjectileManager (C#)
 
 ### Community 102 - "2026-04-19 — Phase 13: Tactical mode camera + input layer"
 Cohesion: 0.40
@@ -607,8 +617,8 @@ Cohesion: 0.05
 Nodes (38): 10. Damage Resolution Pipeline, 11. Damage Type Matrix, 12. Signals, 13. Performance Instrumentation, 14. Files, 15. Dependencies, 16. Assumptions, 17. Success Criteria (+30 more)
 
 ### Community 135 - "Ship System"
-Cohesion: 0.07
-Nodes (29): 10. ContentRegistry, 11. PlayerState, 12. Signals, 13. Ship Classes, 14. Performance Instrumentation, 15. Files, 16. Dependencies, 17. Assumptions (+21 more)
+Cohesion: 0.06
+Nodes (30): 10. ContentRegistry, 11. PlayerState, 12. Signals, 13. Ship Classes, 14. Performance Instrumentation, 15. Files, 16. Dependencies, 17. Assumptions (+22 more)
 
 ### Community 136 - "Spec Deviations"
 Cohesion: 0.06
@@ -683,8 +693,8 @@ Cohesion: 0.13
 Nodes (14): All Space — Master System Review Summary, Architecture Violations, Conclusion, Critical Bugs (Fix Immediately), Dead Code Summary, Implementation Status Matrix, Major Missing Implementations, P0 — Fix Before Combat MVP Ships (+6 more)
 
 ### Community 169 - "Weapons & VFX Systems — Code Review Report"
-Cohesion: 0.18
-Nodes (10): Bugs / Functional Issues, Combat VFX, Dead Code Analysis, File Inventory, Missing Implementations, Opportunities for Improvement, Performance, System Overview (+2 more)
+Cohesion: 0.15
+Nodes (12): Bugs / Functional Issues, Combat VFX, Combat VFX Spec, Dead Code Analysis, File Inventory, Missing Implementations, Opportunities for Improvement, Performance (+4 more)
 
 ### Community 174 - "PerformanceMonitor — System Specification"
 Cohesion: 0.18
@@ -724,20 +734,20 @@ Nodes (5): 2026-06-06 (addendum 2) — World-pin abandoned; pilot = follow-camer
 
 ## Knowledge Gaps
 - **119 isolated node(s):** `All Space — Agent Instructions`, `Autoloads (registered in project.godot / GameBootstrap.gd)`, `Authoritative Sources`, `code:block1 (godot-mono --headless --check-only --quit res://path/to/File)`, `code:block2 (graphify update .)` (+114 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1605 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1606 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **112 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ProjectileManager` connect `ProjectileManager` to `Weapons & Projectiles System Specification`, `Effects System`, `Weapons & Projectiles System`, `Spec Deviations`, `Physics & Movement System`, `Combat VFX System Specification`, `Physics & Movement System Specification`, `All Space — Master System Review Summary`, `Weapons & VFX Systems — Code Review Report`, `All Space — Revision Plan: Instanced Locations + Integrated Server`, `Combat VFX System`, `Locations System`, `Netcode — Integrated Server and Hosted Sessions`, `Instance Isolation`, `ProjectileManager.GetOrCacheWeapon`, `Phase 2 — ServiceLocator → Godot Autoloads`, `ProjectileManager.cs`, `Weapons & Projectiles Spec`, `ProjectileManager._create_projectile_mesh`?**
-  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+- **Why does `ProjectileManager` connect `ProjectileManager` to `Weapons & Projectiles System Specification`, `Effects System`, `Weapons & Projectiles System`, `Spec Deviations`, `Physics & Movement System`, `Combat VFX System Specification`, `Physics & Movement System Specification`, `All Space — Master System Review Summary`, `Weapons & VFX Systems — Code Review Report`, `All Space — Revision Plan: Instanced Locations + Integrated Server`, `Combat VFX System`, `Locations System`, `Netcode — Integrated Server and Hosted Sessions`, `Instance Isolation`, `ProjectileManager.ApplyDamage`, `Phase 2 — ServiceLocator → Godot Autoloads`, `ProjectileManager.cs`, `ProjectileManager._create_projectile_mesh`, `5. Key Behaviors`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Are the 29 inferred relationships involving `ProjectileManager` (e.g. with `Background` and `What to do`) actually correct?**
   _`ProjectileManager` has 29 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `All Space — Agent Instructions`, `Autoloads (registered in project.godot / GameBootstrap.gd)`, `Authoritative Sources` to the rest of the system?**
   _119 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Weapons & Projectiles System Specification` be split into smaller, more focused modules?**
-  _Cohesion score 0.041666666666666664 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.046511627906976744 - nodes in this community are weakly interconnected._
 - **Should `UI Design Specification` be split into smaller, more focused modules?**
   _Cohesion score 0.043478260869565216 - nodes in this community are weakly interconnected._
 - **Should `AI Flight Refactor — Feature Specification` be split into smaller, more focused modules?**

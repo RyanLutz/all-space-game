@@ -4,7 +4,8 @@ class_name WarpStreakView
 ## In-system warp view (client, system-warp_transition.md §2.2). Its own World3D: visual
 ## stand-ins of the warping fleet (lead + escorts that warp with it), bright streaks that pass
 ## in the travel direction, and the system backdrop (galaxy stars, system nebula, star lights at
-## the fleet's map position). No location content is in this world. Driven each frame by
+## the fleet's map position), and the planet / star bodies of both ends, which slide away and in
+## on transit time (emulated distance). No other location content is in this world. Driven each frame by
 ## WarpTransit.sample(): streak speed follows the fleet speed, the ships face the travel
 ## direction (no flip to brake). The camera frames the formation. Built in code; WarpEffect owns it.
 
@@ -19,6 +20,8 @@ void fragment() {
 	ALPHA = f * tint.a;
 }
 """
+
+const _STREAK_PRIORITY := 10   # above the sky bodies (system-warp_transition.md §2.2)
 
 var _cfg: WarpConfig
 var _factory: ShipFactory
@@ -37,6 +40,11 @@ var _nebula: Node3D = null       # system nebula, follows the camera
 var _lights: Array[DirectionalLight3D] = []
 var _light_src: Dictionary = {}  # { stars, kind, system_id } of the departure location
 var _light_timer: float = 0.0
+## Sky bodies of one end: { node: LocationBackdrop, items: [[child: Node3D, base: Transform3D]] }.
+var _sky_from: Dictionary = {}
+var _sky_to: Dictionary = {}
+var _sky_to_id: StringName = &""
+var _arrived: bool = false       # sky bodies hidden: the location's own backdrop shows them
 
 
 func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
@@ -81,6 +89,7 @@ func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
 	mat.shader = sh
 	mat.set_shader_parameter("tint", _cfg.streak_color)
 	mat.set_shader_parameter("energy", _cfg.streak_energy)
+	mat.render_priority = _STREAK_PRIORITY
 	quad.material = mat
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -116,6 +125,10 @@ func begin(w: WarpTransit) -> void:
 	for i in _streaks.size():
 		_streaks[i] = Vector3(randf_range(-_half, _half), -randf_range(5.0, _depth), randf_range(-_half, _half))
 	_build_backdrop(w)
+	_sky_from = _build_sky(w.from_id)
+	_sky_to = _build_sky(w.to_id)
+	_sky_to_id = w.to_id
+	_arrived = false
 	_snap = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_update(0.0)
@@ -160,9 +173,85 @@ func _update_lights(pos: Vector3) -> void:
 		_lights[i].light_energy = ls[i].energy
 
 
-## Retarget: same stand-ins, new kinematics.
+## Planet and star-body layers of location `id`, on the view camera, scaled into the far plane.
+## Their shaders write ALPHA (transparent pass, no depth), so they sort after the galaxy stars
+## (priority +1) and before the streaks (_STREAK_PRIORITY).
+func _build_sky(id: StringName) -> Dictionary:
+	var def := LocationDirectory.get_definition(id)
+	if def == null:
+		return {}
+	var bd := LocationBackdrop.new()
+	bd.visible = false
+	_vp.add_child(bd)
+	var items: Array = []
+	for r: Array in bd.build_sky_bodies(def, LocationDirectory.config()):
+		var root: Node3D = r[0]
+		var k := _cfg.camera_far * 0.5 / float(r[1])
+		root.global_transform = Transform3D(_cam.global_basis.scaled(Vector3.ONE * k), _cam.global_position)
+		for c in root.get_children():
+			if c is Node3D:
+				items.append([c, (c as Node3D).transform])
+		for g in root.find_children("*", "GeometryInstance3D", true, false):
+			var m := (g as GeometryInstance3D).material_override
+			if m != null:
+				m.render_priority += 1
+	return { "node": bd, "items": items }
+
+
+## Moves one sky set: `off` tangent units along the screen direction `screen_dir`, scale `s`.
+static func _place_sky(sky: Dictionary, show: bool, screen_dir: Vector3, off: float, s: float) -> void:
+	if sky.is_empty():
+		return
+	(sky.node as Node3D).visible = show
+	if not show:
+		return
+	for it: Array in sky.items:
+		var base: Transform3D = it[1]
+		var d0 := base.origin.normalized()
+		if d0.z > -0.01:
+			continue
+		var t := Vector3(d0.x / -d0.z, d0.y / -d0.z, 0.0) + screen_dir * off
+		var d := Vector3(t.x, t.y, -1.0).normalized()
+		var r := Basis(Quaternion(d0, d))
+		(it[0] as Node3D).transform = Transform3D(r * base.basis * Basis.from_scale(Vector3.ONE * s), r * base.origin)
+
+
+## Departure set leaves, destination set arrives, on transit time (§2.2).
+func _update_sky(dir: Vector3) -> void:
+	var b := _cam.global_basis
+	var sd := Vector3(b.x.dot(dir), b.y.dot(dir), 0.0)
+	sd = sd.normalized() if sd.length_squared() > 0.000001 else Vector3.UP
+	var t := _w.now()
+	var end_t := _w.end_time()
+	var a := maxf(minf(_cfg.sky_approach_sec, end_t * 0.5), 0.01)
+	var u := clampf(t / a, 0.0, 1.0)
+	var e := u * u * u
+	_place_sky(_sky_from, u < 1.0, sd, -_cfg.sky_entry_offset * e, lerpf(1.0, _cfg.sky_start_scale, e))
+	u = clampf((t - (end_t - a)) / a, 0.0, 1.0)
+	e = 1.0 - pow(1.0 - u, 3.0)
+	_place_sky(_sky_to, u > 0.0, sd, _cfg.sky_entry_offset * (1.0 - e), lerpf(_cfg.sky_start_scale, 1.0, e))
+
+
+## Arrival (shown_location_changed): the view fades out over the location, which draws the same
+## bodies in the same place. Hide ours now, or they cover the arriving ships during the fade.
+func arrive() -> void:
+	_arrived = true
+	_place_sky(_sky_from, false, Vector3.ZERO, 0.0, 1.0)
+	_place_sky(_sky_to, false, Vector3.ZERO, 0.0, 1.0)
+
+
+static func _free_sky(sky: Dictionary) -> void:
+	if not sky.is_empty():
+		(sky.node as Node).queue_free()
+
+
+## Retarget: same stand-ins, new kinematics; a new destination gets its own sky bodies.
 func set_transit(w: WarpTransit) -> void:
 	_w = w
+	if w.to_id != _sky_to_id:
+		_free_sky(_sky_to)
+		_sky_to = _build_sky(w.to_id)
+		_sky_to_id = w.to_id
 
 
 func end() -> void:
@@ -177,6 +266,11 @@ func end() -> void:
 	if _nebula != null:
 		_nebula.queue_free()
 		_nebula = null
+	_free_sky(_sky_from)
+	_free_sky(_sky_to)
+	_sky_from = {}
+	_sky_to = {}
+	_sky_to_id = &""
 	if _vp:
 		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -205,6 +299,8 @@ func _update(delta: float) -> void:
 	if _light_timer <= 0.0 and not _lights.is_empty():
 		_light_timer = _cfg.light_update_sec
 		_update_lights(st.pos)
+	if not _arrived:
+		_update_sky(dir)
 
 	# Streaks move past the fleet opposite to its velocity; speed ∝ sqrt(map speed).
 	var speed := _cfg.streak_speed_scale * sqrt(float(st.speed))

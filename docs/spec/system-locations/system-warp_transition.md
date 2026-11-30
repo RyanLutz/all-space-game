@@ -107,8 +107,9 @@ the sleep timeout while the transit is under way.
 below the map window 7) starts `WarpStreakView` when `warp_transit_changed` names the local peer
 as owner. The view is a SubViewport with its own World3D: visual-only stand-ins of the warping
 ships (`ShipFactory.build_visual`: hull parts and faction colours, no body or weapons) and a
-MultiMesh of bright streaks. No location content is in it (no other ships, asteroids, planets or
-star bodies). It has the system backdrop (user decision 2026-11-28):
+MultiMesh of bright streaks. No location content is in it (no other ships or asteroids). It has
+the system backdrop (user decision 2026-11-28) and the sky bodies of both ends (user decision
+2026-11-29):
 - **Stars:** a `GalaxyContainer` of its own in `PILOT_LOCK`, bound to the view camera, so the
   galaxy stars look as they do in Pilot mode.
 - **Nebula:** the `nebula` layer of the departure location's kind (`LocationBackdrop.build_nebula`,
@@ -117,6 +118,23 @@ star bodies). It has the system backdrop (user decision 2026-11-28):
 - **Star light:** `LocationBackdrop.star_lights` at the fleet's sampled map position (backdrop
   `center` = −map position, the departure location's `stars`), updated every `light_update_sec`.
   The light direction changes as the fleet flies past the star. Ambient (`view_ambient_*`) stays.
+- **Sky bodies (approach, 2026-11-29):** the `planet` and `star_body` layers of the departure
+  location's kind and of the destination location's kind (`LocationBackdrop.build_sky_bodies`,
+  the same builder and placement as in the location, §4.5 of system-locations.md). Distance is
+  not real: it is emulated with transit time. Each set sits on the view camera (parallax 0),
+  scaled into the far plane like the nebula. Planet shaders write ALPHA (transparent pass, no
+  depth), so the sky materials get render priority +1 (drawn after the far-pinned galaxy stars)
+  and the streaks get priority 10 (drawn over the bodies). The departure set starts at its location placement
+  and, over the first `sky_approach_sec` of the transit, slides off screen opposite to the
+  travel direction by `sky_entry_offset` (tangent units) and shrinks to `sky_start_scale`
+  (ease-in). The destination set is hidden until `sky_approach_sec` before `end_time`; it then
+  enters from the travel direction, from `sky_entry_offset` ahead and `sky_start_scale`, and
+  eases out to its location placement and scale 1 at `end_time`. On arrival (`shown_location_changed`) the
+  view hides both sets at once and fades out over the new location, whose backdrop has the same
+  bodies in the same place (a fading opaque planet would cover the arriving ships). A retarget
+  rebuilds the destination set for the new `to_id`. Each set is capped to half the transit
+  (short warps). Belts and dust (`asteroid_field`) are not in the view: they follow the
+  play-plane camera height.
 
 Each frame it samples the transit: streaks move opposite to the travel direction at
 `streak_speed_scale × sqrt(map speed)` and stretch with speed. The stand-ins face the travel
@@ -336,7 +354,7 @@ streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `
 `streak_min_length` 2, `streak_length_per_speed` 0.06, `streak_speed_scale` 20,
 `streak_field_scale` 2.5, `streak_depth_scale` 1, `camera_min_height` 60, `camera_frame_factor`
 2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `turn_sec` 1.2, `light_update_sec` 0.1, `fade_in_sec` 0.4,
-`arrival_fade_sec` 0.8, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
+`arrival_fade_sec` 0.8, `sky_approach_sec` 2.5, `sky_entry_offset` 1.6, `sky_start_scale` 0.6, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
 `fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
 `fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
 `arrival_ring_color`, `arrival_ring_energy` 5, `arrival_ring_radius` 250, `arrival_ring_width` 20,
@@ -394,7 +412,7 @@ gameplay/world/LocationManager.gd       warp transfer, validation (P3)
 core/resources/WarpConfig.gd            new (P3)
 gameplay/effects/WarpEffect.gd          client transition controller: streak view (in-system) + fold (jump) (P3, Q4, Q5)
 gameplay/effects/FoldCharge.gd          jump charge glow + distortion on ship nodes, departure pop, arrival ring (Q5)
-gameplay/effects/WarpStreakView.gd      in-system streak view, own World3D, stand-ins (Q4)
+gameplay/effects/WarpStreakView.gd      in-system streak view, own World3D, stand-ins (Q4), sky body approach (§2.2)
 gameplay/world/WarpTransit.gd           flip-and-burn transit state + kinematics (Q4)
 gameplay/world/WarpFormUp.gd            server forming up before a warp: slots, alignment, timeout (§2.5)
 test/WarpTransitCheck.tscn              headless kinematics check (Q4)

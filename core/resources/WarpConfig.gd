@@ -89,6 +89,13 @@ class_name WarpConfig
 @export var turn_sec: float = 1.2
 @export var fade_in_sec: float = 0.4
 @export var arrival_fade_sec: float = 0.8
+## Sky bodies (planet, star_body) of both ends in the streak view (§2.2): seconds the departure
+## set takes to leave and the destination set takes to arrive (each capped to half the transit).
+@export var sky_approach_sec: float = 2.5
+## How far off its place a sky body starts (destination) or ends (departure), in tangent units.
+@export var sky_entry_offset: float = 1.6
+## Scale of a sky body at that far point (1 = its location size): emulates distance.
+@export var sky_start_scale: float = 0.6
 
 @export_group("Fold view (client, jump)")
 @export var fold_glow_color: Color = Color(0.55, 0.8, 1.0, 1.0)

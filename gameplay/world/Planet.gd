@@ -14,6 +14,7 @@ extends Node3D
 
 const _SURFACE_SHADER: Shader = preload("res://gameplay/world/planet_surface.gdshader")
 const _GAS_GIANT_SHADER: Shader = preload("res://gameplay/world/planet_gas_giant.gdshader")
+const _GAS_GIANT_BAKE_SHADER: Shader = preload("res://gameplay/world/planet_gas_giant_bake.gdshader")
 const _ATMOSPHERE_SHADER: Shader = preload("res://gameplay/world/planet_atmosphere.gdshader")
 const _LIBRARY_PATH := "res://data/planet_visuals.tres"
 
@@ -124,18 +125,35 @@ func _configure_surface(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> v
 
 
 func _configure_gas_giant(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> void:
+	# Band colours baked once into an equirectangular texture (one render of a SubViewport);
+	# the sphere shader only samples it per frame (system-solar_system.md §3).
+	var bake := ShaderMaterial.new()
+	bake.shader = _GAS_GIANT_BAKE_SHADER
+	bake.set_shader_parameter("seed", rng.randf() * 1000.0)
+	bake.set_shader_parameter("noise_scale", p.noise_scale * rng.randf_range(0.9, 1.15))
+	bake.set_shader_parameter("band_color_a", _jitter(p.band_color_a, rng, 0.06))
+	bake.set_shader_parameter("band_color_b", _jitter(p.band_color_b, rng, 0.06))
+	bake.set_shader_parameter("band_color_c", _jitter(p.band_color_c, rng, 0.05))
+	bake.set_shader_parameter("band_count", maxf(3.0, p.band_count + rng.randf_range(-2.0, 2.0)))
+	bake.set_shader_parameter("band_turbulence", p.band_turbulence)
+	var flow := p.flow_speed * rng.randf_range(0.8, 1.3)
+	bake.set_shader_parameter("storm_color", _jitter(p.storm_color, rng, 0.08))
+	bake.set_shader_parameter("storm_strength", p.storm_strength * rng.randf_range(0.7, 1.2))
+	var vp := SubViewport.new()
+	vp.name = "BandBake"
+	vp.size = Vector2i(p.band_texture_width, maxi(p.band_texture_width / 2, 1))
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rect := ColorRect.new()
+	rect.size = Vector2(vp.size)
+	rect.material = bake
+	vp.add_child(rect)
+	add_child(vp)
+
 	_surface_mat.shader = _GAS_GIANT_SHADER
 	var m := _surface_mat
-	m.set_shader_parameter("seed", rng.randf() * 1000.0)
-	m.set_shader_parameter("noise_scale", p.noise_scale * rng.randf_range(0.9, 1.15))
-	m.set_shader_parameter("band_color_a", _jitter(p.band_color_a, rng, 0.06))
-	m.set_shader_parameter("band_color_b", _jitter(p.band_color_b, rng, 0.06))
-	m.set_shader_parameter("band_color_c", _jitter(p.band_color_c, rng, 0.05))
-	m.set_shader_parameter("band_count", maxf(3.0, p.band_count + rng.randf_range(-2.0, 2.0)))
-	m.set_shader_parameter("band_turbulence", p.band_turbulence)
-	m.set_shader_parameter("flow_speed", p.flow_speed * rng.randf_range(0.8, 1.3))
-	m.set_shader_parameter("storm_color", _jitter(p.storm_color, rng, 0.08))
-	m.set_shader_parameter("storm_strength", p.storm_strength * rng.randf_range(0.7, 1.2))
+	m.set_shader_parameter("band_tex", vp.get_texture())
+	m.set_shader_parameter("flow_speed", flow)
 	m.set_shader_parameter("ambient", p.ambient)
 	m.set_shader_parameter("sun_color", sun_color)
 	m.set_shader_parameter("sun_direction", _last_sun_dir)

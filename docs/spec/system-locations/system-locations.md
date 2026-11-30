@@ -197,6 +197,8 @@ Layer 2 (backdrop pass, `system-camera.md`). Each layer has its own root; every 
 the instance is the shown one, the root is placed at `camera_position × (1 − parallax)`:
 parallax 0 = fixed to the camera (does not move on screen, like the sky), 1 = fixed in the
 world. Only this one transform write per layer runs per frame; meshes are built once.
+`LocationBackdrop.build_sky_bodies(def, cfg)` builds only the `planet` and `star_body` layers
+(no lights, no per-frame follow) for the warp view's approach (system-warp_transition.md §2.2).
 
 Sky bodies are placed on a sphere around the layer root (the root carries the camera basis, so
 this is view space): `offset_deg` from the screen centre toward the screen side of the map yaw
