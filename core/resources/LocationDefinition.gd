@@ -16,6 +16,11 @@ class_name LocationDefinition
 @export var faction: StringName = &""
 ## Position on the system map (Y = 0). Used for the map and warp time. Not a physics position.
 @export var system_position: Vector3 = Vector3.ZERO
+## Owner body (system-locations.md §4.7): planet index "i", moon "i/j", empty = free site.
+## A body site's position = owner position + owner_angle / owner_distance on the Site Plane.
+@export var owner_body: String = ""
+@export var owner_angle: float = 0.0
+@export var owner_distance: float = 0.0
 ## Playable radius in world units. 0 = LocationsConfig.default_radius.
 @export var radius: float = 0.0
 ## Visual star / planet placement relative to the origin (system-locations.md §4.5).

@@ -138,7 +138,7 @@ The Camera system is the **authoritative owner** of this pass; `LocationBackdrop
 - A dedicated `SubViewport` (the *celestial viewport*) renders the backdrop. It renders the **shown** instance's `World3D`: on each `shown_location_changed` the camera sets its `world_3d` to the root viewport's world explicitly (an inheriting SubViewport keeps the world it entered with, Q2). So the location lights and `WorldEnvironment` apply to backdrop bodies, which keep their real world-space transforms.
 - The celestial viewport contains the **scene camera** (`Camera3D`), which is set `current` within that viewport.
 - The celestial viewport's texture is drawn **behind** the gameplay render: a full-rect background node fed by the SubViewport, with the main viewport's background set transparent so gameplay composites on top.
-- The composite quad (`scene_backdrop.gdshader`) has its depth pinned to the far plane and is depth-tested, so opaque ships (which write depth) always stay on top of it. Render order in the transparent pass: galaxy billboards and the procedural field `render_priority` −2, composite −1 (planets cover stars), gameplay effects 0 and above (drawn over planets). (Fix 2026-11-29: the composite was depth-test-disabled at priority 10 and covered ships under a planet.)
+- The composite quad (`scene_backdrop.gdshader`) has its depth pinned to the far plane and is depth-tested, so opaque ships (which write depth) always stay on top of it. Render order in the transparent pass: galaxy billboards and the procedural field `render_priority` −2, composite −1 (planets cover stars; the composite draws the celestial texture over the system sky texture, system-locations.md §4.7, 2026-11-30), gameplay effects 0 and above (drawn over planets). (Fix 2026-11-29: the composite was depth-test-disabled at priority 10 and covered ships under a planet.)
 
 **Cull masks and far planes:**
 
@@ -158,7 +158,7 @@ Visual layers control which camera sees an object, not render order.
 | 3D visual layer | Seen by | Contents |
 |---|---|---|
 | 1 | Gameplay camera | Ships, projectiles, asteroids, stations, effects, the backdrop composite quad, the procedural galaxy field, the galaxy billboard field |
-| 2 | Scene camera (celestial pass) | Location background layers (`LocationBackdrop`: nebula, star body, planet, asteroid field; Q2), `Planet` meshes and atmospheres, galaxy-map overlays (`GalaxyStar` hover / selection rings and labels, route line, `CurrentSystemMarker`) |
+| 2 | Scene camera (celestial pass) | Location background layers (`LocationBackdrop`: asteroid field; Q2). Planets, moons, star and nebula moved to the system sky pass (system-locations.md §4.7, 2026-11-30), galaxy-map overlays (`GalaxyStar` hover / selection rings and labels, route line, `CurrentSystemMarker`) |
 
 Backdrop and map-overlay objects set their layer explicitly at instantiation. Lights are not
 layer-restricted. The warp streak view (`WarpStreakView`) renders its own `World3D`, so it needs

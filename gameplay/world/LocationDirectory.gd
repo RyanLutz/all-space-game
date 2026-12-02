@@ -69,7 +69,20 @@ static func _load_system(system_id: StringName) -> Dictionary:
 	}
 	for d: LocationDefinition in manifest.get("locations", []):
 		by_id[d.id] = d
+	var sky := config().system_sky
+	var zones := SystemLayout.zones(manifest, sky)
 	for d: LocationDefinition in ContentRegistry.get_locations_for_system(system_id):
+		# Authored sites follow the backdrop layout (system-locations.md §4.7, §5.2): a free site
+		# leaves the Exclusion Zones; the backdrop is rebuilt from the laid-out manifest.
+		if d.owner_body.is_empty() and SystemLayout.inside_any(d.system_position, zones):
+			d = d.duplicate()
+			d.system_position = SystemLayout.push_out(d.system_position, zones)
+			push_warning("[LocationDirectory] %s moved out of an Exclusion Zone" % d.id)
+		d.backdrop = {
+			"center": [-d.system_position.x, -d.system_position.z],
+			"stars": manifest.get("stars", []),
+			"planets": manifest.get("planets", []),
+		}
 		if d.entry_points.is_empty():
 			d.entry_points = SolarSystemGenerator.make_entry_points(
 				radius_of(d) * config().entry_ring_fraction)

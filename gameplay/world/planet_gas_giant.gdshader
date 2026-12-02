@@ -4,7 +4,7 @@ shader_type spatial;
 // own speed, and the normal is turned back by the same angle so relief stays on its band.
 // Shaded by planet_shading.gdshaderinc, plus limb darkening. Backdrop body (visual Layer 2);
 // ALPHA = 1 to composite into the celestial SubViewport. system-solar_system.md §3.
-render_mode unshaded, cull_back, depth_draw_opaque, blend_mix, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_back, depth_draw_always, blend_mix, shadows_disabled, fog_disabled;
 
 #include "res://gameplay/world/planet_shading.gdshaderinc"
 

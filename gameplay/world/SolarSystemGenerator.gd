@@ -8,8 +8,10 @@ extends RefCounted
 
 ## Manifest plus "locations": Array[LocationDefinition] (system-locations.md §5.1).
 func generate(system_id: String, galaxy_seed: int, cfg: Dictionary) -> Dictionary:
-	var manifest := _generate_manifest(system_id, galaxy_seed, cfg)
+	var manifest := _generate_manifest(system_id, galaxy_seed, cfg).duplicate(true)
 	var loc_cfg := LocationDirectory.config()
+	# Backdrop layout (system-locations.md §4.7): spacing from the Exclusion Zones, display radii.
+	SystemLayout.apply(manifest, loc_cfg.system_sky)
 	manifest["locations"] = _generate_locations(manifest, system_id, galaxy_seed, loc_cfg)
 	return manifest
 
@@ -252,6 +254,16 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(galaxy_seed) + system_id + "/locations")
 	var planets: Array = manifest.get("planets", [])
+	var sky := cfg.system_sky
+	var zones := SystemLayout.zones(manifest, sky)
+	# Free site (§4.7): reroll (seeded) while inside an Exclusion Zone, then push out.
+	var free_pos := func(roll: Callable) -> Vector3:
+		var p: Vector3 = roll.call()
+		for _t in sky.free_site_tries:
+			if not SystemLayout.inside_any(p, zones):
+				return p
+			p = roll.call()
+		return SystemLayout.push_out(p, zones)
 
 	# Kinds in ascending order, then id: shared RNG draws follow this order (§5.1).
 	var kind_ids: Array = ContentRegistry.location_kinds.keys()
@@ -289,32 +301,46 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		match kind.placement:
 			"near_star":
 				for _j in _roll_count(rng, kind):
-					var a := rng.randf() * TAU
-					if add.call(0, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * kind.distance, {}, kind_rng) != null:
+					var pos: Vector3 = free_pos.call(func() -> Vector3:
+						var a := rng.randf() * TAU
+						return Vector3(cos(a), 0.0, sin(a)) * kind.distance)
+					if add.call(0, 0, n + 1, pos, {}, kind_rng) != null:
 						n += 1
 			"at_planet", "at_station", "at_moon":
 				for i in planets.size():
 					var p: Dictionary = planets[i]
 					var ppos := _planet_map_pos(p)
-					var dir := ppos.normalized() if ppos.length() > 0.001 else Vector3.FORWARD
+					var dir := _site_dir(galaxy_seed, system_id, kind_id, str(i))
 					var vars := { "planet_type": String(p.get("planet_type", "planet")).capitalize() }
 					var prng: RandomNumberGenerator = body_rng.call(str(i))
+					var pr := float(p.get("display_radius", 0.0))
+					var band_key := str(galaxy_seed) + system_id + "/site_band/" + kind_id + "/"
 					if kind.placement == "at_planet":
-						add.call(1, i, i + 1, ppos + dir * kind.distance, vars, prng)
+						var loc0: LocationDefinition = add.call(1, i, i + 1,
+							_band_pos(ppos, dir, pr, SystemLayout.hash01(band_key + str(i)), sky), vars, prng)
+						_set_owner(loc0, str(i), ppos)
 						continue
 					if kind.placement == "at_moon":
 						var moons: Array = p.get("moons", [])
 						for j in moons.size():
-							var moff := _planet_map_pos(moons[j])
-							var mdir := moff.normalized() if moff.length() > 0.001 else dir
-							if add.call(1, i, n + 1, ppos + moff + mdir * kind.distance, vars.duplicate(),
-									body_rng.call("%d/%d" % [i, j])) != null:
+							var mpos := ppos + _planet_map_pos(moons[j])
+							var mkey := "%d/%d" % [i, j]
+							var mdir := _site_dir(galaxy_seed, system_id, kind_id, mkey)
+							var mloc: LocationDefinition = add.call(1, i, n + 1,
+								_band_pos(mpos, mdir, float(moons[j].get("display_radius", 0.0)),
+									SystemLayout.hash01(band_key + mkey), sky),
+								vars.duplicate(), body_rng.call(mkey))
+							if mloc != null:
+								_set_owner(mloc, mkey, mpos)
 								n += 1
 						continue
 					var stations: Array = p.get("stations", [])
 					for k in stations.size():
 						var sdir := dir.rotated(Vector3.UP, kind.spread_angle * float(k + 1))
-						var loc: LocationDefinition = add.call(1, i, n + 1, ppos + sdir * kind.distance, vars.duplicate(), prng)
+						var loc: LocationDefinition = add.call(1, i, n + 1,
+							_band_pos(ppos, sdir, pr, SystemLayout.hash01(band_key + "%d#%d" % [i, k]), sky),
+							vars.duplicate(), prng)
+						_set_owner(loc, str(i), ppos)
 						if loc != null:
 							n += 1
 							loc.faction = StringName(stations[k].get("faction", ""))
@@ -324,17 +350,21 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 					var belt: Dictionary = belts[b]
 					var r := (float(belt.get("inner_radius", 0.0)) + float(belt.get("outer_radius", 0.0))) * 0.5
 					for _j in _roll_count(rng, kind):
-						var ba := rng.randf() * TAU
-						var loc: LocationDefinition = add.call(2, b, n + 1, Vector3(cos(ba), 0.0, sin(ba)) * r, {}, kind_rng)
+						var bpos: Vector3 = free_pos.call(func() -> Vector3:
+							var ba := rng.randf() * TAU
+							return Vector3(cos(ba), 0.0, sin(ba)) * r)
+						var loc: LocationDefinition = add.call(2, b, n + 1, bpos, {}, kind_rng)
 						if loc != null:
 							n += 1
 							loc.set_meta(&"density", float(belt.get("density_multiplier", 1.0)))
 			"random":
 				# Own RNG only: a random-placement kind never shifts other kinds.
 				for _j in _roll_count(kind_rng, kind):
-					var a := kind_rng.randf() * TAU
-					var d := kind_rng.randf_range(kind.distance, maxf(kind.distance, kind.distance_max))
-					if add.call(3, 0, n + 1, Vector3(cos(a), 0.0, sin(a)) * d, {}, kind_rng) != null:
+					var rpos: Vector3 = free_pos.call(func() -> Vector3:
+						var a := kind_rng.randf() * TAU
+						var d := kind_rng.randf_range(kind.distance, maxf(kind.distance, kind.distance_max))
+						return Vector3(cos(a), 0.0, sin(a)) * d)
+					if add.call(3, 0, n + 1, rpos, {}, kind_rng) != null:
 						n += 1
 
 	# Map order: system-level, then per planet (orbit before its stations), belts, random.
@@ -354,12 +384,16 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 		if loc.has_meta(&"density"):
 			loc.remove_meta(&"density")
 
-	# Authored spawn zones attach to the nearest location.
+	# Authored spawn zones attach to the location named by `location` (local id), else the nearest.
 	for zone: Dictionary in manifest.get("spawn_zones", []):
 		var zp: Array = zone.get("position", [0, 0, 0])
 		var zpos := Vector3(float(zp[0]), 0.0, float(zp[2]))
+		var want := "%s/%s" % [system_id, String(zone.get("location", ""))]
 		var nearest: LocationDefinition = null
 		for loc in out:
+			if String(loc.id) == want:
+				nearest = loc
+				break
 			if nearest == null or loc.system_position.distance_to(zpos) < nearest.system_position.distance_to(zpos):
 				nearest = loc
 		var local := (zpos - nearest.system_position).limit_length(cfg.spawn_zone_max_offset)
@@ -500,3 +534,26 @@ func _pick_station_count(rng: RandomNumberGenerator, weights: Dictionary,
 				return rng.randi_range(base, mini(base + 4, max_abs))
 			return mini(int(key), max_abs)
 	return 0
+
+
+## Seeded site direction around a body (system-locations.md §5.1, site angle): a hash, not an
+## RNG draw, so no other generation changes.
+static func _site_dir(galaxy_seed: int, system_id: String, kind_id: String, body_key: String) -> Vector3:
+	var h := hash(str(galaxy_seed) + system_id + "/site_angle/" + kind_id + "/" + body_key)
+	var a := float(h & 0xffffff) / float(0x1000000) * TAU
+	return Vector3(cos(a), 0.0, sin(a))
+
+
+## Site in its owner's Site Band (§4.7): `t` (0..1, seeded) picks the band distance.
+static func _band_pos(owner_pos: Vector3, dir: Vector3, owner_r: float, t: float, sky: SystemSkyConfig) -> Vector3:
+	return owner_pos + dir * lerpf(sky.inner_ratio, sky.outer_ratio, t) * owner_r
+
+
+## Stores the owner and the site's position relative to it (moving orbits later, §4.7).
+static func _set_owner(loc: LocationDefinition, key: String, owner_pos: Vector3) -> void:
+	if loc == null:
+		return
+	var d := loc.system_position - owner_pos
+	loc.owner_body = key
+	loc.owner_angle = atan2(d.z, d.x)
+	loc.owner_distance = Vector2(d.x, d.z).length()

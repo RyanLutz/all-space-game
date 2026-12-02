@@ -112,29 +112,18 @@ the system backdrop (user decision 2026-11-28) and the sky bodies of both ends (
 2026-11-29):
 - **Stars:** a `GalaxyContainer` of its own in `PILOT_LOCK`, bound to the view camera, so the
   galaxy stars look as they do in Pilot mode.
-- **Nebula:** the `nebula` layer of the departure location's kind (`LocationBackdrop.build_nebula`,
-  same system seed, so the same nebula as in every location of the system). It follows the view
-  camera (parallax 0), scaled into the view camera's far plane.
+- **System sky (2026-11-30):** the view shows the `SystemSky` texture (system-locations.md
+  §4.7) behind its own render, the same system model the locations show. The system camera
+  copies the view camera's rotation and the model slides along the warp path (§4.7 Warp), so the bodies
+  and the nebula shift by real parallax. It replaces the view's own nebula and sky sets.
 - **Star light:** `LocationBackdrop.star_lights` at the fleet's sampled map position (backdrop
   `center` = −map position, the departure location's `stars`), updated every `light_update_sec`.
   The light direction changes as the fleet flies past the star. Ambient (`view_ambient_*`) stays.
-- **Sky bodies (approach, 2026-11-29):** the sky bodies (planets and moons, system-locations.md
-  §4.5) and the `star_body` layer of the departure and the destination location (`LocationBackdrop.build_sky_bodies`,
-  the same builder and placement as in the location, §4.5 of system-locations.md). Distance is
-  not real: it is emulated with transit time. Each set sits on the view camera position (parallax 0) with the root rotation rule of
-  system-locations.md §4.5 (`tilt_follow`), scaled into the far plane like the nebula. Planet shaders write ALPHA (transparent pass, no
-  depth), so the sky materials get render priority +1 (drawn after the far-pinned galaxy stars)
-  and the streaks get priority 10 (drawn over the bodies). The departure set starts at its location placement
-  and, over the first `sky_approach_sec` of the transit, slides off screen opposite to the
-  travel direction by `sky_entry_offset` (tangent units) and shrinks to `sky_start_scale`
-  (ease-in). The destination set is hidden until `sky_approach_sec` before `end_time`; it then
-  enters from the travel direction, from `sky_entry_offset` ahead and `sky_start_scale`, and
-  eases out to its location placement and scale 1 at `end_time`. On arrival (`shown_location_changed`) the
-  view hides both sets at once and cuts to the new location, whose backdrop has the same
-  bodies in the same place. A retarget
-  rebuilds the destination set for the new `to_id`. Each set is capped to half the transit
-  (short warps). Belts and dust (`asteroid_field`) are not in the view: they follow the
-  play-plane camera height.
+- **Sky bodies (approach, 2026-11-29): removed 2026-11-30.** The departure and destination sky
+  sets (slide out and shrink, slide in and grow) showed one body twice when both ends see it.
+  The system sky replaces them. The streaks keep render priority 10 over the composite.
+  Belts and dust (`asteroid_field`) are not in the view: they follow the play-plane camera
+  height.
 
 Each frame it samples the transit: streaks move opposite to the travel direction at
 `streak_speed_scale × sqrt(map speed)` and stretch with speed. The stand-ins face the travel
@@ -336,7 +325,7 @@ T = max(min_travel_sec, sec_per_au × sqrt(map_distance / map_units_per_au))
 
 `map_distance` is the distance between the burn's start point (a location's `system_position`,
 or the stop point after a retarget) and the destination's `system_position`. Defaults:
-`sec_per_au` 5, `map_units_per_au` 10,000 (1 AU = 5 s), `min_travel_sec` 2 (very short hops).
+`sec_per_au` 5, `map_units_per_au` 100,000 (was 10,000; scaled with the backdrop layout 2026-12-01, system-locations.md §4.7) (1 AU = 5 s), `min_travel_sec` 2 (very short hops).
 No cap. The flip is at `T / 2`. A retarget adds a brake leg and a new burn (§2.1).
 
 Interstellar jump (Q5): distance changes only the charge.
@@ -362,7 +351,7 @@ streak view group (Q4): `streak_count` 260, `streak_color`, `streak_energy` 4, `
 `streak_min_length` 2, `streak_length_per_speed` 0.06, `streak_speed_scale` 20,
 `streak_field_scale` 2.5, `streak_depth_scale` 1, `camera_min_height` 60, `camera_frame_factor`
 2.2, `camera_ship_radius` 15, `camera_pitch_deg` 60, `turn_sec` 1.2, `light_update_sec` 0.1, `fade_in_sec` 0,
-`arrival_fade_sec` 0.8 (fold), `streak_arrival_fade_sec` 0, `camera_blend_sec` 1.0, `streak_dim_speed` 150, `sky_approach_sec` 2.5, `sky_entry_offset` 1.6, `sky_start_scale` 0.6, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
+`arrival_fade_sec` 0.8 (fold), `streak_arrival_fade_sec` 0, `camera_blend_sec` 1.0, `streak_dim_speed` 150, and the fold group (Q5): `fold_glow_color`, `fold_glow_energy` 6,
 `fold_glow_radius` (× ship radius at full charge) 1.6, `fold_distortion_strength` 0.04,
 `fold_distortion_radius` (× ship radius) 4, `fold_pop_sec` 0.35, `fold_flash_color` (white),
 `arrival_ring_color`, `arrival_ring_energy` 5, `arrival_ring_radius` 250, `arrival_ring_width` 20,

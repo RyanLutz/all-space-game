@@ -15,7 +15,7 @@ class_name WarpConfig
 @export_group("Travel")
 ## In-system: t = sec_per_au × sqrt(map distance / map_units_per_au), at least min_travel_sec (Q4).
 @export var sec_per_au: float = 5.0
-@export var map_units_per_au: float = 10000.0
+@export var map_units_per_au: float = 100000.0
 @export var min_travel_sec: float = 2.0
 
 @export_group("Jump (fold, Q5)")
@@ -98,13 +98,6 @@ class_name WarpConfig
 @export var camera_blend_sec: float = 1.0
 ## Streak speed (view units/s) at which streaks reach full energy; dark at rest (cuts).
 @export var streak_dim_speed: float = 150.0
-## Sky bodies (planet, star_body) of both ends in the streak view (§2.2): seconds the departure
-## set takes to leave and the destination set takes to arrive (each capped to half the transit).
-@export var sky_approach_sec: float = 2.5
-## How far off its place a sky body starts (destination) or ends (departure), in tangent units.
-@export var sky_entry_offset: float = 1.6
-## Scale of a sky body at that far point (1 = its location size): emulates distance.
-@export var sky_start_scale: float = 0.6
 
 @export_group("Fold view (client, jump)")
 @export var fold_glow_color: Color = Color(0.55, 0.8, 1.0, 1.0)

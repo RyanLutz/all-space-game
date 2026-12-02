@@ -3701,3 +3701,78 @@ New kind `moon_orbit` (at_moon). Generated systems change once (user accepted 20
 Skipped: an `around_planet` placement with random angles (add with the first derelict kind);
 per-body bake cache (each instance bakes its bodies once).
 Spec updated: yes (system-locations.md §4.2, §4.5, §4.6, §5.1; system-warp_transition.md §2.2).
+
+## 2026-11-30 — System sky: one persistent system layer
+User decision: the camera sees 3 layers at 3 scales (play, system, galaxy). The system layer is
+a small 3D model of the system (proportional, not to scale) that stays across the system's
+locations and in-system warps. Replaces the per-location sky bodies, the `nebula` / `star_body`
+kind layers and the warp view's two sky sets. Problems fixed: (1) a planet seen from both warp
+ends zoomed out and back in (two copies, scripted slide); (2) moons were small and their orbit
+plane was lost (screen-ring placement); (3) lit side did not match the star (map light on a
+non-geometric placement). New: `SystemSky` (own World3D and SubViewport, camera copies the
+shown camera rotation, eye at the location's map position + small play parallax, height
+`eye_height`; composited under the celestial texture in the same quad, no render-order change), moons larger (`moon_scale`) with small orbit tilt, warp eye flies the path with
+`mid_slow` easing (slower between bodies). Planet surfaces write depth (`depth_draw_always`).
+Spec updated: yes (system-locations.md §4.2, §4.5, §4.6, §4.7 new, §10;
+system-warp_transition.md §2.2, defaults; system-camera.md render order, layers).
+
+## 2026-11-30 — System sky tuning: anchored eye, power path, obstacle curve
+User feedback: planets must be much closer (as if about 200 km above some planet and moon
+surfaces), a stronger slow-down between bodies is fine, and warps must curve around obstacles
+like the sun. Anchored sites (at_planet / at_station: planet; at_moon: moon) place the eye at a
+200 km scale altitude above the body (`km_per_radius_unit`), 45° from its up axis toward the
+site. Warp eye progress `P(smoothstep(τ))` with `path_power` 3 replaces `mid_slow`; path points
+inside a star or body clearance sphere are pushed out (curve around). Visual only: the fleet's
+map path stays straight.
+Spec updated: yes (system-locations.md §4.7).
+
+## 2026-11-30 — Body sites at a seeded angle; close-range planet detail
+User decisions: (1) body sites (at_planet, at_station, at_moon) no longer sit on the side away
+from the star (always the night side in the system sky); each sits at a hash-seeded angle
+around its body (no RNG stream draw; site positions change once, golden rewritten). (2) Close
+to a planet the baked texture is blurry: the surface shader fades in procedural fbm detail and
+bump near the surface only (distance / radius), so the far look is unchanged.
+Spec updated: yes (system-locations.md §5.1; system-solar_system.md §3.2a).
+
+## 2026-11-30 — Spawn zone `location` key
+The seeded site angle moved sol_start's station_1 nearest to the authored `belt_patrol` zone, so
+the start location got 4 pirates. An authored spawn zone may now name its location (`location`,
+local id); without it the zone still attaches to the nearest location. sol_start `belt_patrol`
+→ `belt_1`.
+Spec updated: yes (system-locations.md §4.2).
+
+## 2026-11-30 — System sky: one eye plane, bodies 1000–5000 km below
+User feedback: 200 km is too close (1000–5000 km feels good), and all sites must look as if on
+one plane so a warp does not zoom planets in and out. The eye now always flies at system-sky
+y = 0; each body sits below it by its radius + a seeded per-body altitude (1000–5000 km scale),
+stars by `star_depth`. Anchored eye = over the body, offset toward the site angle. The warp
+eye stays on the plane, curves around stars on the plane, and flies over bodies. Removed:
+`eye_height`, `play_parallax`, `surface_altitude_km`, `anchor_view_deg`, `moon_tilt_max_deg`.
+Spec updated: yes (system-locations.md §4.7).
+
+## 2026-12-01 — System backdrop spec: Site Plane, Site Band, owner, Exclusion Zones; model moves
+User design (reviewed as a Figma spec, now in system-locations.md §4.7): one Site Plane holds all
+sites; the backdrop model slides so the shown site is under a camera at a fixed height (zoom
+never moves it). Bodies: Option 1, every body top a fixed `offset` below the plane (Options 2
+random and 3 star plane rejected; kept as test switches). Body sites sit in the owner's Site Band
+(0.5–1.5 × R) and store their owner (future moving orbits). Free sites stay outside 10 × R of
+every body and a star zone; stars have no band. Orbit spacing follows the zones;
+`map_units_per_au` scales so warp times stay. No warp slow-down between bodies. The camera stays
+at the origin and the model moves (no float limit on system size); `near` from the offset.
+Built now: model moves. Rest pending build.
+Spec updated: yes (system-locations.md §4.7, §5.1; system-solar_system.md §2;
+system-warp_transition.md §2.2).
+
+## 2026-12-01 — System backdrop built (SystemLayout)
+Built the rest of system-locations.md §4.7. New `SystemLayout` (pure, shared by generator,
+location directory and SystemSky): display radii from ranges, Exclusion Zones, orbit spacing
+(zones + `belt_room` + original step), belts into the gaps, moon orbits by radius ratio,
+`visual_seed` keeps each planet's look. Body sites sit in the owner's Site Band and store
+`owner_body` / `owner_angle` / `owner_distance` on `LocationDefinition`; free sites reroll out of
+the zones (authored ones are pushed out). SystemSky: eye = site map position, Option 1 offset,
+warp progress = map distance fraction (no slow-down), `near` from the nearest body offset.
+Scaled with the layout: `map_units_per_au` 100 000, `light_reference_distance` 120 000, site
+kind distance 20 000–300 000; sol_start spawn zones pinned to locations. Generated systems
+change once (golden rewritten).
+Spec updated: yes (system-locations.md §4.7, §5.1, §5.2; system-warp_transition.md §6;
+system-solar_system.md §2).

@@ -116,6 +116,7 @@ const BACKDROP_LAYER := 2
 var _celestial_viewport: SubViewport = null
 var _scene_camera: Camera3D = null
 var _backdrop_quad: MeshInstance3D = null
+var _system_sky: SystemSky = null
 
 
 func _ready() -> void:
@@ -185,6 +186,11 @@ func _create_celestial_pass() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://gameplay/camera/scene_backdrop.gdshader")
 	mat.set_shader_parameter("backdrop", _celestial_viewport.get_texture())
+	# System sky (system-locations.md §4.7): its own world and camera, under the celestial pass.
+	_system_sky = SystemSky.new()
+	_system_sky.name = "SystemSky"
+	add_child(_system_sky)
+	mat.set_shader_parameter("system_sky", _system_sky.get_texture())
 	# After the galaxy stars and proc field (-2) so planets cover them, before
 	# transparent gameplay effects (0). Depth is pinned to the far plane and
 	# tested (scene_backdrop.gdshader), so opaque ships stay on top.
@@ -546,6 +552,8 @@ func _zoom_container(direction: float) -> void:
 
 ## Location backdrop (sky layers + star lights) on / off; off while the galaxy map is open.
 func _set_backdrop_shown(on: bool) -> void:
+	if _system_sky != null:
+		_system_sky.set_shown(on)
 	for backdrop in EntityRegistry.of(self).query(&"backdrop"):
 		backdrop.visible = on
 	_set_sun_alpha(1.0 if on else 0.0)

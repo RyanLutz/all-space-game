@@ -1,18 +1,18 @@
-# Graph Report - all-space-game  (2026-11-30)
+# Graph Report - all-space-game  (2026-12-01)
 
 ## Corpus Check
-- 93 files · ~241,033 words
+- 93 files · ~243,317 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 1317 file(s) not represented in the graph (top: .uid 554, .gd 530, .tres 71)
-- WARNING: 1317 of 1424 files seen (92%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 1326 file(s) not represented in the graph (top: .uid 557, .gd 533, .tres 71)
+- WARNING: 1326 of 1434 files seen (92%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 2009 nodes · 1921 edges · 226 communities (115 shown, 111 thin omitted)
+- 2011 nodes · 1923 edges · 226 communities (115 shown, 111 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 76 edges (avg confidence: 0.9)
 - Token cost: 168,663 input · 20,233 output
 
 ## Graph Freshness
-- Built from commit: `d9757a97`
+- Built from commit: `33529ce1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -467,7 +467,7 @@ Nodes (14): 10. Assumptions, 11. Success Criteria, 1. Overview, 2. Architecture,
 
 ### Community 70 - "Locations System"
 Cohesion: 0.07
-Nodes (27): 10. Files, 11. Dependencies, 12. Assumptions, 13. Success Criteria, 1. Overview, 2. Vocabulary, 3.1 Implementation (P3 shared world, P4 isolation) — updated 2026-11-24, P4, 3. Architecture (+19 more)
+Nodes (28): 10. Files, 11. Dependencies, 12. Assumptions, 13. Success Criteria, 1. Overview, 2. Vocabulary, 3.1 Implementation (P3 shared world, P4 isolation) — updated 2026-11-24, P4, 3. Architecture (+20 more)
 
 ### Community 72 - "All Space — Decisions Log"
 Cohesion: 0.04
@@ -666,8 +666,8 @@ Cohesion: 0.09
 Nodes (23): 10. Success Criteria, 1. Overview, 2. Architecture, 3. Tunables, 4. Key Behaviors, 5. Signals, 6. Performance Instrumentation, 7. Files (+15 more)
 
 ### Community 153 - "System Spec — Solar System"
-Cohesion: 0.13
-Nodes (14): 1. Overview, 2. Generation, 3.1 Bake, 3.2 Shading model, 3.3 Atmosphere, 3. Planet Visuals, 4. Resources, 5. Signals (+6 more)
+Cohesion: 0.12
+Nodes (15): 1. Overview, 2. Generation, 3.1 Bake, 3.2 Shading model, 3.2a Close-range detail (user decision 2026-11-30), 3.3 Atmosphere, 3. Planet Visuals, 4. Resources (+7 more)
 
 ### Community 154 - "UI, Tools, and Tests — System Review"
 Cohesion: 0.10
@@ -739,14 +739,14 @@ Nodes (5): 2026-06-06 (addendum 2) — World-pin abandoned; pilot = follow-camer
 
 ## Knowledge Gaps
 - **119 isolated node(s):** `All Space — Agent Instructions`, `Autoloads (registered in project.godot / GameBootstrap.gd)`, `Authoritative Sources`, `code:block1 (godot-mono --headless --check-only --quit res://path/to/File)`, `code:block2 (graphify update .)` (+114 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1613 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1615 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **111 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ProjectileManager` connect `ProjectileManager` to `Weapons & Projectiles System Specification`, `Effects System`, `Weapons & Projectiles System`, `Spec Deviations`, `Physics & Movement System`, `Combat VFX System Specification`, `Physics & Movement System Specification`, `All Space — Master System Review Summary`, `Weapons & VFX Systems — Code Review Report`, `All Space — Revision Plan: Instanced Locations + Integrated Server`, `Combat VFX System`, `Locations System`, `Netcode — Integrated Server and Hosted Sessions`, `Instance Isolation`, `ProjectileManager.GetOrCacheWeapon`, `Phase 2 — ServiceLocator → Godot Autoloads`, `ProjectileManager.cs`, `5. Key Behaviors`, `Weapons & Projectiles Spec`?**
-  _High betweenness centrality (0.115) - this node is a cross-community bridge._
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
 - **Are the 29 inferred relationships involving `ProjectileManager` (e.g. with `Background` and `What to do`) actually correct?**
   _`ProjectileManager` has 29 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `All Space — Agent Instructions`, `Autoloads (registered in project.godot / GameBootstrap.gd)`, `Authoritative Sources` to the rest of the system?**

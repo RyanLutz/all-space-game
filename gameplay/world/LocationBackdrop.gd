@@ -5,8 +5,6 @@ class_name LocationBackdrop
 ## Child of a LocationInstance: lights and meshes live in that instance's World3D.
 ## Built once; per frame only each layer root follows the camera (parallax).
 
-const _PLANET_SCENE := preload("res://gameplay/world/Planet.tscn")
-const _CORONA_SHADER := preload("res://gameplay/world/star_corona.gdshader")
 const _NEBULA_SHADER := preload("res://gameplay/world/backdrop_nebula.gdshader")
 const _DEBRIS_SHADER := preload("res://gameplay/world/backdrop_debris.gdshader")
 const _BACKDROP_LAYER := 1 << 1   # visual Layer 2: backdrop pass only (system-camera.md)
@@ -18,7 +16,6 @@ static var _nebula_noise: NoiseTexture2D = null
 
 var _lights: Array[DirectionalLight3D] = []
 var _light_energy: Array[float] = []
-var _star_colors: Array[Color] = []   # light colour per star (corona tint)
 ## [root: Node3D, parallax: float, tilt_follow: float] per sky layer.
 var _layers: Array = []
 ## [root, parallax, debris material, mean depth, wrap] per asteroid_field layer (height-scaled).
@@ -41,17 +38,12 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 		add_child(light)
 		_lights.append(light)
 		_light_energy.append(l.energy)
-		_star_colors.append(l.color)
-	var star0_color: Color = _lights[0].light_color if not _lights.is_empty() else Color.WHITE
-	var bodies := _build_bodies(def, cfg, star0_color)
-	if bodies != null:
-		_layers.append([bodies, 0.0, cfg.sky_body_tilt_follow])
 	if kind != null:
 		for layer: LocationBackgroundLayer in kind.background_layers:
 			var root := Node3D.new()
 			root.name = "Layer_%s" % layer.source.get_file().get_basename()
 			add_child(root)
-			var mat := _build_layer(root, layer, def, star0_color)
+			var mat := _build_layer(root, layer, def)
 			if mat != null:
 				var p := layer.params
 				_fields.append([root, layer.parallax, mat,
@@ -60,29 +52,6 @@ func build(def: LocationDefinition, cfg: LocationsConfig) -> void:
 			else:
 				_layers.append([root, layer.parallax, layer.tilt_follow])
 	PerformanceMonitor.end("LocationBackdrop.build")
-
-
-## Only the sky bodies and the `star_body` layer, no lights and no per-frame follow: the warp
-## view's approach (system-warp_transition.md §2.2). Returns [[root, distance, tilt_follow], …].
-func build_sky_bodies(def: LocationDefinition, cfg: LocationsConfig) -> Array:
-	var out: Array = []
-	var kind: LocationKind = ContentRegistry.location_kinds.get(String(def.kind))
-	for l: Dictionary in star_lights(def.backdrop, kind, cfg, def.system_id):
-		_star_colors.append(l.color)
-	var c0: Color = _star_colors[0] if not _star_colors.is_empty() else Color.WHITE
-	var bodies := _build_bodies(def, cfg, c0)
-	if bodies != null:
-		out.append([bodies, cfg.sky_body_distance, cfg.sky_body_tilt_follow])
-	if kind == null:
-		return out
-	for layer: LocationBackgroundLayer in kind.background_layers:
-		if layer.source != "star_body":
-			continue
-		var root := Node3D.new()
-		add_child(root)
-		_build_layer(root, layer, def, c0)
-		out.append([root, float(layer.params.get("distance", 1.0e6)), layer.tilt_follow])
-	return out
 
 
 ## One entry per star: { direction (light travel, unit), energy, color }. Pure (§4.5).
@@ -130,32 +99,9 @@ static func _star_color(s: Dictionary, index: int, cfg: LocationsConfig, system_
 
 
 ## Builds one layer under `root`. Returns the debris material for an asteroid_field, else null.
-func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDefinition,
-		light_color: Color) -> ShaderMaterial:
+func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDefinition) -> ShaderMaterial:
 	var p := layer.params
-	var bd := def.backdrop
 	match layer.source:
-		"nebula":
-			build_nebula(root, layer, def.system_id)
-		"star_body":
-			var planets: Array = bd.get("planets", [])
-			var first := INF
-			for pl: Dictionary in planets:
-				first = minf(first, float(pl.get("orbit_radius", INF)))
-			var c: Array = bd.get("center", [0.0, 0.0])
-			var from_centre := Vector2(float(c[0]), float(c[1])).length()
-			if from_centre >= first * float(p.get("orbit_fraction", 1.0)):
-				return null
-			var stars: Array = bd.get("stars", [])
-			for i in stars.size():
-				var s: Dictionary = stars[i]
-				var to_star := _star_offset(bd, s)
-				var mat := ShaderMaterial.new()
-				mat.shader = _CORONA_SHADER
-				mat.set_shader_parameter("corona_color", _star_colors[i] if i < _star_colors.size() else light_color)
-				mat.set_shader_parameter("corona_noise", _noise(true))
-				_sky_quad(root, to_star, p, _apparent(layer.scale * float(s.get("visual_radius", 3000.0)),
-					to_star.length(), p), mat)
 		"asteroid_field":
 			return _asteroid_field(root, p, layer.scale, hash(String(def.id) + ("/dust" if p.has("emission") else "/debris")))
 		_:
@@ -168,65 +114,8 @@ func _build_layer(root: Node3D, layer: LocationBackgroundLayer, def: LocationDef
 	return null
 
 
-## Planets and moons this location sees (§4.5 Sky bodies): [{data, to_body, to_sun, angle}],
-## largest apparent radius first, at most sky_body_max_count. Pure.
-static func visible_bodies(bd: Dictionary, cfg: LocationsConfig) -> Array:
-	var c: Array = bd.get("center", [0.0, 0.0])
-	var centre := Vector3(float(c[0]), 0.0, float(c[1]))
-	var stars: Array = bd.get("stars", [])
-	var star := Vector3.ZERO
-	if not stars.is_empty():
-		var off: Array = (stars[0] as Dictionary).get("position_offset", [0.0, 0.0, 0.0])
-		star = Vector3(float(off[0]), 0.0, float(off[2]))
-	var min_a := deg_to_rad(cfg.sky_body_min_angular_radius_deg)
-	var max_a := deg_to_rad(cfg.sky_body_max_angular_radius_deg)
-	var out: Array = []
-	var add := func(data: Dictionary, map_pos: Vector3) -> void:
-		var to_body := centre + map_pos
-		var a := atan(cfg.sky_body_scale * float(data.get("visual_radius", 600.0)) / maxf(to_body.length(), 1.0))
-		if a >= min_a:
-			out.append({ "data": data, "to_body": to_body, "to_sun": star - map_pos, "angle": minf(a, max_a) })
-	for pd: Dictionary in bd.get("planets", []):
-		var ppos := _orbit_pos(pd)
-		add.call(pd, ppos)
-		for md: Dictionary in pd.get("moons", []):
-			var m := md.duplicate()
-			m["planet_type"] = String(md.get("planet_type", "barren"))
-			add.call(m, ppos + _orbit_pos(md))
-	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.angle > y.angle)
-	return out.slice(0, maxi(cfg.sky_body_max_count, 0))
-
-
-static func _orbit_pos(d: Dictionary) -> Vector3:
-	var a := float(d.get("orbit_angle", 0.0))
-	return Vector3(cos(a), 0.0, sin(a)) * float(d.get("orbit_radius", 0.0))
-
-
-## One root holding the visible bodies (null when none). Nearer (larger) bodies sit closer.
-func _build_bodies(def: LocationDefinition, cfg: LocationsConfig, light_color: Color) -> Node3D:
-	var list := visible_bodies(def.backdrop, cfg)
-	if list.is_empty():
-		return null
-	var root := Node3D.new()
-	root.name = "Layer_bodies"
-	add_child(root)
-	var p := { "offset_deg": cfg.sky_body_offset_deg }
-	var n := list.size()
-	for i in n:
-		var b: Dictionary = list[i]
-		var t := float(i) / float(n - 1) if n > 1 else 0.0
-		var dist := cfg.sky_body_distance * (1.0 - cfg.sky_body_depth_spread * (1.0 - t))
-		var planet := _PLANET_SCENE.instantiate() as PlanetBody
-		root.add_child(planet)
-		planet.setup(b.data, light_color, b.to_sun)
-		var vr := float((b.data as Dictionary).get("visual_radius", 600.0))
-		planet.position = _sky_dir(b.to_body, p) * dist
-		planet.scale = Vector3.ONE * (dist * tan(float(b.angle)) / vr)
-	return root
-
-
-## The system nebula of a `nebula` layer under `root` (same seed in every location of the
-## system; also used by the warp view, system-warp_transition.md §2.2). False if it rolled none.
+## The system nebula under `root` (same seed for the whole system; SystemSky, system-locations.md
+## §4.7). False if it rolled none.
 static func build_nebula(root: Node3D, layer: LocationBackgroundLayer, system_id: StringName) -> bool:
 	var p := layer.params
 	var rng := RandomNumberGenerator.new()
@@ -242,7 +131,7 @@ static func build_nebula(root: Node3D, layer: LocationBackgroundLayer, system_id
 	mat.shader = _NEBULA_SHADER
 	mat.set_shader_parameter("nebula_color", col)
 	mat.set_shader_parameter("noise_offset", Vector2(rng.randf(), rng.randf()))
-	mat.set_shader_parameter("noise_tex", _noise(false))
+	mat.set_shader_parameter("noise_tex", sky_noise(false))
 	_sky_quad(root, Vector3(cos(yaw), 0.0, sin(yaw)), p,
 		deg_to_rad(float(p.get("angular_radius_deg", 50.0))) * layer.scale, mat)
 	return true
@@ -256,11 +145,6 @@ static func _sky_dir(toward: Vector3, p: Dictionary) -> Vector3:
 	h = h.normalized() if h.length_squared() > 0.000001 else Vector3.FORWARD
 	var o := deg_to_rad(float(p.get("offset_deg", 20.0)))
 	return Vector3(h.x * sin(o), -h.z * sin(o), -cos(o))
-
-
-## Apparent radius (rad) of a body of radius `r` at map distance `d`, clamped.
-static func _apparent(r: float, d: float, p: Dictionary) -> float:
-	return minf(atan(r / maxf(d, 1.0)), deg_to_rad(float(p.get("max_angular_radius_deg", 40.0))))
 
 
 ## Quad on the sky sphere, facing the camera.
@@ -341,7 +225,7 @@ static func _dust_triangle() -> ArrayMesh:
 
 
 ## Shared noise textures: high frequency for coronae, low for nebulae.
-static func _noise(corona: bool) -> NoiseTexture2D:
+static func sky_noise(corona: bool) -> NoiseTexture2D:
 	var cached := _corona_noise if corona else _nebula_noise
 	if cached != null:
 		return cached

@@ -132,19 +132,12 @@ Location origin is (0, 0, 0) inside its own instance. All instance positions are
 | `max_physics_entities` | 1000 | Default per-instance physics entity budget | D8 |
 | `max_active_ships` | 250 | Default per-instance active ship budget | D8 |
 | `entry_ring_fraction` | 0.05 | Generated entry points sit on a ring at `radius × entry_ring_fraction` (§5.2). 0.05 = 5 km at the 100 km radius, near the content | §5.2 |
-| `spawn_zone_max_offset` | 3000.0 | Authored `spawn_zones` attach to the nearest location; their local offset is clamped to this distance | §5.1 |
+| `spawn_zone_max_offset` | 3000.0 | Authored `spawn_zones` attach to the nearest location (or to the local id in the zone's optional `location` key, 2026-11-30); their local offset is clamped to this distance | §5.1 |
 | `budget_report_interval_sec` | 1.0 | How often `entity_count` / `ship_count` are set | §9 |
 | `boundary_warning_interval_sec` | 1.0 | Minimum time between `location_boundary_warning` emits per ship | §6 |
 | `ring_show_fraction` | 0.1 | The boundary ring shows when the player ship is within this fraction of `radius` from it | §6 |
 | `ring_color` | faint cyan | Boundary ring colour | §6 |
-| `sky_body_scale` | 2.5 | Size factor in the apparent radius of planets and moons (§4.5 Sky bodies) | 2026-11-30 |
-| `sky_body_min_angular_radius_deg` | 2.0 | Smaller bodies are not shown | 2026-11-30 |
-| `sky_body_max_angular_radius_deg` | 40.0 | Clamp | 2026-11-30 |
-| `sky_body_max_count` | 3 | Most bodies shown per location | 2026-11-30 |
-| `sky_body_distance` | 600000.0 | Sky sphere distance of the farthest shown body | 2026-11-30 |
-| `sky_body_depth_spread` | 0.3 | The largest body sits at `distance × (1 − spread)` | 2026-11-30 |
-| `sky_body_offset_deg` | 22.0 | Angle from the frame centre (sky sphere rule) | 2026-11-30 |
-| `sky_body_tilt_follow` | 0.5 | Root rotation rule (§4.5) | 2026-11-30 |
+| `system_sky` | `SystemSkyConfig` | System sky tunables (§4.7) | 2026-11-30 (system sky) |
 
 Q1 (2026-11-26): `belt_locations_min/max`, `arrival_min_star_clearance`, `planet_location_offset` and
 `default_spawn_tables` moved out of `LocationsConfig` into the location kinds (§4.6).
@@ -205,46 +198,18 @@ Layer 2 (backdrop pass, `system-camera.md`). Each layer has its own root; every 
 the instance is the shown one, the root is placed at `camera_position × (1 − parallax)`:
 parallax 0 = fixed to the camera (does not move on screen, like the sky), 1 = fixed in the
 world. Only this one transform write per layer runs per frame; meshes are built once.
-`LocationBackdrop.build_sky_bodies(def, cfg)` builds only the sky bodies (below) and the
-`star_body` layer (no lights, no per-frame follow) for the warp view's approach
-(system-warp_transition.md §2.2).
-
-**Sky bodies (bodies and sites, 2026-11-30).** Every location sees the planets and moons of its
-system from where it is; this is a system rule, not a kind layer. A body is a planet
-(`planets[i]`) or a moon (`planets[i].moons[j]`, map position = planet position +
-`orbit_radius × (cos orbit_angle, sin orbit_angle)`). For each body: `d` = map distance from
-the location, apparent radius `a = atan(sky_body_scale × visual_radius / d)`. Bodies with
-`a ≥ sky_body_min_angular_radius_deg` are shown, largest first, at most `sky_body_max_count`,
-each clamped to `sky_body_max_angular_radius_deg`. Direction: the map yaw from the location to
-the body (sky sphere rule below, `sky_body_offset_deg`). Sky distance: the largest body at
-`sky_body_distance × (1 − sky_body_depth_spread)`, the others evenly further up to
-`sky_body_distance`, so a nearer body draws over a farther one. Each body is lit from the system
-star (`sun_direction` = body → star 0 on the map), so a site on the night side sees a crescent.
-Root rotation uses `sky_body_tilt_follow`. Tunables: `LocationsConfig`, group *Sky bodies*.
-Moons use the `barren` visual profile; the body visual seed is its own orbit data, so a body
-looks the same from every location.
-
-Sky bodies are placed on a sphere around the layer root, in the root's frame: `offset_deg` from
-the frame's centre toward the side of the map yaw to the body, at `distance` (params) (R2, C-5:
-was `elevation_deg` below the horizon). **Root rotation (2026-11-29):** the root follows the
-camera position, but its rotation is `REF.slerp(camera_basis, tilt_follow)`, `REF` = the
-straight-down camera (`Basis.from_euler(−90°, 0, 0)`). `tilt_follow` (layer field, default 0.5):
-0 = fixed in the world like the galaxy stars (bodies slide fully with the camera tilt), 1 = fixed
-to the camera (no slide; the old behaviour, which looked glued to the screen when the zoom tilts
-the camera from 90° to 45°). 0.5 keeps planets on screen at the closest zoom while they still
-move with the tilt. At full zoom-out (90°) all values give the same picture. The warp view uses
-the same rule with its own camera (system-warp_transition.md §2.2). `asteroid_field` roots
-already keep a world rotation and ignore `tilt_follow`. Apparent radius = `atan(scale × visual_radius / d)`, `d` = map
-distance to the body, clamped to `max_angular_radius_deg`.
+Planets, moons, the star body and the nebula are not location layers: they are in the
+system sky (§4.7, 2026-11-30). The location backdrop keeps the star lights and the
+`asteroid_field` layers.
 
 | `source` | Seeded by | Shows | Params |
 |---|---|---|---|
-| `nebula` | `galaxy_seed + system_id` | One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `offset_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
-| `star_body` | — | One corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `offset_deg`, `distance`, `max_angular_radius_deg` |
+| `nebula` | `galaxy_seed + system_id` | **Moved to the system sky (§4.7), 2026-11-30.** One soft noise cloud, colour from `GalaxyDataConfig.nebula_colors`, random yaw. All locations of a system share it. Kept with probability `chance` | `chance`, `offset_deg`, `distance`, `angular_radius_deg`, `opacity_min`, `opacity_max` |
+| `star_body` | — | **Removed 2026-11-30: the star is a body in the system sky (§4.7).** Was: one corona body per star, only when the location is closer to the system centre than the first planet orbit (`orbit_fraction` × smallest planet `orbit_radius`; a system with no planets always shows it). Larger when nearer | `orbit_fraction`, `offset_deg`, `distance`, `max_angular_radius_deg` |
 | `asteroid_field` | location id | `count` rocks between `depth_min` and `depth_max` below the layer root, in a square of side `2 × spread` that wraps around the camera (shader), lit by the star lights | `count`, `spread`, `depth_min`, `depth_max`, `size_min`, `size_max`, `color`, `emission` (self-lit colour, default black; space dust sets it, seed suffix `/dust`), `tumble_speed` (rad/s, default 0: each instance spins on a random axis in the shader), `glint_power` (emission × \|facing\|^power, default 1), `pixel_size` (> 0: each instance is this many screen pixels across at any depth; `size_min`/`size_max` then unused) |
 
-The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. Planets and star
-bodies use parallax 0 (static); `asteroid_field` uses a small parallax (belt: 0.15). A future
+The galaxy catalog skybox (`StarField`, `GalaxyContainer`) is unchanged. `asteroid_field` uses a
+small parallax (belt: 0.15). A future
 derelict kind adds a layer in data: an `asteroid_field` with other params, or a `res://` scene.
 
 ### 4.6 Location kinds (Q1, 2026-11-26)
@@ -275,13 +240,141 @@ Shipped kinds: `arrival` (near_star, 8000), `planet_orbit` (at_planet, 2500, sma
 `station` (at_station, 2500, 0.6 rad, station structure), `belt` (along_belt, 1–3 per belt, asteroids
 + pirates at 0.6 chance), `site` (random, count 0: no site is generated; authored sites use the kind).
 Authored locations are never generated from kinds; their own `spawn_tables` apply.
-Background layers (Q2): every kind has `nebula` and `star_body` (planets and moons are the
-system-wide sky bodies, §4.5; the `planet` layer was removed 2026-11-30),
+Background layers (Q2): every kind had `nebula` and `star_body`; both move to the system sky
+(§4.7, 2026-11-30) and are removed from the kinds (planets and moons are system sky bodies too),
 `belt` adds `asteroid_field` (parallax 0.15). Every kind also has a space dust layer (2026-11-29):
 an `asteroid_field` of 500 tiny self-lit specks (`emission`, black `color`; one flat triangle each that tumbles, `tumble_speed` 1.5, `glint_power` 3, so it flashes face-on: a sparkle), depth 0.1–1.5,
 `pixel_size` 1 (same screen size at every depth), spread 4, parallax 0.5, so the player sees motion in empty space. Authored locations use their kind's layers.
 
 ---
+
+### 4.7 System backdrop
+
+Reference illustration: `docs/spec/system-solar_system/system-background-demo.blend`. History:
+`docs/decisions_log.md` (2026-11-30 to 2026-12-01).
+
+**Intent.** The background of a system is one small 3D model, not to scale. It looks the same
+from every location of the system. The player never flies through it: the model slides so that
+the active site is under the camera. The camera sees 3 layers at once, each at its own scale:
+**play** (the location instance), **system backdrop** (this section), **galaxy** (`StarField`).
+
+**Terms.**
+
+| Term | Meaning |
+|---|---|
+| Site Plane | One horizontal plane in the backdrop, at backdrop height 0. All sites are on it. Nothing in the backdrop goes above it |
+| Site | A point on the Site Plane. One site per location. When the location is shown, the model slides so this site is under the camera |
+| Camera | The backdrop camera, on the Site Plane at the shown site. It copies the rotation, `fov` and `projection` of the shown camera (play or warp view), never its height |
+| Body | A planet or a moon: a sphere below the Site Plane |
+| Star | The system star (2 for a binary), below the Site Plane |
+| Owner | The body a site belongs to: a planet, a moon, or none (free site). Stored on the site |
+| Site Band | Ring around a body on the plane, between `inner_ratio` × R and `outer_ratio` × R. A body site is always in its owner's band |
+| Free Site | A site with no owner (belt, arrival, survey site) |
+| Exclusion Zone | Circle on the plane where no free site can be. Body: `exclusion_ratio` × R. Star: `star_exclusion_ratio` × star radius |
+
+**Model moves, camera stays.** `SystemSky` (`gameplay/world/SystemSky.gd`, client) holds the model
+in its own `World3D` and SubViewport. The camera is always at the origin. Each frame the model
+root is placed at `−eye`, `eye` = the shown site's plane position (+ parallax), or the warp path
+point during an in-system warp. So all positions near the camera stay small, and float precision
+does not limit the system size. Light directions do not change when the whole model moves. The
+nebula root and the star coronae follow the camera rotation.
+
+**Rules: plane and camera.**
+1. The camera height never changes: not between sites, not in a warp, not when the player
+   zooms. The play camera zooms the play layer only. So the distance from the camera to every
+   body stays fixed, and the bodies keep looking far away.
+2. Play parallax: the eye moves `play_camera_xz × play_parallax` (backdrop units per play metre).
+
+**Rules: bodies.**
+1. Display radius: planets in `planet_radius_min`..`planet_radius_max`, moons in
+   `moon_radius_min`..`moon_radius_max`; the generator's `visual_radius` maps linearly into the
+   range (gas giants at the top).
+2. Body centre: map position on the plane axes; depth from the offset rule (below).
+3. No body crosses the Site Plane.
+4. Look: the same `Planet` scene, shaders, bakes,
+   visual profiles, atmosphere and close-range detail (system-solar_system.md §3.2a). The
+   nebula is the same `build_nebula` cloud. Stars: corona quads facing the camera.
+
+**Body offset.** Offset = distance from the top of a body to the Site Plane. Every body's top is
+`offset` below the plane: centre y = −(R + offset). So a body's look depends only on its size: a
+gas giant fills the view, a moon reads small. Test switches: `offset_min` ≠ `offset_max` gives a
+seeded offset per body; `offset_mode` `proportional` uses `offset × R / planet_radius_max`.
+Stars: centre at `star radius × star_depth` below the plane.
+
+**Rules: sites.**
+1. A body site (`at_planet`, `at_station`, `at_moon`) is in its owner's Site Band. Angle and
+   band distance are seeded per site (hash, no RNG stream draw).
+2. The site stores its owner and its position relative to the owner (angle, band distance).
+   Plane position = owner position + that offset, so sites will move with their body when orbits
+   move. A moon site's owner is the moon, never the planet; band overlap does not matter.
+3. With `inner_ratio` 0.5 and `outer_ratio` 1.5, some sites are over the body (surface fills the
+   view) and some past its edge (limb and space).
+4. A free site is never over a body: it is outside every Exclusion Zone (bodies:
+   `exclusion_ratio` 10 × R; stars: `star_exclusion_ratio` × star radius). The generator rerolls
+   (seeded) a free site inside a zone.
+5. Stars have an Exclusion Zone but no Site Band: no site belongs to a star.
+6. One source of truth: the site's plane position is the location's map position
+   (`LocationDefinition.system_position`).
+7. Layout (`SystemLayout.apply`, `gameplay/world/SystemLayout.gd`, run by the generator on
+   generated and authored manifests): body zone = max(`exclusion_ratio` × R, each moon's orbit +
+   its zone); first orbit = star zone + first zone + `belt_room`; each next orbit = previous +
+   both zones + `belt_room` + the original orbit step (kept as variety). Moon orbits keep their
+   ratio to the planet radius. Belts move into the free gap after their planet (centre = orbit +
+   zone + `belt_room` / 2). Writes `display_radius` (stars, planets, moons) and `visual_seed`
+   (the look seed from the generator's original orbit, so re-spacing does not change a body's
+   look). `WarpConfig.map_units_per_au` (100 000) and `LocationsConfig.light_reference_distance`
+   (120 000) are set for this layout scale.
+8. Authored sites (§5.2): a free authored site inside a zone is pushed out (warning); its
+   backdrop is rebuilt from the laid-out manifest.
+
+**Warp (in-system).**
+1. The eye slides on the Site Plane from the departure site to the destination site; a retarget
+   restarts from the current eye. The camera height does not change.
+2. Progress follows the fleet's own warp motion (fraction of the map distance to the
+   destination flown, from `WarpTransit`: accelerate, then brake). No extra slow-down between
+   bodies.
+3. A path point inside a star's Exclusion Zone is pushed out radially on the plane: the path
+   curves around the star. It passes over planets and moons.
+4. The fleet's map path (`WarpTransit`, system map) stays straight. A fold (jump) rebuilds the
+   backdrop behind the black screen.
+
+**Light.** Each body: `sun_direction` = body centre → star 0 centre, set once at build. The ships'
+light in the play layer (§4.5 Star light) is unchanged.
+
+**Render pass.** `SystemSky` is its own SubViewport. The existing composite quad draws the
+celestial texture over the system texture (premultiplied "over"), so the render order does not
+change (system-camera.md). The warp view composites the same texture with its own quad
+(system-warp_transition.md §2.2). `SystemSky.active` is the client lookup (visual service, like
+`StarField`); the warp view registers its camera with `set_view_camera` while it shows. Planet
+surfaces write depth, so a nearer body hides a farther body and its atmosphere.
+
+**Range limits.** Far / near must stay below about 1e6 (system-camera.md). Nothing is nearer
+than the nearest body's offset, so `near` = that offset × `near_ratio` (0.1 → 45) and
+`far` = `near × 1e6` (45 000 000).
+With the model moving under a fixed camera there is no float precision limit on system size.
+
+**`SystemSkyConfig`** (`core/resources/SystemSkyConfig.gd`, `LocationsConfig.system_sky`).
+
+| Property | Default | Meaning |
+|---|---|---|
+| `offset` | 450 | Body top below the Site Plane (about 3000 km at planet scale) |
+| `offset_min` / `offset_max` | 450 / 450 | Test: seeded offset per body when different |
+| `offset_mode` | `fixed` | Test: `fixed` or `proportional` |
+| `planet_radius_min` / `planet_radius_max` | 600 / 2000 | Planet display radius range |
+| `planet_source_min` / `planet_source_max` | 300 / 2000 | Generator `visual_radius` range mapped onto it |
+| `moon_radius_min` / `moon_radius_max` | 150 / 450 | Moon display radius range |
+| `moon_source_min` / `moon_source_max` | 60 / 220 | Generator moon `visual_radius` range mapped onto it |
+| `inner_ratio` / `outer_ratio` | 0.5 / 1.5 | Site Band, × body radius |
+| `exclusion_ratio` | 10 | Free-site Exclusion Zone, × body radius |
+| `star_exclusion_ratio` | 2 | Free-site Exclusion Zone and warp clearance, × star radius |
+| `belt_room` | 10 000 | Free room between neighbouring zones (belts live there) |
+| `free_site_tries` | 32 | Free-site rerolls before a push-out |
+| `star_scale` / `star_depth` | 1.0 / 1.5 | Corona size factor; star centre below the plane, × star radius |
+| `play_parallax` | 0.00015 | Backdrop units per play metre |
+| `near_ratio` | 0.1 | `near` = nearest body offset × `near_ratio`; `far` = `near × 1e6` |
+| `nebula_params`, `nebula_tilt_follow` | see file | The system nebula (`build_nebula` params, sky-root rotation rule) |
+
+PerformanceMonitor metric `SystemSky.build`.
 
 ## 5. Key Behaviors
 
@@ -297,12 +390,25 @@ parameters are data:
 | Placement | Locations | RNG |
 |---|---|---|
 | `near_star` | `count` per system, random angle, `distance` from the star (arrival) | shared |
-| `at_planet` | One per planet, `distance` beyond the planet, away from the star | body |
-| `at_station` | One per station entry of each planet (`planets[].stations[]`), `distance` from the planet, rotated `spread_angle × (k + 1)` from the planet direction; takes the entry's `faction` | body |
-| `at_moon` | One per moon of each planet (`planets[].moons[]`), `distance` beyond the moon, away from its planet | body |
+| `at_planet` | One per planet, `distance` from the planet at the *site angle* (below; was "away from the star" until 2026-11-30) | body |
+| `at_station` | One per station entry of each planet (`planets[].stations[]`), `distance` from the planet, rotated `spread_angle × (k + 1)` from the site angle; takes the entry's `faction` | body |
+| `at_moon` | One per moon of each planet (`planets[].moons[]`), `distance` from the moon at the site angle | body |
+
 | `along_belt` | `count` per belt at random angles on the belt's middle radius; asteroid `count` × belt density | shared |
 | `random` | `count` per system, random angle, `distance`..`distance_max` from the star | kind's own |
 | `none` | Not generated (authored only) | — |
+
+**Site angle (user decision 2026-11-30).** Body sites sit at a seeded angle around their body:
+`hash(galaxy_seed + system_id + "/site_angle/" + kind_id + "/" + body key) → [0, 2π)` (body key
+`i` or `i/j`). No draw from any RNG stream, so other generation does not change; site positions
+change once (golden file rewritten). Before, every site was on the side away from the star
+(night side in the system sky).
+
+**Site Band, owner, Exclusion Zones (2026-12-01, §4.7).** Body sites: distance
+from the owner = seeded value in the owner's Site Band (replaces the kind `distance`), owner
+stored on the `LocationDefinition` (`owner_body`: `"i"` or `"i/j"`, empty for free sites) with
+its relative angle and distance. Free sites (`near_star`, `along_belt`, `random`): seeded reroll
+while inside any Exclusion Zone.
 
 The shared RNG is seeded `hash(galaxy_seed + system_id + "/locations")`; a kind's own RNG is seeded
 `hash(galaxy_seed + system_id + "/kind/" + kind id)` and also rolls `chance`. A new kind with a
@@ -337,6 +443,10 @@ with no RNG draws, so the same seed gives the same generated ids and contents wi
 authored content. Instance spawns use a per-location seed (`hash(galaxy_seed + location id)`),
 so they do not shift either. Check: `test/LocationSeedCheck.tscn` (headless) builds each
 system with authored locations hidden and shown and compares every generated definition.
+**Backdrop layout (2026-12-01, §4.7):** a free authored site (empty `owner_body`) inside an
+Exclusion Zone is pushed out to the zone edge (warning), and every authored backdrop is rebuilt
+from the laid-out manifest. Authored `spawn_zones` in sol_start name their `location` (the
+layout moved every map position).
 
 ### 5.3 Contents of an instance
 
@@ -516,6 +626,8 @@ core/resources/LocationBackgroundLayer.gd new (Q1): background layer schema (§4
 content/location_kinds/<id>/kind.tres    location kinds (Q1); background layers (Q2)
 gameplay/world/LocationBackdrop.gd       new (Q2): star lights + background layer strategies (§4.5)
 gameplay/world/backdrop_nebula.gdshader  new (Q2)
+gameplay/world/SystemSky.gd             new (2026-11-30, §4.7)
+core/resources/SystemSkyConfig.gd       new (2026-11-30, §4.7)
 gameplay/world/backdrop_debris.gdshader  new (Q2): camera-wrapped asteroid backdrop
 test/BackdropCheck.tscn/.gd              new (Q2): headless light / layer rules check
 gameplay/world/Star.gd/.tscn, star_fire_wall.gdshader  deleted (Q2): star is light + background only

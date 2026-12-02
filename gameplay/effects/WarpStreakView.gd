@@ -4,8 +4,8 @@ class_name WarpStreakView
 ## In-system warp view (client, system-warp_transition.md §2.2). Its own World3D: visual
 ## stand-ins of the warping fleet (lead + escorts that warp with it), bright streaks that pass
 ## in the travel direction, and the system backdrop (galaxy stars, system nebula, star lights at
-## the fleet's map position), and the planet / star bodies of both ends, which slide away and in
-## on transit time (emulated distance). No other location content is in this world. Driven each frame by
+## the fleet's map position), and the system sky texture (SystemSky, system-locations.md §4.7:
+## its camera copies this view's camera and flies the warp path). No other location content is in this world. Driven each frame by
 ## WarpTransit.sample(): streak speed follows the fleet speed, the ships face the travel
 ## direction (no flip to brake). The camera frames the formation. Built in code; WarpEffect owns it.
 
@@ -21,7 +21,7 @@ void fragment() {
 }
 """
 
-const _STREAK_PRIORITY := 10   # above the sky bodies (system-warp_transition.md §2.2)
+const _STREAK_PRIORITY := 10   # above the system sky composite (system-warp_transition.md §2.2)
 
 var _cfg: WarpConfig
 var _factory: ShipFactory
@@ -39,15 +39,10 @@ var _half: float = 100.0         # streak box half-width
 var _depth: float = 100.0
 var _yaw: float = 0.0            # formation frame and ship facing (travel direction)
 var _snap: bool = true
-var _nebula: Node3D = null       # system nebula, follows the camera
+var _sky_quad: MeshInstance3D    # system sky composite on the view camera
 var _lights: Array[DirectionalLight3D] = []
 var _light_src: Dictionary = {}  # { stars, kind, system_id } of the departure location
 var _light_timer: float = 0.0
-## Sky bodies of one end: { node: LocationBackdrop, items: [[child: Node3D, base: Transform3D]] }.
-var _sky_from: Dictionary = {}
-var _sky_to: Dictionary = {}
-var _sky_to_id: StringName = &""
-var _arrived: bool = false       # sky bodies hidden: the location's own backdrop shows them
 
 
 func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
@@ -78,6 +73,16 @@ func setup(cfg: WarpConfig, factory: ShipFactory) -> void:
 	_cam.fov = _cfg.camera_fov
 	_cam.far = _cfg.camera_far
 	_vp.add_child(_cam)
+	# System sky composite: depth pinned to the far plane, after the galaxy stars (§2.2).
+	_sky_quad = MeshInstance3D.new()
+	_sky_quad.mesh = QuadMesh.new()
+	_sky_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sky_quad.extra_cull_margin = 1.0e6
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://gameplay/camera/scene_backdrop.gdshader")
+	sky_mat.render_priority = -1
+	_sky_quad.material_override = sky_mat
+	_cam.add_child(_sky_quad)
 	# Galaxy stars as in Pilot mode: its own container, bound to this view's camera.
 	_vp.add_child(GalaxyContainer.new())
 	_fleet = Node3D.new()
@@ -132,16 +137,15 @@ func begin(w: WarpTransit) -> void:
 	for i in _streaks.size():
 		_streaks[i] = Vector3(randf_range(-_half, _half), -randf_range(5.0, _depth), randf_range(-_half, _half))
 	_build_backdrop(w)
-	_sky_from = _build_sky(w.from_id)
-	_sky_to = _build_sky(w.to_id)
-	_sky_to_id = w.to_id
-	_arrived = false
+	if SystemSky.active != null:
+		SystemSky.active.set_view_camera(_cam)
+		(_sky_quad.material_override as ShaderMaterial).set_shader_parameter("backdrop", SystemSky.active.get_texture())
 	_snap = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_update(0.0)
 
 
-## System nebula and star lights of the departure location's system (§2.2).
+## Star lights of the departure location's system (§2.2).
 func _build_backdrop(w: WarpTransit) -> void:
 	var def := LocationDirectory.get_definition(w.from_id)
 	if def == null:
@@ -154,20 +158,6 @@ func _build_backdrop(w: WarpTransit) -> void:
 		_vp.add_child(light)
 		_lights.append(light)
 	_light_timer = 0.0
-	if kind == null:
-		return
-	for layer: LocationBackgroundLayer in kind.background_layers:
-		if layer.source != "nebula":
-			continue
-		_nebula = Node3D.new()
-		_vp.add_child(_nebula)
-		if not LocationBackdrop.build_nebula(_nebula, layer, def.system_id):
-			break
-		# Sky quads sit at `distance`; scale them inside the far plane (angular size kept).
-		var k := _cfg.camera_far * 0.5 / float(layer.params.get("distance", 1.0e6))
-		var nb := LocationBackdrop.sky_basis(_cam.global_basis.orthonormalized(), layer.tilt_follow)
-		_nebula.global_transform = Transform3D(nb.scaled(Vector3.ONE * k), _cam.global_position)
-		break
 
 
 ## Star lights for map position `pos`: the light comes from the star toward the fleet.
@@ -179,66 +169,6 @@ func _update_lights(pos: Vector3) -> void:
 		_lights[i].basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.999 else Vector3.FORWARD)
 		_lights[i].light_color = ls[i].color
 		_lights[i].light_energy = ls[i].energy
-
-
-## Planet and star-body layers of location `id`, on the view camera, scaled into the far plane.
-## Their shaders write ALPHA (transparent pass, no depth), so they sort after the galaxy stars
-## (priority +1) and before the streaks (_STREAK_PRIORITY).
-func _build_sky(id: StringName) -> Dictionary:
-	var def := LocationDirectory.get_definition(id)
-	if def == null:
-		return {}
-	var bd := LocationBackdrop.new()
-	bd.visible = false
-	_vp.add_child(bd)
-	var items: Array = []
-	for r: Array in bd.build_sky_bodies(def, LocationDirectory.config()):
-		var root: Node3D = r[0]
-		var k := _cfg.camera_far * 0.5 / float(r[1])
-		var b := LocationBackdrop.sky_basis(_cam.global_basis.orthonormalized(), float(r[2]))
-		root.global_transform = Transform3D(b.scaled(Vector3.ONE * k), _cam.global_position)
-		for c in root.get_children():
-			if c is Node3D:
-				items.append([c, (c as Node3D).transform])
-		for g in root.find_children("*", "GeometryInstance3D", true, false):
-			var m := (g as GeometryInstance3D).material_override
-			if m != null:
-				m.render_priority += 1
-	return { "node": bd, "items": items }
-
-
-## Moves one sky set: `off` tangent units along the screen direction `screen_dir`, scale `s`.
-static func _place_sky(sky: Dictionary, show: bool, screen_dir: Vector3, off: float, s: float) -> void:
-	if sky.is_empty():
-		return
-	(sky.node as Node3D).visible = show
-	if not show:
-		return
-	for it: Array in sky.items:
-		var base: Transform3D = it[1]
-		var d0 := base.origin.normalized()
-		if d0.z > -0.01:
-			continue
-		var t := Vector3(d0.x / -d0.z, d0.y / -d0.z, 0.0) + screen_dir * off
-		var d := Vector3(t.x, t.y, -1.0).normalized()
-		var r := Basis(Quaternion(d0, d))
-		(it[0] as Node3D).transform = Transform3D(r * base.basis * Basis.from_scale(Vector3.ONE * s), r * base.origin)
-
-
-## Departure set leaves, destination set arrives, on transit time (§2.2).
-func _update_sky(dir: Vector3) -> void:
-	var b := _cam.global_basis
-	var sd := Vector3(b.x.dot(dir), b.y.dot(dir), 0.0)
-	sd = sd.normalized() if sd.length_squared() > 0.000001 else Vector3.UP
-	var t := _w.now()
-	var end_t := _w.end_time()
-	var a := maxf(minf(_cfg.sky_approach_sec, end_t * 0.5), 0.01)
-	var u := clampf(t / a, 0.0, 1.0)
-	var e := u * u * u
-	_place_sky(_sky_from, u < 1.0, sd, -_cfg.sky_entry_offset * e, lerpf(1.0, _cfg.sky_start_scale, e))
-	u = clampf((t - (end_t - a)) / a, 0.0, 1.0)
-	e = 1.0 - pow(1.0 - u, 3.0)
-	_place_sky(_sky_to, u > 0.0, sd, _cfg.sky_entry_offset * (1.0 - e), lerpf(_cfg.sky_start_scale, 1.0, e))
 
 
 ## Pose of the shown (location) camera relative to its ground focus point (forward ray at Y = 0):
@@ -266,26 +196,24 @@ func _update_camera() -> void:
 		_shown_pose.origin.lerp(_frame_pose.origin, k))
 
 
-## Arrival (shown_location_changed): the view fades out over the location, which draws the same
-## bodies in the same place. Hide ours now, or they cover the arriving ships during the fade.
+## Arrival (shown_location_changed). The system sky is one model, so nothing to hide.
 func arrive() -> void:
-	_arrived = true
-	_place_sky(_sky_from, false, Vector3.ZERO, 0.0, 1.0)
-	_place_sky(_sky_to, false, Vector3.ZERO, 0.0, 1.0)
+	pass
 
 
-static func _free_sky(sky: Dictionary) -> void:
-	if not sky.is_empty():
-		(sky.node as Node).queue_free()
-
-
-## Retarget: same stand-ins, new kinematics; a new destination gets its own sky bodies.
+## Retarget: same stand-ins, new kinematics (SystemSky follows the new path itself).
 func set_transit(w: WarpTransit) -> void:
 	_w = w
-	if w.to_id != _sky_to_id:
-		_free_sky(_sky_to)
-		_sky_to = _build_sky(w.to_id)
-		_sky_to_id = w.to_id
+
+
+## The composite quad fills the view camera's near frustum (same rule as GameCamera).
+func _fit_sky_quad() -> void:
+	var z := _cam.near + 0.05
+	var vs := _vp.size
+	var aspect := float(vs.x) / float(vs.y) if vs.y > 0 else 1.0
+	var half_h := z * tan(deg_to_rad(_cam.fov * 0.5))
+	_sky_quad.position = Vector3(0.0, 0.0, -z)
+	_sky_quad.scale = Vector3(half_h * 2.0 * aspect, half_h * 2.0, 1.0)
 
 
 func end() -> void:
@@ -297,14 +225,8 @@ func end() -> void:
 		l.queue_free()
 	_lights.clear()
 	_light_src = {}
-	if _nebula != null:
-		_nebula.queue_free()
-		_nebula = null
-	_free_sky(_sky_from)
-	_free_sky(_sky_to)
-	_sky_from = {}
-	_sky_to = {}
-	_sky_to_id = &""
+	if SystemSky.active != null:
+		SystemSky.active.set_view_camera(null)
 	if _vp:
 		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -334,8 +256,7 @@ func _update(delta: float) -> void:
 		_light_timer = _cfg.light_update_sec
 		_update_lights(st.pos)
 	_update_camera()
-	if not _arrived:
-		_update_sky(dir)
+	_fit_sky_quad()
 
 	# Streaks move past the fleet opposite to its velocity; speed ∝ sqrt(map speed).
 	var speed := _cfg.streak_speed_scale * sqrt(float(st.speed))

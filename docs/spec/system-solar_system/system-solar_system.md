@@ -38,6 +38,10 @@ story systems. `LocationDirectory` caches the manifest and turns it into the sys
 2. Otherwise seed an RNG with `hash(galaxy_seed + system_id)`, pick an archetype by weight, and
    generate stars (single or binary), planets (type, orbit radius and angle, visual radius, moons,
    station count) and belts.
+   **Orbit spacing (2026-12-01; `SystemLayout.apply`, system-locations.md §4.7).** Orbit radii come from
+   the free-site Exclusion Zones: first orbit ≥ star zone + first planet zone; each gap ≥ both
+   neighbours' zones + belt room. `WarpConfig.map_units_per_au` scales with the layout so warp
+   times stay the same.
 3. Add `"locations"`: the `LocationDefinition`s made by the location kinds
    (`content/location_kinds/*/kind.tres`, `system-locations.md`), plus authored `spawn_zones`
    attached to the nearest location.
@@ -117,6 +121,24 @@ side only.
 **Gas giant rotation.** The sphere shader keeps the per-latitude longitude scroll (differential
 rotation). The detail normal is read at the scrolled u, then turned about Y by the same scroll
 angle, so the relief stays on its band.
+
+### 3.2a Close-range detail (user decision 2026-11-30)
+
+The system sky puts the eye about 200 km (scale) above a body (system-locations.md §4.7), where
+one bake texel is many screen pixels. `planet_surface.gdshader` adds procedural detail that
+fades in only near the surface, so the far look does not change:
+- `fade = 1 − smoothstep(close_fade_start, close_fade_end, camera distance / body radius)`
+  (world units); no detail work when `fade` is 0.
+- Lookup warp: the bake lookup direction is offset by a 3-channel fbm × `close_warp` bake texels
+  × `fade`, so texel edges (coasts) turn into fractal lines.
+- Height `h = fbm(dir × close_detail_scale + close_seed, 6 octaves)` on the unit sphere
+  (`planet_noise.gdshaderinc`), `close_seed` = the bake seed.
+- Albedo `× (1 + close_detail_strength × h × fade × land)`; bump normal from screen-space
+  derivatives of `h` (`close_bump_strength`). `land` = 1 − water specular mask, so seas stay
+  smooth.
+- Tunables in `PlanetVisualProfile` (*Close detail* group): `close_detail_scale` 260,
+  `close_detail_strength` 0.35, `close_bump_strength` 0.6, `close_fade_start` 0.15,
+  `close_fade_end` 0.6, `close_warp` 2.0. Gas giants: no close detail yet.
 
 ### 3.3 Atmosphere
 

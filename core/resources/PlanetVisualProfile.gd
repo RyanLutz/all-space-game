@@ -98,3 +98,17 @@ class_name PlanetVisualProfile
 @export var lava_intensity: float = 1.3
 ## Slow emissive pulse (molten worlds); 0 = none.
 @export var emissive_pulse_speed: float = 0.0
+
+# ── Close-range detail (system-solar_system.md §3.2a) ───────────────────────
+@export_group("Close detail")
+## Detail noise frequency on the unit sphere (6 fbm octaves above it).
+@export var close_detail_scale: float = 260.0
+## Albedo modulation by the detail height.
+@export var close_detail_strength: float = 0.35
+## Bump strength of the detail height.
+@export var close_bump_strength: float = 0.6
+## Detail fades in between these camera distance / body radius ratios (end = none).
+@export var close_fade_start: float = 0.15
+@export var close_fade_end: float = 0.6
+## Lookup warp near the surface, in bake texels (breaks texel edges into fractal coasts).
+@export var close_warp: float = 2.0

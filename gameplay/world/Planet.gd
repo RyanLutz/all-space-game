@@ -2,8 +2,7 @@ class_name PlanetBody
 extends Node3D
 
 ## Planetary body. Visual only — no physics collider. Built at the local origin;
-## LocationBackdrop places and scales it as a static background body
-## (system-locations.md §4.5).
+## SystemSky places and scales it in the system model (system-locations.md §4.7).
 ##
 ## Appearance is procedural, baked once into equirectangular textures (SubViewport, one
 ## render) and shaded per frame (system-solar_system.md §3.1, §3.2). A per-type
@@ -30,6 +29,7 @@ var orbit_radius: float   = 5000.0
 var orbit_angle: float    = 0.0
 var visual_radius: float  = 600.0
 var sun_color: Color      = Color(1.0, 0.96, 0.9)
+var _visual_seed: int     = 0
 
 var _mesh_instance: MeshInstance3D
 var _surface_mat: ShaderMaterial
@@ -42,19 +42,23 @@ var _sun_local: Vector3 = Vector3.FORWARD   # to_sun in the sky-root frame (SKY_
 
 
 ## `data`: a manifest planet or moon. `light_color`: the colour of the star light that lights it.
-## `to_sun`: body → star on the map (zero = from the planet orbit angle).
-func setup(data: Dictionary, light_color: Color, to_sun: Vector3 = Vector3.ZERO) -> void:
+## `to_sun`: body → star on the map (zero = from the planet orbit angle). `model_frame`: the body
+## sits in the system sky model (system-locations.md §4.7), where `to_sun` is already in the
+## parent frame (no sky-root rotation rule).
+func setup(data: Dictionary, light_color: Color, to_sun: Vector3 = Vector3.ZERO,
+		model_frame: bool = false) -> void:
 	planet_type   = data.get("planet_type", "terrestrial")
 	orbit_radius  = float(data.get("orbit_radius", 5000.0))
 	orbit_angle   = float(data.get("orbit_angle", 0.0))
 	visual_radius = float(data.get("visual_radius", 600.0))
+	_visual_seed  = int(data.get("visual_seed", 0))
 	sun_color     = light_color
 	# Body → star, horizontal (bodies are static, N-05).
 	if to_sun.length_squared() < 0.000001:
 		to_sun = -Vector3(cos(orbit_angle), 0.0, sin(orbit_angle))
 	to_sun = to_sun.normalized()
 	_last_sun_dir = to_sun
-	_sun_local = Vector3(to_sun.x, -to_sun.z, to_sun.y)   # LocationBackdrop.SKY_REFᵀ × to_sun
+	_sun_local = to_sun if model_frame else Vector3(to_sun.x, -to_sun.z, to_sun.y)   # SKY_REFᵀ × to_sun
 	_build_visual()
 
 
@@ -134,6 +138,13 @@ func _configure_surface(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> v
 	_surface_mat.set_shader_parameter("emissive_color", p.lava_color if molten else p.city_color)
 	_surface_mat.set_shader_parameter("emissive_intensity", p.lava_intensity if molten else p.city_intensity)
 	_surface_mat.set_shader_parameter("emissive_on_day", molten)
+	_surface_mat.set_shader_parameter("close_seed", bake.seed)
+	_surface_mat.set_shader_parameter("close_detail_scale", p.close_detail_scale)
+	_surface_mat.set_shader_parameter("close_detail_strength", p.close_detail_strength)
+	_surface_mat.set_shader_parameter("close_bump_strength", p.close_bump_strength)
+	_surface_mat.set_shader_parameter("close_fade_start", p.close_fade_start)
+	_surface_mat.set_shader_parameter("close_fade_end", p.close_fade_end)
+	_surface_mat.set_shader_parameter("close_warp", p.close_warp)
 
 
 func _configure_gas_giant(p: PlanetVisualProfile, rng: RandomNumberGenerator) -> void:
@@ -263,6 +274,8 @@ func _resolve_profile(type_name: String) -> PlanetVisualProfile:
 ## Stable per-instance seed from the planet's orbit so the same system always
 ## generates the same worlds (no hidden RNG state, no flicker between loads).
 func _derive_seed() -> int:
+	if _visual_seed != 0:
+		return _visual_seed   # set by SystemLayout from the original orbit (§4.7)
 	return hash("%s|%f|%f|%f" % [planet_type, orbit_radius, orbit_angle, visual_radius])
 
 
