@@ -250,8 +250,7 @@ an `asteroid_field` of 500 tiny self-lit specks (`emission`, black `color`; one 
 
 ### 4.7 System backdrop
 
-Reference illustration: `docs/spec/system-solar_system/system-background-demo.blend`. History:
-`docs/decisions_log.md` (2026-11-30 to 2026-12-01).
+History: `docs/decisions_log.md` (2026-11-30 to 2026-12-01).
 
 **Intent.** The background of a system is one small 3D model, not to scale. It looks the same
 from every location of the system. The player never flies through it: the model slides so that
