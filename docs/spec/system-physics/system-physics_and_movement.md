@@ -150,8 +150,11 @@ Weapons spec.
 Every ship is a `RigidBody3D` with play-plane enforcement: gravity disabled, Y
 translation and X/Z rotation axes frozen via Jolt axis locks. Damping values are
 read from `ShipStatsResource` per ship class. Mass is set from `ShipStatsResource`
-plus resolved `PartStatsResource` deltas at spawn time. Moment of inertia is
-computed by Jolt from mass and collision shape automatically.
+plus resolved `PartStatsResource` deltas at spawn time. Moment of inertia is set
+explicitly at spawn: `inertia = mass × gyration_radius²` on every axis
+(`gyration_radius` is a ship stat, metres). It does not come from the collision
+shapes, so hitbox art does not change handling (decision 2026-11-29). Centre of mass
+stays automatic.
 
 Full property values and spawn-time assignment order live in `phase-physics_forces.md`
 (tier 3 — not yet written).
@@ -227,8 +230,14 @@ accelerate toward the target heading or brake against the current angular veloci
 decision is based on whether the ship's angular velocity is large enough that it will
 overshoot the target before it can stop at maximum torque.
 
-If stopping distance exceeds remaining heading error: brake. Otherwise: accelerate
-toward the target.
+The controller follows the braking curve: target spin
+`ω_target = sign(error) · min(√(2 · α_max · |error|), k · |error|)` (α_max = `max_torque` / I;
+k = `GameplayBalance.steering_settle_gain`, the linear zone near the target). Torque is
+`I · (ω_target − ω) / Δt`, clamped to ±`max_torque`. Far from the target this is full torque
+(accelerate); past the curve it is full reverse torque (brake); near the target it falls
+to zero, so the ship settles without frame-by-frame torque flips (decision 2026-11-29).
+Fighters use low `angular_drag`, so the spin-up and slow-down are visible; high
+`angular_drag` caps spin speed fast and reads as a constant turn rate.
 
 This produces smooth deceleration that lands on the cursor heading without oscillation.
 Heavier ships with higher moment of inertia simply take longer to turn — the lag is
@@ -298,8 +307,8 @@ step-by-step order, exact formulas, and integration details live in
 
 ## 8. Angular Inertia by Ship Class
 
-These are tuning targets, not hard values. All fall out of mass, collision shape, and
-thruster values interacting through Jolt.
+These are tuning targets, not hard values. All fall out of mass, `gyration_radius`,
+and thruster values interacting through Jolt.
 
 | Ship Class | Feel |
 |---|---|
@@ -409,8 +418,8 @@ loops — wrap the whole loop.
 - `torque_thrust_ratio` starting values per ship class are placeholders — tune first
 - `alignment_drag` defaults low — ships should feel near drag-free; tune so that
   coasting and hard-turn slide feel right before wiring any systems that elevate it
-- Jolt's inertia-from-collision-shape approximation is adequate; explicit inertia
-  tensor overrides are deferred
+- Inertia is explicit (`mass × gyration_radius²`); Jolt's inertia-from-collision-shape
+  is not used, because real part hulls made fighters turn 5–14× slower
 - Asteroids using `RigidBody3D` is assumed to work cleanly with Jolt — fall back to
   kinematic `Node3D` with scripted tumble only if collision proves problematic
 - Y-axis locks plus the backstop assertion is belt-and-suspenders — if Jolt axis locks

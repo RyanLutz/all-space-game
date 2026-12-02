@@ -104,6 +104,9 @@ func get_hardpoints() -> Array:
 func initialize_stats(stats: Dictionary) -> void:
 	# Physics
 	mass = stats.get("mass", 1000.0)
+	# Explicit inertia: hull collision shapes must not set handling (physics spec §4).
+	var gyration: float = stats.get("gyration_radius", 1.29)
+	inertia = Vector3.ONE * mass * gyration * gyration
 	max_speed = stats.get("max_speed", 300.0)
 	linear_damp = stats.get("linear_drag", 0.05)
 	angular_damp = stats.get("angular_drag", 3.0)
@@ -153,18 +156,15 @@ func _compute_steering_torque() -> float:
 	var heading_error := get_heading_error(input_aim_target)
 	var omega := angular_velocity.y
 
-	# How far will we rotate before angular velocity hits zero at max torque?
-	# Approximate moment of inertia from inverse inertia tensor.
 	var inv_tensor := get_inverse_inertia_tensor()
 	var I_yy := 1.0 / maxf(inv_tensor.y.y, 0.001)
 	var max_alpha := max_torque / maxf(I_yy, 0.001)
-	var stopping_distance := (omega * omega) / (2.0 * maxf(max_alpha, 0.001))
-
-	# If we'll overshoot, brake. Otherwise accelerate toward the target.
-	if stopping_distance >= absf(heading_error) and signf(omega) == signf(heading_error):
-		return -signf(omega) * max_torque   # brake
-	else:
-		return signf(heading_error) * max_torque  # accelerate toward target
+	# Follow the braking curve: full torque far out, full reverse torque past the curve,
+	# linear near the target (no frame-by-frame torque flips). Physics spec §Assisted Steering.
+	var e := absf(heading_error)
+	var omega_target := signf(heading_error) * minf(sqrt(2.0 * max_alpha * e), _BALANCE.steering_settle_gain * e)
+	var torque := I_yy * (omega_target - omega) / get_physics_process_delta_time()
+	return clampf(torque, -max_torque, max_torque)
 
 
 # ─── Thruster Budget Allocation ───────────────────────────────────────────────

@@ -87,6 +87,11 @@ class_name GameplayBalance
 @export var group_extra_row_depth: float = 30.0
 
 # ─── Ship Status ─────────────────────────────────────────────────────────────
+@export_group("Ship Steering")
+## Assisted steering: near the target heading, target spin = gain × heading error (1/s).
+## Removes torque flips at the target; the braking curve rules elsewhere.
+@export var steering_settle_gain: float = 8.0
+
 @export_group("Ship Status")
 ## hull_critical is emitted when hull crosses below this fraction of max.
 @export var hull_critical_fraction: float = 0.25

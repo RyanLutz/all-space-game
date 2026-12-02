@@ -14,7 +14,7 @@ params = {
 "depth_min": 0.1,
 "emission": Color(0.9, 0.93, 1, 1),
 "glint_power": 3.0,
-"pixel_size": 1.0,
+"pixel_size": 1.5,
 "spread": 4.0,
 "tumble_speed": 1.5
 }

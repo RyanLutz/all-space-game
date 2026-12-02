@@ -3593,6 +3593,26 @@ built headless; idle while not visible. Tunables in `GameplayBalance` "Ship Visu
 placement on its part). Known: `WarpStreakView` was already 1 over its reviewed count.
 Spec updated: yes (system-effects.md §6 and §9, core_spec.md §7)
 
+## 2026-11-29 — Explicit ship inertia (gyration_radius)
+
+Per-part hull collision (dfd5a78) made Jolt derive inertia from 10–12 m convex hulls instead
+of the 2×1×4 placeholder box. Patrol I_yy 1,250 → 7,190 (~46°/s → ~8°/s); interceptor
+833 → 11,800. `Ship.initialize_stats` now sets `inertia = mass × gyration_radius²` (new
+`base_stats` key, 1.29 m = old box value) on every axis, so hitbox art no longer sets
+handling. Centre of mass stays automatic. User chose this over retuning `max_torque`.
+Spec updated: yes (system-physics_and_movement.md §4, §8, open questions; system-ship.md base_stats)
+
+## 2026-11-29 — Braking-curve steering, axum turn retune
+
+Old tuning (pre-dfd5a78) already turned slowly: patrol 180° in 4.1 s, peak 46°/s, and
+`angular_drag` 4.5 capped spin speed in ~0.2 s, so turns read as a constant rate. Lowering the
+drag exposed bang-bang steering chatter at the target (9°/s). `_compute_steering_torque` now
+follows `ω_target = sign(e)·min(√(2·α·|e|), k·|e|)` with torque `I·(ω_target − ω)/Δt` clamped
+to `max_torque` (k = `GameplayBalance.steering_settle_gain`, 8/s). Axum fighter:
+`angular_drag` 4.5 → 0.5, `gyration_radius` 1.29 → 1.03. Patrol: 180° in 1.45 s, peak 223°/s,
+visible spin-up and slow-down, 0°/s jitter when settled. Corvette data unchanged.
+Spec updated: yes (system-physics_and_movement.md §Assisted Steering)
+
 ## 2026-11-29 — Sky bodies approach in the warp view
 
 User idea: a planet should move into view under the playfield at the end of a warp. Chosen:

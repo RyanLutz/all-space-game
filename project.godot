@@ -13,8 +13,8 @@ config_version=5
 config/name="All Space"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
-config/icon="res://icon.svg"
 run/flush_stdout_on_print=true
+config/icon="res://icon.svg"
 
 [autoload]
 
@@ -127,6 +127,5 @@ toggle_galaxy_map={
 
 [rendering]
 
-textures/vram_compression/import_etc2_astc=true
-
 rendering_device/driver.windows="d3d12"
+textures/vram_compression/import_etc2_astc=true

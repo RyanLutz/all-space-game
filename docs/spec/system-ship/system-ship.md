@@ -95,7 +95,7 @@ not separate Resource classes.
 | `display_name` | String | Class display name |
 | `class_type` | String | Broad category for naming vocabulary — e.g. `"fighter"`, `"corvette"` |
 | `description` | String | Flavor text for UI display |
-| `base_stats` | Dictionary | Stat floor before part deltas: `hp`, `mass`, `max_speed`, `linear_drag`, `angular_drag`, `alignment_drag_base`, `thruster_force`, `torque_thrust_ratio`, `max_torque`, `power_capacity`, `power_regen`, `shield_max`, `shield_regen_rate`, `shield_regen_delay`, `shield_regen_power_draw` |
+| `base_stats` | Dictionary | Stat floor before part deltas: `hp`, `mass`, `max_speed`, `linear_drag`, `angular_drag`, `alignment_drag_base`, `thruster_force`, `torque_thrust_ratio`, `max_torque`, `gyration_radius` (m; inertia = mass × r²), `power_capacity`, `power_regen`, `shield_max`, `shield_regen_rate`, `shield_regen_delay`, `shield_regen_power_draw` |
 | `variants` | Dictionary | variant id → `{display_name, faction_display_names: {faction: name}, rarity, parts: {slot: part node name}}` |
 | `part_stats` | Dictionary | part node name → additive stat deltas (same keys as `base_stats`) |
 | `hardpoint_types` | Dictionary | hardpoint id → `fixed` / `gimbal` / `partial_turret` / `full_turret` (default `fixed`) |
