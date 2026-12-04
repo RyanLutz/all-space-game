@@ -89,6 +89,8 @@ script = ExtResource("12_pips")
 [node name="SystemMap" parent="UILayer" unique_id=346043283 instance=ExtResource("9_sysmap")]
 layout_mode = 3
 anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="NetPanel" type="PanelContainer" parent="UILayer" unique_id=1120345696]
 script = ExtResource("11_netpanel")

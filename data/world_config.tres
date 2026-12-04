@@ -34,20 +34,6 @@ orchestrator = {
 "player_faction": "independent",
 "player_ship_class": "axum-fighter-1",
 "player_ship_variant": "axum_fighter_patrol",
-"player_starting_loadout": {
-"fire_groups": {
-"donut_hp_wing_port": [1],
-"donut_hp_wing_stbd": [1],
-"sharps_hp_wing_port": [1],
-"sharps_hp_wing_stbd": [1]
-},
-"weapons": {
-"donut_hp_wing_port": "autocannon_light",
-"donut_hp_wing_stbd": "autocannon_light",
-"sharps_hp_wing_port": "pulse_laser",
-"sharps_hp_wing_stbd": "pulse_laser"
-}
-},
 "player_starting_escorts": [{
 "ai_profile": "fleet_default",
 "offset": [-60.0, 60.0],
@@ -64,9 +50,23 @@ orchestrator = {
 "ship_class": "axum-fighter-1",
 "variant": "axum_fighter_patrol"
 }],
+"player_starting_loadout": {
+"fire_groups": {
+"donut_hp_wing_port": [1],
+"donut_hp_wing_stbd": [1],
+"sharps_hp_wing_port": [1],
+"sharps_hp_wing_stbd": [1]
+},
+"weapons": {
+"donut_hp_wing_port": "pulse_laser",
+"donut_hp_wing_stbd": "pulse_laser",
+"sharps_hp_wing_port": "autocannon_light",
+"sharps_hp_wing_stbd": "autocannon_light"
+}
+},
 "start_location_id": "sol_start/station_1",
 "starting_system_id": "sol_start"
 }
-net = ExtResource("5")
 locations = ExtResource("6")
 warp = ExtResource("7")
+net = ExtResource("5")
