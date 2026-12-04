@@ -39,6 +39,8 @@ const ALLOWED: Dictionary = {
 	"res://gameplay/world/Planet.gd": 3,
 	"res://gameplay/world/SolarSystemGenerator.gd": 1,
 	"res://gameplay/world/StationBuilderModel.gd": 2, # the builder's own quarter-turn counter `rotation` (an int, not a body)
+	"res://gameplay/world/LocationDirectory.gd": 1,     # system map position of a location definition (data)
+	"res://gameplay/world/SystemSky.gd": 6,             # sky stars, bodies, camera and nebula in the sky viewport world
 	"res://gameplay/world/Station.gd": 4,             # static body placed once before it enters the tree (1); module node and collision shape transforms set at build (2); spin turns a visual node basis (1)
 	"res://ui/StationBuilder.gd": 10,                  # builder view: camera, grid, module and ghost nodes in its own SubViewport world, and UI panel positions; no ship or body
 	"res://ui/debug/PerformanceOverlay.gd": 1,

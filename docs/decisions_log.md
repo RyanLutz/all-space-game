@@ -3963,3 +3963,11 @@ User approved: a hard constraint in CLAUDE.md, token uses and an atom-to-code ta
 test/UIStyleCheck.tscn (reviewed per-file counts of color literals, own StyleBoxFlat boxes and number font sizes,
 like PhysicsOnlyCheck). Atoms with no shared code yet: Divider, Marker, KeyCap, Icon.
 Spec updated: yes (system-ui_design.md).
+
+## 2026-12-04 — Three failing headless checks: test fixes
+PhysicsOnlyCheck: LocationDirectory (map data) and SystemSky (sky viewport visuals) reviewed and listed; no ship
+motion. StanceCheck "hold fire": since f37514e (explicit inertia) the player ship turns fast toward its default aim
+(world origin), so the formation slot swung; the test now sets the aim ahead. WarpTransitCheck: map_units_per_au
+10000 -> 100000 (9bb8828) made the normal speed change between the 2 ms samples 32; the tolerance now follows the
+leg acceleration. No game code changed.
+Spec updated: no (tests only).

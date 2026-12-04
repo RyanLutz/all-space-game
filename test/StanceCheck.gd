@@ -62,6 +62,7 @@ func _spawn_fleet(n: int, stance: int) -> Array:
 	var rec := Session.local_record()
 	var player := _factory.spawn_ship("axum-fighter-1", "axum_fighter_interceptor", base, "independent",
 		true, {}, "default", self) as Ship
+	player.input_aim_target = base + Vector3(0, 0, -100000)   # default (0,0,0) turns the ship to the origin
 	var escorts: Array = []
 	for i in n:
 		var e := _factory.spawn_ship("axum-fighter-1", "axum_fighter_patrol", base + rec.formation.slot_offset(i),

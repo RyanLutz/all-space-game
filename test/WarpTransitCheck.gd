@@ -70,9 +70,10 @@ func _continuity(label: String, w: WarpTransit, t: float, id: StringName, to: Ve
 	var before := w.sample(t - 0.001)
 	w.retarget(t, id, to, cfg)
 	var after := w.sample(t + 0.001)
+	var tol := float(w.legs[-2].a) * 0.002 + 0.5   # normal change in 2 ms; legs[-2] holds t
 	_eq(label + " pos continuous", (before.pos + before.vel * 0.002).distance_to(after.pos), 0.0, 0.5)
-	_eq(label + " speed continuous", absf(float(before.speed) - float(after.speed)), 0.0, 10.0)
-	_eq(label + " velocity direction kept", (before.vel as Vector3).distance_to(after.vel), 0.0, 10.0)
+	_eq(label + " speed continuous", absf(float(before.speed) - float(after.speed)), 0.0, tol)
+	_eq(label + " velocity direction kept", (before.vel as Vector3).distance_to(after.vel), 0.0, tol)
 
 
 func _check(label: String, ok: bool) -> void:
