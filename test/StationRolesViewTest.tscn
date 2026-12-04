@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/StationRolesViewTest.gd" id="1_srv"]
+
+[node name="StationRolesViewTest" type="Node3D"]
+script = ExtResource("1_srv")

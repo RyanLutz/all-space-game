@@ -226,6 +226,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	print("[Session] Peer %d left; ships kept %.0f s" % [peer_id, net.disconnect_grace_sec])
 	GameEventBus.peer_left.emit(peer_id)
 	get_tree().create_timer(net.disconnect_grace_sec).timeout.connect(func() -> void:
+		for b: LocationEventBus in buses:   # stored ships and dock entries of the peer go too
+			b.peer_ships_removed.emit(peer_id)
 		for id in rec.owned.keys():
 			for b: LocationEventBus in buses:
 				var n := b.registry.get_entity(int(id))
@@ -237,6 +239,11 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		rec.queue_free()
 		_perf.set_count("Net.peer_count", records.size())
 		print("[Session] Peer %d ships despawned" % peer_id), CONNECT_ONE_SHOT)
+
+
+## True while `peer_id` is this process's own player or a remote peer with a live connection.
+func is_peer_connected(peer_id: int) -> bool:
+	return records.has(peer_id) and (is_local(peer_id) or _connected.has(peer_id))
 
 
 ## The record of the peer that owns `ship_id`, or null (AI ships).
@@ -430,6 +437,8 @@ func _physics_process(_delta: float) -> void:
 			cmd = ShipCommand.neutral(ship.global_position + rec.warp_heading)
 			cmd.thrust = rec.warp_thrust   # departure burn / arrival brake
 		rec.pilot = cmd.pilot
+		if cmd.pilot and cmd.thrust == 0.0 and cmd.strafe == 0.0 and _has_dock_goal(ship):
+			continue   # autopilot dock flies the ship; aim and fire are not copied (system-docking.md §11.3)
 		if not cmd.pilot and rec.warp_heading == Vector3.ZERO and _has_order(ship):
 			continue   # F4 fix: Ship applies forces before its AIPilot child writes, so the neutral
 			           # Tactical command would replace the order's inputs every frame
@@ -441,6 +450,11 @@ func _physics_process(_delta: float) -> void:
 		if cmd.pilot:
 			_cancel_own_order(ship)
 	_perf.end("Net.apply_commands")
+
+
+func _has_dock_goal(ship: Ship) -> bool:
+	var pilot := ship.get_node_or_null("AIPilot") as AIPilot
+	return pilot != null and pilot.has_dock_goal()
 
 
 func _has_order(ship: Ship) -> bool:

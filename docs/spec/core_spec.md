@@ -252,6 +252,10 @@ This is the one canonical table. Use exactly these strings. New systems must add
 | Sleeping location instances (count) | `LocationManager.sleeping_instances` |
 | Physics entities in the shown instance (count) | `LocationManager.entity_count` |
 | Active ships in the shown instance (count) | `LocationManager.ship_count` |
+| Docking server pass, per physics frame, per instance (hold tests, grants, undock spawns, clear tests) | `Docking.update` |
+| One dock or undock transfer (capture + free, or rebuild) | `Docking.transfer` |
+| Dock / undock request handling (berth choice for a procession) | `Docking.request` |
+| Stored ships, all instances (count) | `Docking.stored_count` |
 | Server tick: apply commands to ships | `Net.apply_commands` |
 | Server tick: build and send snapshots | `Net.snapshot_build` |
 | Client: apply snapshot + interpolate | `Net.snapshot_apply` |

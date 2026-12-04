@@ -162,6 +162,13 @@ without restructuring the existing transition table:
 Adding a new state means adding its transitions to the table and writing its goal
 production. No existing state logic changes.
 
+### 4.0 No engagement while docking (`system-docking.md` §11.1)
+
+While the pilot has a dock goal, `_pick_target()` returns no target and a PURSUE / ENGAGE state goes
+back to IDLE. A fight must not hold a lane. An explicit `request_tactical_attack` still works: it
+cancels the dock first (`DockingService` and the pilot hear the same signal). A dock goal also ends a
+TACTICAL\_ATTACK state.
+
 ### 4.1 Stance rules (R1b, user decision 2026-11-28)
 
 The effective stance of a fleet ship comes from its owner's `StanceController`

@@ -165,6 +165,10 @@ func _on_right_click(screen_pos: Vector2) -> void:
 				EntityRegistry.id_of(node), screen_pos)
 			_perf.end("FleetCommand.right_click_dispatch")
 			return
+		if node is Station:
+			_dispatch_dock(node as Station)
+			_perf.end("FleetCommand.right_click_dispatch")
+			return
 		if node.is_in_group("enemies"):
 			_dispatch_order("attack", EntityRegistry.id_of(node))
 			_perf.end("FleetCommand.right_click_dispatch")
@@ -190,6 +194,12 @@ func _dispatch_order(order_type: String, target_id: int) -> void:
 			_event_bus.request_tactical_attack.emit(ship_ids, target_id, queue_mode)
 		"mine":
 			_event_bus.request_tactical_mine.emit(ship_ids, target_id, queue_mode)
+
+
+func _dispatch_dock(station: Station) -> void:
+	if _selection_state.get_selection().is_empty():
+		return
+	_event_bus.request_tactical_dock.emit(_selection_state.get_selection(), station.station_key)
 
 
 func _dispatch_move_order(destination: Vector3) -> void:

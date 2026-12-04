@@ -276,11 +276,13 @@ looks up the sender's own transit) as `warp_retarget_requested(peer_id, location
 | Not the transit's current destination (the location left is allowed) | `"same_location"` |
 | The target instance can take the whole fleet | `"full"` |
 
+A `request_warp` while the sender's controlled ship is stored in a station (`PlayerRecord.docked_at` is set) is refused by `RequestRouter` with `"docked"` and never reaches `LocationManager` (`system-docking.md §8.1`).
+
 ---
 
 ## 5. Transfer Details
 
-**`ShipTransferRecord`** (internal to `LocationManager`, a `Dictionary` in P3, not a `.tres`): `net_id`, owner peer,
+**`ShipTransferRecord`** (a `Dictionary` in P3, not a `.tres`; its helpers `ShipTransfer.capture` / `rebuild` / `restore_heat` live in `gameplay/world/ShipTransfer.gd`, shared by `LocationManager` and the docking `DockingService`, `system-stations/system-docking.md §3.5`): `net_id`, owner peer,
 class id, variant id, faction, hull, shield, power, heat per weapon, loadout, AI profile id,
 stance, escort membership. `ShipFactory` rebuilds the ship from it in B
 (`spawn_ship(..., parent, net_id)` registers the rebuilt ship under the same `net_id`).

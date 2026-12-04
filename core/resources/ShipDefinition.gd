@@ -7,6 +7,8 @@ class_name ShipDefinition
 @export var ship_class: String = ""
 @export var display_name: String = ""
 @export var class_type: String = ""   # "fighter", "corvette", etc.
+## Size class for docking (system-docking.md §3.1). One of StationConfig.ship_size_order.
+@export var size_class: StringName = &""
 @export var description: String = ""
 
 # ─── Stats & Configuration ────────────────────────────────────────────────────

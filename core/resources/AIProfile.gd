@@ -23,6 +23,9 @@ class_name AIProfile
 @export var velocity_response_sec: float = 0.15
 ## Inside this distance of the target the nose turns to the goal facing and strafe is free.
 @export var station_keep_distance: float = 60.0
+## Dock lane drive-in (system-docking.md §11.1): the aim point sits this far ahead on the lane axis
+## (m). A ship that is off the axis curves onto it; inside this distance the aim is the hold point.
+@export var dock_lane_lead: float = 100.0
 
 # ─── Wander ─────────────────────────────────────────────────────────────────────
 @export var wander_radius: float = 600.0

@@ -144,7 +144,7 @@ A ship's default per-ship stance is the `default_stance` field of its class reso
 
 One `Stance` value applies to every ship in the queue. When a ship joins the queue, its per-ship stance is cleared and the queue stance takes effect. When a ship leaves the queue, its per-ship stance is cleared, so it falls back to its class `default_stance` (R1b; `DEFENSIVE` for every current class) — the prior per-ship value is not restored.
 
-A queue member that receives a tactical move or attack order is marked **away on orders**. Its slot remains reserved but empty — no other queue member shifts into it. When the away member's order completes or is stopped, it returns to its original slot on the next formation tick. Mine and dock orders do not mark a ship away (R1b, B-5: no system acts on them, so nothing would ever clear the flag).
+A queue member that receives a tactical move or attack order is marked **away on orders**. Its slot remains reserved but empty — no other queue member shifts into it. When the away member's order completes or is stopped, it returns to its original slot on the next formation tick. Dock orders mark a ship away too (`request_tactical_dock`, built D2): `DockingService` ends the dock with `navigation_order_completed`, which clears the flag. Mine orders do not mark a ship away (R1b, B-5: no system acts on them, so nothing would ever clear the flag).
 
 ### Stance
 
@@ -241,6 +241,7 @@ classifies the target under the cursor and emits the appropriate order signal:
 - Fleet ship → opens context menu
 - Enemy → `request_tactical_attack`
 - Asteroid → `request_tactical_mine`
+- Station → `request_tactical_dock(selection, station_key)` (checked before the empty-space move; `system-docking.md` §11.4)
 - Empty space → `request_tactical_move` (after ray-plane intersection at `Y = 0`)
 
 Empty selections are silently ignored. There is no capability filter (B-13, deferred). All

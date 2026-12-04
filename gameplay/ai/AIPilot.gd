@@ -51,6 +51,12 @@ var _fixed := false                   # follower: the slot is fixed in _order_de
 var _dodge := Vector3.INF             # follower: avoidance point (INF = none)
 var _check_t := 0.0                   # leader re-plan / follower avoidance timer
 
+# ─── Dock goal (DOCK_APPROACH, system-docking.md §11.1) ───────────────────
+var _dock: Dictionary = {}                # goal from request_dock_goal ({} = none)
+var _dock_path := PackedVector3Array()    # group path of the current leg (last = its end point)
+var _dock_in := false                     # lane mode: past the mouth, driving in to the hold point
+var _dock_t := 0.0                        # re-plan timer
+
 # ─── Behavior goal (priority 4) ───────────────────────────────────────────
 var _goal: Goal = Goal.NONE
 var _goal_pos := Vector3.ZERO
@@ -73,6 +79,7 @@ func _ready() -> void:
 		_bus.request_tactical_attack.connect(_on_tactical_attack)
 		_bus.request_formation_destination.connect(_on_formation_destination)
 		_bus.request_group_move.connect(_on_group_move)
+		_bus.request_dock_goal.connect(_on_dock_goal)
 
 
 # ─── Public API ────────────────────────────────────────────────────────────
@@ -83,11 +90,16 @@ func is_idle() -> bool:
 
 ## A Fleet Command goal (priorities 1–3) is active: the behavior state machine pauses.
 func has_override() -> bool:
-	return _brake or _order or _formation
+	return _brake or _order or _formation or has_dock_goal()
 
 
+## A tactical order or a dock goal drives the ship (N-20 cancels both on direct control).
 func has_tactical_order() -> bool:
-	return _order
+	return _order or has_dock_goal()
+
+
+func has_dock_goal() -> bool:
+	return not _dock.is_empty()
 
 
 ## Cruise speed under autopilot thrust: max_speed, or the speed where drag equals thrust.
@@ -156,6 +168,8 @@ func _physics_process(delta: float) -> void:
 	_slot_age += delta
 	if _brake:
 		_brake_update()
+	elif has_dock_goal():
+		_dock_fly(delta)
 	elif engaging:
 		_behavior()
 	elif _order:
@@ -192,6 +206,73 @@ func _behavior() -> void:
 			if not _ship.is_player:   # player ship: its own command drives it
 				_ship.input_forward = 0.0
 				_ship.input_strafe = 0.0
+
+
+# ─── Dock goal flight (system-docking.md §11.1) ──────────────────────────────
+
+## wait: group path to the wait point, then hold it. lane: group path to the lane mouth, then drive in
+## to the hold point inside the speed bands. leave: fly out along the lane. DockingService decides
+## every end (dock, clear, cancel); this only writes the ship's input.
+func _dock_fly(delta: float) -> void:
+	var frac := profile.autopilot_thrust_fraction
+	var facing: Vector3 = _dock.get("facing", Vector3.ZERO)
+	var cruise := cruise_speed()
+	match String(_dock.get("mode", "")):
+		"wait":
+			_dock_leg(delta, _dock["point"], facing, frac)
+		"leave":
+			_fly(_dock["point"], Vector3.ZERO, frac, facing, null, -1.0, false, cruise)
+		"lane":
+			var hold: Vector3 = _dock["hold"]
+			if not _dock_in:
+				# Phase 1: to the mouth, arriving with the normal braking (no sideways error left).
+				_dock_in = _dock_leg(delta, _dock["mouth"], facing, frac, profile.arrival_distance)
+			if _dock_in:
+				_dock_drive_in(hold, facing, _dock["bands"], frac)
+
+
+## One step of a group path to `dest`: waypoints at cruise speed, the last leg ends at rest. With
+## arrival >= 0 it returns true once the ship has arrived (near and slow); otherwise it holds the point.
+func _dock_leg(delta: float, dest: Vector3, facing: Vector3, frac: float, arrival := -1.0) -> bool:
+	var p := _pos()
+	var m: float = _BALANCE.group_path_clearance
+	_dock_t -= delta
+	if _dock_path.is_empty() or _dock_t <= 0.0:
+		_dock_t = _BALANCE.group_replan_sec
+		_perf.begin("AIPilot.path_plan")
+		var obs := GroupPath.obstacles(EntityRegistry.of(self), _BALANCE.group_obstacle_min_radius)
+		if _dock_path.is_empty() or GroupPath.first_block(p, _dock_path[0], obs, m) >= 0:
+			_dock_path = GroupPath.plan(p, dest, obs, m, _BALANCE.group_path_max_depth)
+		_perf.end("AIPilot.path_plan")
+	while _dock_path.size() > 1 and p.distance_to(_dock_path[0]) <= _BALANCE.group_waypoint_radius:
+		_dock_path.remove_at(0)
+	var cruise := cruise_speed()
+	if _dock_path.size() > 1:
+		var wp := _dock_path[0]
+		_fly(wp, (wp - p).normalized() * cruise, frac, Vector3.ZERO, null, -1.0, false, cruise)
+		return false
+	return _fly(_dock_path[0], Vector3.ZERO, frac, facing, null, arrival, false, cruise)
+
+
+## Lane phase 2: fly to the hold point along the lane axis. The speed stays inside the bands
+## (limit_at, and early braking for the next slower band). The aim point leads on the axis so a
+## sideways error closes gently (a curve onto the axis). The arrival braking of _fly does the stop; DockingService docks
+## the ship when it is inside the tolerance and slow enough.
+func _dock_drive_in(hold: Vector3, facing: Vector3, bands: Array, frac: float) -> void:
+	var p := _pos()
+	var out := -facing
+	var rel := p - hold
+	var along := rel.dot(out)
+	var aim := hold + out * maxf(along - profile.dock_lane_lead, 0.0)
+	var d := rel.length()
+	var a := _ship.thruster_force / maxf(_ship.mass, 0.001) * frac / maxf(profile.brake_safety_margin, 1.0)
+	var cap := BerthDefinition.limit_at(bands, d)
+	for b: Dictionary in bands:
+		var bd := float(b.get("distance", 0.0))
+		if bd < d:
+			var ms := float(b.get("max_speed", INF))
+			cap = minf(cap, sqrt(ms * ms + 2.0 * a * (d - bd)))
+	_fly(aim, Vector3.ZERO, frac, facing, null, -1.0, true, cap)
 
 
 # ─── Flight ────────────────────────────────────────────────────────────────
@@ -462,6 +543,7 @@ func _on_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: Strin
 	if not _mine(ship_ids):
 		return
 	_end_order()
+	_clear_dock()
 	_order_dest = Vector3(destination.x, 0.0, destination.z)
 	_order = true
 	_formation = false   # F4: no stale slot after the order; formation returns with the next push
@@ -470,9 +552,10 @@ func _on_tactical_move(ship_ids: Array, destination: Vector3, _queue_mode: Strin
 ## Stop ends the order and the formation goal (B-4: an escort removed from the queue gets a
 ## stop and no more pushes; a queue member gets its slot back with the next push).
 func _on_tactical_stop(ship_ids: Array) -> void:
-	if not _mine(ship_ids) or not (_order or _formation):
+	if not _mine(ship_ids) or not (_order or _formation or has_dock_goal()):
 		return
 	_end_order()
+	_clear_dock()
 	_formation = false
 	if not engaging:
 		_hold()
@@ -481,11 +564,12 @@ func _on_tactical_stop(ship_ids: Array) -> void:
 func _on_tactical_attack(ship_ids: Array, _target_id: int, _queue_mode: String) -> void:
 	if _mine(ship_ids):
 		_end_order()
+		_clear_dock()
 		_formation = false   # the behavior flies the attack; formation returns with the next push
 
 
 func _on_formation_destination(ship_id: int, destination: Vector3, facing: Vector3) -> void:
-	if not _mine([ship_id]) or _brake or _order:
+	if not _mine([ship_id]) or _brake or _order or has_dock_goal():
 		return
 	var dest := Vector3(destination.x, 0.0, destination.z)
 	# Slot velocity from two pushes in a row (not across a gap in the pushes).
@@ -519,3 +603,26 @@ func _on_group_move(gid: int, ship_ids: Array, offsets: Array, speed: float) -> 
 	else:
 		_lead_id = int(ship_ids[0])
 		_offset = offsets[k]
+
+
+func _clear_dock() -> void:
+	_dock = {}
+	_dock_path = PackedVector3Array()
+	_dock_in = false
+
+
+## DockingService pushes the goal (system-docking.md §11.1); {} ends it. A new goal replaces the
+## tactical order and the formation slot.
+func _on_dock_goal(ship_id: int, goal: Dictionary) -> void:
+	if not _mine([ship_id]):
+		return
+	var had := has_dock_goal()
+	_clear_dock()
+	if goal.is_empty():
+		if had and not engaging:
+			_hold()
+		return
+	_end_order()
+	_formation = false
+	_dock = goal
+	_dock_t = 0.0

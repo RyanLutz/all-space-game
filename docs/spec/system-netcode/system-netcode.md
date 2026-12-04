@@ -202,8 +202,8 @@ the stride stays fixed. Ships and asteroids are sent. `snapshot_far_divisor` app
 
 `SnapshotServer` connects to every instance bus (through `instance_bus_ready`) and forwards the
 mirrored `I+M` signals of the instance a peer is in to that peer (reliable). `I+M owner`
-signals (`location_boundary_warning`, `dock_complete`, `loadout_changed`) go only to the ship's
-owner. Node arguments are sent as `net_id`. The client (`InstanceRelay.receive`) resolves them
+signals (`location_boundary_warning`, `loadout_changed`) go only to the ship's
+owner. Docking state goes to the owner as a per-player event, not through the instance stream: `dock_state_changed(ship_id, state, info)` (`GameEventBus`, reliable, `Session.to_peer` ... `client_emit`, like `escort_queue_changed`; `system-docking.md §8.3`). `dock_complete` was removed: its ship argument is freed at the dock. Node arguments are sent as `net_id`. The client (`InstanceRelay.receive`) resolves them
 in the shown instance's registry and re-emits the signal on `GameEventBus` with the same name
 and arguments. An event whose first node argument no longer resolves is dropped, except
 `ship_destroyed`, which is re-emitted with a null ship; `InstanceRelay.event_net_ids` holds

@@ -338,6 +338,10 @@ built world overlays are the `ShipPips` drawings above.
 
 ---
 
+### Dock panel (`ui/pilot/DockPanel.gd`, system-docking.md §12)
+
+Child of `PilotHUD`. Text box at the top left, under the warp panel (`UITokens.DOCK_PANEL_LEFT / TOP / WIDTH`). The full-rect control also draws the lane (mouth to hold, wait point marker, hold tolerance ring, lane out of an undocking ship) with points projected by the camera. States (from `dock_state_changed`, controlled ship only): requested, approaching (DIST, SPEED, LIMIT; the SPEED row turns `DOCK_OVER_LIMIT` colour above the band limit), docked (`DOCKED <STATION>`, fleet count, `G  UNDOCK`; the full services screen is D4), undocking, free with a reason (`DOCK <REASON>` for `WARP_MSG_SEC`). The `dock` action (G) sends `request_dock`, `request_tactical_stop` or `request_undock` by state. Tokens: `DOCK_LANE`, `DOCK_RING`, `DOCK_OVER_LIMIT`, `DOCK_TEXT_*`, `DOCK_REASON_TEXT`.
+
 ## Mode Transition
 
 - **Trigger:** Tab key (handled by the mode owner, `PlayerState`), or button press in `ModeSwitch` (calls `PlayerState.request_mode()`)

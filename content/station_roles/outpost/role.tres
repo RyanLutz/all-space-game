@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="StationRoleDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationRoleDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"outpost"
+display_name = "Outpost"
+weight = 5.0
+planet_type_weights = {}
+core_choices = Array[Dictionary]([{
+"module_id": &"independent_core_outpost",
+"weight": 3.0
+}, {
+"module_id": &"independent_core_hub",
+"weight": 1.0
+}])
+required = Array[Dictionary]([{
+"function": &"landing",
+"min": 1
+}, {
+"function": &"survey",
+"min": 1
+}])
+optional = Array[Dictionary]([{
+"function": &"structure",
+"weight": 2.0
+}, {
+"function": &"power",
+"weight": 1.0
+}, {
+"function": &"storage",
+"weight": 1.0
+}, {
+"function": &"habitat",
+"weight": 0.5
+}])
+fill_min = 0.15
+fill_max = 0.4
+defense_min = 0
+defense_max = 1
+max_per_site = 2

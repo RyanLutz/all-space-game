@@ -7,6 +7,7 @@ script = ExtResource("1")
 ship_class = "corvette_patrol"
 display_name = "Patrol Corvette"
 class_type = "corvette"
+size_class = &"corvette"
 description = "A versatile multi-role vessel. Slower than a fighter but considerably tougher."
 base_stats = {"hp": 350, "mass": 2000, "max_speed": 320, "linear_drag": 1.2, "angular_drag": 3, "alignment_drag_base": 0.3, "thruster_force": 18000, "torque_thrust_ratio": 0.28, "gyration_radius": 1.29, "max_torque": 6000, "power_capacity": 280, "power_regen": 55, "shield_max": 200, "shield_regen_rate": 14, "shield_regen_delay": 4, "shield_regen_power_draw": 20}
 variants = {"corvette_patrol_standard": {"display_name": "Wanderer", "faction_display_names": {"pirate": "The Opportunist", "axum": "Vigil"}, "rarity": "common", "parts": {"hull": "corvette_hull_standard", "engine": "corvette_engine_dual", "bridge": "corvette_bridge_open"}}, "corvette_patrol_heavy": {"display_name": "Ironside", "faction_display_names": {"pirate": "Broadside", "axum": "Rampart"}, "rarity": "uncommon", "parts": {"hull": "corvette_hull_heavy", "engine": "corvette_engine_dual", "bridge": "corvette_bridge_armored"}}}

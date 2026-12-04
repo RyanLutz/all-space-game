@@ -15,9 +15,10 @@ signal stance_changed(stance: int)
 
 enum Stance { HOLD_FIRE, DEFENSIVE, AGGRESSIVE }
 
-## Mine / dock orders do not mark a ship away: nothing acts on them yet, so nothing would
-## clear the flag (B-5).
-const _AWAY_ORDERS: Array[StringName] = [&"request_tactical_move", &"request_tactical_attack"]
+## Move, attack and dock orders mark a ship away. Mine orders do not: nothing acts on them yet, so
+## nothing would clear the flag (B-5). DockingService clears a dock flag with navigation_order_completed.
+const _AWAY_ORDERS: Array[StringName] = [&"request_tactical_move", &"request_tactical_attack",
+		&"request_tactical_dock"]
 
 var _queue: Array[int] = []
 var _away_on_orders: Dictionary = {}    # { ship net_id: bool }

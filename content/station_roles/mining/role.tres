@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="StationRoleDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationRoleDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mining"
+display_name = "Mining Station"
+weight = 3.0
+planet_type_weights = {}
+core_choices = Array[Dictionary]([{
+"module_id": &"independent_core_outpost",
+"weight": 1.0
+}, {
+"module_id": &"independent_core_hub",
+"weight": 2.0
+}])
+required = Array[Dictionary]([{
+"function": &"ore_processing",
+"min": 2
+}, {
+"function": &"landing",
+"min": 1
+}, {
+"function": &"storage",
+"min": 1
+}])
+optional = Array[Dictionary]([{
+"function": &"structure",
+"weight": 2.0
+}, {
+"function": &"power",
+"weight": 2.0
+}, {
+"function": &"ore_processing",
+"weight": 2.0
+}, {
+"function": &"habitat",
+"weight": 0.5
+}])
+fill_min = 0.4
+fill_max = 0.75
+defense_min = 0
+defense_max = 1
+max_per_site = 2

@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="StationRoleDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationRoleDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"manufacturing"
+display_name = "Manufacturing Station"
+weight = 2.5
+planet_type_weights = {}
+core_choices = Array[Dictionary]([{
+"module_id": &"independent_core_hub",
+"weight": 2.0
+}, {
+"module_id": &"independent_core_citadel",
+"weight": 1.0
+}])
+required = Array[Dictionary]([{
+"function": &"manufacturing",
+"min": 2
+}, {
+"function": &"storage",
+"min": 1
+}, {
+"function": &"landing",
+"min": 1
+}, {
+"function": &"power",
+"min": 1
+}])
+optional = Array[Dictionary]([{
+"function": &"structure",
+"weight": 2.0
+}, {
+"function": &"manufacturing",
+"weight": 2.0
+}, {
+"function": &"power",
+"weight": 1.0
+}, {
+"function": &"habitat",
+"weight": 1.0
+}, {
+"function": &"landing",
+"weight": 1.0
+}])
+fill_min = 0.5
+fill_max = 0.85
+defense_min = 0
+defense_max = 1
+max_per_site = 2

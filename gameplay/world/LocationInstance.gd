@@ -80,6 +80,9 @@ static func install_services(root: Node, reg: EntityRegistry, lost_radius: float
 	var nodes: Array[Node] = [b, pm, guided]
 	if damage:
 		nodes.append(dr)
+		var docking := DockingService.new()   # server only, like the DamageResolver
+		docking.name = "DockingService"
+		nodes.append(docking)
 	else:
 		dr.free()
 	for n: Node in nodes:

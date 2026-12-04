@@ -411,7 +411,10 @@ func _generate_locations(manifest: Dictionary, system_id: String, galaxy_seed: i
 			"planets": _strip_stations(planets),
 		}
 		loc.radius = minf(cfg.default_radius, cfg.max_radius)
-		loc.entry_points = make_entry_points(loc.radius * cfg.entry_ring_fraction)
+		var ring_kind: LocationKind = ContentRegistry.location_kinds.get(String(loc.kind))
+		var ring: float = ring_kind.entry_ring_m if ring_kind != null and ring_kind.entry_ring_m > 0.0 \
+				else loc.radius * cfg.entry_ring_fraction
+		loc.entry_points = make_entry_points(ring)
 		_place_at_entry(loc)
 	return out
 

@@ -96,6 +96,7 @@ it is cleared or replaced.
 | MAINTAIN\_DISTANCE | Behavior system | Hold a preferred distance from a moving target; close or retreat as needed; circle it in a set direction |
 | HOLD\_FORMATION | Fleet Command (FormationController, WarpFormUp) | Match a continuously updated slot position relative to a leader; face the given `facing` near the slot |
 | EMERGENCY\_BRAKE | `request_emergency_stop()` (method on `AIPilot`) | Bleed velocity to zero as quickly as possible |
+| DOCK\_APPROACH | `DockingService` (`request_dock_goal`, built D2) | Dock flight in three modes, §4.2 |
 
 **As built:** a behavior goal can also carry an aim point. Then `AIPilot` writes that aim
 (decoupled aim, §6) and does not choose the nose direction itself. PURSUE, ENGAGE and
@@ -158,6 +159,24 @@ executes whichever goal it is given.
 
 ---
 
+### 4.2 Dock goal DOCK\_APPROACH (`system-docking.md` §11.1, built D2)
+
+`DockingService` pushes the goal with `request_dock_goal(ship_id, goal)` (`{}` = none). The pilot only
+flies. The service decides every end (dock, clear, cancel). All points are on Y = 0. The pilot writes
+only `input_forward`, `input_strafe` and `input_aim_target`.
+
+| `mode` | Keys | Flight |
+|---|---|---|
+| `wait` | `point`, `facing` | Group path to `point` (planned with `GroupPath`, re-planned when blocked, speed cap = cruise). It arrives, then holds the point with the nose on `facing`. It never ends by itself. |
+| `lane` | `mouth`, `hold`, `facing`, `bands` | Phase 1: group path to `mouth`, last leg at the band speed of the mouth along `facing` (INF band = cruise). Phase 2 (within `group_waypoint_radius` of the mouth): drive to `hold` with free strafe. Speed cap = `BerthDefinition.limit_at(bands, d)` and early braking for the next slower band. The aim point on the lane axis is `dock_lane_lead` metres ahead of the ship's place on the axis (inside that distance: the hold point), so a ship off the axis curves onto it. The arrival braking of `_fly` makes the stop. |
+| `leave` | `point`, `facing` | `_fly` to `point` (out along the lane), nose out. The service puts `point` `dock_tolerance_m` beyond `undock_clear_m` so the braking ship passes the clear test. |
+
+API: `has_dock_goal()`, `_on_dock_goal(ship_id, goal)`, `_dock_fly(delta)`. `has_tactical_order()` is true
+while a dock goal is set, so `AIController.has_tactical_order()`, the Session command rule and N-20 see it
+as an order. `request_tactical_move` / `_attack` / `_stop` clear it. A new goal ends the tactical order and
+the formation goal. `request_formation_destination` is ignored while it is set. New `AIProfile` field:
+`dock_lane_lead` (m, default 100).
+
 ## 5. Override Priority Stack
 
 When multiple systems want to set a goal simultaneously, the override stack
@@ -166,6 +185,7 @@ determines which wins. The pilot executes the highest-priority active goal each 
 | Priority | Goal | Trigger | Clears When |
 |---|---|---|---|
 | 1 (highest) | EMERGENCY\_BRAKE | `request_emergency_stop()` method (no caller yet) | Velocity drops to near zero |
+| 1a | DOCK\_APPROACH | `request_dock_goal` signal (`DockingService`) | `request_dock_goal` with `{}`; `request_tactical_move` / `_attack` / `_stop` |
 | 1b | Behavior goal while engaging | Behavior sibling in PURSUE / ENGAGE (R1b, `system-ai_behavior.md` §4.1) | The engagement ends; priorities 2 and 3 are kept, not cleared |
 | 2 | REACH\_POSITION (tactical) | `request_tactical_move` signal | Arrival; or `request_tactical_stop` signal |
 | 3 | HOLD\_FORMATION | `request_formation_destination` signal | `request_tactical_move` / `_attack` / `_stop` for the ship (comes back with the next push) |
@@ -316,6 +336,7 @@ group "Fleet / Group Move"): `group_speed_fraction`, `group_obstacle_min_radius`
 | `request_tactical_stop` | `LocationEventBus` | Clears the priority 2 and 3 goals (R1b) |
 | `request_tactical_attack` | `LocationEventBus` | Clears priority 2 and 3 goals (the behavior flies the attack) |
 | `request_formation_destination` | `LocationEventBus` (FormationController, WarpFormUp) | Sets HOLD\_FORMATION goal at priority 3 (ignored while priority 1 or 2 is active) |
+| `request_dock_goal` | `LocationEventBus` (DockingService, server) | Sets or clears the DOCK\_APPROACH goal (priority 1a, below EMERGENCY\_BRAKE) |
 | `request_group_move` | `LocationEventBus` (GroupMove, server) | Makes the priority 2 goal a group leader path or a follower slot (§4.1) |
 
 EMERGENCY\_BRAKE is a method call, `request_emergency_stop()`, not a signal (no system

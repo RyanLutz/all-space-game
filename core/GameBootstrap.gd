@@ -36,6 +36,8 @@ func _register_custom_monitors() -> void:
 		func(): return PerformanceMonitor.get_count("LocationManager.entity_count"))
 	Performance.add_custom_monitor("AllSpace/location_ships",
 		func(): return PerformanceMonitor.get_count("LocationManager.ship_count"))
+	Performance.add_custom_monitor("AllSpace/docked_ships",
+		func(): return PerformanceMonitor.get_count("Docking.stored_count"))
 	Performance.add_custom_monitor("AllSpace/projectile_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ProjectileManager.dumb_update"))
 	Performance.add_custom_monitor("AllSpace/ai_ms",

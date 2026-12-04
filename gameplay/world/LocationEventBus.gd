@@ -49,7 +49,7 @@ signal ai_target_lost(ship_id: int)                                             
 signal request_tactical_move(ship_ids: Array, destination: Vector3, queue_mode: String)
 signal request_tactical_attack(ship_ids: Array, target_id: int, queue_mode: String)
 signal request_tactical_mine(ship_ids: Array, asteroid_id: int, queue_mode: String)
-signal request_tactical_dock(ship_ids: Array, station_id: int)
+signal request_tactical_dock(ship_ids: Array, station_key: String)
 signal request_tactical_stop(ship_ids: Array)
 signal ship_stance_changed(ship_id: int, stance: int)                             # [I] P5; owner's StanceController → AIController
 
@@ -68,10 +68,11 @@ signal warp_forming_changed(ship: Node, forming: bool)                          
 # ─── Location ──────────────────────────────────────────────────────────────────
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]
 
-# ─── Station (reserved) ────────────────────────────────────────────────────────
-signal dock_requested(ship: Node, station: Node)                                  # [I]
-signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
-signal undock_requested(ship: Node)                                               # [I]
+# ─── Station / docking (system-docking.md §8.2) ────────────────────────────────
+signal dock_requested(peer_id: int, ship_ids: Array, station_key: String)         # [I] RequestRouter → DockingService
+signal undock_requested(peer_id: int, ship_ids: Array)                            # [I] RequestRouter → DockingService
+signal request_dock_goal(ship_id: int, goal: Dictionary)                          # [I] DockingService → AIPilot ({} = no goal)
+signal peer_ships_removed(peer_id: int)                                           # [I] Session (end of disconnect grace) → DockingService
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 
 

@@ -28,8 +28,10 @@ id_format = "station_{n}"
 name_format = "Station {n}"
 distance = 2500.0
 spread_angle = 0.6
+entry_ring_m = 6000.0
 spawn_tables = Array[Dictionary]([{
-"station_type": "generic",
+"count_max": 3,
+"count_min": 1,
 "type": "station"
 }])
 background_layers = Array[ExtResource("2")]([SubResource("layer_dust")])

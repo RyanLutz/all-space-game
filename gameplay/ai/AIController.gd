@@ -118,6 +118,8 @@ func _physics_process(delta: float) -> void:
 		return   # a Fleet Command goal flies the ship (system-ai_pilot.md §5)
 	if _is_player and _current_state != State.TACTICAL_ATTACK:
 		return
+	if _pilot.has_dock_goal() and (_current_state == State.PURSUE or _current_state == State.ENGAGE):
+		_transition_to(State.IDLE)   # a fight must not hold a lane (system-docking.md §11.1)
 	_perf.begin("AIController.state_updates")
 	match _current_state:
 		State.IDLE:             _idle_process(delta)
@@ -195,7 +197,7 @@ func _allows(body: Node3D) -> bool:
 
 ## The nearest contact the stance allows, or null.
 func _pick_target() -> Node3D:
-	if _stance == Stance.HOLD_FIRE or _contacts.is_empty():
+	if _stance == Stance.HOLD_FIRE or _contacts.is_empty() or (_pilot != null and _pilot.has_dock_goal()):
 		return null
 	var p := (get_parent() as Node3D).global_position
 	var best: Node3D = null
@@ -279,6 +281,12 @@ func _end_tactical_attack() -> void:
 ## A move order replaces an attack order (system-ai_pilot.md §5 as built).
 func _on_request_tactical_move(ship_ids: Array, _destination: Vector3, _queue_mode: String) -> void:
 	if EntityRegistry.id_of(get_parent()) in ship_ids:
+		_end_tactical_attack()
+
+
+## A dock goal ends an attack order (the pilot clears move orders itself).
+func _on_dock_goal(ship_id: int, goal: Dictionary) -> void:
+	if not goal.is_empty() and ship_id == EntityRegistry.id_of(get_parent()):
 		_end_tactical_attack()
 
 

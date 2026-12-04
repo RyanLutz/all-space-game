@@ -91,6 +91,7 @@ func _ready() -> void:
 	_build_weapon_systems()
 	_build_radar()
 	_build_warp_panel()
+	add_child(DockPanel.new())
 
 	# Event bus subscriptions
 	if _event_bus:

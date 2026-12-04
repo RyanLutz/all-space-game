@@ -109,12 +109,117 @@ const WARP_REASON_TEXT := {
 	"damage": "DAMAGE", "power": "NO POWER", "input": "CANCELLED",
 	"combat": "IN COMBAT", "busy": "DRIVE BUSY", "unknown_location": "UNKNOWN DESTINATION",
 	"same_location": "ALREADY HERE", "out_of_range": "OUT OF RANGE", "full": "DESTINATION FULL",
-	"not_owner": "NOT YOUR SHIP", "not_in_transit": "NOT IN TRANSIT",
+	"not_owner": "NOT YOUR SHIP", "not_in_transit": "NOT IN TRANSIT", "docked": "DOCKED",
+}
+
+# ─── Dock panel (system-docking.md §12) ──────────────────────────────────────
+const DOCK_LANE           := Color(0.133, 0.800, 0.659, 0.60)      # Lane line mouth -> hold (ACCENT hue)
+const DOCK_RING           := Color(0.133, 0.800, 0.659, 0.90)      # Hold tolerance ring, wait point marker
+const DOCK_OVER_LIMIT     := STATUS_WARNING                        # SPEED line when above the band limit
+const DOCK_LANE_WIDTH     := 1.5                                   # Lane line width, UI px
+const DOCK_MARKER_RADIUS  := 5.0                                   # Wait point marker radius, UI px
+const DOCK_PANEL_LEFT     := 16.0                                  # Text panel, under the warp panel (top left)
+const DOCK_PANEL_TOP      := 164.0
+const DOCK_PANEL_WIDTH    := 280.0
+const DOCK_TEXT_NO_STATION := "NO STATION IN RANGE"
+const DOCK_TEXT_FREE      := "DOCK %s"                              # Header of a refusal / cancel message
+const DOCK_TEXT_HEAD      := "DOCKING  %s · BERTH %d · %s"
+const DOCK_TEXT_RUNWAY    := "TO RUNWAY"
+const DOCK_TEXT_WAITING   := "WAITING · %d AHEAD"
+const DOCK_TEXT_APPROACH  := "DOCKING  APPROACH"
+const DOCK_TEXT_DIST      := "DIST %.0f M"
+const DOCK_TEXT_SPEED     := "SPEED %.1f M/S"
+const DOCK_TEXT_LIMIT     := "LIMIT %.1f M/S"
+const DOCK_TEXT_NO_LIMIT  := "LIMIT —"
+const DOCK_TEXT_AUTOPILOT := "AUTOPILOT · THRUST TO CANCEL"
+const DOCK_TEXT_UNDOCKING := "UNDOCKING"
+const DOCK_TEXT_DOCKED    := "DOCKED  %s"
+const DOCK_TEXT_FLEET     := "FLEET DOCKED: %d"
+const DOCK_TEXT_UNDOCK    := "G  UNDOCK"
+const DOCK_TEXT_UNDOCK_WAIT := "UNDOCK: WAITING FOR LANE"
+## Dock refusal / end reason (system-docking.md §7.1, §8.1, §8.3) -> header text.
+const DOCK_REASON_TEXT := {
+	"unknown_station": "UNKNOWN STATION", "too_far": "TOO FAR", "unknown_size_class": "UNKNOWN SHIP SIZE",
+	"no_landing_dock": "NO LANDING DOCK", "no_berth": "NO BERTH FOR THIS SHIP", "no_ship": "NO SHIP",
+	"docked": "ALREADY DOCKED", "cancelled": "CANCELLED", "timeout": "TIMED OUT", "destroyed": "SHIP DESTROYED",
+	"lost": "SHIP LOST", "berth_lost": "BERTH LOST",
 }
 const BANNER_FADE_IN_SEC  := 0.6    # Arrival banner fade in
 const BANNER_HOLD_SEC     := 3.0    # Arrival banner full-opacity hold
 const BANNER_FADE_OUT_SEC := 1.0    # Arrival banner fade out
 const BANNER_TOP_MARGIN   := 40.0   # Arrival banner offset from the top, UI px
+
+# ─── Station builder (system-stations.md §13.6) ──────────────────────────────
+# Sizes are logical UI px (the root window is scaled by UI_SCALE). World sizes are metres.
+
+const BUILDER_LEFT_W        := 196    # Module list panel width
+const BUILDER_RIGHT_W       := 196    # Station panel width
+const BUILDER_TOP_H         := 44     # Top bar height
+const BUILDER_BOTTOM_H      := 18     # Key hint strip height
+const BUILDER_GAP           := 6      # Gap between panels
+const BUILDER_PANEL_PAD     := 8      # Padding inside the builder panels
+const BUILDER_NAME_MIN_W    := 90     # Station id field, smallest width
+const BUILDER_GLOW_SCALE    := 0.25   # Faction glow strength factor in the builder view
+const BUILDER_ROW_H         := 38     # Module list row height
+const BUILDER_THUMB_W       := 30     # Module thumbnail size, px
+const BUILDER_THUMB_PAD     := 4      # Space around the drawn footprint, px
+const BUILDER_THUMB_SOCKET  := 1.6    # Socket dot radius in a thumbnail, px
+const BUILDER_BAR_H         := 8      # Capacity bar height
+const BUILDER_BAR_WARN      := 0.66   # Capacity bar turns amber above this share
+const BUILDER_BAR_CRIT      := 0.85   # Capacity bar turns red above this share
+const BUILDER_LOG_LINES     := 8      # Lines kept in the log panel
+const BUILDER_TIP_OFFSET    := Vector2(16.0, -28.0)   # Reason tip offset from the cursor, screen px
+const BUILDER_DEFAULT_ID    := "independent_station_b"
+const BUILDER_ROLES: Array[String] = ["all", "core", "structure", "dock", "hangar", "habitat", "industry", "power", "defense", "yard"]
+## Role colours for module thumbnails.
+const BUILDER_ROLE_COLOR := {
+	"core": Color(0.133, 0.800, 0.659, 1.0), "structure": Color(0.55, 0.62, 0.70, 1.0),
+	"dock": Color(0.165, 0.722, 0.800, 1.0), "hangar": Color(0.45, 0.60, 0.85, 1.0),
+	"habitat": Color(0.239, 0.722, 0.416, 1.0), "industry": Color(0.784, 0.471, 0.157, 1.0),
+	"power": Color(0.784, 0.604, 0.157, 1.0), "defense": Color(0.831, 0.298, 0.220, 1.0),
+	"yard": Color(0.70, 0.55, 0.80, 1.0),
+}
+const BUILDER_BG            := Color(0.012, 0.027, 0.055, 1.0)    # Plan view background
+const BUILDER_GRID_MINOR    := Color(0.824, 0.855, 0.878, 0.06)
+const BUILDER_GRID_MAJOR    := Color(0.824, 0.855, 0.878, 0.14)
+const BUILDER_GRID_MAJOR_EVERY := 5      # Major grid line every N cells
+const BUILDER_GRID_LINE_PX  := 1.0       # Grid line width, screen px
+const BUILDER_GRID_CELLS    := 120       # Grid plane size, cells per side
+const BUILDER_GRID_Y        := -2.0      # Grid plane height (m), under the modules
+const BUILDER_SOCKET_OPEN   := STATUS_POWER      # Open socket marker (amber)
+const BUILDER_SOCKET_LINKED := ACCENT            # Linked socket marker (teal)
+const BUILDER_SOCKET_BLOCKED := HOSTILE          # Blocked socket marker (red)
+const BUILDER_LANE_FILL     := Color(0.165, 0.722, 0.800, 0.12)   # Dock lane quad
+const BUILDER_LANE_INSET_M  := 2.0       # Lane quad is this much smaller than its cell (m)
+const BUILDER_THUMB_FILL_ALPHA := 0.35  # Thumbnail footprint fill
+const BUILDER_GHOST_ALPHA   := 0.55
+const BUILDER_DIM_ALPHA     := 0.5       # Module list row that does not fit the free capacity
+const BUILDER_PREVIEW_ALPHA := 0.45      # Capacity bar preview of a valid ghost
+const BUILDER_BORDER_PX     := 1.0       # Border and line width of builder widgets, px
+const BUILDER_KEYCAP_PAD    := 2         # Key hint cap padding, px
+const BUILDER_DOT_HEIGHT_M  := 0.2       # Linked socket dot height (m)
+# Plan view light: nearly straight down, no shadows, even ambient, no hull shine.
+const BUILDER_SUN_ROT_DEG   := Vector3(-80.0, 20.0, 0.0)
+const BUILDER_SUN_ENERGY    := 0.4
+const BUILDER_AMBIENT_ENERGY := 0.5
+const BUILDER_HULL_SURFACE  := Vector4(0.9, 0.0, 0.0, 1.0)   # roughness, metallic, clearcoat, clearcoat roughness
+const BUILDER_RING_INNER_M  := 3.0       # Socket ring radii (m)
+const BUILDER_RING_OUTER_M  := 4.5
+const BUILDER_DOT_RADIUS_M  := 3.0       # Linked socket dot radius (m)
+const BUILDER_CAM_HEIGHT    := 600.0     # Plan camera height (m); far plane is twice this
+const BUILDER_ZOOM_STEP     := 1.12      # Camera size factor per wheel notch
+const BUILDER_ZOOM_MIN      := 20.0      # Smallest camera size (m)
+const BUILDER_ZOOM_MAX      := 4000.0    # Largest camera size (m)
+const BUILDER_FIT_PAD_CELLS := 3.0       # Empty cells around the station on Fit
+const BUILDER_START_SIZE    := 600.0     # Camera size at start (m), before the first Fit
+## Reason code -> tip text. `over_capacity` gets its numbers added by the builder.
+const BUILDER_REASON_TEXT := {
+	"ok": "Place here", "first_must_be_core": "The first module is a core", "core_exists": "A station has one core",
+	"too_many_modules": "Too many modules", "over_capacity": "Over capacity", "too_far": "Too far from the core",
+	"overlap": "Overlaps another module", "berth_blocked": "Blocks a dock lane", "no_link": "No matching socket here",
+	"wrong_faction": "Wrong faction", "bad_cell": "Bad cell", "is_core": "The core cannot be removed",
+	"disconnects": "Would cut off other modules", "bad_index": "Nothing there", "no_ghost": "Nothing to place",
+}
 
 # ─── Font Paths ────────────────────────────────────────────────────────────────
 # Place Orbitron-Regular.ttf and ShareTechMono-Regular.ttf in assets/fonts/.

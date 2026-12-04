@@ -17,6 +17,8 @@ func _ready() -> void:
 	var sigs: Array = []
 	sigs.append_array(ORDERS)
 	sigs.append_array(FLEET)
+	sigs.append(&"request_dock")
+	sigs.append(&"request_undock")
 	sigs.append(&"request_warp")
 	sigs.append(&"request_warp_retarget")
 	for sig: StringName in sigs:
@@ -40,7 +42,23 @@ func server_route(peer_id: int, sig: StringName, args: Array) -> void:
 		# sender owns an active transit (system-warp_transition.md §4.1).
 		GameEventBus.warp_retarget_requested.emit(peer_id, args[0])
 		return
+	if sig == &"request_dock":
+		_request_dock(rec, String(args[0]))
+		return
+	if sig == &"request_undock":
+		var undock_ids: Array = args[0] if not (args[0] as Array).is_empty() else [rec.controlled_id]
+		for id in undock_ids:
+			if not rec.owns(int(id)):
+				_reject(peer_id, sig, "not owner of ship %d" % int(id))
+				return
+		# Each instance service handles only the ids it stores.
+		for bus: LocationEventBus in Session.buses:
+			bus.undock_requested.emit(peer_id, undock_ids)
+		return
 	if sig == &"request_warp":
+		if rec.docked_at != "":   # a docked ship cannot warp (system-docking.md §8.1)
+			Session.to_peer(peer_id, Session.client_emit, [&"warp_request_rejected", ["docked"]], true, 16)
+			return
 		var ship := rec.controlled_ship()
 		if ship == null:
 			_reject(peer_id, sig, "no controlled ship")
@@ -63,10 +81,51 @@ func server_route(peer_id: int, sig: StringName, args: Array) -> void:
 			rec.escort.add(int(args[0]))
 		&"request_tactical_remove_from_escort":
 			rec.escort.remove(int(args[0]))
+		&"request_tactical_dock":
+			_dock(rec, ids, String(args[1]))
 		_:
 			emit_server(sig, ids, args.slice(1))
 			if sig == &"request_tactical_move":
 				_group(rec, ids)
+
+
+## Dock key (system-docking.md §8.1): the controlled ship, then the escort-queue members of the same
+## instance that are not away on other orders, in queue order.
+func _request_dock(rec: PlayerRecord, key: String) -> void:
+	var ship := rec.controlled_ship()
+	if ship == null:
+		var reason := "docked" if rec.docked_at != "" else "no_ship"
+		Session.to_peer(rec.peer_id, Session.client_emit, [&"dock_state_changed",
+			[rec.controlled_id, &"free", {"controlled": true, "reason": reason}]], true, 64)
+		return
+	var reg := EntityRegistry.of(ship)
+	var ids: Array = [ship.net_id]
+	for id in rec.escort.get_queue():
+		if reg.get_entity(id) != null and not rec.escort.is_away(id):
+			ids.append(id)
+	_dock(rec, ids, key)
+
+
+## Dock order: ids ordered as GroupMove.order does (controlled ship, escort-queue order, the rest),
+## noted on the record, then one `dock_requested` per bus with only the ids that bus holds.
+func _dock(rec: PlayerRecord, ids: Array, key: String) -> void:
+	var ordered: Array = []
+	if rec.controlled_id in ids:
+		ordered.append(rec.controlled_id)
+	for q in rec.escort.get_queue():
+		if q in ids and q not in ordered:
+			ordered.append(q)
+	for id in ids:
+		if int(id) not in ordered:
+			ordered.append(int(id))
+	rec.note_order(&"request_tactical_dock", ordered)
+	for bus: LocationEventBus in Session.buses:
+		var mine: Array = []
+		for id in ordered:
+			if bus.registry.get_entity(int(id)) != null:
+				mine.append(int(id))
+		if not mine.is_empty():
+			bus.dock_requested.emit(rec.peer_id, mine, key)
 
 
 ## F4: a move order moves its ships as a unit, one group per instance (GroupMove).

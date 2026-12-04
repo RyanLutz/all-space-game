@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/DockingCheck.gd" id="1_dck"]
+
+[node name="DockingCheck" type="Node3D"]
+script = ExtResource("1_dck")

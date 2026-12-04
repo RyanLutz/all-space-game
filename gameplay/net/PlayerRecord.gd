@@ -24,6 +24,9 @@ var pilot: bool = false                    # latest command was built in Pilot m
 var warp_heading: Vector3 = Vector3.ZERO
 ## Thrust Session applies while warp_heading is set: +1 departure burn, < 0 arrival brake (§2.5, §5).
 var warp_thrust: float = 0.0
+## Station key while the controlled ship is stored in a station (system-docking.md §3.6).
+## Set and cleared only by DockingService. RequestRouter refuses a warp while it is set.
+var docked_at: String = ""
 
 var escort: EscortQueue
 var stance: Node                           # StanceController.gd

@@ -35,10 +35,12 @@ const ALLOWED: Dictionary = {
 	"res://gameplay/world/Asteroid.gd": 2,
 	"res://gameplay/world/Debris.gd": 1,
 	"res://gameplay/world/LocationBackdrop.gd": 5,
-	"res://gameplay/world/LocationSpawner.gd": 2,
+	"res://gameplay/world/LocationSpawner.gd": 1,        # asteroid spawn position (the station stub position write moved to Station.gd)
 	"res://gameplay/world/Planet.gd": 3,
 	"res://gameplay/world/SolarSystemGenerator.gd": 1,
-	"res://gameplay/world/Station.gd": 1,
+	"res://gameplay/world/StationBuilderModel.gd": 2, # the builder's own quarter-turn counter `rotation` (an int, not a body)
+	"res://gameplay/world/Station.gd": 4,             # static body placed once before it enters the tree (1); module node and collision shape transforms set at build (2); spin turns a visual node basis (1)
+	"res://ui/StationBuilder.gd": 10,                  # builder view: camera, grid, module and ghost nodes in its own SubViewport world, and UI panel positions; no ship or body
 	"res://ui/debug/PerformanceOverlay.gd": 1,
 	"res://ui/galactic_map/GalaxyContainer.gd": 9,
 	"res://ui/galactic_map/GalaxyStar.gd": 3,

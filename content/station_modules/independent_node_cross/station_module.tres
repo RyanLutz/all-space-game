@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="StationModuleDefinition" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationModuleDefinition.gd" id="1"]
+
+[ext_resource type="Script" path="res://core/resources/StationSocket.gd" id="2"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 0)
+face = "nz"
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 0)
+face = "px"
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 0)
+face = "pz"
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 0)
+face = "nx"
+
+[resource]
+script = ExtResource("1")
+id = &"independent_node_cross"
+display_name = "Node Cross"
+faction = &"independent"
+role = "structure"
+functions = Array[StringName]([&"structure"])
+size_cells = Vector3i(1, 1, 1)
+sockets = Array[ExtResource("2")]([SubResource("s0"), SubResource("s1"), SubResource("s2"), SubResource("s3")])
+hull_hp = 400.0
+load_cost = 2
+repair_cost = {}
+build_cost = {}
+salvage_yield = {}
+build_time = 30.0
+wreck_destroyed_chance = -1.0
+model = "res://content/station_modules/independent/parts.glb"
+part = "independent_node_cross"

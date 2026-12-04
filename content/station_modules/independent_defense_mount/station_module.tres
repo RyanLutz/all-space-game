@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="StationModuleDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationModuleDefinition.gd" id="1"]
+
+[ext_resource type="Script" path="res://core/resources/StationSocket.gd" id="2"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 0)
+face = "pz"
+
+[resource]
+script = ExtResource("1")
+id = &"independent_defense_mount"
+display_name = "Defense Mount"
+faction = &"independent"
+role = "defense"
+functions = Array[StringName]([&"defense"])
+size_cells = Vector3i(1, 1, 1)
+sockets = Array[ExtResource("2")]([SubResource("s0")])
+hull_hp = 400.0
+load_cost = 4
+repair_cost = {}
+build_cost = {}
+salvage_yield = {}
+build_time = 30.0
+wreck_destroyed_chance = -1.0
+model = "res://content/station_modules/independent/parts.glb"
+part = "independent_defense_mount"

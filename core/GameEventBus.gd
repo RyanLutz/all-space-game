@@ -23,7 +23,6 @@ signal warp_interrupted(ship: Node, reason: String)                             
 signal warp_charge_started(ship: Node, charge_time: float, jump: bool)            # [I+M] Q5
 signal warp_forming_changed(ship: Node, forming: bool)                           # [I+M] pre-merge; forming up before a warp
 signal group_path_changed(ship: Node, path: Array)                               # [I+M owner] F4; own group leader's path → ShipPips
-signal dock_complete(ship: Node, station: Node)                                   # [I+M owner]
 signal loadout_changed(ship: Node, slot_id: String, item_id: String)              # [I+M owner]
 signal location_boundary_warning(ship: Node, distance_outside: float)             # [I+M owner]
 
@@ -47,8 +46,13 @@ signal warp_transit_ended(net_id: int)                                          
 signal request_tactical_move(ship_ids: Array, destination: Vector3, queue_mode: String) # [G→I]
 signal request_tactical_attack(ship_ids: Array, target_id: int, queue_mode: String)    # [G→I]
 signal request_tactical_mine(ship_ids: Array, asteroid_id: int, queue_mode: String)    # [G→I]
-signal request_tactical_dock(ship_ids: Array, station_id: int)                         # [G→I]
+signal request_tactical_dock(ship_ids: Array, station_key: String)                     # [G→I]
 signal request_tactical_stop(ship_ids: Array)                                          # [G→I]
+
+# ─── Docking (system-docking.md §8) ────────────────────────────────────────────
+signal request_dock(station_key: String)                                          # [G→I] controlled ship + escorts dock (autopilot)
+signal request_undock(ship_ids: Array)                                            # [G→I] empty = the sender's controlled ship
+signal dock_state_changed(ship_id: int, state: StringName, info: Dictionary)      # [G owner] server DockingService → owner of the ship
 signal request_tactical_set_stance(ship_id: int, stance: int)                          # [G→I]
 signal request_tactical_set_escort_stance(stance: int)                                 # [G→I]
 signal request_tactical_add_to_escort(ship_id: int)                                    # [G→I]

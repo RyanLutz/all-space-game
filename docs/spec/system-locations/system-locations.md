@@ -160,7 +160,7 @@ The warp cinematic keys of `orchestrator` and the `origin_shift_threshold` / `wa
 |---|---|---|
 | `asteroids` | `count`, `area_radius`, `center` ([x, z]), `size_weights` | `Asteroid` bodies, HP and scale from `WorldConfig.asteroid_hp` / `asteroid_scale` |
 | `ships` | `count`, `radius`, `center` ([x, z]), `ship_class`, `variant`, `faction`, `ai_profile` | AI ships through `ShipFactory`, added to the `enemies` group (same rule as the old `spawn_zones`; faction hostility is not modelled yet) |
-| `station` | `station_type` | A visual `StationPlacement` at the origin (no collision in P3) |
+| `station` | `station_id` (optional), `station_type` (legacy) | A `Station` entity (`system-stations/system-stations.md §13.5`) at `center`. `station_id` names an authored `content/stations/<id>/station.tres`. When it is missing, the station is `StationConfig.default_station_id`. Server and client both build it from this entry (collision on both) |
 
 Optional keys on any generated entry (2026-11-26): `entry_inset` (m) places the entry's `center`
 that far inside one entry point, picked at random; `chance` (0–1) keeps the entry only with that
@@ -231,6 +231,7 @@ A new kind that uses an existing placement strategy needs only a new folder.
 | `distance` | `float` | `near_star` / `random`: distance from the star on the map. `at_planet` / `at_station`: distance from the planet. `at_moon`: distance from the moon |
 | `distance_max` | `float` | `random`: locations sit between `distance` and `distance_max` from the star |
 | `spread_angle` | `float` (rad) | `at_station`: angle between successive stations of one planet |
+| `entry_ring_m` | `float` (m) | Radius of the entry-point ring of generated locations of this kind. 0 = `radius × entry_ring_fraction` (§5.2). The `station` kind sets it so ships arrive outside the station and its braking distance (2026-12-02, stations are large) |
 | `spawn_tables` | `Array[Dictionary]` | Spawn-table entries (§4.4) added to every generated location of this kind |
 | `background_layers` | `Array[LocationBackgroundLayer]` | Background layers (§4.5). Each: `source` (layer type id or `res://` scene path), `scale`, `parallax` (0 = static like the sky, 1 = moves with the play plane), `tilt_follow` (sky layers: 0 = world rotation like the stars, 1 = camera rotation; default 0.5), `params` (source-specific extras) |
 | `override_light_elevation`, `light_min_elevation_deg` | `bool`, `float` | Replace the global star-light elevation (`LocationsConfig.light_min_elevation_deg`) for this kind (§4.5) |

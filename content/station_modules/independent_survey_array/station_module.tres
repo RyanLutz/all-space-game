@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="StationModuleDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationModuleDefinition.gd" id="1"]
+
+[ext_resource type="Script" path="res://core/resources/StationSocket.gd" id="2"]
+
+[ext_resource type="Script" path="res://core/resources/BerthDefinition.gd" id="3"]
+
+[sub_resource type="Resource" id="s0"]
+script = ExtResource("2")
+cell = Vector3i(0, 0, 1)
+face = "pz"
+
+
+[resource]
+script = ExtResource("1")
+id = &"independent_survey_array"
+display_name = "Survey Array"
+faction = &"independent"
+role = "structure"
+functions = Array[StringName]([&"survey"])
+size_cells = Vector3i(1, 1, 2)
+sockets = Array[ExtResource("2")]([SubResource("s0")])
+hull_hp = 800.0
+capacity = 0
+load_cost = 3
+repair_cost = {}
+build_cost = {}
+salvage_yield = {}
+build_time = 60.0
+berths = Array[ExtResource("3")]([])
+spin = Array[Dictionary]([{"node": "independent_survey_array-spin", "axis": Vector3(0, 1, 0), "rate_deg_sec": 6.0}])
+wreck_destroyed_chance = -1.0
+model = "res://content/station_modules/independent/parts.glb"
+part = "independent_survey_array"

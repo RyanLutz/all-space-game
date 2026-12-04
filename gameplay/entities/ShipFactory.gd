@@ -511,30 +511,8 @@ func _apply_color_material(ship: Node3D, class_data: ShipDefinition, faction: St
 
 
 func _build_color_material(class_data: ShipDefinition, faction: String) -> ShaderMaterial:
-	var faction_data: FactionData = _content_registry.get_faction(faction)
-	if faction_data == null:
-		faction_data = FactionData.new()   # defaults; avoids null deref below
-	var scheme: Dictionary = faction_data.color_scheme
-	if not class_data.color_scheme.is_empty():
-		scheme = class_data.color_scheme
 	var bal: GameplayBalance = preload("res://core/resources/default_balance.tres")
-
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://assets/shaders/ship_colorize.gdshader")
-	m.set_shader_parameter("color_primary", Color.html(scheme.get("primary", "#808080")))
-	m.set_shader_parameter("color_secondary", Color.html(scheme.get("secondary", "#AAAAAA")))
-	m.set_shader_parameter("glow_color", faction_data.glow_color)
-	m.set_shader_parameter("glow_strength", faction_data.glow_strength)
-	m.set_shader_parameter("engine_color", faction_data.engine_color)
-	m.set_shader_parameter("engine_strength", bal.engine_glow_strength)
-	for slot in ["primary", "secondary"]:
-		var surf: ShipSurface = faction_data.get(slot + "_surface")
-		if surf == null:
-			surf = ShipSurface.new()
-		m.set_shader_parameter("surface_" + slot,
-				Vector4(surf.roughness, surf.metallic, surf.clearcoat, surf.clearcoat_roughness))
-		m.set_shader_parameter("rim_" + slot, Vector2(surf.rim, surf.rim_tint))
-	return m
+	return FactionMaterial.build(faction, class_data.color_scheme, bal.engine_glow_strength)
 
 
 func _apply_material_recursive(node: Node, material: Material) -> void:

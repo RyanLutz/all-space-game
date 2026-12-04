@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="StationDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationDefinition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"independent_station_a"
+display_name = "Independent Station A"
+faction = &"independent"
+modules = Array[Dictionary]([{
+"cell": Vector3i(0, 0, 0),
+"module_id": &"independent_core_hub",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(1, 0, -4),
+"module_id": &"independent_spine_4",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(0, 0, -7),
+"module_id": &"independent_hangar_bay",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(-3, 0, 0),
+"module_id": &"independent_hangar_bay",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(3, 0, 0),
+"module_id": &"independent_hangar_bay",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(0, 0, 3),
+"module_id": &"independent_dock_arm",
+"rotation": 0,
+"stage": 0
+},
+{
+"cell": Vector3i(1, 0, 7),
+"module_id": &"independent_reactor",
+"rotation": 0,
+"stage": 0
+}])
+stage_max = 0

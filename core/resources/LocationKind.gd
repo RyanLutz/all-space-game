@@ -30,6 +30,9 @@ class_name LocationKind
 @export var distance_max: float = 0.0
 ## at_station: angle (radians) between successive stations of one planet.
 @export var spread_angle: float = 0.0
+## Radius (m) of the entry-point ring of generated locations of this kind.
+## 0 = use the location radius x LocationsConfig.entry_ring_fraction.
+@export var entry_ring_m: float = 0.0
 
 @export_group("Spawns")
 ## Spawn-table entries added to every generated location of this kind (§4.4).

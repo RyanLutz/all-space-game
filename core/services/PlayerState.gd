@@ -19,6 +19,8 @@ var _want_id: int = 0
 ## During a warp cinematic Tactical is locked; the maps stay open (Q4). A cinematic that
 ## left Tactical returns to it at its end (pre-merge fix: the player keeps their view).
 var _cinematic: bool = false
+## Station key while the controlled ship is stored (system-docking.md §9.3). Set from the owner event.
+var docked_at: String = ""
 var _cinematic_left_tactical: bool = false
 
 func _ready() -> void:
@@ -26,6 +28,10 @@ func _ready() -> void:
 	_event_bus.ship_spawned.connect(func(ship: Node) -> void:
 		if _want_id != 0 and ship != active_ship and EntityRegistry.id_of(ship) == _want_id:
 			client_set_controlled(_want_id))
+	_event_bus.dock_state_changed.connect(func(_id: int, state: StringName, info: Dictionary) -> void:
+		if not info.get("controlled", false):
+			return
+		docked_at = String(info.get("station_key", "")) if state == &"docked" else "")
 	_event_bus.cinematic_active_changed.connect(func(active: bool) -> void:
 		_cinematic = active
 		if active and game_mode == "tactical":

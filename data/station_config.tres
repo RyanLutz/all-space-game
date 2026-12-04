@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="StationConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/resources/StationConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+grid_unit = 50.0
+max_modules = 200
+max_extent_cells = 40
+default_station_id = &"independent_station_a"
+default_core_id = &"independent_core_hub"
+builder_snap_cells = 6
+site_cluster_radius_m = 2500.0
+site_gap_m = 600.0
+generation_try_limit = 40
+fallback_faction = &"independent"
+snap_tolerance_m = 2.0
+snap_tolerance_deg = 3.0
+snap_tolerance_speed = 1.0
+wreck_link_break_chance = 0.3
+wreck_destroyed_chance = 0.3
+wreck_scatter_speed = 6.0
+wreck_linear_drag = 0.4
+wreck_angular_drag = 0.4
+wreck_sleep_speed = 0.3
+wreck_sleep_sec = 3.0
+derelict_cluster_cap = 60
+ship_size_order = Array[StringName]([&"drone", &"shuttle", &"fighter", &"corvette", &"frigate", &"cruiser", &"capital"])
+service_functions = Array[StringName]([&"landing", &"repair", &"refuel", &"market", &"storage", &"construction", &"ore_processing", &"manufacturing", &"survey"])
+dock_request_range_m = 10000.0
+dock_tolerance_m = 10.0
+dock_tolerance_speed = 3.0
+lane_call_distance_m = 2000.0
+lane_hold_timeout_sec = 300.0
+mouth_clearance_m = 100.0
+procession_spacing_m = 150.0
+undock_exit_speed = 10.0
+undock_exit_clearance_m = 40.0
+undock_clear_m = 300.0
+undock_timeout_sec = 30.0

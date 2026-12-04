@@ -3796,3 +3796,154 @@ kind distance 20 000–300 000; sol_start spawn zones pinned to locations. Gener
 change once (golden rewritten).
 Spec updated: yes (system-locations.md §4.7, §5.1, §5.2; system-warp_transition.md §6;
 system-solar_system.md §2).
+
+## 2026-12-02 — Stations spec written
+User design session. Stations are modular on a 50 m grid. Modules are any whole number of cells.
+All sockets have one size. One matching socket pair joins two modules. Faction modules.
+Authored, generated and player built; the player builder is built first and is also the
+authoring tool. Stations grow and atrophy with system wealth (AI does it too). Station is
+fixed; parts may spin for looks only. No interiors. Modules are damaged, never destroyed
+alone. Core destroyed = station destroyed: modules become destroyed or damaged, scatter, and
+stay as persistent wreck clusters (one body per cluster, sleeping when stopped, instance cap).
+Wrecks can be salvaged or repaired and welded back. Construction: in place, or build nearby,
+tow with thrust and weld. New exception to the physics-only rule: the final weld snap of a
+station part into its socket pose (physics spec §2.1 row added). Naming: `station_module.tres`
+(not `module.tres`, which is ship modules). Open: wreck persistence when an instance is freed
+(no world save exists).
+Spec updated: yes (system-stations.md new; system-physics_and_movement.md §2.1). SIGNAL_CATALOG
+and core_spec §7 metrics: pending (added in the build commit). CLAUDE.md hard-constraint
+wording: not edited (user wants CLAUDE.md scope reviewed; see todo).
+
+## 2026-12-02 — Independent station kit (Blender)
+First station part set: `content/station_modules/independent/parts.blend` + `parts.glb`, 14 parts
+(core hub, cross node, spines 2 and 4, end cap, habitat drum with spin child, dock arm, hangar bay,
+capital dock 10 x 5, reactor, industry block, defense mount with one large hardpoint, solar array,
+yard gantry). 50 m grid, vertex colours per assets/blender/README.md, multi-part convex hitboxes
+(`<part>-hitbox<n>-convcolonly`), socket empties `SOCK_<part>_<face>_<n>` at cell centres (face from
+the name). Checked: footprints inside cells, every socket on a cell, a 7-module and a 6-module sample
+layout join with no overlaps, Godot loads the glb (15 coloured meshes, sockets at the expected
+positions). Spec changes: parts file per set (`model` + `part`), `axis` on spin entries, multi-hitbox
+rule, socket naming, edge rule, kit table (system-stations.md §6.1, §6.1.1, §12). Docks and bays
+that must show ships are open from above (top-down camera).
+Spec updated: yes (system-stations.md). Not done: `.tres` files (the resource classes do not exist yet).
+
+## 2026-12-02 — Stations S1 built
+Resource classes (StationSocket, BerthDefinition, StationModuleDefinition, StationDefinition,
+StationConfig + data/station_config.tres), pure `StationLayout` (can_place with the 5.1 reason order,
+place, remove, links, open_sockets, connected_to_core, rotation, from_definition / to_entries),
+ContentRegistry categories `station_modules` / `stations` and `get_station_config()`, 14 Independent
+`station_module.tres`. Added `snap_tolerance_speed` to StationConfig (used in spec section 7, missing
+from the 6.4 list). `too_far` = per-axis cell distance from the core's min corner. Berth rule 4 is
+checked one way (new cells vs existing reserved cells). New `class_name` scripts need one
+`Godot --headless --path . --import` before a headless run finds them. Built with delegation:
+Sonnet (code), Haiku (.tres), Opus (review).
+Opus review fixed: cell.y forced to 0 (`bad_cell`), berth lanes checked both ways, layout faction set by
+the first module, `too_far` measured from the core's footprint box on all sides, berth lane width
+(`approach_width_cells`; capital 6, hangar 3), `validate()` on module data, `open_sockets` reports
+`blocked`. Reason order is now binding (spec 5.1). Quarter turn px -> pz is yaw -90 deg in Godot.
+Spec updated: yes (system-stations.md 4.4, 5.1, 6.2, 6.4, 6.5, 10, 15).
+
+## 2026-12-02 — Station core capacity (power postponed)
+The core has a `capacity` (int); every other module has a `load_cost` (int). Placed loads must stay
+within the capacity (`can_place` reason `over_capacity`, after `too_many_modules`). `max_modules`
+stays as a performance limit. Several core sizes planned (hub = 60 now; outpost and citadel need
+Blender models). Growth stops when the load is full. Names: Capacity / Load (field `load_cost`,
+because `load` is a GDScript function). Station energy (solar distance to the star, brownouts) was
+considered and postponed by the user. Kit loads set (end cap 1 ... capital dock 40; first values).
+Spec updated: yes (system-stations.md vocabulary, decisions 16-17, 5.1, 6.1, 9, 14, kit loads).
+Code: StationModuleDefinition (capacity, load_cost, validate), StationLayout (capacity(),
+used_capacity(), over_capacity), 14 .tres, StationLayoutCheck. StationLayoutCheck PASS.
+
+## 2026-12-02 — Stations S2 built (station entity)
+`Station` is a StaticBody3D built from the `station` spawn entry on server and client (both with
+collision; a replica has its own projectile pool). Module transform = Basis(UP, -r*PI/2) at
+module_origin * grid_unit; core centre at the entry `center`. Visuals from the parts file, faction
+colours via the new FactionMaterial helper (ShipFactory uses it too). Spin is a visual node, `_process`
+only with a spin entry and never headless; spin clock is local (no server clock exists yet). One authored
+station `independent_station_a` (7 modules, load 51 of 60); `StationConfig.default_station_id`. New kind
+field `entry_ring_m` (station kind 2000 m): the 460 m station sat on the old entry ring and made
+LocationWarpTest flaky; golden rewritten (109 station locations, entry points only). Hitboxes of solar
+array and end cap fixed in Blender (stuck out of their cells); habitat drum spin axis fixed (0,0,1).
+PhysicsOnlyCheck: Station.gd 4 reviewed writes. Opus review of S2 found and we fixed: replica collision,
+spin axis, `set_process`, registry guard, faction colours, test gaps.
+Old failures found, not caused by S2 (StanceCheck "hold fire" 34.3 m fails the same on a clean
+worktree of HEAD plus the user's two uncommitted files; PhysicsOnlyCheck LocationDirectory.gd /
+SystemSky.gd from commit 9bb8828).
+Open: client station `net_id` is local (S3 must derive a shared id); shared spin clock; live look.
+Spec updated: yes (system-stations.md 13.5, system-locations.md 4.4 / kind table, physics 2.1).
+
+## 2026-12-02 — Stations S3 built (builder)
+Authoring tool: `StationBuilderModel` (pure; snap to the nearest open socket within `builder_snap_cells`,
+auto-turn tries all four rotations, ghost carries `load` for a capacity preview, a changed module /
+rotation / tool clears the last ghost, `place_ghost` returns `no_ghost` when empty) and `StationBuilder`
+UI (3D top-down view using the real parts, UITokens panels, matte shadow-free light, glow scaled by
+`BUILDER_GLOW_SCALE`, view rendered at real pixel size). Save rules: lowercase valid id, the
+`default_station_id` is never overwritten, an existing file needs a second Save click, a `user://` file is
+not scanned by ContentRegistry. StationConfig: `builder_snap_cells`, `default_core_id`. Built with
+delegation (Sonnet model, Sonnet UI, Opus review). Screenshots without the editor: Godot movie mode
+(`--write-movie f.png --fixed-fps 10 --quit-after 30`). Not exercised: real mouse and keys in a window,
+the editor `res://` save path.
+Spec updated: yes (system-stations.md 13.6).
+
+## 2026-12-02 — Stations S6 built (roles and generated stations)
+Station roles are data (`content/station_roles/<id>/role.tres`): required functions, optional weights, fill range,
+defense total range, max per site. Modules carry `functions`. `StationGenerator` (pure) builds a station per role
+with `StationLayout` for every placement (nearest open sockets first, structure modules branch the layout, weighted
+pick 1/load and reserved room for the cheapest later requirement so a capital dock cannot starve the rest).
+Unmet requirements (survey, market, refuel, repair: no modules yet) are reported and do not stop the fill. A
+`station` spawn entry without `station_id` is generated: 1-3 stations per site on a cluster (gap 600 m, radius 2500
+m), station key `<location id>#<index>`, seed = galaxy seed + location id + first index; roles and modules are
+sorted by id. Station radius and nav circle measure from the core centre. Fallback kit: `StationConfig.fallback_faction`.
+Station kind `entry_ring_m` 6000 m (largest site extent seen 3.1 km); golden rewritten (109 station locations).
+Garrison role: `defense` removed from its optional list (the range is the total). Opus review of S6 found and we fixed:
+gap radius, seed without entry index, defense total, structure fallback waste, core fallback, folder-order dependence.
+PhysicsOnlyCheck: reviewed counts added for StationBuilderModel.gd (a quarter-turn int) and ui/StationBuilder.gd
+(view nodes). Not done: planet-type weights on roles; spawn zones of station locations are limited to 3000 m
+(`spawn_zone_max_offset`) but a cluster can reach 3.1 km.
+Spec updated: yes (system-stations.md 6.1.1, 10.1, 10.2, 13.5, 13.7).
+
+## 2026-12-02 — Second station module wave (Blender, one file per faction)
+12 new Independent modules added to the SAME parts.blend / parts.glb (rule: one parts file per faction, adding parts
+never rewrites existing ones; the wave-2 script refuses existing names): outpost core (cap 24), citadel core (cap 160),
+ore processor, refinery, factory, storage depot, market hub, survey array (spin dish), repair bay, fuel depot, landing
+pad (one landing berth, corvette, lane 2 wide), slipway (one construction berth, cruiser, lane 4 wide). Windows and lights
+use the glow code (R+G); the user mentioned R+B, but the code and spec map glow to R+G and R+B to primary (reserved), so R+G
+was used (no new slot). `BerthDefinition.kind` added. Role cores: outpost/mining use the outpost core sometimes; shipyard,
+manufacturing and trade hub the citadel sometimes; the garrison uses hub/citadel only (its required modules do not fit the
+outpost core's capacity 24). The kit now has every function the roles require (no unmet). Opus did the modelling.
+Spec updated: yes (system-stations.md 6.1 one-file rule, 6.1.2, functions).
+
+## 2026-12-02 — Docking spec and D1 (server core)
+Spec docs/spec/system-stations/system-docking.md (Tier 3), written by an Opus design pass and reviewed.
+Owner decisions: dock at any station (no reputation yet); no combat lock; docking is ALWAYS autopilot
+(fly to the runway = lane mouth, then drive in slowly within the speed bands; thrust or strafe input
+interrupts); an instance that stores ships of a connected player is never freed; key G (dock, cancel,
+undock); a settings menu with key remapping later. Design choices: a docked ship leaves the world as a
+ShipTransferRecord with the same net_id; smallest berth that fits, then nearest; one ship per lane;
+processions keep order in a column on the leader's lane axis; `dock_complete` (node argument, cannot
+reach clients) replaced by owner-only `dock_state_changed`; `request_tactical_dock` takes the station key;
+N-20 narrowed for dock goals (only thrust/strafe input cancels). D1 built by Sonnet: DockingService,
+ShipTransfer (pure move from LocationManager), router requests, warp refusal while docked, free guard.
+Seen once (not reproduced): LocationWarpTest printed `is_visible_in_tree` on null in EngineStreamer.gd:41
+(probably an old race when a ship is freed; todo).
+Spec updated: yes (system-docking.md, system-stations.md 10.1, core_spec 7, bus specs, physics 2.1,
+warp transition 5, netcode 5.1.1).
+
+## 2026-12-03 — Docking D2 built (AI flight and procession)
+Sonnet built, reviewed by me (Opus). Lane flight: path to the runway (lane mouth) with normal arrival braking,
+then drive in along the axis with an aim point `AIProfile.dock_lane_lead` (100 m) ahead, speed capped by the
+bands with early braking. Leave goal point = undock_clear_m + dock_tolerance_m (so the clear test fires).
+`lane_hold_timeout_sec` 180 -> 300 (a slow corvette flying around the station timed out). Dock order across
+lanes may differ from request order (lane entry order is kept; §7.2 allows it). After undock a ship that leaves on
+the far side cannot reach its formation slot (formation has no obstacle avoidance; todo). PhysicsMotionCheck
+fails on HEAD over FlightCheck too (320 hits): old guard problem after the explicit-inertia steering commit.
+Spec updated: yes (system-docking.md 7.2, 11.1, 16; ai_pilot, ai_behavior, command_input, fleet_command).
+
+## 2026-12-04 — Docking D3 built (key G and approach HUD)
+Sonnet built, reviewed by me with movie-mode screenshots. One action `dock` (G): free -> request_dock for the
+nearest station in range (else NO STATION IN RANGE); requested / approaching -> cancel; docked -> undock. HUD panel
+under the mode tag; lane, tolerance ring and wait point drawn in screen space. Choices: berth number shown = index
++ 1; `undocked` shows no message; the key works only in Pilot mode and is not blocked by the system map or the warp
+cinematic (the router refuses what cannot run). Seen in the screenshots: while docked the camera stays at Pilot
+zoom right above the pad (spec decision "no camera change"); the station hull looks overexposed in the game light.
+Spec updated: yes (system-docking.md 16 D3, system-ui_design.md Dock panel).

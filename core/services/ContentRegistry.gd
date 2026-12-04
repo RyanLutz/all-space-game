@@ -11,6 +11,10 @@ var effect_atoms: Dictionary = {}      # id -> AtomResource subclass
 var effect_composites: Dictionary = {} # id -> EffectResource
 var locations: Dictionary = {}   # folder -> LocationDefinition (hand-authored, system-locations.md §5.2)
 var location_kinds: Dictionary = {}   # kind id (folder) -> LocationKind (system-locations.md §4.6)
+var station_modules: Dictionary = {}  # id -> StationModuleDefinition (system-stations.md §6.1)
+var stations: Dictionary = {}         # id -> StationDefinition (system-stations.md §6.2)
+var station_roles: Dictionary = {}    # id -> StationRoleDefinition (system-stations.md §13.7)
+var _station_config: StationConfig
 var _factions: Dictionary = {}   # id -> FactionData
 var _ai_profiles: Dictionary = {} # id -> AIProfile
 var _damage_types: Dictionary = {} # archetype -> DamageTypeData
@@ -29,17 +33,31 @@ func _ready() -> void:
 	_scan_content_directory("res://content/effects/composites", effect_composites, "effect.tres")
 	_scan_content_directory("res://content/locations", locations, "location.tres")
 	_scan_content_directory("res://content/location_kinds", location_kinds, "kind.tres")
+	_scan_content_directory("res://content/station_modules", station_modules, "station_module.tres")
+	_scan_content_directory("res://content/stations", stations, "station.tres")
+	_scan_content_directory("res://content/station_roles", station_roles, "role.tres")
 	_scan_data_directory("res://data/factions", _factions)
 	_scan_data_directory("res://data/ai_profiles", _ai_profiles)
 	_scan_data_directory("res://data/damage_types", _damage_types)
 
 	_perf.end("ContentRegistry.load")
+	_warn_size_classes()
 
-	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effect atoms, %d effect composites, %d factions, %d AI profiles, %d damage types" % [
+	print("[ContentRegistry] Loaded: %d ships, %d weapons, %d modules, %d effect atoms, %d effect composites, %d factions, %d AI profiles, %d damage types, %d station modules, %d stations, %d station roles" % [
 		ships.size(), weapons.size(), modules.size(),
 		effect_atoms.size(), effect_composites.size(),
-		_factions.size(), _ai_profiles.size(), _damage_types.size()
+		_factions.size(), _ai_profiles.size(), _damage_types.size(),
+		station_modules.size(), stations.size(), station_roles.size()
 	])
+
+
+## A ship with no valid size class cannot dock (refused `unknown_size_class`, system-docking.md §3.1).
+func _warn_size_classes() -> void:
+	var order: Array[StringName] = get_station_config().ship_size_order
+	for id: String in ships:
+		var sc: StringName = (ships[id] as ShipDefinition).size_class
+		if sc == &"" or not order.has(sc):
+			push_warning("ContentRegistry: ship '%s' has size_class '%s' (not in ship_size_order); it cannot dock" % [id, sc])
 
 
 func _scan_content_directory(base_path: String, target: Dictionary, filename: String) -> void:
@@ -111,6 +129,9 @@ func get_all_ids(category: String) -> Array:
 		"modules": return modules.keys()
 		"effect_atoms": return effect_atoms.keys()
 		"effect_composites": return effect_composites.keys()
+		"station_modules": return station_modules.keys()
+		"stations": return stations.keys()
+		"station_roles": return station_roles.keys()
 		_:
 			return []
 
@@ -126,6 +147,24 @@ func get_locations_for_system(system_id: StringName) -> Array[LocationDefinition
 
 func get_location_kind(id: StringName) -> LocationKind:
 	return location_kinds.get(String(id), null)
+
+
+func get_station_module(id: StringName) -> StationModuleDefinition:
+	return station_modules.get(String(id), null)
+
+
+func get_station(id: StringName) -> StationDefinition:
+	return stations.get(String(id), null)
+
+
+func get_station_role(id: StringName) -> StationRoleDefinition:
+	return station_roles.get(String(id), null)
+
+
+func get_station_config() -> StationConfig:
+	if _station_config == null:
+		_station_config = load("res://data/station_config.tres")
+	return _station_config
 
 
 func get_faction(id: String) -> FactionData:

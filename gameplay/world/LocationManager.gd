@@ -298,6 +298,10 @@ func _process(delta: float) -> void:
 		if inst == _shown or inst.state != LocationInstance.State.SLEEPING or _is_transit_target(id):
 			continue
 		inst.sleep_elapsed += delta
+		# Docked ships of a connected player live in the instance: keep it (system-docking.md §3.5).
+		var docking := inst.get_node_or_null("DockingService") as DockingService
+		if docking != null and docking.stores_ships_of_connected_peer():
+			continue
 		if inst.sleep_elapsed >= _cfg.sleep_timeout_sec:
 			_perf.begin("LocationManager.deactivate")
 			_instances.erase(id)
@@ -481,13 +485,13 @@ func _depart(ship: Ship, target_id: StringName, peer_id: int, fu: WarpFormUp) ->
 	_perf.begin("LocationManager.warp_transfer")
 	var from := ship.get_parent() as LocationInstance
 	var owner := Session.record_of_ship(ship.net_id)
-	var records: Array = [_capture(ship, ship)]
+	var records: Array = [ShipTransfer.capture(ship, ship)]
 	# The escort set fixed at the request (§2.5), with its warp slot offsets: the streak view and
 	# the arrival show the same formation.
 	for e_: Array in fu.escorts:
 		var e := from.registry.get_entity(e_[0]) as Ship
 		if e != null and not e.is_queued_for_deletion():
-			var r := _capture(e, ship)
+			var r := ShipTransfer.capture(e, ship)
 			if e_[1] != null:
 				r["offset"] = e_[1]
 			records.append(r)
@@ -573,38 +577,6 @@ func _broadcast(sig: StringName, args: Array, size: int) -> void:
 		Session.to_peer(int(peer), Session.client_emit, [sig, args], true, size)
 
 
-## ShipTransferRecord (a Dictionary in P3). `offset` is the escort's position
-## relative to the lead ship in its local frame, for formation on arrival.
-func _capture(ship: Ship, lead: Ship) -> Dictionary:
-	var heat := {}
-	for hp in ship.find_children("*", "HardpointComponent", true, false):
-		heat[hp.hardpoint_id] = hp.heat_current
-	var ai := ship.get_node_or_null("AIController") as AIController
-	return {
-		"node": ship,
-		"net_id": ship.net_id,
-		"is_player": ship.is_player,
-		"owner_peer": ship.owner_peer,
-		"class_id": ship.class_id,
-		"variant_id": ship.variant_id,
-		"faction": ship.faction,
-		"hull": ship.hull_hp,
-		"shield": ship.shield_hp,
-		"power": ship.power_current,
-		"heat": heat,
-		"loadout": _loadout_of(ship),
-		"ai_profile": ai.profile.id if ai and ai.profile and ai.profile.id != "" else "default",
-		"fleet": ship.is_in_group("player_fleet"),
-		"enemy": ship.is_in_group("enemies"),
-		"offset": lead.basis.inverse() * (ship.position - lead.position),
-	}
-
-
-func _loadout_of(ship: Ship) -> Dictionary:
-	var owner := Session.record_of_ship(ship.net_id) if ship.is_player else null
-	return owner.loadout if owner else {}
-
-
 ## `dir`: direction of travel (map / galaxy, XZ); the fleet arrives on the side it came from,
 ## facing and moving along `dir` at the fleet exit speed, then brakes (§5, _update_arrivals).
 func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
@@ -622,35 +594,19 @@ func _arrive(records: Array, target_id: StringName, dir: Vector3) -> void:
 	for r: Dictionary in records:
 		var p: Vector3 = pos + arrive_basis * (r["offset"] as Vector3)
 		p.y = 0.0
-		var ship := _factory.spawn_ship(r["class_id"], r["variant_id"], p, r["faction"],
-			r["is_player"], r["loadout"], r["ai_profile"], inst, r["net_id"], false,
-			yaw, dir * speed) as Ship
+		var ship := ShipTransfer.rebuild(_factory, r, inst, p, yaw, dir * speed)
 		if ship == null:
 			continue
 		if lead == null:
 			lead = ship   # records[0] is the lead (_depart)
 		else:
 			pairs.append([ship.net_id, r["offset"]])
-		ship.owner_peer = r["owner_peer"]
-		ship.hull_hp = r["hull"]
-		ship.shield_hp = r["shield"]
-		ship.power_current = r["power"]
-		if r["enemy"]:
-			ship.add_to_group("enemies")
-		if r["fleet"]:
-			ship.add_to_group("player_fleet")
-		ship.ready.connect(_restore_heat.bind(ship, r["heat"]), CONNECT_ONE_SHOT)
 	_perf.end("LocationManager.warp_transfer")
 	inst.set_state(LocationInstance.State.ACTIVE)   # the arriving peer's view follows (client_enter)
 	if lead != null:
 		_arrivals[lead.net_id] = WarpFormUp.create_with(lead, Session.records.get(lead.owner_peer),
 			pairs, dir, _warp_cfg, _BALANCE.formation_tick_interval)
 	print("[LocationManager] Arrived at %s (%.0f m/s)" % [target_id, speed])
-
-
-func _restore_heat(ship: Ship, heat: Dictionary) -> void:
-	for hp in ship.find_children("*", "HardpointComponent", true, false):
-		hp.heat_current = float(heat.get(hp.hardpoint_id, 0.0))
 
 
 ## Interstellar jump charge (Q5, system-warp_transition.md §6): the only part the galaxy
