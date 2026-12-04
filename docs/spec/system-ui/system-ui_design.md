@@ -24,7 +24,7 @@ layouts for all in-game UI in All Space.
   decoration
 - No gradients. Color transitions are handled by discrete state swaps (normal / warning /
   critical)
-- Panels are square `StyleBoxFlat` rectangles (corner-clip shapes are a later item, docs/todo.md, D-20)
+- Panels are square rectangles (see Panel Conventions)
 - Two typefaces only: `Orbitron` for labels and headers, `Share Tech Mono` for data values
 
 ---
@@ -92,64 +92,53 @@ builds its `StyleBoxFlat` and font overrides in code from `UITokens`.
 
 ## Design Tokens
 
-These are the only values UI nodes may use for color, typography, and surface styling.
-All token values live in `ui/UITokens.gd` as constants.
+The design reference is the Figma file **Deep March - UI Design System**:
+https://www.figma.com/design/CdR82mRLW4ISNrFBiZQ3FS (pages: Foundations, Atoms, one page per
+module). `ui/UITokens.gd` holds the same general tokens. Tokens name a general role, not a
+feature: a new feature uses an existing token (user, 2026-12-04).
 
-### Grey Scale — Primary Text System
+| Figma | `UITokens` |
+|---|---|
+| `text/primary`, `secondary`, `muted` | `TEXT_PRIMARY`, `TEXT_SECONDARY`, `TEXT_MUTED` |
+| `border/default`, `fill/subtle` | `BORDER`, `FILL_SUBTLE` |
+| `surface/default`, `surface/raised` | `SURFACE`, `SURFACE_RAISED` |
+| `status/success`, `warning`, `danger` (`-dim`, `-faint`) | `STATUS_SUCCESS`, `STATUS_WARNING`, `STATUS_DANGER` (`_DIM`, `_FAINT`) |
+| `accent/default`, `dim`, `faint` (mode Pilot) | `ACCENT`, `ACCENT_DIM`, `ACCENT_FAINT` |
+| the same (mode Tactical) | `TAC_ACCENT`, `TAC_ACCENT_DIM`, `TAC_ACCENT_FAINT` |
+| `space/2xs` 2, `xs` 4, `sm` 6, `md` 8, `lg` 16, `xl` 20 | `SPACE_2XS` … `SPACE_XL` |
 
-The entire text hierarchy derives from one base color at varying opacity. Tokens:
-`grey-100` (primary text), `grey-80` (secondary), `grey-50` (tertiary/labels),
-`grey-20` (borders/dividers), `grey-08` (subtle fills).
-
-### Accent Colors — Mode Identity
-
-Each mode has one accent color family used for active indicators, selected highlights,
-mode labels, and active bar fills. Pilot mode uses the `accent` family; tactical mode
-uses the `tac-accent` family. Each family provides full, dim, and faint variants.
-
-### Status Colors — Game State
-
-Status colors communicate health, threat, and urgency: `hostile` (enemy/threat),
-`status-hull` (healthy), `status-power` (mid-state), `status-warning` (caution),
-`status-critical` (danger). Each has dim and faint variants for backgrounds and rings.
-
-### Surfaces
-
-`surface` for all panel backgrounds; `surface-raised` for active buttons and slots.
+There is one amber (`STATUS_WARNING`) and one red (`STATUS_DANGER`). Radar, warp, map, galaxy,
+dock and builder drawings use these tokens; they have no colors of their own.
 
 ### Typography
 
-Two typefaces only: `font-label` (Orbitron — all labels, headers, buttons) and
-`font-data` (Share Tech Mono — all data values, coordinates, counts). Each role
-(mode name, ship name, panel header, button label, data value, etc.) has a defined
-typeface, size, weight, and letter-spacing assignment.
+Two typefaces: Orbitron (labels, headers, buttons) and Share Tech Mono (data).
 
-The values are the constants in `ui/UITokens.gd`.
+| Text style | Font, weight | Size constant |
+|---|---|---|
+| Display | Orbitron `WEIGHT_BOLD` | `SIZE_DISPLAY` 20 |
+| Title | Orbitron `WEIGHT_BOLD` | `SIZE_TITLE` 16 |
+| Label | Orbitron regular | `SIZE_LABEL` 9 |
+| Label Strong | Orbitron `WEIGHT_STRONG` | `SIZE_LABEL` 9 |
+| Data | Share Tech Mono | `SIZE_DATA` 11 |
+| Data Small | Share Tech Mono | `SIZE_DATA_SMALL` 9 |
 
 ---
 
 ## Panel Conventions
 
-### Shape
+All panels are square `StyleBoxFlat` rectangles with a 1 px `BORDER`, built by
+`UITokens.panel_style()`. No corner radius, glow or drop shadow; the corner-clip shape stays a
+later item (docs/todo.md, D-20), and the station builder no longer clips its panels. Background
+is `SURFACE`; raised panels (menus, tips, active slots) use `SURFACE_RAISED`. An active panel
+has an `ACCENT_DIM` border (no top bar).
 
-As built (D-20, user 2026-11-28): panels are square `StyleBoxFlat` rectangles (no corner
-radius), built in code from `UITokens`. Corner-clip polygon shapes are a later item
-(docs/todo.md).
+### Buttons and fields
 
-### Border
-
-All panels use a thin solid border in `grey-20`. No glow, no drop shadow. Active state
-panels gain an accent-dim border and a small accent-colored top bar.
-
-### Background
-
-All panels use `surface`. Active slot backgrounds use `surface-raised`.
-
-### Padding
-
-Standard and compact padding values are defined in `ui/UITokens.gd`.
-
-
+Every button uses `UITokens.style_button()` (Figma `Button`): default `SURFACE` / `BORDER` /
+secondary text; hover `SURFACE_RAISED` / primary text; active accent faint fill, accent dim
+border, accent text; disabled muted text. Label Strong text. Tactical buttons pass the tactical
+accent. Text fields use `UITokens.style_field()`; popup menus use `UITokens.style_menu()`.
 
 ---
 
@@ -162,14 +151,14 @@ to set colors directly.
 ### Segmented Bar — Shields
 
 Used for shields only. Ten equal segments in a horizontal row; inactive segments show a
-subtle border, active segments fill with the accent color. Number of lit segments is derived
+subtle fill, active segments fill with the accent color. Number of lit segments is derived
 from shield percentage.
 
 ### Filled Bar — Hull and Power
 
-Single flat fill with no gradient. Track uses subtle fill and border colors. Hull bar uses
-`status-hull`; power bar uses `status-power`. The percentage label shifts to
-`status-critical` when hull drops below a danger threshold.
+Single flat fill with no gradient. Track uses the subtle fill, no border. Hull bar uses
+`STATUS_SUCCESS`; power bar uses `STATUS_WARNING`. The percentage label shifts to
+`STATUS_DANGER` when hull drops below a danger threshold.
 
 ### Heat Bar — Weapons
 
@@ -178,7 +167,7 @@ applied instantly per update. Critical state adds a pulse animation.
 
 ### Roster HP Bar — Tactical Mode
 
-Thin bar with no track border. Color shifts through green → amber → red as hull percentage
+Thin bar with no track border. Color shifts through success → warning → danger as hull percentage
 drops.
 
 `RosterRow` exists as a component; no built HUD uses it yet (the fleet roster panel is not
@@ -206,7 +195,7 @@ Shows the current mode name in the mode's accent color.
 
 ### Target Lock — top-center
 
-**Not built yet** (D-21): the panel is created (target name in `hostile`, hull, distance,
+**Not built yet** (D-21): the panel is created (target name in `STATUS_DANGER`, hull, distance,
 threat) but stays hidden; there is no targeting system to fill it. See docs/todo.md.
 
 ### Vessel Status — bottom-left
@@ -224,12 +213,12 @@ The active slot receives accent-colored styling.
 ### Radar — bottom-right
 
 Circular panel showing world-space positions converted to radar-local coordinates.
-Player dot in accent, enemy dots in `hostile`. Animated sweep wedge rotates at a
+Player dot in accent, enemy dots in `STATUS_DANGER`. Animated sweep wedge rotates at a
 constant rate. Range: `Radar.radar_range` (1000 m).
 
 ### Hit Flash Overlay
 
-Full-screen `hostile` color rect that flashes on every `ship_damaged` for the local ship —
+Full-screen `STATUS_DANGER` color rect that flashes on every `ship_damaged` for the local ship —
 hull hits and hits the shield absorbs (D-19; `ship_damaged` fires for shield-only hits since F5)
 — and decays linearly over time.
 
@@ -237,19 +226,19 @@ hull hits and hits the shield absorbs (D-19; `ship_damaged` fires for shield-onl
 
 `ShipPips` (`ui/pilot/ShipPips.gd`, a full-rect Control under `UILayer`) draws a dot on every
 ship in the shown location when the camera is high (alpha from `fade_start_height` 350 m to
-`fade_full_height` 900 m). Colour by relation: own ship (`GREY_100`, larger), own fleet
-(`TAC_ACCENT`), hostile (`HOSTILE`), other (`GREY_80`).
+`fade_full_height` 900 m). Colour by relation: own ship (`TEXT_PRIMARY`, larger), own fleet
+(`TAC_ACCENT`), hostile (`STATUS_DANGER`), other (`TEXT_SECONDARY`).
 
-- **Selected (Q6):** a ring (`PIP_SELECT_RING`, radius `ring_radius`) around the pip of each
+- **Selected (Q6):** a ring (`TAC_ACCENT`, radius `ring_radius`) around the pip of each
   ship in the tactical selection. Selection comes from `tactical_selection_changed` (local id
   set). The ring fades with the pips (visible whenever the pips are visible; the tactical
   zoom floor keeps them visible in Tactical).
-- **Drag preview (Q6):** from `tactical_drag_box_changed`, a box (`DRAG_BOX_FILL`, border
-  `DRAG_BOX_BORDER`) and a fainter ring (`PIP_PREVIEW_RING`) on each ship in the box. The box
+- **Drag preview (Q6):** from `tactical_drag_box_changed`, a box (`TAC_ACCENT_FAINT`, border
+  `TAC_ACCENT_DIM`) and a fainter ring (`TAC_ACCENT_DIM`) on each ship in the box. The box
   is drawn at full opacity at any zoom. Preview rules: system-fleet_command.md §5.2.
 - **Group path (F4):** in Tactical mode only, from `group_path_changed` (own groups), a line
-  from the leader through the remaining waypoints to the destination (`GROUP_PATH_LINE`,
-  width `GROUP_PATH_WIDTH`), a dot on each intermediate waypoint (`GROUP_PATH_WAYPOINT`,
+  from the leader through the remaining waypoints to the destination (`TAC_ACCENT_DIM`,
+  width `GROUP_PATH_WIDTH`), a dot on each intermediate waypoint (`TAC_ACCENT`,
   `GROUP_PATH_DOT_RADIUS`) and a ring on the destination (`GROUP_PATH_DEST_RADIUS`). Full
   opacity at any zoom; removed when the path is empty or the leader is gone.
   Rules: system-fleet_command.md §5.10.
@@ -259,8 +248,8 @@ ship in the shown location when the camera is high (alpha from `fade_start_heigh
 ### Arrival Banner (both modes)
 
 `ArrivalBanner` (`ui/pilot/ArrivalBanner.gd`, under `UILayer`) shows, top centre, the
-location name (line 1, `SIZE_MODE_NAME`, `GREY_100`) and `SYSTEM_ID · kind` (line 2,
-`SIZE_DATA_LABEL`, `GREY_80`; kind `_` → space), e.g. `BELT 1` / `SOL_START · belt`.
+location name (line 1, `SIZE_DISPLAY`, `TEXT_PRIMARY`) and `SYSTEM_ID · kind` (line 2,
+`SIZE_LABEL`, `TEXT_SECONDARY`; kind `_` → space), e.g. `BELT 1` / `SOL_START · belt`.
 Trigger: `shown_location_changed` (game start, in-system warp, jump). If a cinematic is
 active (`cinematic_active_changed(true)`, the warp view), the banner waits for
 `cinematic_active_changed(false)`, which `WarpEffect` emits after its arrival fade, so it
@@ -278,7 +267,7 @@ and percent) and for 3 s after a rejection or interrupt. Header: `UITokens.WARP_
 After an interrupt (`warp_interrupted` for the own ship) the header shows
 `UITokens.WARP_INTERRUPTED_TEXT % reason` ("WARP INTERRUPTED: DAMAGE"), after a rejection
 (`warp_request_rejected`) `UITokens.WARP_REJECTED_TEXT % reason` ("WARP REJECTED: IN COMBAT"), in
-`UITokens.WARP_ALERT` colour for `UITokens.WARP_MSG_SEC` (3 s). The reason text comes from
+`UITokens.STATUS_WARNING` colour for `UITokens.WARP_MSG_SEC` (3 s). The reason text comes from
 `UITokens.WARP_REASON_TEXT` (reason string → short upper-case text; an unknown reason shows the
 reason string upper-cased). F5, 2026-11-27.
 
@@ -313,12 +302,12 @@ projected to screen space.
 
 Animated circle around each selected ship with opacity pulse and rotating tick marks.
 Not built. Q6 decision: the pip ring (Ship Pips, above) is the selection indicator. If this
-overlay is built later it must use the same selection set and colour (`PIP_SELECT_RING`).
+overlay is built later it must use the same selection set and colour (`TAC_ACCENT`).
 
 ### Attack Vectors
 
 Dashed animated line (marching ants) from selected ship to assigned target, with an
-open chevron arrowhead. Uses `hostile-dim` color.
+open chevron arrowhead. Uses `STATUS_DANGER_DIM` color.
 
 ### Formation Lines
 

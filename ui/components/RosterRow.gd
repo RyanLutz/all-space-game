@@ -44,7 +44,7 @@ func _ready() -> void:
 	# ── Ship icon (simple colored square, 16×16) ─────────────────────────
 	_icon_rect = ColorRect.new()
 	_icon_rect.custom_minimum_size = Vector2(16, 16)
-	_icon_rect.color = UITokens.GREY_50
+	_icon_rect.color = UITokens.TEXT_MUTED
 	hbox.add_child(_icon_rect)
 
 	# ── Info column: name + class + HP bar + status ──────────────────────
@@ -60,13 +60,13 @@ func _ready() -> void:
 
 	_name_label = Label.new()
 	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_label.add_theme_color_override("font_color", UITokens.GREY_100)
-	UITokens.apply_font_label(_name_label, UITokens.SIZE_ROSTER_NAME)
+	_name_label.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
+	UITokens.apply_font_label_weight(_name_label, UITokens.SIZE_LABEL, UITokens.WEIGHT_STRONG)
 	name_row.add_child(_name_label)
 
 	_class_label = Label.new()
-	_class_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(_class_label, UITokens.SIZE_PANEL_HDR)
+	_class_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(_class_label, UITokens.SIZE_LABEL)
 	name_row.add_child(_class_label)
 
 	# HP bar (3px, no track border)
@@ -76,27 +76,27 @@ func _ready() -> void:
 	info_col.add_child(_hp_track)
 
 	_hp_fill = ColorRect.new()
-	_hp_fill.color = UITokens.STATUS_HULL
+	_hp_fill.color = UITokens.STATUS_SUCCESS
 	_hp_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hp_track.add_child(_hp_fill)
 
 	# Status string
 	_status_label = Label.new()
-	_status_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_data(_status_label, UITokens.SIZE_COORD)
+	_status_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_data(_status_label, UITokens.SIZE_DATA_SMALL)
 	info_col.add_child(_status_label)
 
 
 func _build_styles() -> void:
 	_style_normal = StyleBoxFlat.new()
 	_style_normal.bg_color = Color(0, 0, 0, 0)
-	_style_normal.border_color = UITokens.GREY_20
+	_style_normal.border_color = UITokens.BORDER
 	_style_normal.border_width_bottom = 1
 	_style_normal.set_corner_radius_all(0)
 
 	_style_selected = StyleBoxFlat.new()
 	_style_selected.bg_color = UITokens.TAC_ACCENT_FAINT
-	_style_selected.border_color = UITokens.GREY_20
+	_style_selected.border_color = UITokens.BORDER
 	_style_selected.border_width_bottom = 1
 	_style_selected.set_corner_radius_all(0)
 
@@ -124,11 +124,11 @@ func _update_hp_bar(ratio: float) -> void:
 	_hp_fill.size.x = _hp_track.size.x * clamped
 
 	if ratio > 0.66:
-		_hp_fill.color = UITokens.STATUS_HULL
+		_hp_fill.color = UITokens.STATUS_SUCCESS
 	elif ratio > 0.33:
-		_hp_fill.color = UITokens.STATUS_POWER
+		_hp_fill.color = UITokens.STATUS_WARNING
 	else:
-		_hp_fill.color = UITokens.HOSTILE
+		_hp_fill.color = UITokens.STATUS_DANGER
 
 
 ## Update HP bar without touching other fields (called on live ship_damaged events).
@@ -154,9 +154,9 @@ func set_selected(selected: bool) -> void:
 	else:
 		add_theme_stylebox_override("panel", _style_normal)
 		if _name_label:
-			_name_label.add_theme_color_override("font_color", UITokens.GREY_100)
+			_name_label.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
 		if _icon_rect:
-			_icon_rect.color = UITokens.GREY_50
+			_icon_rect.color = UITokens.TEXT_MUTED
 
 
 func get_ship_id() -> int:

@@ -48,21 +48,21 @@ func _draw() -> void:
 		return
 
 	# ── Background ────────────────────────────────────────────────────────────
-	draw_circle(_center, _radius, UITokens.RADAR_BG)
+	draw_circle(_center, _radius, UITokens.SURFACE)
 
 	# ── Inner range rings ─────────────────────────────────────────────────────
 	for i in RING_COUNT:
 		var ring_r := _radius * float(i + 1) / float(RING_COUNT + 1)
-		draw_arc(_center, ring_r, 0.0, TAU, 64, UITokens.GREY_20, 1.0)
+		draw_arc(_center, ring_r, 0.0, TAU, 64, UITokens.BORDER, 1.0)
 
 	# ── Crosshair ─────────────────────────────────────────────────────────────
 	draw_line(_center - Vector2(_radius, 0.0), _center + Vector2(_radius, 0.0),
-			UITokens.GREY_20, 1.0)
+			UITokens.BORDER, 1.0)
 	draw_line(_center - Vector2(0.0, _radius), _center + Vector2(0.0, _radius),
-			UITokens.GREY_20, 1.0)
+			UITokens.BORDER, 1.0)
 
 	# ── Sweep wedge ───────────────────────────────────────────────────────────
-	var wedge_color := Color(UITokens.ACCENT.r, UITokens.ACCENT.g, UITokens.ACCENT.b, 0.10)
+	var wedge_color := UITokens.ACCENT_FAINT
 	var pts := PackedVector2Array()
 	pts.append(_center)
 	for i in WEDGE_STEPS + 1:
@@ -73,10 +73,10 @@ func _draw() -> void:
 
 	# ── Sweep line ────────────────────────────────────────────────────────────
 	var sweep_end := _center + Vector2(cos(_sweep_angle), sin(_sweep_angle)) * _radius
-	draw_line(_center, sweep_end, UITokens.RADAR_SWEEP, 1.5)
+	draw_line(_center, sweep_end, UITokens.ACCENT, 1.5)
 
 	# ── Outer border ─────────────────────────────────────────────────────────
-	draw_arc(_center, _radius, 0.0, TAU, 128, UITokens.GREY_20, 1.5)
+	draw_arc(_center, _radius, 0.0, TAU, 128, UITokens.BORDER, 1.5)
 
 	# ── Player dot ────────────────────────────────────────────────────────────
 	draw_circle(_center, DOT_PLAYER_RADIUS, UITokens.ACCENT)
@@ -107,4 +107,4 @@ func _draw() -> void:
 		# Clip to circle (already culled by range_sq but floating point safe)
 		if radar_x * radar_x + radar_y * radar_y > _radius * _radius:
 			continue
-		draw_circle(_center + Vector2(radar_x, radar_y), DOT_ENEMY_RADIUS, UITokens.HOSTILE)
+		draw_circle(_center + Vector2(radar_x, radar_y), DOT_ENEMY_RADIUS, UITokens.STATUS_DANGER)

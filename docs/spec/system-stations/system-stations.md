@@ -668,9 +668,10 @@ the ghost is free: its footprint is centred on the mouse, and the reason comes f
 **UI: `StationBuilder`** (`ui/StationBuilder.tscn`, UI controls plus one `SubViewport`).
 - The plan view is a 3D view: a `Camera3D` looks straight down (orthographic, zoom by size), with a
   grid plane, the real module visuals (the same code path as `Station`), a transparent ghost
-  (teal when `ok`, red when not, with the reason text), small markers for open sockets (amber), linked
-  sockets (teal), blocked sockets (red), and flat quads for dock lanes. No 2D nodes (hard constraint).
+  (teal when `ok`, red when not, with the reason text), small markers for open sockets (warning color), linked
+  sockets (accent), blocked sockets (danger color), and flat quads for dock lanes. No 2D nodes (hard constraint).
 - The 3D view renders at the full screen resolution (it is not stretched from the logical UI size). The light has no shadows and shines from above, so every module reads the same. The faction glow is scaled down (`UITokens.BUILDER_GLOW_SCALE`).
+- The side panels follow the UI design system (`system-ui_design.md`): square panels, general tokens, module thumbnails in one neutral color (accent when selected), not role colors.
 - The side panels use `UITokens` and the project fonts. The capacity bar shows the load of the ghost
   as a preview. The module list marks modules that do not fit the free capacity.
 - Keys: left click place (or select in the select tool), right click remove, `R` rotate, `V` select

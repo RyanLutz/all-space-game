@@ -83,8 +83,8 @@ func _draw() -> void:
 	var perp := Vector2(-_arrow_dir.y, _arrow_dir.x)
 	var tip := _arrow_at + _arrow_dir * ARROW_SIZE
 	draw_colored_polygon(PackedVector2Array([tip, _arrow_at + perp * ARROW_SIZE * 0.6,
-		_arrow_at - perp * ARROW_SIZE * 0.6]), UITokens.STATUS_CRITICAL)
+		_arrow_at - perp * ARROW_SIZE * 0.6]), UITokens.STATUS_DANGER)
 	var font := UITokens.get_font_data()
-	var text_size := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+	var text_size := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITokens.SIZE_DATA)
 	var label_pos := _arrow_at - _arrow_dir * (text_size.x * 0.5 + 24.0) - Vector2(text_size.x * 0.5, -4.0)
-	draw_string(font, label_pos, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITokens.STATUS_CRITICAL)
+	draw_string(font, label_pos, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITokens.SIZE_DATA, UITokens.STATUS_DANGER)

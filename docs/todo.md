@@ -13,7 +13,8 @@
 
 ## UI
 [ ] Tune the UI: slightly larger text, antialiasing (user, 2026-12-02)
-[ ] Figma component library: communicate UI ideas to agents and keep the UI of every game system consistent (user, 2026-12-02)
+[x] Figma component library: communicate UI ideas to agents and keep the UI of every game system consistent (user, 2026-12-02). Built 2026-12-04: https://www.figma.com/design/CdR82mRLW4ISNrFBiZQ3FS (foundations, atoms, one page per module)
+[x] UI code matches the Figma design system: general tokens in UITokens, one amber and one red, shared panel / button / field / menu styles (built 2026-12-04)
 [ ] Tactical HUD panels: fleet selection, sector info, fleet roster, order toolbar (spec review D-15, 2026-11-28)
 [ ] Corner-clip panel shape (spec review D-20)
 [ ] Target lock panel (spec review D-21)

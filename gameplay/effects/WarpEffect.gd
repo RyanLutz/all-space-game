@@ -53,7 +53,7 @@ func _ready() -> void:
 	_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_label.position.y -= 80
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UITokens.apply_font_label(_label, UITokens.SIZE_SHIP_NAME)
+	UITokens.apply_font_label_weight(_label, UITokens.SIZE_TITLE, UITokens.WEIGHT_BOLD)
 	_root.add_child(_label)
 	visible = false
 

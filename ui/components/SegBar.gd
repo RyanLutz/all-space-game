@@ -26,7 +26,7 @@ func _ready() -> void:
 	for i in SEGMENT_COUNT:
 		var seg := ColorRect.new()
 		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.color = UITokens.GREY_08
+		seg.color = UITokens.FILL_SUBTLE
 		hbox.add_child(seg)
 		_segments.append(seg)
 
@@ -35,7 +35,7 @@ func _ready() -> void:
 func set_ratio(ratio: float) -> void:
 	var lit := floori(clampf(ratio, 0.0, 1.0) * SEGMENT_COUNT)
 	for i in SEGMENT_COUNT:
-		_segments[i].color = _active_color if i < lit else UITokens.GREY_08
+		_segments[i].color = _active_color if i < lit else UITokens.FILL_SUBTLE
 
 
 ## Override segment active color (default: ACCENT for Pilot, TAC_ACCENT for Tactical).

@@ -23,11 +23,11 @@ func _ready() -> void:
 	_box.offset_top = UITokens.BANNER_TOP_MARGIN
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name = _make_label(_box)
-	UITokens.apply_font_label_weight(_name, UITokens.SIZE_MODE_NAME, 700)
-	_name.add_theme_color_override("font_color", UITokens.GREY_100)
+	UITokens.apply_font_label_weight(_name, UITokens.SIZE_DISPLAY, UITokens.WEIGHT_BOLD)
+	_name.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
 	_sub = _make_label(_box)
-	UITokens.apply_font_label(_sub, UITokens.SIZE_DATA_LABEL)
-	_sub.add_theme_color_override("font_color", UITokens.GREY_80)
+	UITokens.apply_font_label(_sub, UITokens.SIZE_LABEL)
+	_sub.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
 	_box.modulate.a = 0.0
 
 	GameEventBus.shown_location_changed.connect(_on_shown_location_changed)

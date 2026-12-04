@@ -30,11 +30,7 @@ func _ready() -> void:
 
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = UITokens.SURFACE
-	style.border_color = UITokens.GREY_20
-	style.set_border_width_all(1)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.add_theme_stylebox_override("panel", UITokens.panel_style())
 	_panel.offset_left = UITokens.DOCK_PANEL_LEFT
 	_panel.offset_top = UITokens.DOCK_PANEL_TOP
 	_panel.custom_minimum_size = Vector2(UITokens.DOCK_PANEL_WIDTH, 0)
@@ -42,14 +38,14 @@ func _build_panel() -> void:
 	add_child(_panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
+		margin.add_theme_constant_override("margin_" + side, UITokens.SPACE_MD)
 	_panel.add_child(margin)
 	var vbox := VBoxContainer.new()
 	margin.add_child(vbox)
 	for i in MAX_LINES:
 		var l := Label.new()
-		l.add_theme_color_override("font_color", UITokens.GREY_80)
-		UITokens.apply_font_data(l, UITokens.SIZE_COORD)
+		l.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
+		UITokens.apply_font_data(l, UITokens.SIZE_DATA_SMALL)
 		vbox.add_child(l)
 		_labels.append(l)
 
@@ -194,7 +190,7 @@ func _refresh() -> void:
 	# Over the band limit: the SPEED line (row 2) turns warning colour; every other row is normal.
 	for i in MAX_LINES:
 		_labels[i].add_theme_color_override("font_color",
-				UITokens.DOCK_OVER_LIMIT if (_state == &"approaching" and i == 2 and _over) else UITokens.GREY_80)
+				UITokens.STATUS_WARNING if (_state == &"approaching" and i == 2 and _over) else UITokens.TEXT_SECONDARY)
 	_panel.size = Vector2(UITokens.DOCK_PANEL_WIDTH, 0)   # shrink to the content
 
 
@@ -215,7 +211,7 @@ func _draw() -> void:
 			_lane(cam, mouth, hold)
 			var wp: Vector3 = _info.get("wait_point", mouth)
 			if not cam.is_position_behind(wp):
-				draw_arc(_screen(cam, wp), UITokens.DOCK_MARKER_RADIUS, 0.0, TAU, 24, UITokens.DOCK_RING, UITokens.DOCK_LANE_WIDTH)
+				draw_arc(_screen(cam, wp), UITokens.DOCK_MARKER_RADIUS, 0.0, TAU, 24, UITokens.ACCENT, UITokens.DOCK_LANE_WIDTH)
 		&"approaching":
 			var hold: Vector3 = _info.get("hold", Vector3.ZERO)
 			_lane(cam, _info.get("mouth", hold), hold)
@@ -223,7 +219,7 @@ func _draw() -> void:
 				var tol := ContentRegistry.get_station_config().dock_tolerance_m
 				var c := _screen(cam, hold)
 				var r := c.distance_to(_screen(cam, hold + Vector3(tol, 0, 0)))
-				draw_arc(c, maxf(r, UITokens.DOCK_MARKER_RADIUS), 0.0, TAU, 32, UITokens.DOCK_RING, UITokens.DOCK_LANE_WIDTH)
+				draw_arc(c, maxf(r, UITokens.DOCK_MARKER_RADIUS), 0.0, TAU, 32, UITokens.ACCENT, UITokens.DOCK_LANE_WIDTH)
 		&"undocking":
 			var exit: Vector3 = _info.get("exit", Vector3.ZERO)
 			var out := _lane_out(exit)
@@ -234,7 +230,7 @@ func _draw() -> void:
 func _lane(cam: Camera3D, a: Vector3, b: Vector3) -> void:
 	if cam.is_position_behind(a) or cam.is_position_behind(b):
 		return
-	draw_line(_screen(cam, a), _screen(cam, b), UITokens.DOCK_LANE, UITokens.DOCK_LANE_WIDTH)
+	draw_line(_screen(cam, a), _screen(cam, b), UITokens.ACCENT_DIM, UITokens.DOCK_LANE_WIDTH)
 
 
 ## Unit vector out of the berth whose exit is `exit` (from the station's berth data), or ZERO.

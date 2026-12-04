@@ -4,70 +4,64 @@ extends Node
 ## Every UI file must reference these constants — no hardcoded values elsewhere.
 ## Registered as autoload "UITokens" in project.godot.
 
-# ─── Grey Scale — Primary Text System ─────────────────────────────────────────
+# General tokens, mirrored from the Figma design system (system-ui_design.md, Design Tokens).
+# A token names a general role. A new feature uses an existing token.
+
+# ─── Text, line and fill ──────────────────────────────────────────────────────
 # Base: rgb(210, 218, 224) — slightly cool light grey, never pure white.
 
-const GREY_100 := Color(0.824, 0.855, 0.878, 0.95)   # Primary text — names, active values
-const GREY_80  := Color(0.824, 0.855, 0.878, 0.70)   # Secondary text — data readouts
-const GREY_50  := Color(0.824, 0.855, 0.878, 0.42)   # Tertiary — labels, keys, hints
-const GREY_20  := Color(0.824, 0.855, 0.878, 0.16)   # Borders, dividers, bar tracks
-const GREY_08  := Color(0.824, 0.855, 0.878, 0.06)   # Subtle fills — inactive slots, bg
+const TEXT_PRIMARY   := Color(0.824, 0.855, 0.878, 0.95)   # Names, active values
+const TEXT_SECONDARY := Color(0.824, 0.855, 0.878, 0.70)   # Data readouts, button text
+const TEXT_MUTED     := Color(0.824, 0.855, 0.878, 0.42)   # Labels, keys, hints
+const BORDER         := Color(0.824, 0.855, 0.878, 0.16)   # Borders, dividers, thin lines
+const FILL_SUBTLE    := Color(0.824, 0.855, 0.878, 0.06)   # Bar tracks, inactive cells, fields
 
-# ─── Accent Colors — Mode Identity ────────────────────────────────────────────
+# ─── Surfaces ─────────────────────────────────────────────────────────────────
 
-const ACCENT        := Color(0.133, 0.800, 0.659, 1.00)  # #22cca8 — Pilot mode
-const ACCENT_DIM    := Color(0.133, 0.800, 0.659, 0.42)  # Selection rings, bar borders
-const ACCENT_FAINT  := Color(0.133, 0.800, 0.659, 0.12)  # Active slot background fill
+const SURFACE        := Color(0.024, 0.047, 0.086, 0.94)   # Panels
+const SURFACE_RAISED := Color(0.039, 0.071, 0.125, 0.96)   # Menus, tips, hover, active slots
 
-const TAC_ACCENT       := Color(0.165, 0.722, 0.800, 1.00)  # #2ab8cc — Tactical mode
-const TAC_ACCENT_DIM   := Color(0.165, 0.722, 0.800, 0.42)  # Tactical selection rings
-const TAC_ACCENT_FAINT := Color(0.165, 0.722, 0.800, 0.12)  # Tactical button background
+# ─── Accent — mode identity ───────────────────────────────────────────────────
 
-# ─── Status Colors — Game State ────────────────────────────────────────────────
+const ACCENT           := Color(0.133, 0.800, 0.659, 1.00)  # Pilot
+const ACCENT_DIM       := Color(0.133, 0.800, 0.659, 0.42)
+const ACCENT_FAINT     := Color(0.133, 0.800, 0.659, 0.12)
+const TAC_ACCENT       := Color(0.165, 0.722, 0.800, 1.00)  # Tactical
+const TAC_ACCENT_DIM   := Color(0.165, 0.722, 0.800, 0.42)
+const TAC_ACCENT_FAINT := Color(0.165, 0.722, 0.800, 0.12)
 
-const HOSTILE       := Color(0.831, 0.298, 0.220, 1.00)  # #d44c38 — Enemy, threats
-const HOSTILE_DIM   := Color(0.831, 0.298, 0.220, 0.42)  # Attack vectors, target rings
-const HOSTILE_FAINT := Color(0.831, 0.298, 0.220, 0.12)  # Target panel background
+# ─── Status ───────────────────────────────────────────────────────────────────
 
-const STATUS_HULL     := Color(0.239, 0.722, 0.416, 1.00)  # #3db86a — Hull > 66%
-const STATUS_POWER    := Color(0.784, 0.604, 0.157, 1.00)  # #c89a28 — Power bar; hull 33–66%
-const STATUS_WARNING  := Color(0.784, 0.471, 0.157, 1.00)  # #c87828 — Heat mid; hull warn
-const STATUS_CRITICAL := Color(0.831, 0.220, 0.220, 1.00)  # #d43838 — Heat critical; hull < 20%
+const STATUS_SUCCESS      := Color(0.239, 0.722, 0.416, 1.00)
+const STATUS_WARNING      := Color(0.784, 0.604, 0.157, 1.00)
+const STATUS_DANGER       := Color(0.831, 0.298, 0.220, 1.00)  # Also hostile
+const STATUS_DANGER_DIM   := Color(0.831, 0.298, 0.220, 0.42)
+const STATUS_DANGER_FAINT := Color(0.831, 0.298, 0.220, 0.12)
 
-# ─── Surfaces ──────────────────────────────────────────────────────────────────
+# ─── Spacing ──────────────────────────────────────────────────────────────────
 
-const SURFACE        := Color(0.024, 0.047, 0.086, 0.94)  # All panel backgrounds
-const SURFACE_RAISED := Color(0.039, 0.071, 0.125, 0.96)  # Active button/slot backgrounds
+const SPACE_2XS := 2
+const SPACE_XS  := 4
+const SPACE_SM  := 6
+const SPACE_MD  := 8
+const SPACE_LG  := 16
+const SPACE_XL  := 20
+const BORDER_PX := 1
 
-# ─── Typography — Font Sizes ───────────────────────────────────────────────────
+# ─── Typography (text styles) ─────────────────────────────────────────────────
 
-const SIZE_MODE_NAME   := 20  # Orbitron 700 — mode name ("PILOT", "TACTICAL")
-const SIZE_SHIP_NAME   := 16  # Orbitron 700 — ship name in Vessel Status
-const SIZE_PANEL_HDR   := 9   # Orbitron 400 — panel section headers
-const SIZE_BUTTON_LBL  := 8   # Orbitron 600 — order toolbar button labels
-const SIZE_ROSTER_NAME := 9   # Orbitron 600 — fleet roster ship names
-const SIZE_DATA_VALUE  := 11  # Share Tech Mono 400 — numeric readouts
-const SIZE_DATA_LABEL  := 9   # Orbitron 400 — data field labels
-const SIZE_COORD       := 9   # Share Tech Mono 400 — coordinate/speed strings
-
-# ─── Geometry ─────────────────────────────────────────────────────────────────
-
-const CLIP_SIZE       := 14   # Corner-clip polygon size in pixels
-const PANEL_PAD_H     := 16   # Standard panel padding — vertical
-const PANEL_PAD_W     := 20   # Standard panel padding — horizontal
-const COMPACT_PAD_H   := 10   # Compact panel padding — vertical (mode tag, sector)
-const COMPACT_PAD_W   := 18   # Compact panel padding — horizontal
+const SIZE_DISPLAY    := 20   # Display: Orbitron bold
+const SIZE_TITLE      := 16   # Title: Orbitron bold
+const SIZE_LABEL      := 9    # Label / Label Strong: Orbitron
+const SIZE_DATA       := 11   # Data: Share Tech Mono
+const SIZE_DATA_SMALL := 9    # Data Small: Share Tech Mono
+const WEIGHT_STRONG   := 600
+const WEIGHT_BOLD     := 700
 
 # ─── System map (system-locations.md §8, Q3) ──────────────────────────────────
 
 const MAP_WINDOW_FRACTION := 0.8    # System map window size, fraction of the screen
 const MAP_FIT_FRACTION    := 0.92   # Outermost body / location sits at this fraction of the map half-size
-const MAP_STAR            := Color(1.0, 0.85, 0.4, 1.0)            # Star(s) at the system centre
-const MAP_TRANSIT_OWN     := ACCENT                                 # Own fleet in transit: marker, path, flip point
-const MAP_TRANSIT_OTHER   := TAC_ACCENT                             # Other players' fleets in transit
-const MAP_ROUTE           := ACCENT                                 # Galaxy map route line to the selected reachable star (Q5)
-const MAP_ORBIT           := GREY_20                                # Planet orbit circles
-const MAP_BELT            := Color(0.784, 0.604, 0.157, 0.16)      # Belt rings (STATUS_POWER hue, faint)
 const MAP_STAR_RADIUS     := 6.0    # Star disc radius, px
 const MAP_DOT_RADIUS      := 3.5    # Location dot radius, px
 const MAP_DOT_RADIUS_HOT  := 5.0    # Current / hovered location dot radius, px
@@ -78,23 +72,8 @@ const MAP_LIST_RATIO      := 0.5    # Location list width as a stretch ratio of 
 const MAP_CANVAS_LAYER    := 7      # CanvasLayer of the map window: above the HUD (1), TacticalUI (5) and the warp view (6)
 const WARP_CANVAS_LAYER   := 6      # Warp view: covers the HUD (1) and TacticalUI (5); below the map window (7)
 
-# ─── Radar, warp charge, galaxy map markers (D-13) ───────────────────────────
-const RADAR_BG            := Color(0.016, 0.039, 0.078, 0.96)      # Radar disc fill
-const RADAR_SWEEP         := Color(0.133, 0.800, 0.659, 0.65)      # Radar sweep line (ACCENT hue)
-const WARP_CHARGE         := Color(0.25, 0.82, 1.0, 1.0)           # Pilot HUD warp charge bar
-const GALAXY_HOVER_RING   := Color(0.7, 0.85, 1.0, 1.0)            # Galaxy star hover ring (alpha set in GalaxyStar)
-const GALAXY_SELECT_RING  := Color(0.25, 0.82, 1.0, 1.0)           # Galaxy star selection ring
-const GALAXY_DEBUG_DISC   := Color(0.4, 0.6, 1.0, 1.0)             # Debug disc (alpha set in GalaxyStar)
-const GALAXY_DEBUG_LINE   := Color(0.5, 0.8, 1.0, 0.6)             # Debug line
-
 # ─── Pips, selection and arrival banner (system-ui_design.md, Q6) ───────────
 
-const PIP_SELECT_RING     := TAC_ACCENT        # Ring around the pip of a selected ship
-const PIP_PREVIEW_RING    := TAC_ACCENT_DIM    # Fainter ring on ships inside the drag box
-const DRAG_BOX_FILL       := TAC_ACCENT_FAINT  # Tactical drag-select box fill
-const DRAG_BOX_BORDER     := TAC_ACCENT_DIM    # Tactical drag-select box border
-const GROUP_PATH_LINE     := TAC_ACCENT_DIM    # F4: group leader path line (Tactical)
-const GROUP_PATH_WAYPOINT := TAC_ACCENT        # F4: dot on each path waypoint
 const GROUP_PATH_WIDTH    := 1.5               # F4: path line width, px
 const GROUP_PATH_DOT_RADIUS := 3.0             # F4: waypoint dot radius, px
 const GROUP_PATH_DEST_RADIUS := 6.0            # F4: destination ring radius, px
@@ -102,7 +81,6 @@ const WARP_FORMING_TEXT   := "WARP: FORMING UP"   # HUD warp panel while the fle
 const WARP_CHARGING_TEXT  := "WARP: CHARGING"
 const WARP_INTERRUPTED_TEXT := "WARP INTERRUPTED: %s"   # F5: header after warp_interrupted (own ship)
 const WARP_REJECTED_TEXT  := "WARP REJECTED: %s"        # F5: header after warp_request_rejected
-const WARP_ALERT          := STATUS_WARNING             # Header colour of the two messages above
 const WARP_MSG_SEC        := 3.0                        # How long the message stays
 ## Warp interrupt / rejection reason (system-warp_transition.md §3, §4, §4.1) → header text.
 const WARP_REASON_TEXT := {
@@ -113,9 +91,6 @@ const WARP_REASON_TEXT := {
 }
 
 # ─── Dock panel (system-docking.md §12) ──────────────────────────────────────
-const DOCK_LANE           := Color(0.133, 0.800, 0.659, 0.60)      # Lane line mouth -> hold (ACCENT hue)
-const DOCK_RING           := Color(0.133, 0.800, 0.659, 0.90)      # Hold tolerance ring, wait point marker
-const DOCK_OVER_LIMIT     := STATUS_WARNING                        # SPEED line when above the band limit
 const DOCK_LANE_WIDTH     := 1.5                                   # Lane line width, UI px
 const DOCK_MARKER_RADIUS  := 5.0                                   # Wait point marker radius, UI px
 const DOCK_PANEL_LEFT     := 16.0                                  # Text panel, under the warp panel (top left)
@@ -156,8 +131,6 @@ const BUILDER_LEFT_W        := 196    # Module list panel width
 const BUILDER_RIGHT_W       := 196    # Station panel width
 const BUILDER_TOP_H         := 44     # Top bar height
 const BUILDER_BOTTOM_H      := 18     # Key hint strip height
-const BUILDER_GAP           := 6      # Gap between panels
-const BUILDER_PANEL_PAD     := 8      # Padding inside the builder panels
 const BUILDER_NAME_MIN_W    := 90     # Station id field, smallest width
 const BUILDER_GLOW_SCALE    := 0.25   # Faction glow strength factor in the builder view
 const BUILDER_ROW_H         := 38     # Module list row height
@@ -171,31 +144,15 @@ const BUILDER_LOG_LINES     := 8      # Lines kept in the log panel
 const BUILDER_TIP_OFFSET    := Vector2(16.0, -28.0)   # Reason tip offset from the cursor, screen px
 const BUILDER_DEFAULT_ID    := "independent_station_b"
 const BUILDER_ROLES: Array[String] = ["all", "core", "structure", "dock", "hangar", "habitat", "industry", "power", "defense", "yard"]
-## Role colours for module thumbnails.
-const BUILDER_ROLE_COLOR := {
-	"core": Color(0.133, 0.800, 0.659, 1.0), "structure": Color(0.55, 0.62, 0.70, 1.0),
-	"dock": Color(0.165, 0.722, 0.800, 1.0), "hangar": Color(0.45, 0.60, 0.85, 1.0),
-	"habitat": Color(0.239, 0.722, 0.416, 1.0), "industry": Color(0.784, 0.471, 0.157, 1.0),
-	"power": Color(0.784, 0.604, 0.157, 1.0), "defense": Color(0.831, 0.298, 0.220, 1.0),
-	"yard": Color(0.70, 0.55, 0.80, 1.0),
-}
-const BUILDER_BG            := Color(0.012, 0.027, 0.055, 1.0)    # Plan view background
-const BUILDER_GRID_MINOR    := Color(0.824, 0.855, 0.878, 0.06)
-const BUILDER_GRID_MAJOR    := Color(0.824, 0.855, 0.878, 0.14)
 const BUILDER_GRID_MAJOR_EVERY := 5      # Major grid line every N cells
 const BUILDER_GRID_LINE_PX  := 1.0       # Grid line width, screen px
 const BUILDER_GRID_CELLS    := 120       # Grid plane size, cells per side
 const BUILDER_GRID_Y        := -2.0      # Grid plane height (m), under the modules
-const BUILDER_SOCKET_OPEN   := STATUS_POWER      # Open socket marker (amber)
-const BUILDER_SOCKET_LINKED := ACCENT            # Linked socket marker (teal)
-const BUILDER_SOCKET_BLOCKED := HOSTILE          # Blocked socket marker (red)
-const BUILDER_LANE_FILL     := Color(0.165, 0.722, 0.800, 0.12)   # Dock lane quad
 const BUILDER_LANE_INSET_M  := 2.0       # Lane quad is this much smaller than its cell (m)
 const BUILDER_THUMB_FILL_ALPHA := 0.35  # Thumbnail footprint fill
 const BUILDER_GHOST_ALPHA   := 0.55
 const BUILDER_DIM_ALPHA     := 0.5       # Module list row that does not fit the free capacity
 const BUILDER_PREVIEW_ALPHA := 0.45      # Capacity bar preview of a valid ghost
-const BUILDER_BORDER_PX     := 1.0       # Border and line width of builder widgets, px
 const BUILDER_KEYCAP_PAD    := 2         # Key hint cap padding, px
 const BUILDER_DOT_HEIGHT_M  := 0.2       # Linked socket dot height (m)
 # Plan view light: nearly straight down, no shadows, even ambient, no hull shine.
@@ -257,7 +214,7 @@ func get_font_data() -> Font:
 
 
 ## Apply label-font override to a Label node. No-op if font not yet imported.
-func apply_font_label(label: Label, size: int) -> void:
+func apply_font_label(label: Control, size: int) -> void:
 	var font := get_font_label()
 	if font:
 		label.add_theme_font_override("font", font)
@@ -266,7 +223,7 @@ func apply_font_label(label: Label, size: int) -> void:
 
 ## Apply label-font with explicit weight (e.g. 700 for bold). Uses FontVariation
 ## to drive the variable font's wght axis. No-op if font not yet imported.
-func apply_font_label_weight(label: Label, size: int, weight: int) -> void:
+func apply_font_label_weight(label: Control, size: int, weight: int) -> void:
 	var base := get_font_label()
 	if base:
 		var fv := FontVariation.new()
@@ -277,8 +234,75 @@ func apply_font_label_weight(label: Label, size: int, weight: int) -> void:
 
 
 ## Apply data-font override to a Label node. No-op if font not yet imported.
-func apply_font_data(label: Label, size: int) -> void:
+func apply_font_data(label: Control, size: int) -> void:
 	var font := get_font_data()
 	if font:
 		label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", size)
+
+
+# ─── Shared widget styles (Figma atoms Panel, Button) ─────────────────────────
+
+## Square panel with a 1 px border. `active` gives the raised, accent-dim variant.
+func panel_style(raised: bool = false, active: bool = false) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = SURFACE_RAISED if raised or active else SURFACE
+	sb.border_color = ACCENT_DIM if active else BORDER
+	sb.set_border_width_all(BORDER_PX)
+	return sb
+
+
+func _button_box(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(BORDER_PX)
+	sb.content_margin_left = SPACE_MD
+	sb.content_margin_right = SPACE_MD
+	sb.content_margin_top = SPACE_SM
+	sb.content_margin_bottom = SPACE_SM
+	return sb
+
+
+## Button states: default, hover, active, disabled. Call again when `active` changes.
+func style_button(b: Button, active: bool = false, tactical: bool = false) -> void:
+	var accent := TAC_ACCENT if tactical else ACCENT
+	var on := _button_box(TAC_ACCENT_FAINT if tactical else ACCENT_FAINT, TAC_ACCENT_DIM if tactical else ACCENT_DIM)
+	var idle := on if active else _button_box(SURFACE, BORDER)
+	for state in ["normal", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, idle)
+	b.add_theme_stylebox_override("hover", on if active else _button_box(SURFACE_RAISED, BORDER))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var fg := accent if active else TEXT_SECONDARY
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_pressed_color", fg)
+	b.add_theme_color_override("font_hover_pressed_color", fg)
+	b.add_theme_color_override("font_hover_color", accent if active else TEXT_PRIMARY)
+	b.add_theme_color_override("font_disabled_color", accent if active else TEXT_MUTED)
+	apply_font_label_weight(b, SIZE_LABEL, WEIGHT_STRONG)
+
+
+func style_field(edit: LineEdit) -> void:
+	for state in ["normal", "read_only"]:
+		edit.add_theme_stylebox_override(state, _button_box(FILL_SUBTLE, BORDER))
+	edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	edit.add_theme_color_override("font_color", TEXT_PRIMARY)
+	edit.add_theme_color_override("font_uneditable_color", TEXT_MUTED)
+	apply_font_data(edit, SIZE_DATA)
+
+
+## Popup menu (Figma ContextMenu), tactical accent.
+func style_menu(menu: PopupMenu) -> void:
+	var panel := panel_style(true)
+	panel.set_content_margin_all(SPACE_XS)
+	menu.add_theme_stylebox_override("panel", panel)
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = TAC_ACCENT_FAINT
+	menu.add_theme_stylebox_override("hover", hover)
+	menu.add_theme_color_override("font_color", TEXT_SECONDARY)
+	menu.add_theme_color_override("font_hover_color", TAC_ACCENT)
+	menu.add_theme_color_override("font_disabled_color", TEXT_MUTED)
+	var font := get_font_data()
+	if font:
+		menu.add_theme_font_override("font", font)
+	menu.add_theme_font_size_override("font_size", SIZE_DATA)

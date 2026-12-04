@@ -14,7 +14,7 @@ ring_segments = 8
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_marker"]
 transparency = 1
 shading_mode = 0
-albedo_color = Color(0.25, 0.82, 1, 1)
+albedo_color = Color(0.133, 0.8, 0.659, 1)
 
 [node name="CurrentSystemMarker" type="MeshInstance3D"]
 layers = 2

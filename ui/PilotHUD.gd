@@ -135,7 +135,7 @@ func _build_hit_flash() -> void:
 	_hit_flash.name = "HitFlash"
 	_hit_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hit_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hit_flash.color = Color(UITokens.HOSTILE.r, UITokens.HOSTILE.g, UITokens.HOSTILE.b, 0.0)
+	_hit_flash.color = Color(UITokens.STATUS_DANGER.r, UITokens.STATUS_DANGER.g, UITokens.STATUS_DANGER.b, 0.0)
 	add_child(_hit_flash)
 
 
@@ -165,14 +165,14 @@ func _build_mode_tag() -> void:
 
 	_mode_sub_label = Label.new()
 	_mode_sub_label.text = "FLIGHT MODE"
-	_mode_sub_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(_mode_sub_label, UITokens.SIZE_PANEL_HDR)
+	_mode_sub_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(_mode_sub_label, UITokens.SIZE_LABEL)
 	vbox.add_child(_mode_sub_label)
 
 	_mode_name_label = Label.new()
 	_mode_name_label.text = "PILOT"
 	_mode_name_label.add_theme_color_override("font_color", UITokens.ACCENT)
-	UITokens.apply_font_label_weight(_mode_name_label, UITokens.SIZE_MODE_NAME, 700)
+	UITokens.apply_font_label_weight(_mode_name_label, UITokens.SIZE_DISPLAY, UITokens.WEIGHT_BOLD)
 	vbox.add_child(_mode_name_label)
 
 
@@ -190,14 +190,14 @@ func _build_target_lock() -> void:
 
 	var hdr := Label.new()
 	hdr.text = "TARGET LOCKED"
-	hdr.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(hdr, UITokens.SIZE_PANEL_HDR)
+	hdr.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(hdr, UITokens.SIZE_LABEL)
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hdr)
 
 	_tgt_name_label = Label.new()
-	_tgt_name_label.add_theme_color_override("font_color", UITokens.HOSTILE)
-	UITokens.apply_font_label_weight(_tgt_name_label, 13, 700)
+	_tgt_name_label.add_theme_color_override("font_color", UITokens.STATUS_DANGER)
+	UITokens.apply_font_label_weight(_tgt_name_label, UITokens.SIZE_TITLE, UITokens.WEIGHT_BOLD)
 	_tgt_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_tgt_name_label)
 
@@ -224,15 +224,15 @@ func _build_vessel_status() -> void:
 	# Panel header
 	var hdr := Label.new()
 	hdr.text = "VESSEL STATUS"
-	hdr.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(hdr, UITokens.SIZE_PANEL_HDR)
+	hdr.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(hdr, UITokens.SIZE_LABEL)
 	vbox.add_child(hdr)
 
 	# Ship name
 	_vessel_name_label = Label.new()
 	_vessel_name_label.text = "---"
-	_vessel_name_label.add_theme_color_override("font_color", UITokens.GREY_100)
-	UITokens.apply_font_label_weight(_vessel_name_label, UITokens.SIZE_SHIP_NAME, 700)
+	_vessel_name_label.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
+	UITokens.apply_font_label_weight(_vessel_name_label, UITokens.SIZE_TITLE, UITokens.WEIGHT_BOLD)
 	vbox.add_child(_vessel_name_label)
 
 	# Divider
@@ -241,8 +241,8 @@ func _build_vessel_status() -> void:
 	# Shields — segmented bar with label
 	var shield_row_label := Label.new()
 	shield_row_label.text = "SHIELDS"
-	shield_row_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(shield_row_label, UITokens.SIZE_DATA_LABEL)
+	shield_row_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(shield_row_label, UITokens.SIZE_LABEL)
 	vbox.add_child(shield_row_label)
 
 	_shield_bar = SEGBAR_SCENE.instantiate() as SegBar
@@ -250,21 +250,21 @@ func _build_vessel_status() -> void:
 
 	# Hull bar
 	_hull_bar = STATBAR_SCENE.instantiate() as StatBar
-	_hull_bar.set_header("HULL")
-	_hull_bar.set_fill_color(UITokens.STATUS_HULL)
 	vbox.add_child(_hull_bar)
+	_hull_bar.set_header("HULL")
+	_hull_bar.set_fill_color(UITokens.STATUS_SUCCESS)
 
 	# Power bar
 	_power_bar = STATBAR_SCENE.instantiate() as StatBar
-	_power_bar.set_header("POWER")
-	_power_bar.set_fill_color(UITokens.STATUS_POWER)
 	vbox.add_child(_power_bar)
+	_power_bar.set_header("POWER")
+	_power_bar.set_fill_color(UITokens.STATUS_WARNING)
 
 	# Coordinate / speed string
 	_coord_label = Label.new()
 	_coord_label.text = "X:0  Z:0  |  0.0 m/s"
-	_coord_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_data(_coord_label, UITokens.SIZE_COORD)
+	_coord_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_data(_coord_label, UITokens.SIZE_DATA_SMALL)
 	vbox.add_child(_coord_label)
 
 
@@ -284,8 +284,8 @@ func _build_weapon_systems() -> void:
 
 	var hdr := Label.new()
 	hdr.text = "WEAPON SYSTEMS"
-	hdr.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(hdr, UITokens.SIZE_PANEL_HDR)
+	hdr.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(hdr, UITokens.SIZE_LABEL)
 	vbox.add_child(hdr)
 
 	_weapon_grid = GridContainer.new()
@@ -434,9 +434,9 @@ func _populate_weapon_slot_names() -> void:
 
 	for i in _hardpoints.size():
 		var slot: WeaponSlot = WEAPON_SLOT_SCENE.instantiate() as WeaponSlot
-		slot.set_slot_index(i + 1)
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_weapon_grid.add_child(slot)
+		slot.set_slot_index(i + 1)
 		_weapon_slots.append(slot)
 
 		var hp: HardpointComponent = _hardpoints[i]
@@ -526,12 +526,7 @@ func _make_panel(_w: float, _h: float,
 		al: float, at: float, ar: float, ab: float,
 		ol: float, ot: float, or_: float, ob: float) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color     = UITokens.SURFACE
-	style.border_color = UITokens.GREY_20
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(0)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UITokens.panel_style())
 
 	panel.anchor_left   = al
 	panel.anchor_top    = at
@@ -548,17 +543,17 @@ func _make_panel(_w: float, _h: float,
 
 func _panel_margin(panel: PanelContainer) -> MarginContainer:
 	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_left",   UITokens.PANEL_PAD_W)
-	m.add_theme_constant_override("margin_right",  UITokens.PANEL_PAD_W)
-	m.add_theme_constant_override("margin_top",    UITokens.PANEL_PAD_H)
-	m.add_theme_constant_override("margin_bottom", UITokens.PANEL_PAD_H)
+	m.add_theme_constant_override("margin_left",   UITokens.SPACE_XL)
+	m.add_theme_constant_override("margin_right",  UITokens.SPACE_XL)
+	m.add_theme_constant_override("margin_top",    UITokens.SPACE_LG)
+	m.add_theme_constant_override("margin_bottom", UITokens.SPACE_LG)
 	panel.add_child(m)
 	return m
 
 
 func _make_divider() -> HSeparator:
 	var sep := HSeparator.new()
-	sep.add_theme_color_override("color", UITokens.GREY_20)
+	sep.add_theme_color_override("color", UITokens.BORDER)
 	return sep
 
 
@@ -569,15 +564,15 @@ func _make_stat_readout(parent: HBoxContainer, field_name: String) -> Label:
 
 	var lbl := Label.new()
 	lbl.text = field_name
-	lbl.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(lbl, UITokens.SIZE_DATA_LABEL)
+	lbl.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(lbl, UITokens.SIZE_LABEL)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(lbl)
 
 	var val := Label.new()
 	val.text = "---"
-	val.add_theme_color_override("font_color", UITokens.GREY_80)
-	UITokens.apply_font_data(val, UITokens.SIZE_DATA_VALUE)
+	val.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
+	UITokens.apply_font_data(val, UITokens.SIZE_DATA)
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(val)
 
@@ -608,14 +603,18 @@ func _build_warp_panel() -> void:
 	_warp_panel.visible = false
 
 	var margin := _panel_margin(_warp_panel)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, UITokens.SPACE_MD)
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, UITokens.SPACE_LG)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 4)
 	margin.add_child(vbox)
 
 	_warp_state_label = Label.new()
 	_warp_state_label.text = "WARP: IDLE"
-	_warp_state_label.add_theme_color_override("font_color", UITokens.GREY_80)
-	UITokens.apply_font_label(_warp_state_label, UITokens.SIZE_PANEL_HDR)
+	_warp_state_label.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
+	UITokens.apply_font_label(_warp_state_label, UITokens.SIZE_LABEL)
 	vbox.add_child(_warp_state_label)
 
 	_warp_charge_track = Control.new()
@@ -624,14 +623,14 @@ func _build_warp_panel() -> void:
 	vbox.add_child(_warp_charge_track)
 
 	_warp_charge_bar = ColorRect.new()
-	_warp_charge_bar.color = UITokens.WARP_CHARGE
+	_warp_charge_bar.color = UITokens.ACCENT
 	_warp_charge_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warp_charge_track.add_child(_warp_charge_bar)
 
 	_warp_info_label = Label.new()
 	_warp_info_label.text = ""
-	_warp_info_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_data(_warp_info_label, UITokens.SIZE_COORD)
+	_warp_info_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_data(_warp_info_label, UITokens.SIZE_DATA_SMALL)
 	vbox.add_child(_warp_info_label)
 
 
@@ -645,7 +644,7 @@ func _update_warp_panel() -> void:
 		_warp_panel.visible = msg_live
 		if msg_live:
 			_warp_state_label.text = _warp_msg
-			_warp_state_label.add_theme_color_override("font_color", UITokens.WARP_ALERT)
+			_warp_state_label.add_theme_color_override("font_color", UITokens.STATUS_WARNING)
 			_warp_info_label.text = ""
 			_warp_charge_bar.size.x = 0.0
 		_last_warp_state = ""
@@ -653,7 +652,7 @@ func _update_warp_panel() -> void:
 
 	_warp_panel.visible = true
 	_last_warp_state = state
-	_warp_state_label.add_theme_color_override("font_color", UITokens.GREY_80)
+	_warp_state_label.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
 	_warp_state_label.text = UITokens.WARP_FORMING_TEXT if _warp_forming else UITokens.WARP_CHARGING_TEXT
 	var charge_ratio := _player_ship.warp_charge
 	if _warp_charge_track.size.x > 0.0:

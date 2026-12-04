@@ -22,11 +22,8 @@ func _ready() -> void:
 	offset_right = -MARGIN
 	offset_top = MARGIN
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = UITokens.SURFACE
-	bg.border_color = UITokens.GREY_20
-	bg.set_border_width_all(1)
-	bg.set_content_margin_all(UITokens.COMPACT_PAD_H)
+	var bg := UITokens.panel_style()
+	bg.set_content_margin_all(UITokens.SPACE_MD)
 	add_theme_stylebox_override("panel", bg)
 
 	var box := VBoxContainer.new()
@@ -35,19 +32,18 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "SESSION  [F2]"
-	UITokens.apply_font_label(title, UITokens.SIZE_PANEL_HDR)
-	title.add_theme_color_override("font_color", UITokens.GREY_50)
+	UITokens.apply_font_label(title, UITokens.SIZE_LABEL)
+	title.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
 	box.add_child(title)
 
-	_status = _data_label(box, UITokens.GREY_100)
+	_status = _data_label(box, UITokens.TEXT_PRIMARY)
 
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_ip = LineEdit.new()
 	_ip.text = "127.0.0.1"
 	_ip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ip.add_theme_font_override("font", UITokens.get_font_data())
-	_ip.add_theme_font_size_override("font_size", UITokens.SIZE_DATA_VALUE)
+	UITokens.style_field(_ip)
 	row.add_child(_ip)
 	_join_btn = _button(row, "JOIN", func() -> void: Session.join(_ip.text.strip_edges()))
 
@@ -62,7 +58,7 @@ func _ready() -> void:
 
 func _data_label(parent: Node, color: Color) -> Label:
 	var l := Label.new()
-	UITokens.apply_font_data(l, UITokens.SIZE_DATA_VALUE)
+	UITokens.apply_font_data(l, UITokens.SIZE_DATA)
 	l.add_theme_color_override("font_color", color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	parent.add_child(l)
@@ -73,9 +69,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", UITokens.get_font_label())
-	b.add_theme_font_size_override("font_size", UITokens.SIZE_BUTTON_LBL)
-	b.add_theme_color_override("font_color", UITokens.ACCENT)
+	UITokens.style_button(b)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(action)
 	parent.add_child(b)

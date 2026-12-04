@@ -75,8 +75,8 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var dragging := _drag_rect.has_area()
 	if dragging:
-		draw_rect(_drag_rect, UITokens.DRAG_BOX_FILL)
-		draw_rect(_drag_rect, UITokens.DRAG_BOX_BORDER, false, drag_box_border_width)
+		draw_rect(_drag_rect, UITokens.TAC_ACCENT_FAINT)
+		draw_rect(_drag_rect, UITokens.TAC_ACCENT_DIM, false, drag_box_border_width)
 	if _tactical:
 		_draw_paths()
 	if _alpha <= 0.0:
@@ -98,14 +98,14 @@ func _draw() -> void:
 		var col: Color
 		var r := pip_radius
 		if ship == PlayerState.get_active_ship():
-			col = UITokens.GREY_100
+			col = UITokens.TEXT_PRIMARY
 			r = own_pip_radius
 		elif ship.is_in_group("player_fleet"):
 			col = UITokens.TAC_ACCENT
 		elif ship.is_in_group("enemies"):
-			col = UITokens.HOSTILE
+			col = UITokens.STATUS_DANGER
 		else:
-			col = UITokens.GREY_80
+			col = UITokens.TEXT_SECONDARY
 		col.a *= _alpha
 		var p := cam.unproject_position(ship.global_position)
 		draw_circle(p, r, col)
@@ -113,9 +113,9 @@ func _draw() -> void:
 		var id := EntityRegistry.id_of(ship)
 		var ring := Color.TRANSPARENT
 		if _selected.has(id) and (not dragging or _additive or _preview.has(id)):
-			ring = UITokens.PIP_SELECT_RING
+			ring = UITokens.TAC_ACCENT
 		elif dragging and _preview.has(id):
-			ring = UITokens.PIP_PREVIEW_RING
+			ring = UITokens.TAC_ACCENT_DIM
 		if ring.a > 0.0:
 			ring.a *= _alpha
 			draw_arc(p, ring_radius, 0.0, TAU, 32, ring, ring_width, true)
@@ -139,8 +139,8 @@ func _draw_paths() -> void:
 			pts.append(cam.unproject_position(w))
 		if pts.size() < 2:
 			continue
-		draw_polyline(pts, UITokens.GROUP_PATH_LINE, UITokens.GROUP_PATH_WIDTH, true)
+		draw_polyline(pts, UITokens.TAC_ACCENT_DIM, UITokens.GROUP_PATH_WIDTH, true)
 		for i in range(1, pts.size() - 1):
-			draw_circle(pts[i], UITokens.GROUP_PATH_DOT_RADIUS, UITokens.GROUP_PATH_WAYPOINT)
+			draw_circle(pts[i], UITokens.GROUP_PATH_DOT_RADIUS, UITokens.TAC_ACCENT)
 		draw_arc(pts[pts.size() - 1], UITokens.GROUP_PATH_DEST_RADIUS, 0.0, TAU, 24,
-			UITokens.GROUP_PATH_WAYPOINT, UITokens.GROUP_PATH_WIDTH, true)
+			UITokens.TAC_ACCENT, UITokens.GROUP_PATH_WIDTH, true)

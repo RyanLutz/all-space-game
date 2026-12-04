@@ -547,7 +547,7 @@ func _build_route() -> void:
 	_route.mesh = BoxMesh.new()   # 1 × 1 × 1, stretched along the route each frame
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = UITokens.MAP_ROUTE
+	mat.albedo_color = UITokens.ACCENT
 	mat.no_depth_test = true
 	_route.material_override = mat
 	_route.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

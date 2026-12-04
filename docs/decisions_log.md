@@ -3947,3 +3947,13 @@ under the mode tag; lane, tolerance ring and wait point drawn in screen space. C
 cinematic (the router refuses what cannot run). Seen in the screenshots: while docked the camera stays at Pilot
 zoom right above the pad (spec decision "no camera change"); the station hull looks overexposed in the game light.
 Spec updated: yes (system-docking.md 16 D3, system-ui_design.md Dock panel).
+
+## 2026-12-04 — UI design system: Figma file and code update
+User: general semantic tokens, not specialist ones. UITokens now mirrors the Figma file "Deep March - UI Design
+System" (text, border, fill, surface, accent, status, spacing, six text styles). Feature color tokens (radar, warp,
+map, galaxy, pips, dock, builder) and builder role colors are removed; call sites use general tokens. One amber, one
+red. Shared styles: UITokens.panel_style / style_button / style_field / style_menu. EscortPanel and ContextMenu are
+themed. Station builder panels are square; thumbnails are neutral (accent when selected). The weapon slot top bar is
+removed. Core module rows show CAP. Fixed on the way: HULL / POWER headers, power bar color and weapon slot numbers
+did not show (setters ran before _ready).
+Spec updated: yes (system-ui_design.md, system-stations.md 13.6).

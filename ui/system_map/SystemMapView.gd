@@ -110,24 +110,24 @@ func _draw() -> void:
 	for b: Dictionary in _bodies.get("belts", []):
 		var r_in := float(b.get("inner_radius", 0.0)) * k
 		var r_out := float(b.get("outer_radius", 0.0)) * k
-		draw_arc(c, (r_in + r_out) * 0.5, 0.0, TAU, 128, UITokens.MAP_BELT, maxf(r_out - r_in, w))
+		draw_arc(c, (r_in + r_out) * 0.5, 0.0, TAU, 128, UITokens.FILL_SUBTLE, maxf(r_out - r_in, w))
 	for p: Dictionary in _bodies.get("planets", []):
-		draw_arc(c, float(p.get("orbit_radius", 0.0)) * k, 0.0, TAU, 128, UITokens.MAP_ORBIT, w, true)
+		draw_arc(c, float(p.get("orbit_radius", 0.0)) * k, 0.0, TAU, 128, UITokens.BORDER, w, true)
 	for s: Dictionary in _bodies.get("stars", []):
-		draw_circle(c + _star_pos(s) * k, UITokens.MAP_STAR_RADIUS, UITokens.MAP_STAR)
+		draw_circle(c + _star_pos(s) * k, UITokens.MAP_STAR_RADIUS, UITokens.STATUS_WARNING)
 
 	var font := UITokens.get_font_data()
-	var fs := UITokens.SIZE_COORD
+	var fs := UITokens.SIZE_DATA_SMALL
 	for d in _defs:
 		var p := map_to_view(d.system_position)
 		var here := d.id == _current
 		var hot := here or d.id == _hovered
-		var col := UITokens.ACCENT if here else (UITokens.GREY_100 if d.id == _hovered else UITokens.GREY_80)
+		var col := UITokens.ACCENT if here else (UITokens.TEXT_PRIMARY if d.id == _hovered else UITokens.TEXT_SECONDARY)
 		draw_circle(p, UITokens.MAP_DOT_RADIUS_HOT if hot else UITokens.MAP_DOT_RADIUS, col)
 		if here:
 			draw_arc(p, UITokens.MAP_RING_RADIUS, 0.0, TAU, 32, col, w, true)
 		draw_string(font, p + Vector2(UITokens.MAP_RING_RADIUS, fs * 0.5), d.display_name,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col if hot else UITokens.GREY_50)
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col if hot else UITokens.TEXT_MUTED)
 
 	for o: Dictionary in _overlays.values():
 		var pts: PackedVector3Array = o.points
