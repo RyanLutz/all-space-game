@@ -94,7 +94,7 @@ func _draw_transits() -> void:
 			continue
 		var t := w.now()
 		var own := w.owner_peer == Session.local_peer
-		var col := UITokens.MAP_TRANSIT_OWN if own else UITokens.MAP_TRANSIT_OTHER
+		var col := UITokens.ACCENT if own else UITokens.TAC_ACCENT
 		var pos: Vector3 = w.sample(t).pos
 		var path := PackedVector3Array([pos])
 		for l: Dictionary in w.legs:
@@ -146,7 +146,7 @@ func _build_switch() -> void:
 	_switch = HBoxContainer.new()
 	_switch.name = "ViewSwitch"
 	_switch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE,
-		UITokens.PANEL_PAD_H)
+		UITokens.SPACE_LG)
 	_switch.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_switch.add_theme_constant_override("separation", 4)
 	_layer.add_child(_switch)
@@ -160,27 +160,13 @@ func _make_switch_button(text: String, action: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(120, 32)
 	b.focus_mode = Control.FOCUS_NONE
-	var font := UITokens.get_font_label()
-	if font:
-		b.add_theme_font_override("font", font)
-	b.add_theme_font_size_override("font_size", UITokens.SIZE_PANEL_HDR)
 	b.pressed.connect(action)
 	_switch.add_child(b)
 	return b
 
 
 func _style_switch_button(b: Button, active: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UITokens.SURFACE_RAISED if active else UITokens.SURFACE
-	sb.border_color = UITokens.ACCENT if active else UITokens.GREY_20
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(UITokens.COMPACT_PAD_H)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, sb)
-	var fg := UITokens.ACCENT if active else UITokens.GREY_80
-	b.add_theme_color_override("font_color", fg)
-	b.add_theme_color_override("font_hover_color", UITokens.GREY_100)
-	b.add_theme_color_override("font_pressed_color", fg)
+	UITokens.style_button(b, active)
 
 
 func _refresh() -> void:
@@ -199,8 +185,8 @@ func _refresh() -> void:
 			"   (here)" if d.id == here else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", UITokens.get_font_data())
-		b.add_theme_font_size_override("font_size", UITokens.SIZE_DATA_VALUE)
+		UITokens.style_button(b)
+		UITokens.apply_font_data(b, UITokens.SIZE_DATA)
 		b.disabled = d.id == here
 		b.pressed.connect(_on_location_pressed.bind(d.id))
 		_list.add_child(b)
@@ -221,19 +207,16 @@ func _build() -> void:
 	_panel.anchor_top = margin
 	_panel.anchor_right = 1.0 - margin
 	_panel.anchor_bottom = 1.0 - margin
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UITokens.SURFACE
-	sb.border_color = UITokens.GREY_20
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(UITokens.PANEL_PAD_H)
+	var sb := UITokens.panel_style()
+	sb.set_content_margin_all(UITokens.SPACE_LG)
 	_panel.add_theme_stylebox_override("panel", sb)
 	_layer.add_child(_panel)
 
 	var vb := VBoxContainer.new()
 	_panel.add_child(vb)
 	_title = Label.new()
-	UITokens.apply_font_label(_title, UITokens.SIZE_SHIP_NAME)
-	_title.add_theme_color_override("font_color", UITokens.GREY_100)
+	UITokens.apply_font_label_weight(_title, UITokens.SIZE_TITLE, UITokens.WEIGHT_BOLD)
+	_title.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
 	vb.add_child(_title)
 
 	var hb := HBoxContainer.new()
@@ -254,12 +237,13 @@ func _build() -> void:
 	scroll.add_child(_list)
 
 	_cancel = Button.new()
-	_cancel.text = "Cancel warp charge"
+	_cancel.text = "CANCEL WARP CHARGE"
+	UITokens.style_button(_cancel)
 	_cancel.visible = false
 	_cancel.pressed.connect(func() -> void: GameEventBus.request_warp.emit(&""))
 	vb.add_child(_cancel)
 
 	_hint = Label.new()
-	UITokens.apply_font_data(_hint, UITokens.SIZE_COORD)
-	_hint.add_theme_color_override("font_color", UITokens.GREY_50)
+	UITokens.apply_font_data(_hint, UITokens.SIZE_DATA_SMALL)
+	_hint.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
 	vb.add_child(_hint)

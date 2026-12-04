@@ -295,16 +295,16 @@ func _rebuild_overlay() -> void:
 		var lane_cells: Array[Vector3i] = []
 		for m in layout.modules:
 			lane_cells.append_array(StationLayout.reserved_cells(m["def"], m["cell"], m["rotation"]))
-		_overlay.add_child(_quad_mesh(lane_cells, UITokens.BUILDER_LANE_INSET_M, UITokens.BUILDER_LANE_FILL))
+		_overlay.add_child(_quad_mesh(lane_cells, UITokens.BUILDER_LANE_INSET_M, UITokens.TAC_ACCENT_FAINT))
 	if model.selected >= 0 and model.selected < layout.modules.size():
 		var s: Dictionary = layout.modules[model.selected]
 		_overlay.add_child(_quad_mesh(StationLayout.placed_cells(s["def"], s["cell"], s["rotation"]),
 				0.0, UITokens.ACCENT_FAINT))
 	if _layers["sockets"]:
 		for l in layout.links():
-			_add_marker(_dot_mesh, l["cell"], l["face"], UITokens.BUILDER_SOCKET_LINKED)
+			_add_marker(_dot_mesh, l["cell"], l["face"], UITokens.ACCENT)
 		for o in layout.open_sockets():
-			var col: Color = UITokens.BUILDER_SOCKET_BLOCKED if o["blocked"] else UITokens.BUILDER_SOCKET_OPEN
+			var col: Color = UITokens.STATUS_DANGER if o["blocked"] else UITokens.STATUS_WARNING
 			_add_marker(_ring_mesh, o["cell"], o["face"], col)
 
 
@@ -370,7 +370,7 @@ func _show_ghost(g: Dictionary) -> void:
 			_ghost.add_child(v)
 		_ghost_id = model.module_id
 	var ok: bool = g["reason"] == &"ok"
-	var col: Color = UITokens.ACCENT if ok else UITokens.HOSTILE
+	var col: Color = UITokens.ACCENT if ok else UITokens.STATUS_DANGER
 	_ghost_mat.albedo_color = Color(col, UITokens.BUILDER_GHOST_ALPHA)
 	_ghost.transform = Station.module_xform_at(def, g["cell"], g["rotation"], _cfg.grid_unit)
 	_ghost.visible = true
@@ -529,10 +529,10 @@ func _build_view() -> void:
 	# The centre area holds the plan view and the text and buttons drawn over it.
 	_centre = Control.new()
 	_centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_centre.offset_left = UITokens.BUILDER_LEFT_W + UITokens.BUILDER_GAP * 2
-	_centre.offset_right = -(UITokens.BUILDER_RIGHT_W + UITokens.BUILDER_GAP * 2)
-	_centre.offset_top = UITokens.BUILDER_TOP_H + UITokens.BUILDER_GAP * 2
-	_centre.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.BUILDER_GAP)
+	_centre.offset_left = UITokens.BUILDER_LEFT_W + UITokens.SPACE_SM * 2
+	_centre.offset_right = -(UITokens.BUILDER_RIGHT_W + UITokens.SPACE_SM * 2)
+	_centre.offset_top = UITokens.BUILDER_TOP_H + UITokens.SPACE_SM * 2
+	_centre.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.SPACE_SM)
 	_centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_centre)
 	# The 3D view is rendered at real pixels (logical size x UI_SCALE) and shown scaled down,
@@ -566,9 +566,9 @@ func _build_view() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = UITokens.BUILDER_BG
+	env.background_color = Color(UITokens.SURFACE, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = UITokens.GREY_100
+	env.ambient_light_color = UITokens.TEXT_PRIMARY
 	env.ambient_light_energy = UITokens.BUILDER_AMBIENT_ENERGY
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -598,8 +598,8 @@ func _build_view() -> void:
 	gm.set_shader_parameter("cell", _cfg.grid_unit)
 	gm.set_shader_parameter("major_every", UITokens.BUILDER_GRID_MAJOR_EVERY)
 	gm.set_shader_parameter("line_px", UITokens.BUILDER_GRID_LINE_PX)
-	gm.set_shader_parameter("minor_color", UITokens.BUILDER_GRID_MINOR)
-	gm.set_shader_parameter("major_color", UITokens.BUILDER_GRID_MAJOR)
+	gm.set_shader_parameter("minor_color", UITokens.FILL_SUBTLE)
+	gm.set_shader_parameter("major_color", UITokens.BORDER)
 	_grid = MeshInstance3D.new()
 	_grid.mesh = plane
 	_grid.material_override = gm
@@ -615,17 +615,17 @@ func _build_view() -> void:
 	_dot_mesh.height = UITokens.BUILDER_DOT_HEIGHT_M
 
 	# Text on the plan view: header, module name, and the reason tip next to the cursor.
-	_ov_top_left = _make_label("PLAN VIEW · %d M GRID" % int(_cfg.grid_unit), UITokens.SIZE_PANEL_HDR, UITokens.GREY_50)
-	_ov_top_left.position = Vector2(UITokens.COMPACT_PAD_W, UITokens.COMPACT_PAD_H)
-	_ov_bottom_right = _make_label("", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50)
+	_ov_top_left = _make_label("PLAN VIEW · %d M GRID" % int(_cfg.grid_unit), UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
+	_ov_top_left.position = Vector2(UITokens.SPACE_LG, UITokens.SPACE_MD)
+	_ov_bottom_right = _make_label("", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
 	_ov_bottom_right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_ov_bottom_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_ov_bottom_right.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_ov_bottom_right.offset_right = -UITokens.COMPACT_PAD_W
-	_ov_bottom_right.offset_bottom = -UITokens.COMPACT_PAD_H
+	_ov_bottom_right.offset_right = -UITokens.SPACE_LG
+	_ov_bottom_right.offset_bottom = -UITokens.SPACE_MD
 	_tip_panel = PanelContainer.new()
 	_tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tip = _make_label("", UITokens.SIZE_DATA_VALUE, UITokens.GREY_100, true)
+	_tip = _make_label("", UITokens.SIZE_DATA, UITokens.TEXT_PRIMARY, true)
 	_tip_panel.add_child(_tip)
 	_tip_panel.visible = false
 	for c in [_ov_top_left, _ov_bottom_right, _tip_panel]:
@@ -635,9 +635,9 @@ func _build_view() -> void:
 	var tools := HBoxContainer.new()
 	tools.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	tools.offset_left = UITokens.COMPACT_PAD_W
-	tools.offset_bottom = -UITokens.COMPACT_PAD_H
-	tools.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	tools.offset_left = UITokens.SPACE_LG
+	tools.offset_bottom = -UITokens.SPACE_MD
+	tools.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	_centre.add_child(tools)
 	_btn_select = _make_button("SELECT", func() -> void: model.set_tool(&"select" if model.tool == &"build" else &"build"))
 	_btn_auto = _make_button("AUTO-TURN", func() -> void:
@@ -652,19 +652,19 @@ func _build_view() -> void:
 # ─── Build: panels ───────────────────────────────────────────────────────────
 
 func _build_top_bar() -> void:
-	var bar := _ChamferPanel.new()
+	var bar := _panel_box()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = UITokens.BUILDER_GAP
-	bar.offset_right = -UITokens.BUILDER_GAP
-	bar.offset_top = UITokens.BUILDER_GAP
-	bar.offset_bottom = UITokens.BUILDER_GAP + UITokens.BUILDER_TOP_H
+	bar.offset_left = UITokens.SPACE_SM
+	bar.offset_right = -UITokens.SPACE_SM
+	bar.offset_top = UITokens.SPACE_SM
+	bar.offset_bottom = UITokens.SPACE_SM + UITokens.BUILDER_TOP_H
 	add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UITokens.COMPACT_PAD_W)
+	row.add_theme_constant_override("separation", UITokens.SPACE_LG)
 	bar.add_child(_pad(row))
 
-	var mode := _make_label("BUILDER", UITokens.SIZE_SHIP_NAME, UITokens.ACCENT)
-	UITokens.apply_font_label_weight(mode, UITokens.SIZE_SHIP_NAME, 700)
+	var mode := _make_label("BUILDER", UITokens.SIZE_TITLE, UITokens.ACCENT)
+	UITokens.apply_font_label_weight(mode, UITokens.SIZE_TITLE, UITokens.WEIGHT_BOLD)
 	row.add_child(mode)
 	# Construction method: display only in S3.
 	var in_place := _make_button("IN PLACE", Callable())
@@ -678,14 +678,13 @@ func _build_top_bar() -> void:
 	_name_edit.text = UITokens.BUILDER_DEFAULT_ID
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_edit.custom_minimum_size.x = UITokens.BUILDER_NAME_MIN_W
-	_name_edit.add_theme_font_override("font", UITokens.get_font_data())
-	_name_edit.add_theme_font_size_override("font_size", UITokens.SIZE_DATA_VALUE)
+	UITokens.style_field(_name_edit)
 	_name_edit.text_changed.connect(func(_t: String) -> void:
 		_overwrite_armed = ""
 		_refresh_title())
 	_name_edit.text_submitted.connect(func(_t: String) -> void: _name_edit.release_focus())
 	row.add_child(_name_edit)
-	_title_name = _make_label("", UITokens.SIZE_COORD, UITokens.GREY_50, true)
+	_title_name = _make_label("", UITokens.SIZE_DATA_SMALL, UITokens.TEXT_MUTED, true)
 	row.add_child(_title_name)
 	row.add_child(_make_button("LOAD A", load_reference))
 	row.add_child(_make_button("RESET", reset_station))
@@ -697,29 +696,29 @@ func _build_top_bar() -> void:
 
 
 func _build_left_panel() -> void:
-	var panel := _ChamferPanel.new()
+	var panel := _panel_box()
 	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	panel.offset_left = UITokens.BUILDER_GAP
-	panel.offset_right = UITokens.BUILDER_GAP + UITokens.BUILDER_LEFT_W
-	panel.offset_top = UITokens.BUILDER_TOP_H + UITokens.BUILDER_GAP * 2
-	panel.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.BUILDER_GAP)
+	panel.offset_left = UITokens.SPACE_SM
+	panel.offset_right = UITokens.SPACE_SM + UITokens.BUILDER_LEFT_W
+	panel.offset_top = UITokens.BUILDER_TOP_H + UITokens.SPACE_SM * 2
+	panel.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.SPACE_SM)
 	add_child(panel)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	col.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	panel.add_child(_pad(col))
 
 	var head := HBoxContainer.new()
-	head.add_child(_make_label("MODULES", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50))
+	head.add_child(_make_label("MODULES", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_remain_tag = _make_label("", UITokens.SIZE_PANEL_HDR, UITokens.GREY_80)
+	_remain_tag = _make_label("", UITokens.SIZE_LABEL, UITokens.TEXT_SECONDARY)
 	head.add_child(_remain_tag)
 	col.add_child(head)
 
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", UITokens.BUILDER_GAP)
-	flow.add_theme_constant_override("v_separation", UITokens.BUILDER_GAP)
+	flow.add_theme_constant_override("h_separation", UITokens.SPACE_SM)
+	flow.add_theme_constant_override("v_separation", UITokens.SPACE_SM)
 	col.add_child(flow)
 	for r in UITokens.BUILDER_ROLES:
 		var role: String = r
@@ -735,38 +734,38 @@ func _build_left_panel() -> void:
 	col.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	_list.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	scroll.add_child(_list)
 	set_meta("chip_flow", flow)
 
 
 func _build_right_panel() -> void:
-	var panel := _ChamferPanel.new()
+	var panel := _panel_box()
 	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	panel.offset_left = -(UITokens.BUILDER_GAP + UITokens.BUILDER_RIGHT_W)
-	panel.offset_right = -UITokens.BUILDER_GAP
-	panel.offset_top = UITokens.BUILDER_TOP_H + UITokens.BUILDER_GAP * 2
-	panel.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.BUILDER_GAP)
+	panel.offset_left = -(UITokens.SPACE_SM + UITokens.BUILDER_RIGHT_W)
+	panel.offset_right = -UITokens.SPACE_SM
+	panel.offset_top = UITokens.BUILDER_TOP_H + UITokens.SPACE_SM * 2
+	panel.offset_bottom = -(UITokens.BUILDER_BOTTOM_H + UITokens.SPACE_SM)
 	add_child(panel)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	col.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	panel.add_child(_pad(col))
 
 	var head := HBoxContainer.new()
-	head.add_child(_make_label("CORE CAPACITY", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50))
+	head.add_child(_make_label("CORE CAPACITY", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	_core_name = _make_label("", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50)
+	_core_name = _make_label("", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
 	head.add_child(_core_name)
 	col.add_child(head)
 
 	var nums := HBoxContainer.new()
-	_cap_used = _make_label("0", UITokens.SIZE_MODE_NAME, UITokens.GREY_100)
-	UITokens.apply_font_label_weight(_cap_used, UITokens.SIZE_MODE_NAME, 700)
-	_cap_max = _make_label("/ 0", UITokens.SIZE_DATA_VALUE, UITokens.GREY_50, true)
+	_cap_used = _make_label("0", UITokens.SIZE_DISPLAY, UITokens.TEXT_PRIMARY)
+	UITokens.apply_font_label_weight(_cap_used, UITokens.SIZE_DISPLAY, UITokens.WEIGHT_BOLD)
+	_cap_max = _make_label("/ 0", UITokens.SIZE_DATA, UITokens.TEXT_MUTED, true)
 	_cap_max.size_flags_vertical = Control.SIZE_SHRINK_END
-	nums.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	nums.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	nums.add_child(_cap_used)
 	nums.add_child(_cap_max)
 	col.add_child(nums)
@@ -775,19 +774,20 @@ func _build_right_panel() -> void:
 
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", UITokens.COMPACT_PAD_W)
+	grid.add_theme_constant_override("h_separation", UITokens.SPACE_LG)
 	col.add_child(grid)
 	for key in ["MODULES", "LINKS", "OPEN SOCKETS", "BERTHS", "FOOTPRINT"]:
-		var name_l := _make_label(key, UITokens.SIZE_DATA_LABEL, UITokens.GREY_50)
+		var name_l := _make_label(key, UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(name_l)
-		var val := _make_label("", UITokens.SIZE_DATA_VALUE, UITokens.GREY_100, true)
+		var val := _make_label("", UITokens.SIZE_DATA, UITokens.TEXT_PRIMARY, true)
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(val)
 		_stats[key] = val
 
-	var layers := HBoxContainer.new()
-	layers.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	var layers := HFlowContainer.new()
+	layers.add_theme_constant_override("h_separation", UITokens.SPACE_SM)
+	layers.add_theme_constant_override("v_separation", UITokens.SPACE_SM)
 	col.add_child(layers)
 	for pair in [["sockets", "SOCKETS"], ["lanes", "DOCK LANES"], ["grid", "GRID"]]:
 		var key: String = pair[0]
@@ -800,10 +800,10 @@ func _build_right_panel() -> void:
 		_layer_chips[key] = chip
 
 	_inspector = VBoxContainer.new()
-	_inspector.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	_inspector.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	col.add_child(_inspector)
 
-	col.add_child(_make_label("LOG", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50))
+	col.add_child(_make_label("LOG", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	_log_box = VBoxContainer.new()
 	col.add_child(_log_box)
 
@@ -811,10 +811,10 @@ func _build_right_panel() -> void:
 func _build_hints() -> void:
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_left = UITokens.BUILDER_GAP * 2
+	row.offset_left = UITokens.SPACE_SM * 2
 	row.offset_top = -UITokens.BUILDER_BOTTOM_H
 	row.offset_bottom = -UITokens.BUILDER_KEYCAP_PAD
-	row.add_theme_constant_override("separation", UITokens.COMPACT_PAD_W)
+	row.add_theme_constant_override("separation", UITokens.SPACE_LG)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	for pair in [["Click", "place"], ["R", "rotate"], ["V", "select tool"], ["Del", "remove selected"],
@@ -822,15 +822,15 @@ func _build_hints() -> void:
 		var cap := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = UITokens.SURFACE
-		sb.border_color = UITokens.GREY_20
-		sb.set_border_width_all(int(UITokens.BUILDER_BORDER_PX))
+		sb.border_color = UITokens.BORDER
+		sb.set_border_width_all(int(UITokens.BORDER_PX))
 		sb.set_content_margin_all(UITokens.BUILDER_KEYCAP_PAD)
 		cap.add_theme_stylebox_override("panel", sb)
-		cap.add_child(_make_label(pair[0], UITokens.SIZE_COORD, UITokens.GREY_80, true))
+		cap.add_child(_make_label(pair[0], UITokens.SIZE_DATA_SMALL, UITokens.TEXT_SECONDARY, true))
 		var item := HBoxContainer.new()
-		item.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+		item.add_theme_constant_override("separation", UITokens.SPACE_SM)
 		item.add_child(cap)
-		item.add_child(_make_label(pair[1], UITokens.SIZE_COORD, UITokens.GREY_50, true))
+		item.add_child(_make_label(pair[1], UITokens.SIZE_DATA_SMALL, UITokens.TEXT_MUTED, true))
 		row.add_child(item)
 
 
@@ -887,13 +887,13 @@ func _make_row(def: StationModuleDefinition) -> Button:
 	var hb := HBoxContainer.new()
 	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.offset_left = UITokens.BUILDER_GAP
-	hb.offset_right = -UITokens.BUILDER_GAP
-	hb.add_theme_constant_override("separation", UITokens.BUILDER_GAP)
+	hb.offset_left = UITokens.SPACE_SM
+	hb.offset_right = -UITokens.SPACE_SM
+	hb.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	if no_fit:
 		hb.modulate = Color(1.0, 1.0, 1.0, UITokens.BUILDER_DIM_ALPHA)
 	b.add_child(hb)
-	var thumb := _Thumb.new(def)
+	var thumb := _Thumb.new(def, model.module_id == def.id and model.tool == &"build")
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(thumb)
 	var names := VBoxContainer.new()
@@ -901,22 +901,23 @@ func _make_row(def: StationModuleDefinition) -> Button:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.custom_minimum_size.x = 0.0
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
-	var nm := _make_label(def.display_name.to_upper(), UITokens.SIZE_ROSTER_NAME, UITokens.GREY_100)
+	var nm := _make_label(def.display_name.to_upper(), UITokens.SIZE_LABEL, UITokens.TEXT_PRIMARY)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var meta := _make_label("%d×%d · %d×%d m" % [def.size_cells.x, def.size_cells.z,
 			int(def.size_cells.x * _cfg.grid_unit), int(def.size_cells.z * _cfg.grid_unit)],
-			UITokens.SIZE_COORD, UITokens.GREY_50, true)
+			UITokens.SIZE_DATA_SMALL, UITokens.TEXT_MUTED, true)
+	meta.clip_text = true
 	names.add_child(nm)
 	names.add_child(meta)
 	hb.add_child(names)
 	var load_box := VBoxContainer.new()
 	load_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	load_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var num := _make_label(str(def.capacity if is_core else def.load_cost), UITokens.SIZE_DATA_VALUE,
-			UITokens.HOSTILE if no_fit else UITokens.GREY_100, true)
+	var num := _make_label(str(def.capacity if is_core else def.load_cost), UITokens.SIZE_DATA,
+			UITokens.STATUS_DANGER if no_fit else UITokens.TEXT_PRIMARY, true)
 	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var unit_l := _make_label("CAPACITY" if is_core else "LOAD", UITokens.SIZE_BUTTON_LBL, UITokens.GREY_50)
+	var unit_l := _make_label("CAP" if is_core else "LOAD", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
 	unit_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	load_box.add_child(num)
 	load_box.add_child(unit_l)
@@ -969,16 +970,16 @@ func _refresh_inspector() -> void:
 	var m: Dictionary = model.layout.modules[i]
 	var def: StationModuleDefinition = m["def"]
 	var head := HBoxContainer.new()
-	head.add_child(_make_label("SELECTED", UITokens.SIZE_PANEL_HDR, UITokens.GREY_50))
+	head.add_child(_make_label("SELECTED", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	head.add_child(_make_label("#%d" % i, UITokens.SIZE_PANEL_HDR, UITokens.GREY_50))
+	head.add_child(_make_label("#%d" % i, UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	_inspector.add_child(head)
-	_inspector.add_child(_make_label(def.display_name.to_upper(), UITokens.SIZE_ROSTER_NAME, UITokens.GREY_100))
+	_inspector.add_child(_make_label(def.display_name.to_upper(), UITokens.SIZE_LABEL, UITokens.TEXT_PRIMARY))
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", UITokens.COMPACT_PAD_W)
+	grid.add_theme_constant_override("h_separation", UITokens.SPACE_LG)
 	_inspector.add_child(grid)
 	var cell: Vector3i = m["cell"]
 	var rows: Array = [
@@ -988,18 +989,18 @@ func _refresh_inspector() -> void:
 		["CELL", "%d, %d · turn %d" % [cell.x, cell.z, m["rotation"]]],
 	]
 	for r in rows:
-		var name_l := _make_label(r[0], UITokens.SIZE_DATA_LABEL, UITokens.GREY_50)
+		var name_l := _make_label(r[0], UITokens.SIZE_LABEL, UITokens.TEXT_MUTED)
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(name_l)
-		var val := _make_label(r[1], UITokens.SIZE_DATA_VALUE, UITokens.GREY_100, true)
+		var val := _make_label(r[1], UITokens.SIZE_DATA, UITokens.TEXT_PRIMARY, true)
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(val)
-	grid.add_child(_make_label("STAGE", UITokens.SIZE_DATA_LABEL, UITokens.GREY_50))
+	grid.add_child(_make_label("STAGE", UITokens.SIZE_LABEL, UITokens.TEXT_MUTED))
 	var stage_row := HBoxContainer.new()
 	stage_row.alignment = BoxContainer.ALIGNMENT_END
 	var stage: int = m["stage"]
 	stage_row.add_child(_make_button("-", func() -> void: model.set_stage(i, stage - 1)))
-	var sv := _make_label(str(stage), UITokens.SIZE_DATA_VALUE, UITokens.GREY_100, true)
+	var sv := _make_label(str(stage), UITokens.SIZE_DATA, UITokens.TEXT_PRIMARY, true)
 	stage_row.add_child(sv)
 	stage_row.add_child(_make_button("+", func() -> void: model.set_stage(i, stage + 1)))
 	grid.add_child(stage_row)
@@ -1021,15 +1022,15 @@ func _refresh_log() -> void:
 	_clear(_log_box)
 	for e in _log:
 		var kind: String = e["kind"]
-		var col: Color = UITokens.GREY_80
+		var col: Color = UITokens.TEXT_SECONDARY
 		if kind == "ok":
 			col = UITokens.ACCENT
 		elif kind == "bad":
-			col = UITokens.HOSTILE
+			col = UITokens.STATUS_DANGER
 		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", UITokens.COMPACT_PAD_H)
-		line.add_child(_make_label(e["time"], UITokens.SIZE_COORD, UITokens.GREY_50, true))
-		var t := _make_label(e["msg"], UITokens.SIZE_COORD, col, true)
+		line.add_theme_constant_override("separation", UITokens.SPACE_MD)
+		line.add_child(_make_label(e["time"], UITokens.SIZE_DATA_SMALL, UITokens.TEXT_MUTED, true))
+		var t := _make_label(e["msg"], UITokens.SIZE_DATA_SMALL, col, true)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size.x = 1.0
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1041,10 +1042,10 @@ func _refresh_log() -> void:
 
 func _pad(child: Control) -> MarginContainer:
 	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_left", UITokens.BUILDER_PANEL_PAD)
-	m.add_theme_constant_override("margin_right", UITokens.BUILDER_PANEL_PAD)
-	m.add_theme_constant_override("margin_top", UITokens.BUILDER_PANEL_PAD)
-	m.add_theme_constant_override("margin_bottom", UITokens.BUILDER_PANEL_PAD)
+	m.add_theme_constant_override("margin_left", UITokens.SPACE_MD)
+	m.add_theme_constant_override("margin_right", UITokens.SPACE_MD)
+	m.add_theme_constant_override("margin_top", UITokens.SPACE_MD)
+	m.add_theme_constant_override("margin_bottom", UITokens.SPACE_MD)
 	m.add_child(child)
 	return m
 
@@ -1071,50 +1072,26 @@ func _make_button(text: String, on_press: Callable) -> Button:
 	return b
 
 
+func _panel_box() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITokens.panel_style())
+	return p
+
+
 func _style_button(b: Button, active: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UITokens.ACCENT_FAINT if active else UITokens.SURFACE
-	sb.border_color = UITokens.ACCENT if active else UITokens.GREY_20
-	sb.set_border_width_all(int(UITokens.BUILDER_BORDER_PX))
-	sb.set_content_margin_all(UITokens.BUILDER_GAP)
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		b.add_theme_stylebox_override(state, sb)
-	var fg: Color = UITokens.ACCENT if active else UITokens.GREY_80
-	b.add_theme_color_override("font_color", fg)
-	b.add_theme_color_override("font_hover_color", UITokens.GREY_100)
-	b.add_theme_color_override("font_pressed_color", UITokens.GREY_100)
-	b.add_theme_color_override("font_disabled_color", UITokens.GREY_50 if not active else fg)
-	var font: Font = UITokens.get_font_label()
-	if font != null:
-		b.add_theme_font_override("font", font)
-	b.add_theme_font_size_override("font_size", UITokens.SIZE_BUTTON_LBL)
+	UITokens.style_button(b, active)
 
 
 func _style_tip(ok: bool) -> void:
 	if not _tip_boxes.has(ok):
-		var color: Color = UITokens.ACCENT if ok else UITokens.HOSTILE
+		var color: Color = UITokens.ACCENT if ok else UITokens.STATUS_DANGER
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = UITokens.SURFACE_RAISED
 		sb.border_color = color
-		sb.set_border_width_all(int(UITokens.BUILDER_BORDER_PX))
-		sb.set_content_margin_all(UITokens.BUILDER_GAP)
+		sb.set_border_width_all(int(UITokens.BORDER_PX))
+		sb.set_content_margin_all(UITokens.SPACE_SM)
 		_tip_boxes[ok] = sb
 	_tip_panel.add_theme_stylebox_override("panel", _tip_boxes[ok])
-
-
-## Panel with the two corners clipped by UITokens.CLIP_SIZE.
-class _ChamferPanel extends PanelContainer:
-	func _init() -> void:
-		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-
-	func _draw() -> void:
-		var c: float = float(UITokens.CLIP_SIZE)
-		var s: Vector2 = size
-		var pts := PackedVector2Array([Vector2(c, 0.0), Vector2(s.x, 0.0), Vector2(s.x, s.y - c),
-				Vector2(s.x - c, s.y), Vector2(0.0, s.y), Vector2(0.0, c)])
-		draw_colored_polygon(pts, UITokens.SURFACE)
-		pts.append(pts[0])
-		draw_polyline(pts, UITokens.GREY_20, UITokens.BUILDER_BORDER_PX)
 
 
 ## Capacity bar: used load, and a preview of the ghost's load after it.
@@ -1133,34 +1110,36 @@ class _CapBar extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), UITokens.GREY_08)
-		draw_rect(Rect2(Vector2.ZERO, size), UITokens.GREY_20, false, UITokens.BUILDER_BORDER_PX)
+		draw_rect(Rect2(Vector2.ZERO, size), UITokens.FILL_SUBTLE)
+		draw_rect(Rect2(Vector2.ZERO, size), UITokens.BORDER, false, UITokens.BORDER_PX)
 		if _cap <= 0:
 			return
 		var f: float = clampf(float(_used) / _cap, 0.0, 1.0)
 		var col: Color = UITokens.ACCENT
 		if f > UITokens.BUILDER_BAR_CRIT:
-			col = UITokens.STATUS_CRITICAL
+			col = UITokens.STATUS_DANGER
 		elif f > UITokens.BUILDER_BAR_WARN:
-			col = UITokens.STATUS_POWER
+			col = UITokens.STATUS_WARNING
 		draw_rect(Rect2(0.0, 0.0, size.x * f, size.y), col)
 		if _pre > 0:
 			var over: bool = _used + _pre > _cap
 			var pf: float = (1.0 - f) if over else float(_pre) / _cap
-			var pc: Color = UITokens.HOSTILE if over else Color(col, UITokens.BUILDER_PREVIEW_ALPHA)
+			var pc: Color = UITokens.STATUS_DANGER if over else Color(col, UITokens.BUILDER_PREVIEW_ALPHA)
 			draw_rect(Rect2(size.x * f, 0.0, size.x * pf, size.y), pc)
 
 
 ## Module thumbnail: flat footprint in the role colour, with a dot on every socket.
 class _Thumb extends Control:
 	var _def: StationModuleDefinition
+	var _selected: bool
 
-	func _init(def: StationModuleDefinition) -> void:
+	func _init(def: StationModuleDefinition, selected: bool) -> void:
 		_def = def
+		_selected = selected
 		custom_minimum_size = Vector2(UITokens.BUILDER_THUMB_W, UITokens.BUILDER_THUMB_W)
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), UITokens.GREY_08)
+		draw_rect(Rect2(Vector2.ZERO, size), UITokens.FILL_SUBTLE)
 		var cells: Array[Vector3i] = _def.footprint()
 		var w: int = 1
 		var h: int = 1
@@ -1170,11 +1149,11 @@ class _Thumb extends Control:
 		var pad: float = float(UITokens.BUILDER_THUMB_PAD)
 		var scale: float = (size.x - 2.0 * pad) / float(maxi(w, h))
 		var origin := Vector2((size.x - w * scale) * 0.5, (size.y - h * scale) * 0.5)
-		var col: Color = UITokens.BUILDER_ROLE_COLOR.get(_def.role, UITokens.GREY_50)
+		var col: Color = UITokens.ACCENT if _selected else UITokens.TEXT_MUTED
 		for c in cells:
 			var r := Rect2(origin + Vector2(c.x, c.z) * scale, Vector2(scale, scale))
 			draw_rect(r, Color(col, UITokens.BUILDER_THUMB_FILL_ALPHA))
-			draw_rect(r, col, false, UITokens.BUILDER_BORDER_PX)
+			draw_rect(r, col, false, UITokens.BORDER_PX)
 		for s in _def.sockets:
 			var dir: Vector3i = StationLayout.face_dir(s.face)
 			var p := origin + Vector2(s.cell.x + 0.5 + dir.x * 0.5, s.cell.z + 0.5 + dir.z * 0.5) * scale

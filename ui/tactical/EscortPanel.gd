@@ -29,13 +29,20 @@ func _ready() -> void:
 func _build_ui() -> void:
 	custom_minimum_size = Vector2(200, 100)
 
+	var bg := UITokens.panel_style()
+	bg.set_content_margin_all(UITokens.SPACE_MD)
+	add_theme_stylebox_override("panel", bg)
+
 	var root := VBoxContainer.new()
 	root.name = "Root"
+	root.add_theme_constant_override("separation", UITokens.SPACE_SM)
 	add_child(root)
 
 	# Title
 	var title := Label.new()
-	title.text = "Escort Queue"
+	title.text = "ESCORT QUEUE"
+	title.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(title, UITokens.SIZE_LABEL)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(title)
 
@@ -44,17 +51,14 @@ func _build_ui() -> void:
 	stance_row.name = "StanceRow"
 	root.add_child(stance_row)
 
-	var stance_label := Label.new()
-	stance_label.text = "Stance:"
-	stance_row.add_child(stance_label)
-
-	var stance_names := ["Hold", "Def", "Agg"]
+	var stance_names := ["HOLD", "DEF", "AGG"]
 	for i in stance_names.size():
 		var btn := Button.new()
 		btn.text = stance_names[i]
 		btn.toggle_mode = true
 		btn.button_pressed = (i == _current_stance)
 		btn.pressed.connect(_on_stance_button_pressed.bind(i))
+		UITokens.style_button(btn, i == _current_stance, true)
 		stance_row.add_child(btn)
 		_stance_buttons.append(btn)
 
@@ -87,6 +91,8 @@ func _on_escort_queue_changed(ship_ids: Array) -> void:
 			label.text = "%d. %s" % [i + 1, ship.display_name]
 		else:
 			label.text = "%d. Ship #%d" % [i + 1, ship_id]
+		label.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
+		UITokens.apply_font_data(label, UITokens.SIZE_DATA)
 		_ship_list.add_child(label)
 
 
@@ -94,3 +100,4 @@ func _on_escort_stance_changed(stance: int) -> void:
 	_current_stance = stance
 	for i in _stance_buttons.size():
 		_stance_buttons[i].button_pressed = (i == stance)
+		UITokens.style_button(_stance_buttons[i], i == stance, true)

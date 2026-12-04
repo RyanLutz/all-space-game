@@ -1,674 +1,668 @@
 {
   ".claude/settings.json": {
-    "mtime": 1783742969.8963904,
-    "seen": 1795919381.402283,
+    "mtime": 1796412501.4299855,
+    "seen": 1796412901.175321,
     "ast_hash": "9a5946cde1e946ea727fa51e9816a8eb",
     "semantic_hash": ""
   },
   ".graphify_old.json": {
-    "mtime": 1783742969.8973618,
-    "seen": 1795919381.402289,
+    "mtime": 1796412501.431202,
+    "seen": 1796412901.175324,
     "ast_hash": "b5168210df85b58556fbefe43f5b7ade",
     "semantic_hash": ""
   },
   ".graphify_semantic_new.json": {
-    "mtime": 1783742969.8974276,
-    "seen": 1795919381.402291,
+    "mtime": 1796412501.431447,
+    "seen": 1796412901.1753259,
     "ast_hash": "99bf033bf580e72657f46955ebc72ed3",
     "semantic_hash": ""
   },
   ".opencode/opencode.json": {
-    "mtime": 1795669711.9470782,
-    "seen": 1795919381.402292,
+    "mtime": 1796412501.4315407,
+    "seen": 1796412901.1753259,
     "ast_hash": "0a922f17b44c3f8c872f4942f921b7f7",
     "semantic_hash": ""
   },
   ".vscode/settings.json": {
-    "mtime": 1783742969.8977723,
-    "seen": 1795919381.402292,
+    "mtime": 1796412501.431878,
+    "seen": 1796412901.175327,
     "ast_hash": "3aaf25f38cb7152b4fa57e353d636dce",
     "semantic_hash": ""
   },
   "All Space.csproj": {
-    "mtime": 1795529499.894507,
-    "seen": 1795919381.402293,
+    "mtime": 1796412501.43199,
+    "seen": 1796412901.175328,
     "ast_hash": "ecb68ce6abf25e1b1042680d5dba91ed",
     "semantic_hash": ""
   },
   "All Space.sln": {
-    "mtime": 1783742969.8979647,
-    "seen": 1795919381.402294,
+    "mtime": 1796412501.432113,
+    "seen": 1796412901.175328,
     "ast_hash": "3448939f7705fcca567a3f21c0fff3ac",
     "semantic_hash": ""
   },
   "addons/godot_dotnet_mcp/plugin/runtime/mcp_protocol_facts.json": {
-    "mtime": 1795529553.708719,
-    "seen": 1795919381.402294,
+    "mtime": 1796412501.473301,
+    "seen": 1796412901.175329,
     "ast_hash": "ee30393cfb45cce4d8487e272f372086",
     "semantic_hash": ""
   },
   "gameplay/weapons/ProjectileManager.cs": {
-    "mtime": 1795878438.9026818,
-    "seen": 1795919381.402295,
+    "mtime": 1796412501.8083484,
+    "seen": 1796412901.175329,
     "ast_hash": "17fc6bb0981ab169c4f75a5b517c48e8",
     "semantic_hash": ""
   },
   "opencode.json": {
-    "mtime": 1783742970.136693,
-    "seen": 1795919381.402295,
+    "mtime": 1796412501.828094,
+    "seen": 1796412901.1753302,
     "ast_hash": "6bedf4839c626a71840d3294cf74f355",
     "semantic_hash": ""
   },
   "tools/clear_godot_cache.sh": {
-    "mtime": 1783742970.1409273,
-    "seen": 1795919381.402296,
+    "mtime": 1796412501.8430614,
+    "seen": 1796412901.175331,
     "ast_hash": "74e4944b2dd1ad41d3e3d86534a7080a",
     "semantic_hash": ""
   },
   ".claude/commands/new-ship.md": {
-    "mtime": 1783742969.8960767,
-    "seen": 1795919381.402296,
+    "mtime": 1796412501.4295769,
+    "seen": 1796412901.175331,
     "ast_hash": "0e6aa895e571de0b0a8212f1b04aec81",
     "semantic_hash": ""
   },
   ".claude/commands/new-weapon.md": {
-    "mtime": 1783742969.896154,
-    "seen": 1795919381.402297,
+    "mtime": 1796412501.4296772,
+    "seen": 1796412901.175332,
     "ast_hash": "b9ea22e0a02353965d7bf49e72a77d81",
     "semantic_hash": ""
   },
   ".claude/commands/session-end.md": {
-    "mtime": 1783742969.8962047,
-    "seen": 1795919381.4022982,
+    "mtime": 1796412501.429745,
+    "seen": 1796412901.175332,
     "ast_hash": "ce411134613838a7260bacd3ae2b2a49",
     "semantic_hash": ""
   },
   ".claude/commands/spec-fleet-command.md": {
-    "mtime": 1783742969.8962767,
-    "seen": 1795919381.4022982,
+    "mtime": 1796412501.4298358,
+    "seen": 1796412901.175333,
     "ast_hash": "edc5fcbd8acc53d03261d6624ef73307",
     "semantic_hash": ""
   },
   ".claude/commands/spec-nav-controller.md": {
-    "mtime": 1783742969.8963432,
-    "seen": 1795919381.402299,
+    "mtime": 1796412501.4299278,
+    "seen": 1796412901.175333,
     "ast_hash": "9710b2eba970ad11fcf5e6ce98a035c9",
     "semantic_hash": ""
   },
   ".cursor/plans/sky_dome_lod_0_refactor_7c53874f.plan.md": {
-    "mtime": 1783742969.8965418,
-    "seen": 1795919381.402299,
+    "mtime": 1796412501.430142,
+    "seen": 1796412901.175334,
     "ast_hash": "47a5a95d79f179725a378176004385aa",
     "semantic_hash": ""
   },
   ".cursor/skills/all-space/SKILL.md": {
-    "mtime": 1783742969.8969002,
-    "seen": 1795919381.4023,
+    "mtime": 1796412501.4305704,
+    "seen": 1796412901.175334,
     "ast_hash": "27dc1a76809a497d2833049827841edc",
     "semantic_hash": ""
   },
   ".opencode/skills/all-space/SKILL.md": {
-    "mtime": 1783742969.8976865,
-    "seen": 1795919381.4023,
+    "mtime": 1796412501.4317763,
+    "seen": 1796412901.175335,
     "ast_hash": "5ebbe6ea866bdce2524429ff970c6c44",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1783742969.8978243,
-    "seen": 1795919381.4023008,
+    "mtime": 1796412501.4319355,
+    "seen": 1796412901.175335,
     "ast_hash": "e0dc4b6907364141be0896a908ddeb8f",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1795924669.26101,
-    "seen": 1795924674.5120451,
+    "mtime": 1796412501.4323554,
+    "seen": 1796412901.175336,
     "ast_hash": "70232cb04cf19feec4e5a9cee136bd13",
     "semantic_hash": ""
   },
   "addons/godot_ai/README.md": {
-    "mtime": 1795530114.6715438,
-    "seen": 1795919381.402302,
+    "mtime": 1796412501.4326844,
+    "seen": 1796412901.175336,
     "ast_hash": "2513ab4df7843e16e1afcea4bd779d11",
     "semantic_hash": ""
   },
   "addons/godot_dotnet_mcp/README.md": {
-    "mtime": 1795529553.7273102,
-    "seen": 1795919381.402303,
+    "mtime": 1796412501.46132,
+    "seen": 1796412901.175337,
     "ast_hash": "e7bea2f7ea6ca388588ed1ea6a71b37f",
     "semantic_hash": ""
   },
   "addons/godot_dotnet_mcp/README.zh-CN.md": {
-    "mtime": 1795529553.7278848,
-    "seen": 1795919381.402303,
+    "mtime": 1796412501.4613955,
+    "seen": 1796412901.175337,
     "ast_hash": "3c9e12631553edbcc3bd043cfc9b350f",
     "semantic_hash": ""
   },
   "assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/OFL.txt": {
-    "mtime": 1783742970.1000223,
-    "seen": 1795919381.402304,
+    "mtime": 1796412501.7277424,
+    "seen": 1796412901.175338,
     "ast_hash": "2e15efbea1bcc4aeeb7a44e81d3d6cab",
     "semantic_hash": ""
   },
   "assets/fonts/Orbitron,Share_Tech_Mono/Orbitron/README.txt": {
-    "mtime": 1783742970.1000955,
-    "seen": 1795919381.402304,
+    "mtime": 1796412501.7278063,
+    "seen": 1796412901.175339,
     "ast_hash": "b4bcb18a7905864207b9b12962f45930",
     "semantic_hash": ""
   },
   "assets/fonts/Orbitron,Share_Tech_Mono/Share_Tech_Mono/OFL.txt": {
-    "mtime": 1783742970.1013598,
-    "seen": 1795919381.4023051,
+    "mtime": 1796412501.7290108,
+    "seen": 1796412901.175339,
     "ast_hash": "0c2d91f2dfc9c02f4a653df90ba3c722",
     "semantic_hash": ""
   },
   "data/README.md": {
-    "mtime": 1783742970.1122074,
-    "seen": 1795919381.402306,
+    "mtime": 1796412501.7660232,
+    "seen": 1796412901.17534,
     "ast_hash": "d1b5623f2c0facf440b0ec6fd573209d",
     "semantic_hash": ""
   },
   "docs/All_Space_Project_Vision.md": {
-    "mtime": 1783742970.1159818,
-    "seen": 1795919381.402306,
+    "mtime": 1796412501.7872584,
+    "seen": 1796412901.17534,
     "ast_hash": "59c5fa244b6323f56f65c4f36f1fdf06",
     "semantic_hash": ""
   },
   "docs/SYSTEMS.md": {
-    "mtime": 1796243715.638978,
-    "seen": 1796243719.260004,
+    "mtime": 1796412501.787614,
+    "seen": 1796412901.1753411,
     "ast_hash": "ac28f969448c4aaa72ab5961df51ebbe",
     "semantic_hash": ""
   },
   "docs/agent_brief.md": {
-    "mtime": 1796298678.30899,
-    "seen": 1796298682.133852,
-    "ast_hash": "aa4b009e6df2e8a75494e5ce5814e646",
+    "mtime": 1796412889.7005553,
+    "seen": 1796412901.1753411,
+    "ast_hash": "f0f41e412f6290814667afcebe52fd90",
     "semantic_hash": ""
   },
   "docs/architecture-overhaul-prompt.md": {
-    "mtime": 1783742970.116251,
-    "seen": 1795919381.402308,
+    "mtime": 1796412501.7879999,
+    "seen": 1796412901.175342,
     "ast_hash": "59ade389064a369e6ab30d4ccb73f9dc",
     "semantic_hash": ""
   },
   "docs/decisions_log.md": {
-    "mtime": 1796298678.3093092,
-    "seen": 1796298682.133854,
-    "ast_hash": "dbd16e35bfa5a87fecdcd48f4d2fdf1a",
+    "mtime": 1796412884.7060776,
+    "seen": 1796412901.175342,
+    "ast_hash": "f8c061f2cb5019fdf9215d60f0bed024",
     "semantic_hash": ""
   },
   "docs/development_guide.md": {
-    "mtime": 1783742970.1165977,
-    "seen": 1795919381.4023092,
+    "mtime": 1796412501.7899632,
+    "seen": 1796412901.175343,
     "ast_hash": "8b23f7e4bfe611a7ba2873592db4d1ff",
     "semantic_hash": ""
   },
   "docs/phase_plan-combat_vfx.md": {
-    "mtime": 1783742970.1166787,
-    "seen": 1795919381.4023092,
+    "mtime": 1796412501.7901912,
+    "seen": 1796412901.175343,
     "ast_hash": "59c5621c42b7bacbb06eefdcb9ab7cca",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-ai_flight_refactor.md": {
-    "mtime": 1783742970.116823,
-    "seen": 1795919381.402314,
+    "mtime": 1796412501.7911127,
+    "seen": 1796412901.1753469,
     "ast_hash": "87135dbc34c82266fd913ebafb0703fc",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-ai_patrol_behavior.md": {
-    "mtime": 1783742970.1169252,
-    "seen": 1795919381.402314,
+    "mtime": 1796412501.791202,
+    "seen": 1796412901.1753469,
     "ast_hash": "a6d7679a4308a2b9bf9fdb7e01d4daed",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-camera_system.md": {
-    "mtime": 1783742970.1170266,
-    "seen": 1795919381.402315,
+    "mtime": 1796412501.7913938,
+    "seen": 1796412901.175348,
     "ast_hash": "b873f6157e79f5127ea0f3d5e5d2d7b6",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-chunk_streamer.md": {
-    "mtime": 1783742970.1171143,
-    "seen": 1795919381.402316,
+    "mtime": 1796412501.7914689,
+    "seen": 1796412901.175348,
     "ast_hash": "1e678e7500829fff6b1d051d89971ac1",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-combat_vfx.md": {
-    "mtime": 1783742970.1172051,
-    "seen": 1795919381.402316,
+    "mtime": 1796412501.7921753,
+    "seen": 1796412901.175349,
     "ast_hash": "1268da2634a1eac9266c55286cc8df52",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-fleet_command.md": {
-    "mtime": 1783742970.1173012,
-    "seen": 1795919381.402317,
+    "mtime": 1796412501.7922661,
+    "seen": 1796412901.175349,
     "ast_hash": "1d9d419b252ddddab1b596fc6584a3aa",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-galaxy_map.md": {
-    "mtime": 1783742970.117392,
-    "seen": 1795919381.402317,
+    "mtime": 1796412501.7923417,
+    "seen": 1796412901.17535,
     "ast_hash": "0ce95e5c2e142633e10538ab021a4360",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-game_event_bus_signals.md": {
-    "mtime": 1783742970.117494,
-    "seen": 1795919381.402318,
+    "mtime": 1796412501.7924397,
+    "seen": 1796412901.17535,
     "ast_hash": "96e40f3f08568fd88ed56901af55d425",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-nav_controller.md": {
-    "mtime": 1783742970.117587,
-    "seen": 1795919381.402318,
+    "mtime": 1796412501.7926276,
+    "seen": 1796412901.1753511,
     "ast_hash": "e262da6c70f74a8c5916930be86d30f3",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-performance_monitor.md": {
-    "mtime": 1783742970.1176538,
-    "seen": 1795919381.4023192,
+    "mtime": 1796412501.7927086,
+    "seen": 1796412901.1753511,
     "ast_hash": "e9581aa239c80b5f6e53bc9503639043",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-physics_and_movement.md": {
-    "mtime": 1783742970.1177518,
-    "seen": 1795919381.4023192,
+    "mtime": 1796412501.792793,
+    "seen": 1796412901.175352,
     "ast_hash": "eb1d04b15759f6708ee5cc9f407e9333",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-ship_system.md": {
-    "mtime": 1783742970.1178858,
-    "seen": 1795919381.40232,
+    "mtime": 1796412501.7931464,
+    "seen": 1796412901.175352,
     "ast_hash": "57a21167afc6c9e37f110b8aeceb2432",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-ship_viewer.md": {
-    "mtime": 1783742970.1179783,
-    "seen": 1795919381.40232,
+    "mtime": 1796412501.7932441,
+    "seen": 1796412901.175353,
     "ast_hash": "03e2819769684b7d202c8a14a39a1311",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-solar_system.md": {
-    "mtime": 1783742970.1180594,
-    "seen": 1795919381.4023209,
+    "mtime": 1796412501.7933192,
+    "seen": 1796412901.175353,
     "ast_hash": "a7c5776a8fb59809aa00a4497da5f292",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-ui_design.md": {
-    "mtime": 1783742970.118155,
-    "seen": 1795919381.4023209,
+    "mtime": 1796412501.793529,
+    "seen": 1796412901.175354,
     "ast_hash": "0d421444de568530d797f8506cfeca2b",
     "semantic_hash": ""
   },
   "docs/spec/.archive/feature_spec-weapons_and_projectiles.md": {
-    "mtime": 1783742970.1182675,
-    "seen": 1795919381.4023218,
+    "mtime": 1796412501.793625,
+    "seen": 1796412901.175354,
     "ast_hash": "efecf4af178fdc21421b36b601f41f73",
     "semantic_hash": ""
   },
   "docs/spec/core_spec.md": {
-    "mtime": 1796262311.4707344,
-    "seen": 1796298682.133871,
+    "mtime": 1796412501.7941854,
+    "seen": 1796412901.175356,
     "ast_hash": "79768af5b69311c56cac11b8bc763648",
     "semantic_hash": ""
   },
   "docs/spec/feature_spec-pilot_galaxy_transition.md": {
-    "mtime": 1795893781.8675954,
-    "seen": 1795919381.402324,
+    "mtime": 1796412501.7942777,
+    "seen": 1796412901.175356,
     "ast_hash": "0fba40eeeea54e9dcc531cfc5887e639",
     "semantic_hash": ""
   },
   "docs/spec/system-ai/system-ai_behavior.md": {
-    "mtime": 1796264681.4010735,
-    "seen": 1796298682.133872,
+    "mtime": 1796412501.7944915,
+    "seen": 1796412901.1753569,
     "ast_hash": "528bad6a0a6866d8f946b2b24a272c02",
     "semantic_hash": ""
   },
   "docs/spec/system-ai/system-ai_pilot.md": {
-    "mtime": 1796264809.1442578,
-    "seen": 1796298682.133873,
+    "mtime": 1796412501.794676,
+    "seen": 1796412901.1753569,
     "ast_hash": "23fe400b19139d29d06f998ed16d9f6b",
     "semantic_hash": ""
   },
   "docs/spec/system-camera/system-camera.md": {
-    "mtime": 1796094153.8085253,
-    "seen": 1796095149.104243,
+    "mtime": 1796412501.7949507,
+    "seen": 1796412901.175358,
     "ast_hash": "73abc5bc7e715f3fb281f29fb9c2f124",
     "semantic_hash": ""
   },
   "docs/spec/system-galaxy_map/system-galaxy_map.md": {
-    "mtime": 1795893726.4680514,
-    "seen": 1795919381.402326,
+    "mtime": 1796412501.7950695,
+    "seen": 1796412901.175358,
     "ast_hash": "c5ae62b72e18d9b9c2900eaa112c42de",
     "semantic_hash": ""
   },
   "docs/spec/system-game_event_bus/SIGNAL_CATALOG.md": {
-    "mtime": 1796263249.8839827,
-    "seen": 1796298682.133875,
+    "mtime": 1796412501.7952628,
+    "seen": 1796412901.175359,
     "ast_hash": "ecff1059bff8a5526f4c7794d0c05c86",
     "semantic_hash": ""
   },
   "docs/spec/system-game_event_bus/system-game_event_bus.md": {
-    "mtime": 1796263249.883363,
-    "seen": 1796298682.133875,
+    "mtime": 1796412501.7954574,
+    "seen": 1796412901.175359,
     "ast_hash": "9abc74001d65c4abfb5d7532204372b4",
     "semantic_hash": ""
   },
   "docs/spec/system-performance_monitor/system-performance_monitor.md": {
-    "mtime": 1795880425.9129367,
-    "seen": 1795919381.4023309,
+    "mtime": 1796412501.7965865,
+    "seen": 1796412901.175362,
     "ast_hash": "c4ace214e3c59b37ebc18abcd72bef9e",
     "semantic_hash": ""
   },
   "docs/spec/system-physics/system-physics_and_movement.md": {
-    "mtime": 1796263249.8813853,
-    "seen": 1796298682.133879,
+    "mtime": 1796412501.7967923,
+    "seen": 1796412901.175363,
     "ast_hash": "59274921ae47df2915dbecfeb448c27d",
     "semantic_hash": ""
   },
   "docs/spec/system-ship/system-ship.md": {
-    "mtime": 1795985336.6302114,
-    "seen": 1796005253.929557,
+    "mtime": 1796412501.7970521,
+    "seen": 1796412901.175363,
     "ast_hash": "495539087546b8af606a70fa1aed7e45",
     "semantic_hash": ""
   },
   "docs/spec/system-solar_system/system-solar_system.md": {
-    "mtime": 1796180779.4718938,
-    "seen": 1796180791.436668,
+    "mtime": 1796412501.7972953,
+    "seen": 1796412901.175363,
     "ast_hash": "733adc46338747fd114d1468a2f7ed93",
     "semantic_hash": ""
   },
   "docs/spec/system-tactical_mode/system-fleet_command.md": {
-    "mtime": 1796264681.4019089,
-    "seen": 1796298682.1338828,
+    "mtime": 1796412501.7982361,
+    "seen": 1796412901.1753652,
     "ast_hash": "b482e0d2cb97b538eb019aaa71e2edf5",
     "semantic_hash": ""
   },
   "docs/spec/system-ui/system-ui_design.md": {
-    "mtime": 1795894177.2412827,
-    "seen": 1795919381.402334,
-    "ast_hash": "36ae5f0f1862c201f917eb0836092996",
+    "mtime": 1796412759.96348,
+    "seen": 1796412901.1753652,
+    "ast_hash": "e2f0657948c6c562046ea7cd07c78b24",
     "semantic_hash": ""
   },
   "docs/spec/system-vfx/system-effects.md": {
-    "mtime": 1795980445.3041992,
-    "seen": 1796005253.929559,
+    "mtime": 1796412501.7986655,
+    "seen": 1796412901.175366,
     "ast_hash": "5614b5fa105dac577778c3d3ff8e8894",
     "semantic_hash": ""
   },
   "docs/spec/system-weapons/phase-damage_resolution.md": {
-    "mtime": 1795893937.486079,
-    "seen": 1795919381.402335,
+    "mtime": 1796412501.7987945,
+    "seen": 1796412901.175366,
     "ast_hash": "06d723ceacef39373e2196cd4ddfcc74",
     "semantic_hash": ""
   },
   "docs/spec/system-weapons/phase-heat_power_timing.md": {
-    "mtime": 1795893967.8920207,
-    "seen": 1795919381.402335,
+    "mtime": 1796412501.798884,
+    "seen": 1796412901.1753669,
     "ast_hash": "d75486ed1e385457610e1340f8ec5075",
     "semantic_hash": ""
   },
   "docs/spec/system-weapons/system-weapons_and_projectiles.md": {
-    "mtime": 1795980160.749817,
-    "seen": 1796005253.92956,
+    "mtime": 1796412501.799002,
+    "seen": 1796412901.1753669,
     "ast_hash": "03a3f0755e60894ff7873a8d31e39995",
     "semantic_hash": ""
   },
   "docs/star_system_tuning_guide.md": {
-    "mtime": 1783742970.1209779,
-    "seen": 1795919381.402336,
+    "mtime": 1796412501.7992156,
+    "seen": 1796412901.1753678,
     "ast_hash": "da043ced4a515821acadaaa49db7ed20",
     "semantic_hash": ""
   },
   "docs/todo.md": {
-    "mtime": 1796298678.309766,
-    "seen": 1796298682.133888,
-    "ast_hash": "e7f8ca8691c9cb3fe58c65e11e342cc9",
+    "mtime": 1796412884.7059731,
+    "seen": 1796412901.1753678,
+    "ast_hash": "9527bb2564c570e4f6973b3873f485a3",
     "semantic_hash": ""
   },
   "godot-ai-LICENSE.txt": {
-    "mtime": 1783742970.1270082,
-    "seen": 1795919381.402337,
+    "mtime": 1796412501.8179922,
+    "seen": 1796412901.175369,
     "ast_hash": "83c7ff4f0f3a5261b218f7b6cfff7442",
     "semantic_hash": ""
   },
   "graphify-out/memory/query_20260502_012820_why_does_gameeventbus_signal_contract_specificatio.md": {
-    "mtime": 1783742970.1365442,
-    "seen": 1795919381.402338,
+    "mtime": 1796412501.8277576,
+    "seen": 1796412901.175369,
     "ast_hash": "aa1afacbb57a6d4d1571e6c88cb893f1",
     "semantic_hash": ""
   },
   "reports/fleet_command_code_review.md": {
-    "mtime": 1783742970.1368628,
-    "seen": 1795919381.402338,
+    "mtime": 1796412501.828392,
+    "seen": 1796412901.17537,
     "ast_hash": "fae9be4b35874dce4a2b2b9d3843e7fc",
     "semantic_hash": ""
   },
   "reports/system_reviews/MASTER_SUMMARY.md": {
-    "mtime": 1783742970.1369686,
-    "seen": 1795919381.402339,
+    "mtime": 1796412501.8285048,
+    "seen": 1796412901.175371,
     "ast_hash": "bf33db042ce781e6754f781b83bdba99",
     "semantic_hash": ""
   },
   "reports/system_reviews/ai_fleet_camera_review.md": {
-    "mtime": 1783742970.13705,
-    "seen": 1795919381.4023402,
+    "mtime": 1796412501.828592,
+    "seen": 1796412901.175371,
     "ast_hash": "9e0b78d742d917718333ef38cf736f84",
     "semantic_hash": ""
   },
   "reports/system_reviews/core_infrastructure_review.md": {
-    "mtime": 1783742970.137121,
-    "seen": 1795919381.4023402,
+    "mtime": 1796412501.8286836,
+    "seen": 1796412901.175371,
     "ast_hash": "c293c0686afc9e6f6d99223cb2236676",
     "semantic_hash": ""
   },
   "reports/system_reviews/physics_ship_review.md": {
-    "mtime": 1783742970.1372101,
-    "seen": 1795919381.4023411,
+    "mtime": 1796412501.828784,
+    "seen": 1796412901.1753721,
     "ast_hash": "0e96215e27819255a9e46a121a8e5645",
     "semantic_hash": ""
   },
   "reports/system_reviews/spec_compliance_review.md": {
-    "mtime": 1783742970.1372948,
-    "seen": 1795919381.4023411,
+    "mtime": 1796412501.8288739,
+    "seen": 1796412901.1753721,
     "ast_hash": "c907905d1441b98e845da37821e5319d",
     "semantic_hash": ""
   },
   "reports/system_reviews/ui_tools_tests_review.md": {
-    "mtime": 1783742970.1373813,
-    "seen": 1795919381.4023418,
+    "mtime": 1796412501.8294327,
+    "seen": 1796412901.175373,
     "ast_hash": "9e51dd797971b7d689f75747001be3d2",
     "semantic_hash": ""
   },
   "reports/system_reviews/weapons_vfx_review.md": {
-    "mtime": 1783742970.137462,
-    "seen": 1795919381.4023418,
+    "mtime": 1796412501.8295317,
+    "seen": 1796412901.175373,
     "ast_hash": "db7a986713a658db654e1ec6084f9955",
     "semantic_hash": ""
   },
   "reports/system_reviews/world_galaxy_review.md": {
-    "mtime": 1783742970.1375651,
-    "seen": 1795919381.4023428,
+    "mtime": 1796412501.8296294,
+    "seen": 1796412901.175374,
     "ast_hash": "dd7e32a303447c1807f81b7f5f4b5e53",
     "semantic_hash": ""
   },
   "assets/blender/Fighter Base Color.png": {
-    "mtime": 1783742970.0903134,
-    "seen": 1795919381.402344,
+    "mtime": 1796412501.7092977,
+    "seen": 1796412901.1753752,
     "ast_hash": "fe151bd1ef7935aa1ea626cefb959f9e",
     "semantic_hash": ""
   },
   "assets/blender/textures/Fighter Base Color.png": {
-    "mtime": 1783742970.099324,
-    "seen": 1795919381.402345,
+    "mtime": 1796412501.726769,
+    "seen": 1796412901.175376,
     "ast_hash": "c5f68d082fcc499badaa1b759eb6aded",
     "semantic_hash": ""
   },
   "assets/textures/debug/grid.png": {
-    "mtime": 1783742970.102679,
-    "seen": 1795919381.402345,
+    "mtime": 1796412501.730563,
+    "seen": 1796412901.175376,
     "ast_hash": "ec175e27d5934c88c02b53eadc335193",
     "semantic_hash": ""
   },
   "content/ships/axum-fighter-1/model_Fighter Base Color.png": {
-    "mtime": 1783742970.106493,
-    "seen": 1795919381.402346,
+    "mtime": 1796412501.736463,
+    "seen": 1796412901.175377,
     "ast_hash": "fe151bd1ef7935aa1ea626cefb959f9e",
     "semantic_hash": ""
   },
   "debug/Screenshot_20260606_205711.png": {
-    "mtime": 1783742970.1139748,
-    "seen": 1795919381.402346,
+    "mtime": 1796412501.7796865,
+    "seen": 1796412901.1753778,
     "ast_hash": "ad8db43dd5724c64920640b59dabcfd0",
     "semantic_hash": ""
   },
   "debug/Screenshot_20260607_212850.png": {
-    "mtime": 1783742970.1144974,
-    "seen": 1795919381.402347,
+    "mtime": 1796412501.7824464,
+    "seen": 1796412901.1753778,
     "ast_hash": "bcf7cc6fca37e7ad1c528c23838f0f82",
     "semantic_hash": ""
   },
   "debug/galaxy_map.png": {
-    "mtime": 1783742970.1149528,
-    "seen": 1795919381.402347,
+    "mtime": 1796412501.7843294,
+    "seen": 1796412901.175379,
     "ast_hash": "37cd5fd821205b7a894d4a673da21a49",
     "semantic_hash": ""
   },
   "debug/zoomed-further-out.png": {
-    "mtime": 1783742970.115794,
-    "seen": 1795919381.402348,
+    "mtime": 1796412501.7864704,
+    "seen": 1796412901.175379,
     "ast_hash": "11efe5064e5121b814129662c9437aad",
     "semantic_hash": ""
   },
   "icon.svg": {
-    "mtime": 1783742970.1365979,
-    "seen": 1795919381.402348,
+    "mtime": 1796412501.8278158,
+    "seen": 1796412901.17538,
     "ast_hash": "a16f2eed1b4496c4abf03d329708ba09",
     "semantic_hash": ""
   },
   "docs/plan/audit_findings.md": {
-    "mtime": 1795668915.656233,
-    "seen": 1795919381.40231,
+    "mtime": 1796412501.7903192,
+    "seen": 1796412901.175343,
     "ast_hash": "da0ba85c8631f869087dbc26adaae245",
     "semantic_hash": ""
   },
   "docs/plan/future_design.md": {
-    "mtime": 1795733346.4148734,
-    "seen": 1795919381.4023108,
+    "mtime": 1796412501.7903671,
+    "seen": 1796412901.1753442,
     "ast_hash": "a82514e2992af211be6a01aa246d2439",
     "semantic_hash": ""
   },
   "docs/plan/pre_merge_polish.md": {
-    "mtime": 1795840432.7416553,
-    "seen": 1795919381.4023108,
+    "mtime": 1796412501.790445,
+    "seen": 1796412901.1753442,
     "ast_hash": "5e9dd60b69d5e7b4cff0cb13bc3abff7",
     "semantic_hash": ""
   },
   "docs/plan/revision_plan.md": {
-    "mtime": 1795550751.4786222,
-    "seen": 1795919381.402312,
+    "mtime": 1796412501.7905176,
+    "seen": 1796412901.175345,
     "ast_hash": "39bb4e3fe2490582b0d741a8bdd35ba3",
     "semantic_hash": ""
   },
   "docs/plan/spec_review.md": {
-    "mtime": 1795894291.3645055,
-    "seen": 1795919381.402312,
+    "mtime": 1796412501.7905939,
+    "seen": 1796412901.175345,
     "ast_hash": "3f4be30fdfaad120a433ecf144af3711",
     "semantic_hash": ""
   },
   "docs/spec/.archive/CODE_CLEANUP_SPEC.md": {
-    "mtime": 1783742970.1185176,
-    "seen": 1795919381.402313,
+    "mtime": 1796412501.7908504,
+    "seen": 1796412901.175346,
     "ast_hash": "02af3c2cb04089a438b786d5194016c3",
     "semantic_hash": ""
   },
   "docs/spec/.archive/TIER3_BREAKDOWN_PLAN.md": {
-    "mtime": 1783742970.118586,
-    "seen": 1795919381.402313,
+    "mtime": 1796412501.7909238,
+    "seen": 1796412901.175346,
     "ast_hash": "dd3601b563564c19fdc3e9f5b39decb1",
     "semantic_hash": ""
   },
   "docs/spec/.archive/system-chunk_streamer.md": {
-    "mtime": 1795535126.202332,
-    "seen": 1795919381.4023218,
+    "mtime": 1796412501.7937202,
+    "seen": 1796412901.175355,
     "ast_hash": "9d264bc746891ee69da31b893d9250b0",
     "semantic_hash": ""
   },
   "docs/spec/.archive/system-combat_vfx.md": {
-    "mtime": 1783742970.120489,
-    "seen": 1795919381.402323,
+    "mtime": 1796412501.7939796,
+    "seen": 1796412901.175355,
     "ast_hash": "b3da3e1355bbd8d613f7b02cfb8c7562",
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-locations.md": {
-    "mtime": 1796239992.768176,
-    "seen": 1796240785.935683,
+    "mtime": 1796412501.7957802,
+    "seen": 1796412901.17536,
     "ast_hash": "be31cf8f9dea0ac04a861e0742317974",
     "semantic_hash": ""
   },
   "docs/spec/system-locations/system-warp_transition.md": {
-    "mtime": 1796263249.8818765,
-    "seen": 1796298682.133876,
+    "mtime": 1796412501.7959857,
+    "seen": 1796412901.17536,
     "ast_hash": "c072de3ef87f7e9b377b3016d544aa3b",
     "semantic_hash": ""
   },
   "docs/spec/system-netcode/system-command_input.md": {
-    "mtime": 1796264681.40146,
-    "seen": 1796298682.133877,
+    "mtime": 1796412501.7961926,
+    "seen": 1796412901.175361,
     "ast_hash": "3694e69bc120a30e853c9efc8c583cbe",
     "semantic_hash": ""
   },
   "docs/spec/system-netcode/system-instance_isolation.md": {
-    "mtime": 1795893900.083931,
-    "seen": 1795919381.4023302,
+    "mtime": 1796412501.7962885,
+    "seen": 1796412901.175361,
     "ast_hash": "a7ce094f1fe9835a13c542dce7d060de",
     "semantic_hash": ""
   },
   "docs/spec/system-netcode/system-netcode.md": {
-    "mtime": 1796263249.8821092,
-    "seen": 1796298682.133878,
+    "mtime": 1796412501.7964761,
+    "seen": 1796412901.175362,
     "ast_hash": "e63d7129a167f24e8e72fad65f852957",
     "semantic_hash": ""
   },
   "test/location_golden.txt": {
-    "mtime": 1796249187.219003,
-    "seen": 1796250313.3398871,
+    "mtime": 1796412501.8423018,
+    "seen": 1796412901.175374,
     "ast_hash": "7fef40aead2f1f363c87ad00b1a4806b",
     "semantic_hash": ""
   },
   "assets/blender/README.md": {
-    "mtime": 1796007646.9637542,
-    "seen": 1796010496.8923059,
+    "mtime": 1796412501.7188935,
+    "seen": 1796412901.175338,
     "ast_hash": "f6ed47305c0966a39f0eb2533e1e3293",
     "semantic_hash": ""
   },
   "debug/Screenshot 2026-11-30 at 7.32.41\u202fPM.png": {
-    "mtime": 1796088767.0851927,
-    "seen": 1796095149.104289,
+    "mtime": 1796412501.776151,
+    "seen": 1796412901.175377,
     "ast_hash": "91d314cccb50ca9e514b68e8c908a320",
     "semantic_hash": ""
   },
   "docs/spec/system-stations/system-stations.md": {
-    "mtime": 1796261963.1010132,
-    "seen": 1796298682.1338828,
-    "ast_hash": "526d282ad83461d040fefb62bdf4e8ba",
+    "mtime": 1796412633.7103152,
+    "seen": 1796412901.1753652,
+    "ast_hash": "4f8c93ed6e0c3bbeab5a67e56888f8b5",
     "semantic_hash": ""
   },
   "tools/blender/independent_station_wave2.py": {
-    "mtime": 1796251997.4294574,
-    "seen": 1796252634.1901371,
+    "mtime": 1796412501.8429983,
+    "seen": 1796412901.1753302,
     "ast_hash": "4943082ff3fb549f2e591260faf0f21e",
     "semantic_hash": ""
   },
   "docs/spec/system-stations/system-docking.md": {
-    "mtime": 1796298678.3083012,
-    "seen": 1796298682.133882,
-    "ast_hash": "6cadf678c2e74230e791fd189f055436",
-    "semantic_hash": ""
-  },
-  ".opencode/package-lock.json": {
-    "mtime": 1783820949.526822,
-    "seen": 1795919381.402349,
-    "ast_hash": "a3f36e343585eb9a43dac14b7925a289",
+    "mtime": 1796412501.7976606,
+    "seen": 1796412901.175364,
+    "ast_hash": "9c510f9949688ad55d61c3bd935753a5",
     "semantic_hash": ""
   }
 }

@@ -8,9 +8,8 @@ func _ready() -> void:
 	visible = false
 	if label:
 		label.position = Vector2(10, 10)
-		var font = SystemFont.new()
-		font.font_names = PackedStringArray(["Courier New", "DejaVu Sans Mono", "Lucida Console", "Monospace"])
-		label.add_theme_font_override("font", font)
+		UITokens.apply_font_data(label, UITokens.SIZE_DATA)
+		label.add_theme_color_override("font_color", UITokens.TEXT_PRIMARY)
 
 var _visible: bool = false
 

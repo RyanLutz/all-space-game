@@ -39,6 +39,9 @@ func _ready() -> void:
 	_escort_menu.id_pressed.connect(_on_escort_selected)
 	add_child(_escort_menu)
 
+	for menu: PopupMenu in [self, _stance_menu, _escort_menu]:
+		UITokens.style_menu(menu)
+
 	# Add submenus to this menu
 	add_submenu_item("Stance", "StanceMenu")
 	add_submenu_item("Escort", "EscortMenu")

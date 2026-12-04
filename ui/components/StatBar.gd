@@ -2,9 +2,9 @@ extends MarginContainer
 class_name StatBar
 
 ## Reusable filled bar for hull integrity and power level.
-## Track: grey-08 fill, grey-20 border, 6px height.
-## Fill color is set by the caller (STATUS_HULL or STATUS_POWER).
-## Value label shifts to STATUS_CRITICAL when mark_critical() is called.
+## Track: subtle fill, 6px height.
+## Fill color is set by the caller (STATUS_SUCCESS or STATUS_WARNING).
+## Value label shifts to STATUS_DANGER when mark_critical() is called.
 
 var _header_label: Label
 var _value_label: Label
@@ -19,7 +19,7 @@ func _ready() -> void:
 	add_theme_constant_override("margin_bottom", 0)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 3)
+	vbox.add_theme_constant_override("separation", UITokens.SPACE_XS)
 	add_child(vbox)
 
 	# ── Header row ──────────────────────────────────────────────────────────
@@ -28,14 +28,14 @@ func _ready() -> void:
 
 	_header_label = Label.new()
 	_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header_label.add_theme_color_override("font_color", UITokens.GREY_50)
-	UITokens.apply_font_label(_header_label, UITokens.SIZE_PANEL_HDR)
+	_header_label.add_theme_color_override("font_color", UITokens.TEXT_MUTED)
+	UITokens.apply_font_label(_header_label, UITokens.SIZE_LABEL)
 	row.add_child(_header_label)
 
 	_value_label = Label.new()
 	_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_value_label.add_theme_color_override("font_color", UITokens.GREY_80)
-	UITokens.apply_font_data(_value_label, UITokens.SIZE_DATA_VALUE)
+	_value_label.add_theme_color_override("font_color", UITokens.TEXT_SECONDARY)
+	UITokens.apply_font_data(_value_label, UITokens.SIZE_DATA)
 	row.add_child(_value_label)
 
 	# ── Bar ─────────────────────────────────────────────────────────────────
@@ -48,14 +48,12 @@ func _ready() -> void:
 	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var track_style := StyleBoxFlat.new()
-	track_style.bg_color = UITokens.GREY_08
-	track_style.border_color = UITokens.GREY_20
-	track_style.set_border_width_all(1)
+	track_style.bg_color = UITokens.FILL_SUBTLE
 	track_style.set_corner_radius_all(0)
 	_bar.add_theme_stylebox_override("background", track_style)
 
 	_fill_style = StyleBoxFlat.new()
-	_fill_style.bg_color = UITokens.STATUS_HULL
+	_fill_style.bg_color = UITokens.STATUS_SUCCESS
 	_fill_style.set_corner_radius_all(0)
 	_bar.add_theme_stylebox_override("fill", _fill_style)
 
@@ -87,8 +85,8 @@ func set_value_text(text: String) -> void:
 		_value_label.text = text
 
 
-## Shift value label to STATUS_CRITICAL color when hull is below threshold.
+## Shift value label to STATUS_DANGER color when hull is below threshold.
 func mark_critical(is_critical: bool) -> void:
 	if _value_label:
 		_value_label.add_theme_color_override("font_color",
-			UITokens.STATUS_CRITICAL if is_critical else UITokens.GREY_80)
+			UITokens.STATUS_DANGER if is_critical else UITokens.TEXT_SECONDARY)

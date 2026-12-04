@@ -86,8 +86,8 @@ func _build_hover_visuals() -> void:
 
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.albedo_color = Color(UITokens.GALAXY_HOVER_RING.r, UITokens.GALAXY_HOVER_RING.g,
-			UITokens.GALAXY_HOVER_RING.b, HOVER_RING_ALPHA)
+	ring_mat.albedo_color = Color(UITokens.TEXT_PRIMARY.r, UITokens.TEXT_PRIMARY.g,
+			UITokens.TEXT_PRIMARY.b, HOVER_RING_ALPHA)
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ring_mat.disable_receive_shadows = true
@@ -120,8 +120,8 @@ func _build_selection_ring() -> void:
 
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.albedo_color = Color(UITokens.GALAXY_SELECT_RING.r, UITokens.GALAXY_SELECT_RING.g,
-			UITokens.GALAXY_SELECT_RING.b, SELECTION_RING_ALPHA)
+	ring_mat.albedo_color = Color(UITokens.ACCENT.r, UITokens.ACCENT.g,
+			UITokens.ACCENT.b, SELECTION_RING_ALPHA)
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	ring_mat.disable_receive_shadows = true
@@ -141,7 +141,7 @@ func _build_debug_visuals() -> void:
 
 	var disc_mat := StandardMaterial3D.new()
 	disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	disc_mat.albedo_color = Color(UITokens.GALAXY_DEBUG_DISC, DEBUG_DISC_ALPHA)
+	disc_mat.albedo_color = Color(UITokens.ACCENT, DEBUG_DISC_ALPHA)
 	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	disc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	disc_mat.disable_receive_shadows = true
@@ -159,7 +159,7 @@ func _build_debug_visuals() -> void:
 
 	var line_mat := StandardMaterial3D.new()
 	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line_mat.albedo_color = UITokens.GALAXY_DEBUG_LINE
+	line_mat.albedo_color = UITokens.ACCENT
 	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	line_mat.disable_receive_shadows = true
 	_debug_line.material_override = line_mat

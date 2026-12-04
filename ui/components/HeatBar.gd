@@ -38,7 +38,7 @@ func _ready() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var track_style := StyleBoxFlat.new()
-	track_style.bg_color = UITokens.GREY_08
+	track_style.bg_color = UITokens.FILL_SUBTLE
 	track_style.set_border_width_all(0)
 	track_style.set_corner_radius_all(0)
 	_bar.add_theme_stylebox_override("background", track_style)
@@ -90,7 +90,7 @@ func _apply_state() -> void:
 			_bar.modulate.a = 1.0
 			_pulse_time = 0.0
 		HeatState.CRITICAL:
-			_fill_style.bg_color = UITokens.STATUS_CRITICAL
+			_fill_style.bg_color = UITokens.STATUS_DANGER
 			_pulse_time = 0.0
 
 
