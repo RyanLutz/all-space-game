@@ -2,8 +2,8 @@ extends Control
 class_name SystemMap
 
 ## System map (client, system-locations.md §8). A window (~80 % of the screen) with the drawn
-## map (SystemMapView: star(s), orbits, belts, clickable location dots) and a location list;
-## a click on a dot or a list button emits request_warp(id). Reads definitions from
+## map (SystemMapView: star(s), orbits, belts, location dots) and a location list; a click on a
+## dot or a row selects, the row's WARP button emits request_warp(id). Reads definitions from
 ## LocationDirectory, never instance state. Also turns a galaxy-map jump confirm
 ## (warp_destination_selected) into request_warp to that system's arrival location.
 ## Owns the SYSTEM / GALAXY view switch of the map screen (system-galaxy_map.md §4.1).
@@ -13,6 +13,8 @@ var _panel: PanelContainer
 var _title: Label
 var _map: SystemMapView
 var _list: VBoxContainer
+var _rows: Dictionary = {}   # location id → { row, select: Button, warp: Button (null = current) }
+var _selected: StringName = &""
 var _cancel: Button
 var _switch: HBoxContainer
 var _btn_system: Button
@@ -72,6 +74,7 @@ func _process(_delta: float) -> void:
 	_cancel.visible = is_instance_valid(ship) and ship.warp_state == "CHARGING"
 	if _panel.visible:
 		_draw_transits()
+		_update_rows()
 
 
 ## Own fleet's transit, or null.
@@ -174,25 +177,75 @@ func _refresh() -> void:
 	_title.text = "SYSTEM MAP — %s" % String(system_id).to_upper()
 	# In transit every location (the one left too) is a valid new destination.
 	var here := &"" if _own_transit() != null else _current
-	_hint.text = "Click a location to change destination.  Y / Esc to close." if here == &"" \
-		else "Click a location to warp.  Y / Esc to close.  M or GALAXY for the galaxy map."
+	_hint.text = "WARP changes the destination.  Y / Esc to close." if here == &"" \
+		else "WARP on a list row to travel.  Y / Esc to close.  M or GALAXY for the galaxy map."
 	_map.set_system(system_id, here)
+	_rows.clear()
+	_selected = &""
 	for c in _list.get_children():
 		c.queue_free()
 	for d in LocationDirectory.get_system(system_id):
-		var b := Button.new()
-		b.text = "%s   [%s]%s" % [d.display_name, String(d.kind).replace("_", " "),
-			"   (here)" if d.id == here else ""]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_mode = Control.FOCUS_NONE
-		UITokens.style_button(b)
-		UITokens.apply_font_data(b, UITokens.SIZE_DATA)
-		b.disabled = d.id == here
-		b.pressed.connect(_on_location_pressed.bind(d.id))
-		_list.add_child(b)
+		_add_row(d, d.id == here)
 
 
-func _on_location_pressed(id: StringName) -> void:
+func _add_row(d: LocationDefinition, is_here: bool) -> void:
+	var row := HBoxContainer.new()
+	_list.add_child(row)
+	var select := _list_button("%s   [%s]%s" % [d.display_name, String(d.kind).replace("_", " "),
+		"   (here)" if is_here else ""])
+	select.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	select.clip_text = true
+	select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	select.disabled = is_here
+	select.pressed.connect(_select.bind(d.id))
+	row.add_child(select)
+	var warp: Button = null
+	if not is_here:
+		warp = _list_button("WARP")
+		warp.visible = false
+		warp.pressed.connect(_on_warp_pressed.bind(d.id))
+		row.add_child(warp)
+	_rows[d.id] = { "row": row, "select": select, "warp": warp }
+
+
+func _list_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	_style_list_button(b, false)
+	return b
+
+
+func _style_list_button(b: Button, active: bool) -> void:
+	UITokens.style_button(b, active)
+	UITokens.apply_font_data(b, UITokens.SIZE_DATA)
+
+
+func _select(id: StringName) -> void:
+	if not _rows.has(id) or _rows[id].warp == null:
+		return
+	_selected = id
+	for k: StringName in _rows:
+		_style_list_button(_rows[k].select, k == id)
+	_map.set_selected(id)
+
+
+## Row hover is polled: the row's own buttons take the mouse, so enter / exit signals would flicker.
+func _update_rows() -> void:
+	var mouse := get_global_mouse_position()
+	var in_list := (_list.get_parent() as Control).get_global_rect().has_point(mouse)
+	var hovered := &""
+	for id: StringName in _rows:
+		var r: Dictionary = _rows[id]
+		var on := in_list and (r.row as Control).get_global_rect().has_point(mouse)
+		if on:
+			hovered = id
+		if r.warp != null:
+			r.warp.visible = on or id == _selected
+	_map.set_list_hover(hovered)
+
+
+func _on_warp_pressed(id: StringName) -> void:
 	if _own_transit() != null:
 		GameEventBus.request_warp_retarget.emit(id)   # map stays open to show the new course
 		return
@@ -225,7 +278,7 @@ func _build() -> void:
 	_map = SystemMapView.new()
 	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map.location_clicked.connect(_on_location_pressed)
+	_map.location_clicked.connect(_select)
 	hb.add_child(_map)
 
 	var scroll := ScrollContainer.new()

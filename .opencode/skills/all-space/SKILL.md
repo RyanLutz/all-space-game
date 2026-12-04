@@ -1,19 +1,19 @@
 ---
 name: all-space-project
 description: >
-  Load context and conventions for the "All Space" space combat simulation game project.
-  Use this skill at the start of ANY session involving the All Space game — including
+  Load context and conventions for the "Deep March" space combat simulation game project.
+  Use this skill at the start of ANY session involving the Deep March game — including
   design discussions, spec writing, architecture questions, code review, or system planning.
-  Trigger whenever the user mentions "All Space", "the space game", "the combat sim",
+  Trigger whenever the user mentions "Deep March", "the space game", "the combat sim",
   "the MVP", references any of the game's systems (weapons, physics, projectiles, ships,
   hardpoints, chunks, fleet command, AI, camera, navigation), or asks to continue working
   on the game project. Also trigger when the user asks to write a spec, update agent
   context, or plan a build session.
 ---
 
-# All Space — Project Skill
+# Deep March — Project Skill
 
-Load this skill at the start of any All Space design or development session. It provides
+Load this skill at the start of any Deep March design or development session. It provides
 the conventions, architecture rules, and spec format that must be consistent across all
 sessions and all agents (Cursor, Claude Code, etc).
 
@@ -21,7 +21,7 @@ sessions and all agents (Cursor, Claude Code, etc).
 
 ## Project Summary
 
-**"All Space"** is a top-down 3D space combat simulation built in Godot 4.6 (GDScript
+**"Deep March"** is a top-down 3D space combat simulation built in Godot 4.6 (GDScript
 primary, C# for ProjectileManager only). Gameplay is constrained to the **XZ plane
 (Y = 0)**. Everything is 3D — ships use `RigidBody3D`, detection uses `Area3D`, camera
 is `Camera3D`. There are no 2D physics nodes in this project.
@@ -357,7 +357,7 @@ Use this as the base for the project's `CLAUDE.md`. Update the Completed Systems
 as each system is implemented.
 
 ```markdown
-# All Space — Agent Context
+# Deep March — Agent Context
 
 ## Stack
 Godot 4.6 · GDScript primary · C# for ProjectileManager only

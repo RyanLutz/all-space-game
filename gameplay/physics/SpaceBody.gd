@@ -56,11 +56,6 @@ func apply_damage(amount: float, attacker_id: int = -1) -> void:
 	push_warning("SpaceBody.apply_damage() called on base class — override in subclass")
 
 
-func apply_impulse_at(impulse: Vector3, _position: Vector3 = Vector3.ZERO) -> void:
-	impulse.y = 0.0
-	apply_central_impulse(impulse)
-
-
 # ─── Y=0 enforcement ─────────────────────────────────────────────────────────
 
 ## Call at the end of _physics_process in subclasses.

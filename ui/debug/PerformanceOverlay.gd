@@ -62,7 +62,7 @@ func _process(_delta: float) -> void:
 		return
 
 	var lines: Array[String] = []
-	lines.append("[ All Space — Performance Monitor ]")
+	lines.append("[ Deep March — Performance Monitor ]")
 	lines.append("───────────────────────────────────────────────────")
 
 	var metrics = _perf.get_all_metrics()

@@ -1,12 +1,12 @@
 # UI Design System
-*All Space — Tier 2 System Spec*
+*Deep March — Tier 2 System Spec*
 
 ---
 
 ## Overview
 
 This spec defines the visual language, design token system, component conventions, and HUD
-layouts for all in-game UI in All Space.
+layouts for all in-game UI in Deep March.
 
 **Design Goals:**
 

@@ -57,31 +57,31 @@ Rolling averages are computed over a 60-frame window. Peak values persist until
 
 ## Godot Custom Monitors
 
-Custom monitors appear in the debugger's graph panel under the `AllSpace/` namespace. `GameBootstrap._register_custom_monitors()` registers 18 of them once at startup; `GalaxyContainer` registers the 3 galaxy-map monitors (guarded by `has_custom_monitor`).
+Custom monitors appear in the debugger's graph panel under the `DeepMarch/` namespace. `GameBootstrap._register_custom_monitors()` registers 18 of them once at startup; `GalaxyContainer` registers the 3 galaxy-map monitors (guarded by `has_custom_monitor`).
 
 | Godot Monitor Name | Backing Metric |
 |---|---|
-| `AllSpace/projectiles_active` | `ProjectileManager.dumb_active_count` + `ProjectileManager.guided_active_count` |
-| `AllSpace/ai_ships_active` | `AIController.active_count` |
-| `AllSpace/ships_active` | `Ships.active_count` |
-| `AllSpace/location_entities` | `LocationManager.entity_count` |
-| `AllSpace/location_ships` | `LocationManager.ship_count` |
-| `AllSpace/projectile_ms` | `ProjectileManager.dumb_update` (avg) |
-| `AllSpace/ai_ms` | `AIController.state_updates` (avg) |
-| `AllSpace/physics_ms` | `Physics.thruster_allocation` (avg) |
-| `AllSpace/ship_assembly_ms` | `ShipFactory.assemble` (avg) |
-| `AllSpace/content_load_ms` | `ContentRegistry.load` (avg) |
-| `AllSpace/fx_active_atoms` | `EffectsService.active_atoms` |
-| `AllSpace/fx_active_sustained` | `EffectsService.active_sustained` |
-| `AllSpace/fx_pool_build_ms` | `EffectsService.pool_build` (avg) |
-| `AllSpace/fx_pool_reclaim_ms` | `EffectsService.pool_reclaim` (avg) |
-| `AllSpace/fx_composite_spawn_ms` | `EffectsService.composite_spawn` (avg) |
-| `AllSpace/star_count` | `StarField.system_count` |
-| `AllSpace/location_instances_active` | `LocationManager.active_instances` |
-| `AllSpace/location_activate_ms` | `LocationManager.activate` (avg) |
-| `AllSpace/galaxy_mesh_stars` | `GalaxyMap.mesh_star_nodes` |
-| `AllSpace/galaxy_billboard_stars` | `GalaxyMap.billboard_instances` |
-| `AllSpace/galaxy_population_ms` | `GalaxyMap.population_update` (avg) |
+| `DeepMarch/projectiles_active` | `ProjectileManager.dumb_active_count` + `ProjectileManager.guided_active_count` |
+| `DeepMarch/ai_ships_active` | `AIController.active_count` |
+| `DeepMarch/ships_active` | `Ships.active_count` |
+| `DeepMarch/location_entities` | `LocationManager.entity_count` |
+| `DeepMarch/location_ships` | `LocationManager.ship_count` |
+| `DeepMarch/projectile_ms` | `ProjectileManager.dumb_update` (avg) |
+| `DeepMarch/ai_ms` | `AIController.state_updates` (avg) |
+| `DeepMarch/physics_ms` | `Physics.thruster_allocation` (avg) |
+| `DeepMarch/ship_assembly_ms` | `ShipFactory.assemble` (avg) |
+| `DeepMarch/content_load_ms` | `ContentRegistry.load` (avg) |
+| `DeepMarch/fx_active_atoms` | `EffectsService.active_atoms` |
+| `DeepMarch/fx_active_sustained` | `EffectsService.active_sustained` |
+| `DeepMarch/fx_pool_build_ms` | `EffectsService.pool_build` (avg) |
+| `DeepMarch/fx_pool_reclaim_ms` | `EffectsService.pool_reclaim` (avg) |
+| `DeepMarch/fx_composite_spawn_ms` | `EffectsService.composite_spawn` (avg) |
+| `DeepMarch/star_count` | `StarField.system_count` |
+| `DeepMarch/location_instances_active` | `LocationManager.active_instances` |
+| `DeepMarch/location_activate_ms` | `LocationManager.activate` (avg) |
+| `DeepMarch/galaxy_mesh_stars` | `GalaxyMap.mesh_star_nodes` |
+| `DeepMarch/galaxy_billboard_stars` | `GalaxyMap.billboard_instances` |
+| `DeepMarch/galaxy_population_ms` | `GalaxyMap.population_update` (avg) |
 
 ---
 
@@ -140,7 +140,7 @@ The last line is the sum of the averages against the frame budget (1000 / `Engin
 ## Success Criteria
 
 - [ ] `PerformanceMonitor` is registered before any other system initializes
-- [ ] All custom monitors are visible in Godot's Performance debugger graph panel under `AllSpace/`
+- [ ] All custom monitors are visible in Godot's Performance debugger graph panel under `DeepMarch/`
 - [ ] F3 toggles the overlay on and off without affecting gameplay or physics
 - [ ] All subsequent system specs include a Performance Instrumentation section
 - [ ] Overhead of the monitor itself is below 0.05ms per frame with all systems reporting

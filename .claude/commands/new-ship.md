@@ -82,9 +82,7 @@ Expected format: `<class_id> <class_type>`
         },
         "modules": {
             "slot_shield": "shield_standard",
-            "slot_engine": "engine_standard",
-            "slot_power":  "powerplant_standard",
-            "slot_armor":  "armor_light"
+            "slot_engine": "engine_standard"
         }
     },
 

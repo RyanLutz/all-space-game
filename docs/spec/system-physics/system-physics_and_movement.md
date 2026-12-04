@@ -109,7 +109,7 @@ forces and torque). Allowed exceptions, each a single write:
 | Station parts (2026-12-02, user): the final snap of a towed station module or wreck cluster into its socket pose, once, when it passes the tolerance test. Spawn state of derelict wreck clusters (set once before they enter the tree). Not built. See `system-stations/system-stations.md §11` | Station weld function (to be written; one reviewed `PhysicsOnlyCheck` entry) |
 
 Audit 2026-11-28 (R2): no other ship motion write exists in `gameplay/`, `core/`, `ui/`.
-`SpaceBody.apply_impulse_at` has no caller. Warps are flown (2026-11-28,
+`SpaceBody.apply_impulse_at` was deleted (2026-12-04, no caller). Warps are flown (2026-11-28,
 `system-warp_transition.md` §2.5, §5): the fleet burns away on the travel heading before the
 departure, and arrives at the warp exit speed on the travel heading, then brakes with thrust.
 Tests may teleport ships (setup only).
@@ -136,7 +136,7 @@ scan cannot see (dynamic property names, aliases).
 RigidBody3D
     └── SpaceBody.gd            (shared logical interface for all physics entities)
             ├── Ship.gd         (thruster budget, assisted steering, input interface)
-            ├── Asteroid.gd     (Jolt-driven tumble, damage, loot — see ChunkStreamer spec)
+            ├── Asteroid.gd     (Jolt-driven tumble, damage, loot — see Locations spec)
             └── Debris.gd       (visual only — may use Node3D with scripted velocity
                                  instead of RigidBody3D; see Section 9)
 ```
@@ -158,8 +158,7 @@ explicitly at spawn: `inertia = mass × gyration_radius²` on every axis
 shapes, so hitbox art does not change handling (decision 2026-11-29). Centre of mass
 stays automatic.
 
-Full property values and spawn-time assignment order live in `phase-physics_forces.md`
-(tier 3 — not yet written).
+Full property values and spawn-time assignment order are in `Ship.gd` (no tier-3 spec).
 
 ---
 
@@ -181,8 +180,7 @@ The most important physics concept to preserve:
   system that wants elevated drag writes to this field for one frame only; the physics
   system resets it to base at the end of each frame. This prevents stuck-on effects.
 
-Full field schema and algorithm live in `phase-physics_forces.md` (tier 3 — not yet
-written).
+Full field schema and algorithm are in `Ship.gd` (no tier-3 spec).
 
 ---
 
@@ -302,8 +300,8 @@ through Jolt integration.
 Each physics step computes assisted steering torque, allocates the thruster budget
 (turning first, translation with the remainder), applies alignment drag as a force,
 queues all forces and torques to Jolt, and asserts the Y = 0 backstop. Full
-step-by-step order, exact formulas, and integration details live in
-`phase-physics_forces.md` (tier 3 — not yet written).
+step-by-step order, exact formulas, and integration details are in `Ship.gd` (no
+tier-3 spec).
 
 ---
 
@@ -343,7 +341,7 @@ muzzle velocity to produce the projectile's world-space velocity.
 
 `RigidBody3D` with the same axis locks as ships — Y translation frozen, X/Z rotation
 frozen. Asteroids yaw-tumble on the play plane. Jolt handles collision response and
-tumbling entirely. HP, size tier, and loot table per instance — see ChunkStreamer spec.
+tumbling entirely. HP, size tier, and loot table per instance — see the Locations spec.
 
 ### Debris
 

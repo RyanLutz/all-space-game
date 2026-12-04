@@ -1,11 +1,11 @@
-# All Space — Project Vision & Goals
+# Deep March — Project Vision & Goals
 *A Space Simulation from Personal Ship to Galactic Empire*
 
 ---
 
 ## What Is This Game?
 
-All Space is a top-down 3D space simulation constrained to the XZ plane where players
+Deep March is a top-down 3D space simulation constrained to the XZ plane where players
 begin as a lone pilot in a single ship and, over time, grow into a fleet commander,
 infrastructure builder, and eventually a galactic power. The game is built around a single continuous
 streaming map — no loading screens, no sector transitions — and a core philosophy of
@@ -21,7 +21,7 @@ accessible immediacy of the Escape Velocity series.
 
 **"As complex or as simple as the player wants it to be."**
 
-Every system in All Space is designed with a shallow entry point and a deep ceiling.
+Every system in Deep March is designed with a shallow entry point and a deep ceiling.
 A player can pick up a found ship, fly it as-is, and have a complete and satisfying
 experience. Another player can strip that same ship to its components, study its
 construction, design a blueprint, and mass-produce a fleet of customized variants.

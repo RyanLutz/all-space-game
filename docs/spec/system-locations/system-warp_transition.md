@@ -156,7 +156,7 @@ and the galaxy map (M) open as normal.
 the shown system: the fleet marker at the sampled position with `ETA n s` (other players:
 `Pn  ETA n s`), the remaining path (marker → pending stop point → destination) and the flip point
 until it is passed. Own fleet `MAP_TRANSIT_OWN`, others `MAP_TRANSIT_OTHER`. During the own
-transit every location dot and list entry (the one left too) is a valid destination: a click sends
+transit every location (the one left too) is a valid destination: its WARP button sends
 `request_warp_retarget(id)` and the map stays open. Peers that join during a transit get the
 active transits on join.
 
@@ -383,7 +383,7 @@ Per-ship `warp` stats (`charge_time`, `charge_energy_rate`, `interrupt_damage`) 
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | LocationManager → owner (interstellar jump only, Q4); `travel_time` = flash + dark (Q5) | WarpEffect (fold flash + dark) |
 | `warp_transit_changed` | `transit: Dictionary` (`WarpTransit.to_dict`) | G (all peers) | LocationManager → every peer, on start and retarget (Q4) | WarpEffect (owner: streak view), SystemMap (markers) |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | LocationManager → every peer, on arrival (Q4) | SystemMap |
-| `request_warp_retarget` | `location_id: StringName` | G→I | SystemMap (click during own transit) | RequestRouter → `warp_retarget_requested` |
+| `request_warp_retarget` | `location_id: StringName` | G→I | SystemMap (WARP button during own transit) | RequestRouter → `warp_retarget_requested` |
 | `warp_retarget_requested` | `peer_id: int, location_id: StringName` | G (server) | RequestRouter | LocationManager |
 | `shown_location_changed` | `location_id: StringName` | G | LocationManager (`_show`) | HUD, Radar, GameCamera, StarField (sets `current_system`), Backdrop, EffectsService |
 | `cinematic_active_changed` | `active: bool` | G | Warp effect controller (client) | InputManager, PlayerState (Tactical lock) |

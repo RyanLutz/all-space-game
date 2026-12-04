@@ -31,9 +31,9 @@ User 2026-12-02: the galaxy map is a mess and needs improvements.
 
 ## System Map
 User 2026-12-02.
-[ ] Location names: show a name only on hover over its map location or its list item (today names always show and block each other)
-[ ] Travel with a button, not with a single click on a location
-[ ] Location list: a warp button appears on item hover, one click warps
+[x] Location names: show a name only on hover over its map location or its list item (today names always show and block each other)
+[x] Travel with a button, not with a single click on a location
+[x] Location list: a warp button appears on item hover, one click warps
 [ ] Location hover popover: location name and important discovered things there (for example stations)
 
 ## Discovery
@@ -80,22 +80,22 @@ Deferred (later):
 [ ] Game settings menu with key remapping (later; today the key map is fixed in project.godot)
 
 ## Project docs
-[ ] Rename the game from "All Space" (placeholder) to "Deep March" (user, 2026-12-02)
+[x] Rename the game from "All Space" (placeholder) to "Deep March" (user, 2026-12-02)
 [ ] Review CLAUDE.md scope: it should point to the spec index and state the working contract for agents. It should not hold spec details (architecture, directory map, hard constraints, test list, commands). Move details to the specs or docs/agent_brief.md. The weld-snap exception to the physics-only rule lives in the physics spec only (user, 2026-12-02)
 
 ## Cleanup
 [ ] PhysicsMotionCheck fails on HEAD: over FlightCheck 320 small position-bound hits (0.01–0.13 m) when ships start from rest; re-derive the one-step bound for the explicit-inertia / braking-curve steering (commit f37514e). Docking adds 15 hits of the same kind
 [ ] Formation flight has no obstacle avoidance: an escort that undocks on the far side of a station cannot reach its slot (seen in DockingFlightCheck, corvette 914 m)
 [ ] StressTest AI time after docking D2 (not measured)
-[ ] EngineStreamer.gd:41 `is_visible_in_tree` on a null marker: seen 4× in one LocationWarpTest run (2026-12-02), not reproduced; probably a ship freed while its streamer still runs
-[ ] StanceCheck fails on HEAD: "hold fire" max slot error 34.3 m (limit 15 m). Found 2026-12-02 on a clean worktree; suspect commit f37514e (explicit inertia and braking-curve steering)
-[ ] PhysicsOnlyCheck fails on HEAD: LocationDirectory.gd (1 write, push_out) and SystemSky.gd (6 writes) from commit 9bb8828 need reviewed counts or removal
+[x] EngineStreamer.gd:41 `is_visible_in_tree` on a null marker: seen 4× in one LocationWarpTest run (2026-12-02), not reproduced; probably a ship freed while its streamer still runs
+[x] StanceCheck fails on HEAD: "hold fire" max slot error 34.3 m (limit 15 m). Found 2026-12-02 on a clean worktree; suspect commit f37514e (explicit inertia and braking-curve steering)
+[x] PhysicsOnlyCheck fails on HEAD: LocationDirectory.gd (1 write, push_out) and SystemSky.gd (6 writes) from commit 9bb8828 need reviewed counts or removal
 [ ] Stations: shared server clock for the spin angle; derive a shared net_id for stations before S3 sends station events
 [ ] ProjectileManager `!is_inside_tree` errors at the end of a running battle: suspect GetWorld3D() in ProcessDumbCollisions / ProcessHitscanQueue (R2, 2026-11-28)
-[ ] SpaceBody.apply_impulse_at has no caller: delete or use
+[x] SpaceBody.apply_impulse_at has no caller: delete or use
 [ ] Headless runs exit with signal 11 / code 134 at quit (engine crash, since before the polish series)
-[ ] Ship default loadouts name modules that do not exist (powerplant_standard, armor_light); only engine_standard and shield_standard exist (R3)
+[x] Ship default loadouts name modules that do not exist (powerplant_standard, armor_light); only engine_standard and shield_standard exist (R3)
 [ ] Hardcoded values to data: SolarSystemGenerator star light_energy / light_range, Radar.radar_range 1000, GalaxyStar size/alpha, PilotHUD font sizes and separations (R3)
-[ ] GalaxyMapCameraConfig: delete unused free_flight_*, focus_*, cluster_view_*, pan_speed, camera_rotation_speed fields; delete empty GalaxyMap.crossfade_update metric pair (R3)
+[x] GalaxyMapCameraConfig: delete unused free_flight_*, focus_*, cluster_view_*, pan_speed, camera_rotation_speed fields; delete empty GalaxyMap.crossfade_update metric pair (R3)
 [ ] WeaponComponent sends guidance "auto_lock" and balance missile values; use the weapon's own stats (R3, with guided weapon work)
-[ ] Stale doc refs: physics spec phase-physics_forces.md / ChunkStreamer; system-locations.md:5 supersedes chunk_streamer; GameCamera.gd:104 comment names system-solar_system.md §4 (R3)
+[x] Stale doc refs: physics spec phase-physics_forces.md / ChunkStreamer; system-locations.md:5 supersedes chunk_streamer; GameCamera.gd:104 comment names system-solar_system.md §4 (R3)

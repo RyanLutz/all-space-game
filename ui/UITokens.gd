@@ -1,6 +1,6 @@
 extends Node
 
-## All color, typography, and surface design tokens for All Space UI.
+## All color, typography, and surface design tokens for Deep March UI.
 ## Every UI file must reference these constants — no hardcoded values elsewhere.
 ## Registered as autoload "UITokens" in project.godot.
 

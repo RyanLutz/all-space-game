@@ -1,6 +1,6 @@
 ﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2012
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "All Space", "All Space.csproj", "{990EDAC8-C13B-49E1-8700-AFCA689CD33A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Deep March", "Deep March.csproj", "{990EDAC8-C13B-49E1-8700-AFCA689CD33A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

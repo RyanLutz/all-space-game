@@ -1,6 +1,6 @@
 # System Spec — Solar System
 
-*All Space · Tier 2 · Star system generation and planet visuals*
+*Deep March · Tier 2 · Star system generation and planet visuals*
 
 > **Rewritten as built 2026-11-28 (R3, C-7 / C-25).** Play happens in locations
 > (`system-locations/system-locations.md`); warps are `system-locations/system-warp_transition.md`.

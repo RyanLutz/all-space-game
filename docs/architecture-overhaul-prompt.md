@@ -5,7 +5,7 @@
 
 ## Context
 
-This is **All Space**, a top-down 3D space combat game built in Godot 4.6 / GDScript.
+This is **Deep March**, a top-down 3D space combat game built in Godot 4.6 / GDScript.
 Physics on the XZ plane (Y = 0). No 2D nodes anywhere. The codebase is on branch
 `claude/architecture-overhaul-DF8iP`.
 

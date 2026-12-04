@@ -1,6 +1,6 @@
 # World Configuration
 
-`world_config.tres` drives world generation, environment tuning, and the galaxy map for the **All Space** combat MVP.
+`world_config.tres` drives world generation, environment tuning, and the galaxy map for the **Deep March** combat MVP.
 
 ## File Layout
 
@@ -178,14 +178,6 @@ Camera behavior and player interaction in galaxy map mode only.
 | Key | Type | Description |
 |-----|------|-------------|
 | `overview_height` | float | Default camera height in overview mode. |
-| `camera_rotation_speed` | float | Mouse drag rotation speed. |
-| `free_flight_speed` | float | Camera free-flight base speed. |
-| `free_flight_fast_multiplier` | float | Speed multiplier when holding "fast" input. |
-| `pan_speed` | float | Pan drag speed. |
-| `focus_orbit_speed` | float | Orbit speed around a focused star. |
-| `focus_zoom_speed` | float | Zoom speed when focusing. |
-| `focus_distance_min` / `max` | float | Zoom clamp distances. |
-| `focus_default_distance` | float | Default camera distance on focus. |
 
 ---
 

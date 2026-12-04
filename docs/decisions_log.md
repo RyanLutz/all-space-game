@@ -3971,3 +3971,9 @@ motion. StanceCheck "hold fire": since f37514e (explicit inertia) the player shi
 10000 -> 100000 (9bb8828) made the normal speed change between the 2 ms samples 32; the tolerance now follows the
 leg acceleration. No game code changed.
 Spec updated: no (tests only).
+
+## 2026-12-04 — System map travel needs a button; rename to Deep March; small cleanup
+- System map: location names show on hover only (map dot or list row). A click selects. The WARP button on the list row travels. Spec updated: yes (system-locations.md, system-warp_transition.md, system-game_event_bus.md).
+- Game name "All Space" is now "Deep March" (project, .NET assembly and namespace, solution, server export, monitor namespace `DeepMarch/`). The `user://` folder name changes with it. Archive specs, plans and this log keep the old name. Spec updated: yes.
+- Deleted: `SpaceBody.apply_impulse_at`, unused `GalaxyMapCameraConfig` fields, missing module ids in ship loadouts, an empty metric pair. Spec updated: yes.
+- EngineStreamer null marker: the headless path queued the node free, but `_process` could still run. It now stops processing. Spec updated: no (bug fix).

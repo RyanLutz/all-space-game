@@ -1,4 +1,4 @@
-# All Space — Agent Instructions
+# Deep March — Agent Instructions
 
 All agent context lives in `docs/agent_brief.md`. Read it before any session work.
 

@@ -101,7 +101,7 @@ var _galaxy_container: GalaxyContainer = null
 var _proc_field: MeshInstance3D = null
 
 # ─── Celestial backdrop pass (scene camera) ─────────────────────────────────────
-# Visual layer convention (system-solar_system.md §4): Layer 1 = gameplay,
+# Visual layer convention (system-camera.md, Visual layer convention): Layer 1 = gameplay,
 # Layer 2 = backdrop (planets, moons, star corona haze).
 const GAMEPLAY_LAYER := 1
 const BACKDROP_LAYER := 2

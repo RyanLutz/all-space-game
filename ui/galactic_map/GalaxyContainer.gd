@@ -260,14 +260,14 @@ func _connect_services() -> void:
 func _register_monitors() -> void:
 	if _perf == null:
 		return
-	if not Performance.has_custom_monitor("AllSpace/galaxy_mesh_stars"):
-		Performance.add_custom_monitor("AllSpace/galaxy_mesh_stars",
+	if not Performance.has_custom_monitor("DeepMarch/galaxy_mesh_stars"):
+		Performance.add_custom_monitor("DeepMarch/galaxy_mesh_stars",
 			func(): return _perf.get_count("GalaxyMap.mesh_star_nodes"))
-	if not Performance.has_custom_monitor("AllSpace/galaxy_billboard_stars"):
-		Performance.add_custom_monitor("AllSpace/galaxy_billboard_stars",
+	if not Performance.has_custom_monitor("DeepMarch/galaxy_billboard_stars"):
+		Performance.add_custom_monitor("DeepMarch/galaxy_billboard_stars",
 			func(): return _perf.get_count("GalaxyMap.billboard_instances"))
-	if not Performance.has_custom_monitor("AllSpace/galaxy_population_ms"):
-		Performance.add_custom_monitor("AllSpace/galaxy_population_ms",
+	if not Performance.has_custom_monitor("DeepMarch/galaxy_population_ms"):
+		Performance.add_custom_monitor("DeepMarch/galaxy_population_ms",
 			func(): return _perf.get_avg_ms("GalaxyMap.population_update"))
 
 
@@ -308,10 +308,6 @@ func _update_star_populations() -> void:
 				_perf.set_count("GalaxyMap.billboard_instances", _billboard_field.instance_count())
 			else:
 				_perf.set_count("GalaxyMap.billboard_instances", 0)
-		if _perf:
-			_perf.begin("GalaxyMap.crossfade_update")
-		if _perf:
-			_perf.end("GalaxyMap.crossfade_update")
 		return
 	_last_cam_pos = cam_xz
 

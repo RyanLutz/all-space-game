@@ -14,6 +14,6 @@ variants = {"corvette_patrol_standard": {"display_name": "Wanderer", "faction_di
 part_stats = {"corvette_hull_standard": {"hp": 120, "mass": 400}, "corvette_hull_heavy": {"hp": 280, "mass": 900, "alignment_drag_base": 0.15}, "corvette_engine_dual": {"thruster_force": 3000}, "corvette_bridge_open": {"power_regen": 8}, "corvette_bridge_armored": {"hp": 60, "power_regen": -5}}
 hardpoint_types = {"hp_fore_port": "gimbal", "hp_fore_stbd": "gimbal", "hp_mid_turret": "full_turret"}
 module_slots = [{"id": "slot_shield", "type": "shield", "size": "medium"}, {"id": "slot_engine", "type": "engine", "size": "medium"}, {"id": "slot_power", "type": "powerplant", "size": "medium"}, {"id": "slot_armor", "type": "armor", "size": "medium"}]
-default_loadout = {"weapons": {"hp_fore_port": "autocannon_light", "hp_fore_stbd": "autocannon_light", "hp_mid_turret": "pulse_laser"}, "fire_groups": {"hp_fore_port": [0], "hp_fore_stbd": [0], "hp_mid_turret": [1]}, "modules": {"slot_shield": "shield_standard", "slot_engine": "engine_standard", "slot_power": "powerplant_standard", "slot_armor": "armor_light"}}
+default_loadout = {"weapons": {"hp_fore_port": "autocannon_light", "hp_fore_stbd": "autocannon_light", "hp_mid_turret": "pulse_laser"}, "fire_groups": {"hp_fore_port": [0], "hp_fore_stbd": [0], "hp_mid_turret": [1]}, "modules": {"slot_shield": "shield_standard", "slot_engine": "engine_standard"}}
 assets = {"parts": "parts.glb", "icon": "icon.png"}
 effects = {"explosion": {"id": "explosion", "scale": 1.5}, "shield_hit": "shield_ripple"}

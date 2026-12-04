@@ -20,6 +20,7 @@ var _perf: Node
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
+		set_process(false)   # _process can run before the free; _marker is not set
 		queue_free()   # dedicated server: nothing to draw
 		return
 	_marker = get_parent() as Node3D

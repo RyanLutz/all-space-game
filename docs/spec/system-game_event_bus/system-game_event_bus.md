@@ -144,7 +144,7 @@ Defined here before implementation (spec-before-code). Owners are the listed spe
 | `warp_transition_started` | `to_location_id: StringName, travel_time: float` | G | P3 | LocationManager (to the warping ship's owner; interstellar jumps only; `travel_time` = fold flash + dark, Q5) | WarpEffect (fold) |
 | `warp_transit_changed` | `transit: Dictionary` | G (all peers) | Q4 | LocationManager (to every peer, in-system transit start / retarget) | WarpEffect (owner), SystemMap |
 | `warp_transit_ended` | `net_id: int` | G (all peers) | Q4 | LocationManager (to every peer, on arrival) | SystemMap |
-| `request_warp_retarget` | `location_id: StringName` | G→I | Q4 | SystemMap (click during own transit) | RequestRouter → `warp_retarget_requested` → LocationManager |
+| `request_warp_retarget` | `location_id: StringName` | G→I | Q4 | SystemMap (WARP button during own transit) | RequestRouter → `warp_retarget_requested` → LocationManager |
 | `shown_location_changed` | `location_id: StringName` | G | P3 | `LocationManager` (after it switches `InstanceRelay` and the root world) | ArrivalBanner, BoundaryIndicator, EffectsService, FoldCharge, GalaxyContainer, GameCamera, SnapshotClient, StarField, SystemMap, WarpEffect |
 | `location_boundary_warning` | `ship: Node, distance_outside: float` | I+M(owner) | P3 | LocationBoundary | Reserved: no listener (BoundaryIndicator reads the ship position itself) |
 | `session_started` | `is_server: bool` | G | P5 | Session | Reserved: no listener |

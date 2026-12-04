@@ -2,7 +2,7 @@
 *Tier 2 — System Spec. Status: written 2026-11-24 (revision P1). Implemented in P3 (single
 player) and P4 (isolation). Source: `docs/plan/revision_plan.md` §2, §4.*
 
-Supersedes: `system-chunk_streamer/system-chunk_streamer.md` (whole), and the streaming,
+Supersedes: `.archive/system-chunk_streamer.md` (whole), and the streaming,
 origin-shift, orbit and in-system-warp parts of `system-solar_system/system-solar_system.md`.
 
 ---
@@ -556,14 +556,18 @@ volley of 250 ships (3000–4000 projectiles) costs 13–16 ms for a few seconds
 **System map UI (P3, redrawn Q3):** the `toggle_system_map` action (key Y; it replaces the P2
 `warp_initiate` key) opens and closes it in Pilot and Tactical mode, instantly. It is a window
 over the game, `UITokens.MAP_WINDOW_FRACTION` (80 %) of the screen. Left: the drawn map
-(`SystemMapView`); right: the location list as buttons. Both emit `request_warp(id)` and close the map.
+(`SystemMapView`); right: the location list. Travel needs a button (user, 2026-12-02): a list
+row shows a WARP button while the mouse is on the row or the location is selected. One click on
+WARP emits `request_warp(id)` and closes the map. A click on a row or a map dot only selects the
+location. The current location has no WARP button.
 
 The drawn map shows, scaled to fit the outermost body or location:
 - the star(s) at their manifest position (`position_offset`; a binary shows both);
 - one circle per planet orbit (`orbit_radius`), and a wide ring per belt (`inner_radius` to
   `outer_radius`);
-- one dot per location at `system_position`; the current location has a ring. A dot under the mouse
-  is highlighted with its name; a click on it warps (not on the current location).
+- one dot per location at `system_position`; the current location has a ring. A dot shows its name only
+  while the mouse is on the dot or on its list row (user, 2026-12-02); a click on it selects the
+  location. The selected dot is larger.
 
 Body data comes from `LocationDirectory.bodies_of(system_id)` (stars, planets, belts of the
 generator manifest or authored `SystemData`), cached with the locations: no generation per frame.

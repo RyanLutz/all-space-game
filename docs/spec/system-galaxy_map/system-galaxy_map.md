@@ -1,6 +1,6 @@
 # System Spec — Galaxy Map
 
-*All Space · Tier 2 System Spec*
+*Deep March · Tier 2 System Spec*
 
 **Status:** Implemented — billboard field + selectable `GalaxyStar` overlays, container navigation (rewritten as built 2026-11-28, R3)
 **Supersedes:** `feature_spec-star_field_2.md` §Galactic Map (2D SubViewport implementation — replaced)
@@ -111,10 +111,6 @@ There is no single `GalaxyMapConfig`. Three Resources, referenced from `data/wor
 | `GalaxyDataConfig` | `data/galaxy_data_config.tres` | Catalog generation (`StarField`): seed, `system_count`, radius, zones, colours, nebulae, warp range min / max, star types |
 | `GalaxySceneConfig` | `data/galaxy_scene_config.tres` | `galaxy_scale`, billboard size / scale / core / halo, `mesh_star_radius`, `lod_distance`, `lod_fade_range`, `spawn_check_interval`, procedural field cell size and sphere radius |
 | `GalaxyMapCameraConfig` | `data/galaxy_camera_config.tres` | `pilot_offset_distance`, `system_tilt_max_degrees`, container drag / rotation / zoom speed, zoom min / max, drag damping, `route_width` |
-
-`GalaxyMapCameraConfig` still has the free-flight and focus-orbit fields of the removed
-navigation (`camera_rotation_speed`, `cluster_view_*`, `free_flight_*`, `pan_speed`,
-`focus_*`); nothing reads them.
 
 ## 6. Nodes and Responsibilities
 
@@ -259,8 +255,8 @@ No route animation plays during the jump (the fold plays instead).
 | Active overlay nodes | `GalaxyMap.mesh_star_nodes` | 0 (pilot), 0–50 (galaxy map) |
 | Billboard instances | `GalaxyMap.billboard_instances` | = catalog size (constant) |
 
-Godot monitors: `AllSpace/galaxy_mesh_stars`, `AllSpace/galaxy_billboard_stars`,
-`AllSpace/galaxy_population_ms` (registered by `GalaxyContainer`).
+Godot monitors: `DeepMarch/galaxy_mesh_stars`, `DeepMarch/galaxy_billboard_stars`,
+`DeepMarch/galaxy_population_ms` (registered by `GalaxyContainer`).
 
 ---
 

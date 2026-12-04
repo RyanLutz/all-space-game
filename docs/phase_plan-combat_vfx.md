@@ -1,5 +1,5 @@
 # Phase Plan — Combat VFX System
-*All Space Combat MVP — Step 17*
+*Deep March Combat MVP — Step 17*
 
 **Spec:** `docs/spec/feature_spec-combat_vfx.md`  
 **Status:** 🔲 Ready to execute  
@@ -64,9 +64,9 @@ All prior steps in `docs/development_guide.md` must be ✅. Specifically:
    - `_process()`: `PerformanceMonitor.begin/end("VFXManager.pool_reclaim")` + `set_count("VFXManager.active_effects", _count_active())`.
 5. GameBootstrap: add `_register_vfx_manager()` after `_register_projectile_manager()`, register as `VFXManager`.
 6. GameBootstrap: add 3 custom monitors to `_register_custom_monitors()`:
-   - `AllSpace/vfx_active`
-   - `AllSpace/vfx_pool_reclaim_ms`
-   - `AllSpace/vfx_explosion_spawn_ms`
+   - `DeepMarch/vfx_active`
+   - `DeepMarch/vfx_pool_reclaim_ms`
+   - `DeepMarch/vfx_explosion_spawn_ms`
 
 **Acceptance:**
 - `CombatTest.tscn` runs without errors.

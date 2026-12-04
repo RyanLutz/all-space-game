@@ -3,6 +3,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <RootNamespace>AllSpace</RootNamespace>
+    <RootNamespace>DeepMarch</RootNamespace>
   </PropertyGroup>
 </Project>

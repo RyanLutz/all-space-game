@@ -4,17 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-camera_rotation_speed = 0.003
-cluster_view_distance = 40.0
-cluster_view_angle = 45.0
-free_flight_speed = 10.0
-free_flight_fast_multiplier = 4.0
-pan_speed = 1.2
-focus_orbit_speed = 1.0
-focus_zoom_speed = 120.0
-focus_distance_min = 15.0
-focus_distance_max = 600.0
-focus_default_distance = 100.0
 pilot_offset_distance = 50.0
 system_tilt_max_degrees = 20.0
 route_width = 0.004

@@ -2,7 +2,7 @@ extends Control
 class_name SystemMapView
 
 ## Drawn system map (client, system-locations.md §8): star(s), planet orbits, belt rings and
-## location dots of one system. A click on a dot emits location_clicked. Later phases draw
+## location dots of one system. A click on a dot emits location_clicked (select, no travel). Later phases draw
 ## markers and paths on top through the overlay API (set_overlay / clear_overlay).
 
 signal location_clicked(id: StringName)
@@ -11,6 +11,8 @@ var _defs: Array[LocationDefinition] = []
 var _bodies: Dictionary = {}
 var _current: StringName = &""
 var _hovered: StringName = &""
+var _list_hovered: StringName = &""      # row under the mouse in the location list
+var _selected: StringName = &""
 var _extent: float = 1.0                 # map units at MAP_FIT_FRACTION of the half-size
 var _overlays: Dictionary = {}           # key → { points: PackedVector3Array, color, label }
 
@@ -26,6 +28,8 @@ func set_system(system_id: StringName, current: StringName) -> void:
 	_bodies = LocationDirectory.bodies_of(system_id)
 	_current = current
 	_hovered = &""
+	_list_hovered = &""
+	_selected = &""
 	_extent = 1.0
 	for d in _defs:
 		_extent = maxf(_extent, _flat(d.system_position).length())
@@ -35,6 +39,17 @@ func set_system(system_id: StringName, current: StringName) -> void:
 		_extent = maxf(_extent, float(b.get("outer_radius", 0.0)))
 	for s: Dictionary in _bodies.get("stars", []):
 		_extent = maxf(_extent, _star_pos(s).length())
+	queue_redraw()
+
+
+func set_list_hover(id: StringName) -> void:
+	if id != _list_hovered:
+		_list_hovered = id
+		queue_redraw()
+
+
+func set_selected(id: StringName) -> void:
+	_selected = id
 	queue_redraw()
 
 
@@ -121,13 +136,15 @@ func _draw() -> void:
 	for d in _defs:
 		var p := map_to_view(d.system_position)
 		var here := d.id == _current
-		var hot := here or d.id == _hovered
-		var col := UITokens.ACCENT if here else (UITokens.TEXT_PRIMARY if d.id == _hovered else UITokens.TEXT_SECONDARY)
+		var named := d.id == _hovered or d.id == _list_hovered
+		var hot := here or named or d.id == _selected
+		var col := UITokens.ACCENT if here else (UITokens.TEXT_PRIMARY if named or d.id == _selected else UITokens.TEXT_SECONDARY)
 		draw_circle(p, UITokens.MAP_DOT_RADIUS_HOT if hot else UITokens.MAP_DOT_RADIUS, col)
 		if here:
 			draw_arc(p, UITokens.MAP_RING_RADIUS, 0.0, TAU, 32, col, w, true)
-		draw_string(font, p + Vector2(UITokens.MAP_RING_RADIUS, fs * 0.5), d.display_name,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col if hot else UITokens.TEXT_MUTED)
+		if named:
+			draw_string(font, p + Vector2(UITokens.MAP_RING_RADIUS, fs * 0.5), d.display_name,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 	for o: Dictionary in _overlays.values():
 		var pts: PackedVector3Array = o.points

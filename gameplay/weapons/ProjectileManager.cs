@@ -1,7 +1,7 @@
 using Godot;
 using System.Collections.Generic;
 
-namespace AllSpace;
+namespace DeepMarch;
 
 /// <summary>
 /// High-performance projectile pool and hitscan resolver.

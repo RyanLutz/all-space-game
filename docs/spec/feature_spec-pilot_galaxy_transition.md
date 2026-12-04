@@ -1,5 +1,5 @@
 # Feature Spec — Pilot ↔ Galaxy Map Transition
-*All Space · Tier 3 · Feature Implementation*
+*Deep March · Tier 3 · Feature Implementation*
 
 > **As built (rewritten 2026-11-28, R3, C-3 / C-9).** Q3 (2026-11-26, user decision,
 > `docs/plan/pre_merge_polish.md` §2): the galaxy map opens and closes **instantly**. The camera
@@ -220,8 +220,7 @@ as `v *= exp(-container_drag_damping * delta)`. A left click (under 20 px of dra
 ## 13. Removed
 
 - Focus-orbit / free-flight navigation in `GameCamera.gd` (removed). The free-flight / focus fields
-  of `GalaxyMapCameraConfig` (`camera_rotation_speed`, `cluster_view_*`, `free_flight_*`, `pan_speed`,
-  `focus_*`) are still declared but nothing reads them.
+  of `GalaxyMapCameraConfig` are deleted (2026-12-04).
 - The ascent / descent, the crossfade over time and the `TRANSITION` state (Q3).
 
 Selection and the jump confirm are built (C-9): click selects, a second click on the selected

@@ -25,42 +25,42 @@ func _process(delta: float) -> void:
 ## (PerformanceMonitor.begin/end/set_count) still happens per-instance in the
 ## owning system.
 func _register_custom_monitors() -> void:
-	Performance.add_custom_monitor("AllSpace/projectiles_active",
+	Performance.add_custom_monitor("DeepMarch/projectiles_active",
 		func(): return PerformanceMonitor.get_count("ProjectileManager.dumb_active_count") \
 			+ PerformanceMonitor.get_count("ProjectileManager.guided_active_count"))
-	Performance.add_custom_monitor("AllSpace/ai_ships_active",
+	Performance.add_custom_monitor("DeepMarch/ai_ships_active",
 		func(): return PerformanceMonitor.get_count("AIController.active_count"))
-	Performance.add_custom_monitor("AllSpace/ships_active",
+	Performance.add_custom_monitor("DeepMarch/ships_active",
 		func(): return PerformanceMonitor.get_count("Ships.active_count"))
-	Performance.add_custom_monitor("AllSpace/location_entities",
+	Performance.add_custom_monitor("DeepMarch/location_entities",
 		func(): return PerformanceMonitor.get_count("LocationManager.entity_count"))
-	Performance.add_custom_monitor("AllSpace/location_ships",
+	Performance.add_custom_monitor("DeepMarch/location_ships",
 		func(): return PerformanceMonitor.get_count("LocationManager.ship_count"))
-	Performance.add_custom_monitor("AllSpace/docked_ships",
+	Performance.add_custom_monitor("DeepMarch/docked_ships",
 		func(): return PerformanceMonitor.get_count("Docking.stored_count"))
-	Performance.add_custom_monitor("AllSpace/projectile_ms",
+	Performance.add_custom_monitor("DeepMarch/projectile_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ProjectileManager.dumb_update"))
-	Performance.add_custom_monitor("AllSpace/ai_ms",
+	Performance.add_custom_monitor("DeepMarch/ai_ms",
 		func(): return PerformanceMonitor.get_avg_ms("AIController.state_updates"))
-	Performance.add_custom_monitor("AllSpace/physics_ms",
+	Performance.add_custom_monitor("DeepMarch/physics_ms",
 		func(): return PerformanceMonitor.get_avg_ms("Physics.thruster_allocation"))
-	Performance.add_custom_monitor("AllSpace/ship_assembly_ms",
+	Performance.add_custom_monitor("DeepMarch/ship_assembly_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ShipFactory.assemble"))
-	Performance.add_custom_monitor("AllSpace/content_load_ms",
+	Performance.add_custom_monitor("DeepMarch/content_load_ms",
 		func(): return PerformanceMonitor.get_avg_ms("ContentRegistry.load"))
-	Performance.add_custom_monitor("AllSpace/fx_active_atoms",
+	Performance.add_custom_monitor("DeepMarch/fx_active_atoms",
 		func(): return PerformanceMonitor.get_count("EffectsService.active_atoms"))
-	Performance.add_custom_monitor("AllSpace/fx_active_sustained",
+	Performance.add_custom_monitor("DeepMarch/fx_active_sustained",
 		func(): return PerformanceMonitor.get_count("EffectsService.active_sustained"))
-	Performance.add_custom_monitor("AllSpace/fx_pool_build_ms",
+	Performance.add_custom_monitor("DeepMarch/fx_pool_build_ms",
 		func(): return PerformanceMonitor.get_avg_ms("EffectsService.pool_build"))
-	Performance.add_custom_monitor("AllSpace/fx_pool_reclaim_ms",
+	Performance.add_custom_monitor("DeepMarch/fx_pool_reclaim_ms",
 		func(): return PerformanceMonitor.get_avg_ms("EffectsService.pool_reclaim"))
-	Performance.add_custom_monitor("AllSpace/fx_composite_spawn_ms",
+	Performance.add_custom_monitor("DeepMarch/fx_composite_spawn_ms",
 		func(): return PerformanceMonitor.get_avg_ms("EffectsService.composite_spawn"))
-	Performance.add_custom_monitor("AllSpace/star_count",
+	Performance.add_custom_monitor("DeepMarch/star_count",
 		func(): return PerformanceMonitor.get_count("StarField.system_count"))
-	Performance.add_custom_monitor("AllSpace/location_instances_active",
+	Performance.add_custom_monitor("DeepMarch/location_instances_active",
 		func(): return PerformanceMonitor.get_count("LocationManager.active_instances"))
-	Performance.add_custom_monitor("AllSpace/location_activate_ms",
+	Performance.add_custom_monitor("DeepMarch/location_activate_ms",
 		func(): return PerformanceMonitor.get_avg_ms("LocationManager.activate"))
