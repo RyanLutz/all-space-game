@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796412501.4323554,
-    "seen": 1796412901.175336,
-    "ast_hash": "70232cb04cf19feec4e5a9cee136bd13",
+    "mtime": 1796415650.1347187,
+    "seen": 1796415671.9094741,
+    "ast_hash": "2d688b741e9b8f8b65ccccc298703aa0",
     "semantic_hash": ""
   },
   "addons/godot_ai/README.md": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "docs/decisions_log.md": {
-    "mtime": 1796412884.7060776,
-    "seen": 1796412901.175342,
-    "ast_hash": "f8c061f2cb5019fdf9215d60f0bed024",
+    "mtime": 1796415658.7613657,
+    "seen": 1796415671.909481,
+    "ast_hash": "8e0abdf379760665efa7365366b437e4",
     "semantic_hash": ""
   },
   "docs/development_guide.md": {
@@ -384,9 +384,9 @@
     "semantic_hash": ""
   },
   "docs/spec/system-ui/system-ui_design.md": {
-    "mtime": 1796412759.96348,
-    "seen": 1796412901.1753652,
-    "ast_hash": "e2f0657948c6c562046ea7cd07c78b24",
+    "mtime": 1796415650.1345122,
+    "seen": 1796415671.909507,
+    "ast_hash": "90a7f92f42d2e57329b3418e5feeefdb",
     "semantic_hash": ""
   },
   "docs/spec/system-vfx/system-effects.md": {

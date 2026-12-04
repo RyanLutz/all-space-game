@@ -35,6 +35,7 @@ graphify update .
 - `test/GuidedHitCheck.tscn` — headless check that a guided missile hits and damages a ship
 - `test/PhysicsOnlyCheck.tscn` — headless guard: fails on new ship-motion writes (position / rotation / velocity) past the reviewed per-file counts
 - `test/PhysicsMotionCheck.tscn` — runtime guard: wraps another test (`-- --target res://test/X.tscn [--max-sec N]`) and fails when a ship changes position, yaw or velocity by more than one physics step allows
+- `test/UIStyleCheck.tscn` — headless guard: fails on new color literals, own style boxes or number font sizes in UI files past the reviewed per-file counts
 - `test/GroupMoveCheck.tscn` — headless check of group moves (speed, formation, obstacle path, follower dodge, player-only order, stop)
 - `test/GroupMoveLiveTest.tscn` — Main + warp to a belt + Tactical group move of the player and escorts (path line, formation)
 - `test/HostedSessionTest.tscn` — 2-player hosted session: run the host in the editor, then start a client with `/Applications/Godot_mono.app/Contents/MacOS/Godot --path . res://test/HostedSessionTest.tscn -- --join 127.0.0.1 --bot`
@@ -99,6 +100,7 @@ assets/         Shaders, fonts, Blender source files
 - **No hardcoded values** — everything tunable goes in `.tres` files under `/content/` or `/data/`
 - **No direct cross-system calls** — signals only, on the scoped bus (`LocationEventBus` per instance, `GameEventBus` global)
 - **Only physics moves ships (core principle, user 2026-11-28)** — no code anywhere (Ship.gd, AI, warp, form-up, arrival, transfer, fleet command) writes a ship's position, rotation or velocity for motion; ships move and turn only through thruster forces/torque from the unified input interface. Allowed exceptions: initial spawn placement of a new ship, zeroing `position.y`, and client replicas copying the server's physics state. Warp departure and arrival must be flown with thrust (no teleport into place, no snapping headings)
+- **UI uses the design system** — use `UITokens` and its shared styles; no colors, font sizes or style boxes of your own in UI files. Read `docs/spec/system-ui/system-ui_design.md` (Design Tokens) before UI work
 - **C# only for `ProjectileManager`** — everything else is GDScript
 - **Resource paths in exported builds** — use `ResourceLoader.exists` / `ResourceLoader.list_directory` for `res://` resources, never `FileAccess.file_exists` / `DirAccess` (exports remap files)
 - **Never save project settings from an editor session that predates a `project.godot` change** — restart the editor first, or it writes its stale in-memory settings back

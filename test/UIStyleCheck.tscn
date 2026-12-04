@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://test/UIStyleCheck.gd" id="1_uisc"]
+
+[node name="UIStyleCheck" type="Node"]
+script = ExtResource("1_uisc")

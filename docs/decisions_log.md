@@ -3957,3 +3957,9 @@ themed. Station builder panels are square; thumbnails are neutral (accent when s
 removed. Core module rows show CAP. Fixed on the way: HULL / POWER headers, power bar color and weapon slot numbers
 did not show (setters ran before _ready).
 Spec updated: yes (system-ui_design.md, system-stations.md 13.6).
+
+## 2026-12-04 — UI design system rule, atom table and guard test
+User approved: a hard constraint in CLAUDE.md, token uses and an atom-to-code table in system-ui_design.md, and
+test/UIStyleCheck.tscn (reviewed per-file counts of color literals, own StyleBoxFlat boxes and number font sizes,
+like PhysicsOnlyCheck). Atoms with no shared code yet: Divider, Marker, KeyCap, Icon.
+Spec updated: yes (system-ui_design.md).

@@ -97,15 +97,23 @@ https://www.figma.com/design/CdR82mRLW4ISNrFBiZQ3FS (pages: Foundations, Atoms, 
 module). `ui/UITokens.gd` holds the same general tokens. Tokens name a general role, not a
 feature: a new feature uses an existing token (user, 2026-12-04).
 
-| Figma | `UITokens` |
-|---|---|
-| `text/primary`, `secondary`, `muted` | `TEXT_PRIMARY`, `TEXT_SECONDARY`, `TEXT_MUTED` |
-| `border/default`, `fill/subtle` | `BORDER`, `FILL_SUBTLE` |
-| `surface/default`, `surface/raised` | `SURFACE`, `SURFACE_RAISED` |
-| `status/success`, `warning`, `danger` (`-dim`, `-faint`) | `STATUS_SUCCESS`, `STATUS_WARNING`, `STATUS_DANGER` (`_DIM`, `_FAINT`) |
-| `accent/default`, `dim`, `faint` (mode Pilot) | `ACCENT`, `ACCENT_DIM`, `ACCENT_FAINT` |
-| the same (mode Tactical) | `TAC_ACCENT`, `TAC_ACCENT_DIM`, `TAC_ACCENT_FAINT` |
-| `space/2xs` 2, `xs` 4, `sm` 6, `md` 8, `lg` 16, `xl` 20 | `SPACE_2XS` … `SPACE_XL` |
+Values live only in `ui/UITokens.gd` and the Figma variables. This table gives the use.
+
+| Figma | `UITokens` | Use for |
+|---|---|---|
+| `text/primary` | `TEXT_PRIMARY` | Names, titles, active values |
+| `text/secondary` | `TEXT_SECONDARY` | Data readouts, idle button text |
+| `text/muted` | `TEXT_MUTED` | Section headers, field labels, hints, disabled text |
+| `border/default` | `BORDER` | Panel borders, dividers, thin world-overlay lines |
+| `fill/subtle` | `FILL_SUBTLE` | Bar tracks, inactive cells, text fields |
+| `surface/default` | `SURFACE` | Panel and button background |
+| `surface/raised` | `SURFACE_RAISED` | Menus, tips, hover, active slots |
+| `accent/default`, `dim`, `faint` (mode Pilot) | `ACCENT`, `ACCENT_DIM`, `ACCENT_FAINT` | Own / selected / active: text and marks, borders, fills |
+| the same (mode Tactical) | `TAC_ACCENT`, `TAC_ACCENT_DIM`, `TAC_ACCENT_FAINT` | The same, for Tactical mode and fleet orders |
+| `status/success` | `STATUS_SUCCESS` | Healthy state (hull) |
+| `status/warning` | `STATUS_WARNING` | Caution, limits, power |
+| `status/danger`, `dim`, `faint` | `STATUS_DANGER`, `_DIM`, `_FAINT` | Hostile, critical, refused |
+| `space/2xs` 2, `xs` 4, `sm` 6, `md` 8, `lg` 16, `xl` 20 | `SPACE_2XS` … `SPACE_XL` | Padding and gaps |
 
 There is one amber (`STATUS_WARNING`) and one red (`STATUS_DANGER`). Radar, warp, map, galaxy,
 dock and builder drawings use these tokens; they have no colors of their own.
@@ -122,6 +130,34 @@ Two typefaces: Orbitron (labels, headers, buttons) and Share Tech Mono (data).
 | Label Strong | Orbitron `WEIGHT_STRONG` | `SIZE_LABEL` 9 |
 | Data | Share Tech Mono | `SIZE_DATA` 11 |
 | Data Small | Share Tech Mono | `SIZE_DATA_SMALL` 9 |
+
+Set fonts with `UITokens.apply_font_label()` (Label), `apply_font_label_weight()` (Display, Title,
+Label Strong) and `apply_font_data()` (Data, Data Small).
+
+### Atoms
+
+| Figma atom | Code | Use for |
+|---|---|---|
+| `Panel` | `UITokens.panel_style(raised, active)` | Every box behind UI content |
+| `Button` | `UITokens.style_button(button, active, tactical)` | Every button and toggle |
+| `Bar` | `ui/components/StatBar`, `HeatBar` | A value from 0 to 100 % (labelled; thin heat) |
+| `Segment` | `ui/components/SegBar` | A value in ten steps (shields) |
+| `Divider` | no shared code: `HSeparator` colored `BORDER` | Split sections in a panel |
+| `Marker` | no shared code: drawn in `ShipPips`, `Radar`, `SystemMapView` | Dot or ring on a map or on screen |
+| `KeyCap` | no shared code: built in `StationBuilder` | A key name in a hint |
+| `Icon` | no code yet | Placeholder for future icons |
+
+Text fields (`style_field`) and popup menus (`style_menu`) are shared styles too. Module
+components (Figma pages per module) are described in the sections of this spec.
+
+### Rules for new UI
+
+1. Use an existing atom and its code. Give an atom shared code when a second user needs it.
+2. Use an existing token. Add a token only for a general role.
+3. Change Figma and `UITokens` together, and update this section.
+4. `test/UIStyleCheck.tscn` fails when a UI file gets more color literals, own `StyleBoxFlat`
+   boxes or number font sizes than its reviewed count. Raise a count only after a check against
+   rules 1 and 2.
 
 ---
 
